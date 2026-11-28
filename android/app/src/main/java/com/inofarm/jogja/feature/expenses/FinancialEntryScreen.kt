@@ -199,17 +199,15 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     val draft=state.draft ?: return
     val greenhouse=context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan"
     val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
-    val scroll = androidx.compose.foundation.rememberScrollState()
-    // A refused Simpan scrolls back up so the first marked field is in view instead of the form seeming not to react.
-    LaunchedEffect(state.errors) { if (state.errors.isNotEmpty()) scroll.animateScrollTo(0) }
-    FarmFormFrame(scroll = scroll, errors = state.errors,
+    // A refused Simpan brings the first marked field into view (farmErrorAnchor); Ubah returns to where the form was left.
+    FarmFormFrame(errors = state.errors, scrollKey = "finance-${draft.id}",
         header = { FarmFormHeader("${if(draft.baseVersion==null) "Catat" else "Koreksi"} ${draft.kind.label}", state.saved, "expense-draft-status", "expense-close", cancel, !state.busy,
             showDraftStatus = false, closeLabel = "Batal", step = 1) },
         bar = { FarmFormBar("expense-cancel", cancel, "expense-review", "Simpan", { vm.review(FinanceLimits.allocation(draft, context)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }
     ) {
         FarmContextStrip(greenhouse, null, null)
         FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Nominal pembayaran" else "Nominal alokasi") {
-            FinanceField("Nominal IDR (Rp)", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
+            FinanceField("Jumlah", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
                 "expense-amount", state.errors["amount"], KeyboardType.Decimal,
                 hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
         }

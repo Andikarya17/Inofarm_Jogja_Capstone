@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +46,7 @@ internal data class HomeDestination(
     val seasonLabelId: String? = filter.seasonId,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ManagerHomeScreen(
     selection: String?,
@@ -74,7 +75,8 @@ internal fun ManagerHomeScreen(
     harvestPattern: @Composable (String) -> Unit = {},
 ) {
     val snapshot = state.snapshot
-    val selected = snapshot?.selected
+    // Until this greenhouse's summary answers, the tapped card stands in for it (UI audit 28 Nov 2026, U4).
+    val selected = snapshot?.selected ?: opening?.card(selection)
     val period = snapshot?.period
     val today = LocalDate.now(ActivityDraft.WIB)
     val validToday = snapshot?.day == today && snapshot.complete && !state.cached && !state.loading
@@ -106,7 +108,15 @@ internal fun ManagerHomeScreen(
         if (selection != null && selected != null) item("hero") {
             if (opening != null) LaunchedEffect(Unit) { opening.play(selection) }
             val surface = MaterialTheme.colorScheme.surface
-            Box(if (opening != null) with(opening) { Modifier.openingHero(surface) } else Modifier) { GreenhouseHero(selected, when {
+            // The hero fades and settles back as it scrolls away; the compact line in the pinned header takes over.
+            Box((if (opening != null) with(opening) { Modifier.openingHero(surface) } else Modifier).graphicsLayer {
+                val info = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "hero" }
+                val gone = if (info == null || info.size == 0) 0f else (-info.offset.toFloat() / info.size).coerceIn(0f, 1f)
+                alpha = 1f - gone * 0.7f
+                val s = 1f - gone * 0.05f
+                scaleX = s; scaleY = s
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            }) { GreenhouseHero(selected, when {
                 snapshot == null -> ""
                 state.cached -> "Data tersimpan · ${timeLabel(snapshot.asOf.toString())}"
                 else -> "Diperbarui ${snapshot.asOf.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}"
@@ -128,7 +138,8 @@ internal fun ManagerHomeScreen(
             item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
         }
         if (snapshot == null) {
-            if (state.loading) item("loading") { HomeItem(trailing) { FarmPanel { Text("Memuat ringkasan greenhouse…") } }}
+            // Quiet outlines of what is coming, never a sentence on an empty page (UI audit 28 Nov 2026, U4).
+            if (state.loading) item("loading") { HomeItem(trailing) { HomeSkeleton(detail = selection != null) }}
         } else if (selection == null) {
             item("greenhouse-title") { HomeItem(trailing) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -145,15 +156,26 @@ internal fun ManagerHomeScreen(
                 // Cards slide into place when a greenhouse is added or leaves the list.
                 HomeItem(trailing) {
                     GreenhouseCard(card, index, card.getString("id") in outsideFor) { bounds ->
-                        opening?.start(card.getString("id"), bounds)
+                        opening?.start(card.getString("id"), bounds, card)
                         onSelect(card.getString("id"))
                     }
                 }
             }
         } else if (selected != null) {
-            item("hub-sections") { HomeItem(trailing) {
-                FarmSegmentedTabs(listOf("summary" to "Ringkasan", "activity" to "Kegiatan", "harvest" to "Panen",
-                    "finance" to "Keuangan", "settings" to "Pengaturan"), section, { section = it })
+            // The section tabs pin under the bar; once the hero has scrolled away a one-line summary joins them.
+            stickyHeader("hub-sections") { HomeItem(trailing) {
+                val collapsed by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = FarmSpace.Tiny),
+                    verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                    androidx.compose.animation.AnimatedVisibility(collapsed,
+                        enter = androidx.compose.animation.expandVertically(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)) +
+                            androidx.compose.animation.fadeIn(tween(FarmMotion.State)),
+                        exit = androidx.compose.animation.shrinkVertically(tween(FarmMotion.Press)) + androidx.compose.animation.fadeOut(tween(FarmMotion.Press))) {
+                        CompactGreenhouseHero(selected)
+                    }
+                    FarmSegmentedTabs(listOf("summary" to "Ringkasan", "activity" to "Kegiatan", "harvest" to "Panen",
+                        "finance" to "Keuangan", "settings" to "Pengaturan"), section, { section = it })
+                }
             }}
             if (section == "summary") item("measurement") { HomeItem(trailing) {
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {

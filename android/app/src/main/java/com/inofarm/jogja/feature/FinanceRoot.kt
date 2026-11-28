@@ -875,7 +875,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         tab == 5 && history.selected == null && harvestHistory.selected == null -> ManagerBar("Riwayat", null, null)
         else -> null
     } else shellBars.top ?: when {
-        tab == 0 && gh != null -> ManagerBar(homeSnapshot?.selected?.text("name") ?: "Greenhouse", null, onBack = { gh = null; periodReview = false })
+        tab == 0 && gh != null -> ManagerBar(homeSnapshot?.selected?.text("name") ?: greenhouseOpening.card(gh)?.text("name") ?: "Greenhouse", null,
+            onBack = { gh = null; periodReview = false })
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
         tab == 5 -> ManagerBar("Riwayat", null, null)
         tab == 4 -> ManagerBar("Keuangan", null, null)
@@ -896,18 +897,28 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     // Pengelola: once a form closes after Simpan, its result ("Tersimpan di server.", or why it is still queued)
     // shows here; before, nothing confirmed the save (QA 28 Nov 2026).
-    val managerSaved = if (!manager) null else listOfNotNull(
-        activity.message.takeIf { activity.draft == null && activity.entry == null },
-        harvest.message.takeIf { harvest.draft == null },
-        sale.message.takeIf { sale.draft == null },
-        financial.message.takeIf { financial.draft == null },
-        asset.entry.message.takeIf { asset.entry.draft == null },
+    // Which list holds the record, so the snackbar's "Lihat" can open it (UI audit 28 Nov 2026, U6 M4).
+    val managerSavedWhere = if (!manager) null else listOfNotNull(
+        activity.message.takeIf { activity.draft == null && activity.entry == null }?.let { it to "activity" },
+        harvest.message.takeIf { harvest.draft == null }?.let { it to "harvest" },
+        sale.message.takeIf { sale.draft == null }?.let { it to "finance" },
+        financial.message.takeIf { financial.draft == null }?.let { it to "finance" },
+        asset.entry.message.takeIf { asset.entry.draft == null }?.let { it to "finance" },
     ).firstOrNull()
+    val managerSaved = managerSavedWhere?.first
     LaunchedEffect(managerSaved) {
-        if (managerSaved != null) {
+        if (managerSavedWhere != null) {
+            val (text, where) = managerSavedWhere
+            // A save the server accepted answers with the confirm buzz; a queued or refused one stays quiet.
+            val accepted = text.startsWith("Tersimpan")
+            if (accepted) haptics.confirm()
             // Show first, then clear: clearing first changes the key and cancels this effect before the snackbar shows.
-            snackbar.showSnackbar(managerSaved)
+            val result = snackbar.showSnackbar(text, actionLabel = "Lihat", duration = SnackbarDuration.Short)
             vm.clearMessage(); harvestVm.clearMessage(); saleVm.clearMessage(); financialVm.clearMessage(); asset.vm.clearMessage()
+            if (result == SnackbarResult.ActionPerformed) when (where) {
+                "activity", "harvest" -> { historyChip = where; tab = 5 }
+                else -> tab = 4
+            }
         }
     }
     Scaffold(
@@ -1611,7 +1622,17 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         val (status, tone) = recordStatus(record)
         val greenhouse = context.greenhouses.find { it.optString("id") == record.greenhouseId }?.optString("name")
-        FarmHeroCard(Modifier.testTag("record-detail-header"), motif = false) {
+        // The header grows out of the row that was tapped and the facts follow a beat later (UI audit 28 Nov 2026, U6 M2):
+        // a short scale and fade, never a slide, so the shell's shared axis stays the only movement across the screen.
+        val arrive = remember(record.id) { Animatable(0f) }
+        LaunchedEffect(record.id) { arrive.animateTo(1f, tween(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate)) }
+        FarmHeroCard(Modifier.testTag("record-detail-header").graphicsLayer {
+            val t = arrive.value
+            alpha = 0.4f + 0.6f * t
+            val s = 0.94f + 0.06f * t
+            scaleX = s; scaleY = s
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+        }, motif = false) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 FarmIconTile(kind.icon(), tone = FarmTone.Forest)
                 Column(Modifier.weight(1f)) {
@@ -1624,7 +1645,12 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
                 FarmStatusChip(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = tone)
             }
         }
-        CompositionLocalProvider(LocalRecordHeaderShown provides true) { content() }
+        Column(Modifier.graphicsLayer {
+            val t = ((arrive.value - 0.25f) / 0.75f).coerceIn(0f, 1f)
+            alpha = t; translationY = (1f - t) * 12.dp.toPx()
+        }, verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            CompositionLocalProvider(LocalRecordHeaderShown provides true) { content() }
+        }
     }
 }
 

@@ -50,6 +50,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun CanopyTypeChips(selected: String, onSelect: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // Two rows with two jobs (UI audit 28 Nov 2026, U7): the chips that filter this list, then the money records that
+    // live in Keuangan as quiet links. The old single row hid "Biaya" half off screen behind a dashed outline.
+    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
         verticalAlignment = Alignment.CenterVertically) {
         listOf("activity" to "Kegiatan", "measurement" to "Pengukuran", "harvest" to "Panen").forEach { (id, label) ->
@@ -70,21 +73,23 @@ internal fun CanopyTypeChips(selected: String, onSelect: (String) -> Unit) {
                 }
             }
         }
-        Box(Modifier.width(1.dp).height(24.dp).background(colors.outlineVariant))
-        val dash = colors.outline
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Tiny),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Di Keuangan:", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         listOf("expense" to "Biaya", "sale" to "Penjualan", "asset" to "Aset").forEach { (id, label) ->
             Row(Modifier.heightIn(min = FarmSpace.Touch).testTag("history-chip-$id").clip10()
                 .semantics { contentDescription = "$label, buka di Keuangan" }
                 .clickable(role = Role.Button) { onSelect(id) }
-                .drawBehind {
-                    drawRoundRect(dash, cornerRadius = CornerRadius(10.dp.toPx()),
-                        style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-                }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                FarmControlIcon(FarmIcon.ChevronRight, null)
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.primary, fontWeight = FontWeight.SemiBold)
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.primary) {
+                    FarmControlIcon(FarmIcon.ChevronRight, null)
+                }
             }
         }
+    }
     }
 }
 

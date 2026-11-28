@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -55,12 +56,20 @@ internal fun FarmFormFrame(
     errors: Map<String, String> = emptyMap(),
     /** Error keys (or key prefixes) in on-screen order, so the bar names the topmost problem, not the last checked. */
     order: List<String> = emptyList(),
+    /**
+     * Names one draft (for example "activity-<id>"). Ubah on the summary then returns to where the form was left instead
+     * of its top (UI audit 28 Nov 2026, U5). A new draft has a new key and starts at the top.
+     */
+    scrollKey: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val focus = remember { FirstErrorFocus() }
+    val remembered = scrollKey?.let { FormScrollMemory.of(it) } ?: 0
+    val own = rememberScrollState(remembered)
+    if (scrollKey != null && scroll == null) DisposableEffect(scrollKey) { onDispose { FormScrollMemory.keep(scrollKey, own.value) } }
     CompositionLocalProvider(LocalCanopyForm provides true, LocalFirstErrorFocus provides focus) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).verticalScroll(scroll ?: rememberScrollState()).padding(vertical = FarmSpace.Medium),
+            Column(Modifier.weight(1f).verticalScroll(scroll ?: own).padding(vertical = FarmSpace.Medium),
                 verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 header()
                 content()
@@ -68,6 +77,16 @@ internal fun FarmFormFrame(
             FarmFormProblems(errors, order)
             bar()
         }
+    }
+}
+
+/** Where each open draft's form was scrolled to, for the life of the process; a handful of entries at most. */
+internal object FormScrollMemory {
+    private val positions = java.util.LinkedHashMap<String, Int>()
+    @Synchronized fun of(key: String): Int = positions[key] ?: 0
+    @Synchronized fun keep(key: String, value: Int) {
+        positions.remove(key); positions[key] = value
+        while (positions.size > 12) positions.remove(positions.keys.first())
     }
 }
 
@@ -221,7 +240,8 @@ internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String
 @Composable
 internal fun FarmFormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    // Opening an optional part (penyemprotan, nutrisi tambahan, a second line) grows the card instead of jumping (U6 M7).
+    Surface(Modifier.fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             content()
@@ -308,8 +328,12 @@ internal fun FarmReviewFrame(
     hint: String = "Pastikan isinya benar. Setelah disimpan, catatan dikirim saat ada koneksi.",
     summary: Boolean = false,
     summaryHint: String = "Periksa sekali lagi. Setelah disimpan, catatan terkirim otomatis saat ada internet.",
-    content: @Composable ColumnScope.() -> Unit,
+    rawContent: @Composable ColumnScope.() -> Unit,
 ) {
+    // The manager's summary reads like a receipt: label left, value right; the main figure stays large (U5).
+    val content: @Composable ColumnScope.() -> Unit = if (!summary) rawContent else ({
+        CompositionLocalProvider(com.inofarm.jogja.core.design.LocalFarmFactsInline provides true) { rawContent() }
+    })
     FarmFormFrame(
         header = {
             if (summary) {

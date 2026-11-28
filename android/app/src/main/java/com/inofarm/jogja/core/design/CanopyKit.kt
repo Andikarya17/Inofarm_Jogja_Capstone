@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -196,7 +198,10 @@ internal fun Modifier.farmListItem(scope: androidx.compose.foundation.lazy.LazyI
             color = if (dark) ForestTile else ForestScheme.background, contentColor = ForestScheme.onBackground,
             border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
             Box {
-                if (motif) FarmLeafMotif(Modifier.matchParentSize(), shift = motifShift, alpha = motifAlpha)
+                // The leaves keep to the outer corner, so their strokes never run through figures or buttons (UI audit 28 Nov 2026).
+                if (motif) Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomEnd) {
+                    FarmLeafMotif(Modifier.fillMaxHeight().fillMaxWidth(0.34f), shift = motifShift, alpha = motifAlpha * 0.8f)
+                }
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = content)
             }
         }
@@ -446,7 +451,10 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            FarmIconTile(icon, tone = tone, size = 52.dp)
+            // A finished inbox earns one small settle of its tick; other empty states stay still.
+            val settle = remember { Animatable(if (tone == FarmTone.Good) 0.8f else 1f) }
+            LaunchedEffect(tone) { if (tone == FarmTone.Good) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+            FarmIconTile(icon, Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value }, tone = tone, size = 52.dp)
             Text(title, Modifier.padding(top = FarmSpace.Tiny), style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

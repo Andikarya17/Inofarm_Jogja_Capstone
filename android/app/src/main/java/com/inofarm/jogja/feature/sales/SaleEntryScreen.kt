@@ -71,7 +71,7 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
     var pickGreenhouse by remember { mutableStateOf(false) }
     var pendingType by remember { mutableStateOf<String?>(null) }
     val correcting = draft.baseVersion != null || draft.lockedSeason
-    FarmFormFrame(errors = state.errors, order = SaleErrorOrder, header = {
+    FarmFormFrame(errors = state.errors, order = SaleErrorOrder, scrollKey = "sale-${draft.id}", header = {
         FarmFormHeader(if (draft.baseVersion == null) "Catat penjualan" else "Koreksi penjualan", state.saved, "sale-draft-status", "sale-close", cancel, !state.busy,
             showDraftStatus = false, closeLabel = "Batal", step = 1)
     }, bar = { FarmFormBar("sale-cancel", cancel, "sale-review", "Simpan", { vm.review(SaleFormModel.stockErrors(draft, stock)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }) {

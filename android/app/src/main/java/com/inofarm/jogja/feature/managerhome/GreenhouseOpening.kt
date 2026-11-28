@@ -42,10 +42,21 @@ internal class GreenhouseOpening {
     /** The hero's own place, measured before it is first drawn. */
     private var target: Rect? = null
 
-    fun start(greenhouse: String, from: Rect?) {
+    /**
+     * The tapped card's own data (name, current planting, age). The detail draws its hero from it until the summary of the
+     * greenhouse answers, so the transform no longer gives up on a slow cache and the page never opens blank (UI audit
+     * 28 Nov 2026, U4). Kept after the transform ends, until another card is tapped.
+     */
+    private var cardData by mutableStateOf<Pair<String, org.json.JSONObject>?>(null)
+
+    fun start(greenhouse: String, from: Rect?, card: org.json.JSONObject? = null) {
+        cardData = card?.let { greenhouse to it }
         if (from == null || from.isEmpty) { clear(); return }
         id = greenhouse; origin = from; running = false
     }
+
+    /** The tapped card of [selection], or null when the page was reached another way. */
+    fun card(selection: String?): org.json.JSONObject? = cardData?.takeIf { it.first == selection }?.second
 
     fun clear() { id = null; origin = null; running = false }
 
@@ -53,7 +64,7 @@ internal class GreenhouseOpening {
     fun pending(selection: String?): Boolean = id != null && id == selection
 
     /** The cached summary did not answer in time: give up the transform and show the page the ordinary way. */
-    fun abandonIfWaiting(selection: String?) { if (pending(selection) && !running) clear() }
+    fun abandonIfWaiting(selection: String?) { if (pending(selection) && !running && card(selection) == null) clear() }
 
     /** Called once the hero is in the composition. Ends at once with the system animator scale at zero. */
     suspend fun play(selection: String?) {

@@ -86,7 +86,10 @@ import java.util.Locale
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     historyKindPicker?.invoke()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        Text(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER), Modifier.weight(1f),
+                        // Scope and freshness share one line beside Filter, so the records start on the first screen (U7).
+                        val updated = context.lastSyncedAt?.let { "diperbarui " + java.time.Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'")) }
+                        Text(listOfNotNull(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER).ifBlank { null }, updated).joinToString(" · ")
+                            .replaceFirstChar { it.uppercase() }, Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         HistoryFilters(context, state.filter, state.filterSeason, vm::filter, kind, pickDates = session.role == UserRole.WORKER,
                             badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
@@ -96,13 +99,6 @@ import java.util.Locale
                     if (activeFilterCount(state.filter, state.filterSeason) > 0) TextButton(
                         onClick = { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }), null) },
                         modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("history-clear-filter")) { Text("Hapus filter, tampilkan semua") }
-                    context.lastSyncedAt?.let {
-                        Text("Diperbarui ${java.time.Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    recordScope?.let {
-                        Text("Catatan baru · $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
             } else item("history-filters") {
                 FarmRecordCard {
@@ -121,7 +117,8 @@ import java.util.Locale
                 }
             }
             if (session.expired()) item("history-session") { Faded(fade) { ExpiredSessionNotice() }}
-            else if (context.message != null || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
+            // "Data sudah diperbarui." is the normal outcome of a sync, not news; the Canopy list keeps only messages that matter.
+            else if ((context.message != null && !(canopy && context.message == "Data sudah diperbarui.")) || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
                 FarmRecordCard {
                     context.message?.let { Text(it, Modifier.testTag("finance-sync-message"),
                         style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }

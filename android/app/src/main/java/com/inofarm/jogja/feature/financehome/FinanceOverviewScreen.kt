@@ -45,7 +45,8 @@ internal object FinanceChart {
     val FcOnDark = Color(0xFFD4E4B7)
     val VcOnDark = Color(0xFF7E9481)
     val Partner = Color(0xFFB87424)
-    val Retail = Color(0xFFD49A4E)
+    // Retail takes the palette's info teal: three ambers side by side could not be told apart (UI audit 28 Nov 2026, U7).
+    val Retail = Color(0xFF365B66)
     val Consumer = Color(0xFFE8C48A)
     val Untyped = Color(0xFFC9D1C2)
     /** Amount text on light cards; amber dark enough for 4.5:1 on the cream surface. */
@@ -345,7 +346,8 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
             val untyped = bars.any { it.unspecified.signum() > 0 }
             Legend(listOfNotNull(PartnerSeries, RetailSeries, ConsumerSeries, UntypedSeries.takeIf { untyped }), "Per minggu · ketuk batang")
             var picked by rememberSaveable(detail.sequence) { mutableIntStateOf(-1) }
-            val index = if (picked in bars.indices) picked else bars.lastIndex
+            // The latest week with a sale opens selected, not an empty current week (UI audit 28 Nov 2026, U7).
+            val index = if (picked in bars.indices) picked else bars.indexOfLast { it.total().signum() > 0 }.takeIf { it >= 0 } ?: bars.lastIndex
             WeeklyChart(bars, index) { picked = it }
             WeekPanel(bars[index], untyped, dark)
         }
@@ -353,7 +355,9 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
             Text("Per greenhouse", Modifier.padding(top = FarmSpace.Small).semantics { heading() }, style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val largest = detail.byGreenhouse.maxOf { it.sales.amount }
-            detail.byGreenhouse.forEach { gh ->
+            // Greenhouses without a sale this season share one line instead of a column of empty bars (U7).
+            val (selling, idle) = detail.byGreenhouse.partition { it.sales.amount.signum() > 0 || it.sales.count > 0 }
+            selling.forEach { gh ->
                 Column(Modifier.testTag("finance-gh-${gh.id}").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                         Text(gh.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -365,6 +369,9 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (idle.isNotEmpty()) Text(
+                "${if (selling.isEmpty()) "Semua" else idle.size.toString()} greenhouse belum ada penjualan: ${idle.joinToString(", ") { it.name }}",
+                Modifier.testTag("finance-gh-idle"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(onAll, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("finance-season-sales"), shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
@@ -454,6 +461,14 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     val vcColor = if (dark) FinanceChart.VcOnDark else FinanceChart.Vc
     FinanceCard {
         Text("Antar musim · seluruh kebun", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        // One season is not a comparison: say it in a sentence until there is a second one to set beside it (U7).
+        if (bars.size < 2) {
+            val only = bars.firstOrNull()
+            Text(if (only == null) "Perbandingan muncul setelah ada musim berjalan."
+                else "Baru ada ${only.name}: biaya total ${only.tc?.let(::shortMillions) ?: "belum diisi"}, penjualan ${shortMillions(only.salesAmount)}. Grafik perbandingan muncul setelah ada musim kedua.",
+                Modifier.testTag("finance-compare"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@FinanceCard
+        }
         Legend(listOf(Series("FC", fcColor), Series("VC", vcColor), Series("Penjualan", FinanceChart.Partner)))
         val scroll = bars.size > 4
         val area = 112f

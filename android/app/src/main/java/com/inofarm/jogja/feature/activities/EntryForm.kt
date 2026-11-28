@@ -106,7 +106,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
     val greenhouse = context.greenhouses.find { it.optString("id") == entry.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
     val varieties = context.entryVarieties(entry)
     val cancel = if (worker || run != null) null else rememberEntryCancel(state.busy, vm::entryChanged, vm::cancelEntry)
-    FarmFormFrame(errors = state.errors,
+    FarmFormFrame(errors = state.errors, scrollKey = "activity-${entry.id}",
         header = {
             if (cancel == null) FarmFormHeader(if (run != null) "Cek nutrisi semua greenhouse" else "Catat kegiatan", state.saved, "finance-draft-status",
                 "finance-close", vm::saveEntryAndClose, !state.busy)
@@ -140,11 +140,15 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
                                     varieties: List<JSONObject>, worker: Boolean) {
     val errors = state.errors
     FarmFormSection("Waktu") {
-        FarmFieldPair({
-            FinanceDateField("Tanggal", entry.date, { value -> vm.editEntry { it.copy(date = value) } }, "entry-date", errors["occurred_at"])
-        }, {
-            FinanceTimeField("Jam WIB", entry.time, { value -> vm.editEntry { it.copy(time = value) } }, "entry-time")
-        }, minPairWidth = 340.dp)
+        val fields: @Composable ColumnScope.() -> Unit = {
+            FarmFieldPair({
+                FinanceDateField("Tanggal", entry.date, { value -> vm.editEntry { it.copy(date = value) } }, "entry-date", errors["occurred_at"])
+            }, {
+                FinanceTimeField("Jam WIB", entry.time, { value -> vm.editEntry { it.copy(time = value) } }, "entry-time")
+            }, minPairWidth = 340.dp)
+        }
+        // A manager mostly records "now": one readable line with Ubah, instead of two tall fields (UI audit 28 Nov 2026, U5).
+        if (worker) fields() else com.inofarm.jogja.feature.FarmWhenCard(entry.date, entry.time, "entry-when-edit", errors["occurred_at"] != null, fields)
     }
     FarmFormSection("Umur tanaman") {
         Text("Diisi sesuai fase dari Inofarm, bukan dihitung aplikasi.", style = MaterialTheme.typography.bodySmall,
@@ -304,11 +308,11 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         }
     }
     FarmFormSection("Stadia/Fase") {
-        FinanceField("Stadia/Fase saat ini (opsional)", entry.stage, { value -> vm.editEntry { it.copy(stage = value.take(100)) } }, "entry-stage",
+        FinanceField("Yang teramati (opsional)", entry.stage, { value -> vm.editEntry { it.copy(stage = value.take(100)) } }, "entry-stage",
             errors["actual_stage"], hint = "Tulis sesuai pengamatan, misalnya pembesaran buah")
     }
     FarmFormSection("Catatan") {
-        FinanceField("Catatan (opsional)", entry.notes, { value -> vm.editEntry { it.copy(notes = value) } }, "entry-notes", errors["notes"], singleLine = false)
+        FinanceField("Tulis bila perlu (opsional)", entry.notes, { value -> vm.editEntry { it.copy(notes = value) } }, "entry-notes", errors["notes"], singleLine = false)
     }
     errors["entry"]?.let { Notice(it, true) }
     if (worker) FarmInfoCard { Text("Satu isian ini berlaku untuk seluruh greenhouse. Penyemprotan dicatat per varietas yang dipilih.") }

@@ -281,6 +281,11 @@ Berlaku untuk pengeluaran, alokasi, penjualan, aset, penyusutan, kegiatan, pengu
 - **Validasi.** Bar "Belum bisa disimpan" menyebut galat paling atas di layar (`orderedErrors` + daftar urutan per form, penjualan memakai `SaleErrorOrder`), masuk dengan expand + fade 200 ms, berikon peringatan, dan bisa diketuk untuk menggulir ke isiannya (`FirstErrorFocus.request`, `Modifier.farmErrorAnchor`). Grup chip (`FarmChoiceChips(error = …)`) dan kartu tipe pembeli mendapat garis error dan pesan di bawah grupnya sendiri.
 - **Wizard.** Tombol tutup di kiri seperti form, satu label per isian ("Greenhouse baru" → "Nama"), kartu info langkah berikutnya, haptik tolak saat langkah ditolak.
 
+- **Detail greenhouse (U4).** Hero tampil dari data kartu yang diketuk sampai ringkasan menjawab, dengan kerangka diam (`HomeSkeleton`) di bawahnya. Saat digulir hero memudar/mengecil dan tab bagian menempel bersama `CompactGreenhouseHero`. Motif daun hanya di sepertiga kanan hero.
+- **Form (U5).** Kegiatan pengelola memakai `FarmWhenCard`; satu label per isian; `FarmFormFrame(scrollKey)` menjaga posisi gulir saat Ubah dari Ringkasan; Ringkasan memakai fakta dua kolom.
+- **Umpan balik (U6).** Simpan yang diterima server: getar konfirmasi dan snackbar dengan aksi Lihat. Header detail catatan masuk skala 0,94→1 + fade 300 ms, fakta menyusul; kartu bagian form mengembang dengan `animateContentSize`.
+- **Riwayat dan Keuangan (U7).** Cakupan + waktu pembaruan satu baris; chip penyaring dan tautan "Di Keuangan" dua baris terpisah. Grafik antarmusim hanya bila ≥2 musim; GH tanpa penjualan diringkas; Retail memakai teal info `#365B66`.
+
 ### Motion dan umpan balik
 
 Panel login masuk selama 240 ms. Label tombol merespons status request selama 160 ms, dan ruang pesan dapat berubah tinggi selama 200 ms. Shell baru muncul dengan fade 220 ms setelah sesi tersedia. Indikator tab dan warna status draf bertransisi selama 200 ms. Review memakai fade dan pergeseran 12 dp selama 220 ms. Kartu audit dan baris rumus berubah tinggi saat rincian dibuka. Sheet mengikuti transisi Material. Compose memakai skala animasi sistem. Angka pengukuran dan nominal langsung menampilkan nilai tersedia, dan ilustrasi tetap diam.
