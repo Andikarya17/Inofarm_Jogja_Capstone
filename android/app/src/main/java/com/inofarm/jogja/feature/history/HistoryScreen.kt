@@ -142,13 +142,13 @@ import java.util.Locale
                     }
                 }}
                 state.records.isEmpty() -> item("history-empty") { Faded(fade) {
-                    FarmPanel(title=if (filtered) "Belum ada catatan yang cocok dengan filter ini."
-                        else "Belum ada catatan ${kind.label}.") {
-                        if (filtered) TextButton(onClick={vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }))},
-                            modifier=Modifier.heightIn(min=FarmSpace.Touch)) { Text("Hapus filter") }
-                        else if (onSync != null && !session.expired()) TextButton(onClick=onSync,enabled=!context.loading,
-                            modifier=Modifier.heightIn(min=FarmSpace.Touch)) { Text("Perbarui") }
-                    }
+                    // Same empty-state language as the rest of the manager pages (U8).
+                    if (filtered) com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Search,
+                        "Belum ada catatan yang cocok dengan filter ini.", "Ubah atau hapus filter untuk melihat catatan lain.",
+                        secondary = "Hapus filter" to { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType })) })
+                    else com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Schedule,
+                        "Belum ada catatan ${kind.label}.", "Catatan dari tombol Catat dan dari pekerja muncul di sini.",
+                        secondary = if (onSync != null && !session.expired()) ("Perbarui" to onSync) else null)
                 }}
             }
             if (canopy) {

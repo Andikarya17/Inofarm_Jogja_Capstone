@@ -159,7 +159,8 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
                 }
             }
         }
-        if (LocalDensity.current.fontScale > 1.3f) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.fillMaxWidth()) }
+        // Three cards side by side only fit at the default font; from 1.15 a word such as "Perorangan" broke mid-word (U8).
+        if (LocalDensity.current.fontScale > 1.15f) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.fillMaxWidth()) }
         else Row(Modifier.selectableGroup().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.weight(1f).fillMaxHeight()) }
     }
 }
@@ -175,8 +176,10 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
     val options = stock.options(draft.seasonId)
     val byKey = options.associateBy { it.groupId to it.gradeId }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Tiny), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            Text("Buah yang dijual", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        // The stock line wraps under the heading instead of squeezing it into one word per line (U8).
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Tiny), verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.Bottom) {
+            Text("Buah yang dijual", Modifier.padding(end = FarmSpace.Small).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             seasonName(context, draft.seasonId)?.let { Text("Stok ${greenhouseName(context, draft.greenhouseId)} · $it", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
         }
         fun indexOf(line: SaleLine) = draft.items.indexOfFirst { it.id == line.id }

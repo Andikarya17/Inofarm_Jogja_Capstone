@@ -149,9 +149,13 @@ internal fun FarmFormProblems(errors: Map<String, String>, order: List<String> =
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 FarmControlIcon(FarmIcon.AlertTriangle, null)
                 Column(Modifier.weight(1f)) {
-                    Text("Belum bisa disimpan: $first", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text(if (more > 0) "$more isian lain juga perlu diperbaiki · ketuk untuk melihat" else "Ketuk untuk melihat isiannya",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text("Belum bisa disimpan: $first", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 3 else Int.MAX_VALUE,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    // At large fonts the bar keeps to the reason alone, so it does not cover the form it points into (U8).
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f)
+                        Text(if (more > 0) "$more isian lain juga perlu diperbaiki · ketuk untuk melihat" else "Ketuk untuk melihat isiannya",
+                            style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -219,18 +223,25 @@ internal fun FarmDiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
 @Composable
 internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String?, icon: FarmIcon = FarmIcon.Greenhouse,
                               action: (@Composable () -> Unit)? = null) {
+    // In dark mode the page itself is forest, so the strip lifts one step and gains an edge to stay a canopy (U8, P1-9).
+    val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
         Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            color = ForestScheme.background, contentColor = ForestScheme.onBackground) {
-            Row(Modifier.padding(FarmSpace.Medium), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
-                verticalAlignment = Alignment.CenterVertically) {
-                FarmIconTile(icon, tone = FarmTone.Forest, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    planting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant) }
+            color = if (dark) FarmColors.ForestContainer else ForestScheme.background, contentColor = ForestScheme.onBackground,
+            border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
+            // At large fonts the action moves under the text, which otherwise shrank to a word per line (U8).
+            val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+            Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
+                    FarmIconTile(icon, tone = FarmTone.Forest, size = 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        planting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant) }
+                    }
+                    age?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                    if (!large) action?.invoke()
                 }
-                age?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
-                action?.invoke()
+                if (large) action?.invoke()
             }
         }
     }

@@ -4,6 +4,7 @@ package com.inofarm.jogja.feature.managerhome
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -153,7 +154,9 @@ internal fun CompactGreenhouseHero(selected: JSONObject) {
     val line = if (ready) listOfNotNull(period.text("variety"), period.text("group_name")?.let { "Kelompok $it" }).joinToString(" · ")
         else "Belum ada tanam saat ini"
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
-        Row(Modifier.fillMaxWidth().background(ForestScheme.background, FarmShape.Tile).padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Small)
+        val dark = LocalFarmTheme.current.dark
+        Row(Modifier.fillMaxWidth().background(if (dark) FarmColors.ForestContainer else ForestScheme.background, FarmShape.Tile)
+            .then(if (dark) Modifier.border(1.dp, ForestScheme.outlineVariant, FarmShape.Tile) else Modifier).padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Small)
             .semantics(mergeDescendants = true) {}.testTag("manager-detail-compact"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             FarmIconTile(FarmIcon.Greenhouse, tone = FarmTone.Forest, size = 32.dp)
