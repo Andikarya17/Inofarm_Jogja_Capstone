@@ -18,6 +18,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.contracts.SeasonReportContract
@@ -38,11 +40,16 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
     val accepted=selected?.serverVersion!=null
     val data=runCatching {draft?.preview() ?: if(accepted) selected?.serverBody ?: selected?.body else selected?.body?.optJSONObject("_local_form")?.optJSONObject("preview")}.getOrNull()
     if(state.confirmDiscard) com.inofarm.jogja.feature.FarmDiscardDialog(onDiscard=vm::discard,onKeep=vm::keepEditing)
+    // The shell bar names the page and carries the back arrow (UI audit 28 Nov 2026, U1); it keeps the old tag.
+    val inBar=rememberShellBar(when {draft!=null -> "Evaluasi baru";selected!=null -> "Laporan evaluasi";else -> "Evaluasi musim"},null,
+        if(draft!=null) "Batal" else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali","report-back") {if(!state.busy) vm.back(returnToQueue)}
     LazyColumn(Modifier.fillMaxSize().testTag("report-list"),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=16.dp)) {
         item {
-            FarmPageTitle("Evaluasi musim")
-            TextButton(onClick = {vm.back(returnToQueue)}, enabled = !state.busy, modifier = Modifier.heightIn(min=48.dp).testTag("report-back")) {
-                Text(if (draft != null) "Batal" else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali")
+            if(!inBar) {
+                FarmPageTitle("Evaluasi musim")
+                TextButton(onClick = {vm.back(returnToQueue)}, enabled = !state.busy, modifier = Modifier.heightIn(min=48.dp).testTag("report-back")) {
+                    Text(if (draft != null) "Batal" else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali")
+                }
             }
             // Step 2 is the server's computed summary of the evaluation; only after it can the report be saved.
             if (draft != null && !state.busy) com.inofarm.jogja.feature.FarmEntrySteps(if (data != null) 2 else 1)
@@ -87,16 +94,17 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
             item {Choice("Greenhouse laporan",state.greenhouse,listOf(option("","Semua greenhouse"))+context.greenhouses,"report-gh") {vm.filter(it,"")}}
             item {Choice("Musim",state.season,listOf(option("","Semua musim"))+context.seasons.filter {state.greenhouse.isBlank() || it.optString("greenhouse_id")==state.greenhouse},"report-filter-season") {vm.filter(state.greenhouse,it)}}
             item {
+                // The main action keeps its colour; without a greenhouse it says what is missing instead of greying out.
                 val chosen=context.greenhouses.any {it.optString("id")==state.greenhouse}
-                Button(onClick={vm.new()},enabled=chosen,modifier=Modifier.fillMaxWidth().testTag("report-new")) {Text("Buat evaluasi musim")}
-                if(!chosen) Text("Pilih greenhouse laporan dulu untuk membuat evaluasi.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                var asked by remember {mutableStateOf(false)}
+                Button(onClick={if(chosen) vm.new() else asked=true},shape=FarmShape.Control,modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("report-new")) {Text("Buat evaluasi musim")}
+                if(!chosen) Text("Pilih satu greenhouse laporan dulu untuk membuat evaluasi.",Modifier.padding(top=FarmSpace.Tiny),style=MaterialTheme.typography.bodySmall,
+                    color=if(asked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if(state.records.isEmpty()) item {Notice("Belum ada laporan.")}
-            items(state.records,key={it.id}) {row ->OutlinedCard(onClick={vm.select(row.id)},modifier=Modifier.fillMaxWidth().testTag("report-record-${row.id}")) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(row.serverBody?.optJSONObject("scope")?.optJSONObject("season")?.optString("name") ?: context.seasons.find {it.optString("id")==row.body.optString("season_id")}?.optString("name") ?: "Evaluasi tersimpan")
-                Text(if(row.syncState==SyncState.ACCEPTED) "Laporan terbit" else row.syncState.label())
-                row.error?.let {ErrorReasons(it)}
-            }}}
+            if(state.records.isNotEmpty()) item {com.inofarm.jogja.core.design.FarmSectionHeading("Laporan tersimpan",Modifier.padding(top=FarmSpace.Small))}
+            if(state.records.isEmpty()) item {com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Report,"Belum ada laporan evaluasi",
+                "Pilih greenhouse, lalu Buat evaluasi musim. Laporan yang diterbitkan muncul di sini.")}
+            items(state.records,key={it.id}) {row -> ReportRow(row,context) {vm.select(row.id)}}
             if(state.more) item {OutlinedButton(onClick={vm.reload(true)},modifier=Modifier.testTag("report-more")) {Text("Riwayat berikutnya")}}
         }
         if(!state.accessDenied && !state.busy) state.sources?.let {page ->
@@ -108,6 +116,35 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
 }
 
 private fun option(id:String,name:String)=JSONObject().put("id",id).put("name",name)
+
+/** One saved evaluation: season, greenhouse and date, with its status as a toned chip (UI audit 28 Nov 2026, U3). */
+@Composable private fun ReportRow(row:com.inofarm.jogja.core.database.LocalRecord,context:CultivationUiState,onOpen:()->Unit) {
+    val scope=row.serverBody?.optJSONObject("scope")
+    val season=scope?.optJSONObject("season")?.optString("name")?.takeIf {it.isNotBlank()}
+        ?: context.seasons.find {it.optString("id")==row.body.optString("season_id")}?.optString("name") ?: "Evaluasi tersimpan"
+    val greenhouse=scope?.optJSONObject("greenhouse")?.optString("name")?.takeIf {it.isNotBlank()}
+        ?: context.greenhouses.find {it.optString("id")==row.greenhouseId}?.optString("name")
+    val published=row.serverBody?.optString("generated_at")?.takeIf {it.isNotBlank()}?.let {timeLabel(it)}
+    val final=(row.serverBody ?: row.body).optString("report_state")=="reviewed_final"
+    com.inofarm.jogja.core.design.FarmPanel(Modifier.testTag("report-record-${row.id}").clip(com.inofarm.jogja.core.design.FarmShape.Card)
+        .clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onOpen)) {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(FarmSpace.Medium)) {
+            com.inofarm.jogja.core.design.FarmIconTile(com.inofarm.jogja.core.design.FarmIcon.Report)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(FarmSpace.Tiny)) {
+                Text(season,style=MaterialTheme.typography.titleMedium)
+                Text(listOfNotNull(greenhouse,published).joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                val (label,tone)=when {
+                    row.syncState==SyncState.ACCEPTED -> (if(final) "Terbit · akhir" else "Terbit · sementara") to com.inofarm.jogja.core.design.FarmTone.Good
+                    row.syncState.needsReview -> row.syncState.label() to com.inofarm.jogja.core.design.FarmTone.Error
+                    else -> row.syncState.label() to com.inofarm.jogja.core.design.FarmTone.Amber
+                }
+                com.inofarm.jogja.core.design.FarmStatusChip(label,tone=tone)
+            }
+            com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.ChevronRight,null)
+        }
+        row.error?.let {ErrorReasons(it)}
+    }
+}
 @Composable private fun Coverage(label:String,value:String,tag:String,onChange:(String)->Unit) {
     Choice("Kelengkapan $label",value,listOf(option("unknown","Belum diketahui"),option("partial","Belum lengkap"),option("complete","Sudah lengkap")),tag,onSelect=onChange)
 }

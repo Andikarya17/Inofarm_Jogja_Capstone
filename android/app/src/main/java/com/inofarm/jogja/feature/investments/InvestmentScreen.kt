@@ -53,13 +53,16 @@ internal fun investmentConclusion(metrics:JSONObject,discount:String):String? {
 @Composable fun InvestmentScreen(workspace:InvestmentWorkspace,context:CultivationUiState,returnToQueue:Boolean=false) {
     val state=workspace.state;val vm=workspace.vm
     if(state.confirmDiscard) com.inofarm.jogja.feature.FarmDiscardDialog(onDiscard=vm::discard,onKeep=vm::keepEditing)
+    val backLabel=if(state.scenarioReview) "Ubah" else if(state.scenarioDraft!=null || state.reportDraft!=null) "Batal"
+        else if(state.cancelReason!=null) "Simpan dan kembali" else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali"
+    // The page names itself in the shell bar; the arrow keeps the old button's label and tag (UI audit 28 Nov 2026, U1).
+    val inBar=com.inofarm.jogja.feature.rememberShellBar(when {state.scenarioDraft!=null -> "Skenario investasi";state.reportDraft!=null -> "Laporan investasi";else -> "Analisis investasi"},
+        null,backLabel,"investment-back") {if(!state.busy) vm.back(returnToQueue)}
     LazyColumn(Modifier.fillMaxSize().testTag("investment-list"),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=16.dp)) {
         item {
-            com.inofarm.jogja.core.design.FarmPageTitle("Evaluasi investasi")
-            TextButton(onClick={vm.back(returnToQueue)},enabled=!state.busy,modifier=Modifier.heightIn(min=48.dp).testTag("investment-back")) {
-                Text(if(state.scenarioReview) "Ubah" else if(state.scenarioDraft!=null || state.reportDraft!=null) "Batal"
-                    else if(state.cancelReason!=null) "Simpan dan kembali"
-                    else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali")
+            if(!inBar) {
+                com.inofarm.jogja.core.design.FarmPageTitle("Evaluasi investasi")
+                TextButton(onClick={vm.back(returnToQueue)},enabled=!state.busy,modifier=Modifier.heightIn(min=48.dp).testTag("investment-back")) {Text(backLabel)}
             }
             val entryStep=when {
                 state.busy -> null

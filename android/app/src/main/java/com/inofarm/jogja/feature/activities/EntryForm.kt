@@ -152,11 +152,14 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         lastTypedAge(state.records, entry.greenhouseId)?.let {
             Text("Terakhir: $it", Modifier.testTag("entry-age-last"), style = MaterialTheme.typography.bodyMedium)
         }
-        FarmChoiceChips("Satuan", entry.ageBasis.ifBlank { null }, listOf(option("hss", "HSS"), option("hst", "HST")), "entry-age-basis") { value ->
+        // "Pilih HSS atau HST" belongs to the chips, the day range to the field (UI audit 28 Nov 2026, U2).
+        val basisMissing = entry.ageBasis !in setOf("hss", "hst")
+        FarmChoiceChips("Satuan", entry.ageBasis.ifBlank { null }, listOf(option("hss", "HSS"), option("hst", "HST")), "entry-age-basis",
+            error = errors["age"]?.takeIf { basisMissing }) { value ->
             vm.editEntry { it.copy(ageBasis = value) }
         }
         FinanceField("Hari ke", entry.ageDay, { value -> vm.editEntry { it.copy(ageDay = value.filter(Char::isDigit).take(4)) } },
-            "entry-age-day", errors["age"], KeyboardType.Number, suffix = entry.ageBasis.uppercase().ifBlank { null })
+            "entry-age-day", errors["age"]?.takeUnless { basisMissing }, KeyboardType.Number, suffix = entry.ageBasis.uppercase().ifBlank { null })
     }
     FarmFormSection("Pengukuran") {
         // Before and after injection may both be measured (Inofarm, 20 Nov 2026): each chosen moment gets its own block.

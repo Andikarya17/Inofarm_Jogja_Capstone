@@ -71,7 +71,7 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
     var pickGreenhouse by remember { mutableStateOf(false) }
     var pendingType by remember { mutableStateOf<String?>(null) }
     val correcting = draft.baseVersion != null || draft.lockedSeason
-    FarmFormFrame(errors = state.errors, header = {
+    FarmFormFrame(errors = state.errors, order = SaleErrorOrder, header = {
         FarmFormHeader(if (draft.baseVersion == null) "Catat penjualan" else "Koreksi penjualan", state.saved, "sale-draft-status", "sale-close", cancel, !state.busy,
             showDraftStatus = false, closeLabel = "Batal", step = 1)
     }, bar = { FarmFormBar("sale-cancel", cancel, "sale-review", "Simpan", { vm.review(SaleFormModel.stockErrors(draft, stock)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }) {
@@ -87,14 +87,14 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
         if (!correcting && openSeason == null) Notice("Greenhouse ini belum punya musim berjalan. Mulai semai dulu atau pilih greenhouse lain.", true)
         state.errors["season"]?.let { FieldError(it) }
 
-        BuyerTypePicker(draft.buyerType) { type ->
+        BuyerTypePicker(draft.buyerType, state.errors["buyer_type"]) { type ->
             // Leaving Mitra drops grade B and C lines; the manager confirms first instead of losing kg silently.
             if (type != draft.buyerType) { if (SaleFormModel.switchLoss(draft, type) != null) pendingType = type else vm.edit { SaleFormModel.switchType(it, type, stock, prices) } }
         }
-        state.errors["buyer_type"]?.let { FieldError(it) }
+        state.errors["buyer_type"]?.let { Text(it, Modifier.padding(start = FarmSpace.Medium), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         com.inofarm.jogja.feature.customers.BuyerSection(draft, state.errors["customer"], state.errors["buyer_whatsapp"], buyerSearch) { change -> vm.edit(change) }
 
-        FruitSection(draft, context, stock, prices, sales, state.errors, vm)
+        FruitSection(draft, context, stock, prices, sales, state.errors, vm, onChangeGreenhouse = if (correcting) null else ({ pickGreenhouse = true }))
 
         FarmFormSection("Pembayaran") {
             FarmFieldPair({ FinanceDateField("Tanggal lunas", draft.date, { value -> vm.edit { it.copy(date = value) } }, "sale-date", state.errors["paid_at"]) },
@@ -133,20 +133,24 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
         onSelect = { id -> pickGreenhouse = false; vm.changeGreenhouse(id) }, sheet = true)
 }
 
-@Composable private fun BuyerTypePicker(selected: String, onSelect: (String) -> Unit) {
+/** Error keys in the order the form shows them, so "Belum bisa disimpan" names the topmost problem (UI audit 28 Nov 2026). */
+private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer", "buyer_whatsapp", "items", "total", "paid_at", "payment_method", "paid", "notes")
+
+@Composable private fun BuyerTypePicker(selected: String, error: String? = null, onSelect: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+    Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
         Text("Ke siapa?", Modifier.padding(horizontal = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         val cards: @Composable (Modifier) -> Unit = { modifier ->
             BuyerTypeCards.forEach { (id, name, about) ->
                 val on = id == selected
                 Surface(modifier.testTag("sale-type-$id").selectable(on, role = Role.RadioButton, onClick = { onSelect(id) }),
                     shape = FarmShape.Card, color = if (on) colors.primaryContainer else colors.surface, contentColor = if (on) colors.onPrimaryContainer else colors.onSurface,
-                    border = BorderStroke(if (on) 2.dp else 1.dp, if (on) colors.primary else colors.outlineVariant)) {
-                    Column(Modifier.heightIn(min = 104.dp).padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    border = BorderStroke(if (on) 2.dp else 1.dp, if (on) colors.primary else if (error != null) colors.error else colors.outlineVariant)) {
+                    // Top-aligned, so the three titles sit on one line whatever the length of their descriptions.
+                    Column(Modifier.heightIn(min = 104.dp).padding(10.dp), verticalArrangement = Arrangement.Top) {
                         FarmIconTile(when (id) { "retail" -> FarmIcon.Store; "partner" -> FarmIcon.Truck; else -> FarmIcon.Account },
-                            tone = if (on) FarmTone.Brand else FarmTone.Good, size = 32.dp, shape = RoundedCornerShape(10.dp))
-                        Spacer(Modifier.height(6.dp))
+                            tone = if (on) FarmTone.Brand else FarmTone.Neutral, size = 32.dp, shape = RoundedCornerShape(10.dp))
+                        Spacer(Modifier.height(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(about, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -166,7 +170,7 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
 }
 
 @Composable private fun FruitSection(draft: SaleDraft, context: CultivationUiState, stock: SaleStock, prices: List<JSONObject>, sales: List<JSONObject>,
-                                     errors: Map<String, String>, vm: SaleEntryViewModel) {
+                                     errors: Map<String, String>, vm: SaleEntryViewModel, onChangeGreenhouse: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val options = stock.options(draft.seasonId)
     val byKey = options.associateBy { it.groupId to it.gradeId }
@@ -271,8 +275,16 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
                     }
                 }
             }
-        } else if (cards.isEmpty() && draft.seasonId.isNotBlank()) Notice("Belum ada panen yang bisa dijual di musim ini.")
-        errors["items"]?.let { FieldError(it) }
+        } else if (cards.isEmpty() && draft.seasonId.isNotBlank()) {
+            // Nothing to sell stops the form here with the reason and a way out, instead of letting the manager fill
+            // in payment details only to read "Pilih buah yang dijual" (UI audit 28 Nov 2026, U2).
+            val greenhouse = greenhouseName(context, draft.greenhouseId)
+            com.inofarm.jogja.core.design.FarmEmptyState(FarmIcon.Basket, "Belum ada buah untuk dijual",
+                "$greenhouse belum punya panen tercatat yang masih tersisa di musim ini. Catat panen dulu, atau jual dari greenhouse lain.",
+                Modifier.farmErrorAnchor(errors["items"]).testTag("sale-no-stock"), tone = FarmTone.Amber,
+                action = onChangeGreenhouse?.let { "Ganti GH" to it })
+        }
+        if (!(cards.isEmpty() && more.isEmpty() && draft.seasonId.isNotBlank())) errors["items"]?.let { FieldError(it) }
     }
 }
 

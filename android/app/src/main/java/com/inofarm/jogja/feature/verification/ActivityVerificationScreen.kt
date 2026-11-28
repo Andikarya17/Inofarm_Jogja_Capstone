@@ -183,10 +183,13 @@ internal fun ActivityVerificationScreen(
                 }
             } }
             if (!loading && failure == null && rows.isEmpty()) item {
-                FarmPanel(title = if (status == "pending") "Semua ${kind.label} sudah dicek"
-                    else "Tidak ada ${kind.label} yang cocok") {
-                    TextButton(onClick = { refresh++ }) { Text("Perbarui") }
-                }
+                // An empty inbox is a finished job, so it reads as one (UI audit 28 Nov 2026, U3).
+                if (status == "pending") com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Check,
+                    "Semua ${kind.label} sudah dicek", "Catatan pekerja yang baru masuk akan muncul di sini.",
+                    Modifier.animateItem(), tone = com.inofarm.jogja.core.design.FarmTone.Good, secondary = "Perbarui" to { refresh++ })
+                else com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Search,
+                    "Tidak ada ${kind.label} yang cocok", "Ubah status atau filter untuk melihat catatan lain.",
+                    Modifier.animateItem(), secondary = "Perbarui" to { refresh++ })
             }
             // Records of one greenhouse entry share entry_batch_id and show as one card.
             val grouped = rows.groupBy { row -> row.getJSONObject(kind.wire).let { it.text("entry_batch_id") ?: it.getString("id") } }.values.toList()
@@ -302,7 +305,7 @@ private fun VerificationDetail(
     }
     FarmMenuList(Modifier.testTag("${kind.wire}-verification-detail")) {
         item {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Kembali ke daftar") }
+            // The shell bar already carries "Kembali ke daftar" as its back arrow (UI audit 28 Nov 2026, U1).
             FarmPageTitle("Cek ${kind.label}")
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let {

@@ -8,6 +8,7 @@ import com.inofarm.jogja.feature.LocalCanopyForm
 import com.inofarm.jogja.feature.FinanceDateField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -131,6 +132,9 @@ fun GreenhouseWizardHost(
     val scroll = rememberScrollState()
     LaunchedEffect(error) { if (error != null) scroll.animateScrollTo(0) }
     LaunchedEffect(step) { fieldErrors = emptyMap() }
+    // A rejected step answers with the same short buzz as the other manager forms (UI audit 28 Nov 2026, U2).
+    val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
+    LaunchedEffect(fieldErrors.isNotEmpty()) { if (fieldErrors.isNotEmpty()) haptics.reject() }
 
     val operations = remember { mutableMapOf<String, JSONObject>() }
 
@@ -215,8 +219,13 @@ fun GreenhouseWizardHost(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             CompositionLocalProvider(LocalCanopyForm provides true) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = FarmSpace.Page)) {
-                FarmSheetHeading(if (plantIn != null) "Mulai semai" else "Tambah greenhouse", close, !busy)
-                HorizontalDivider()
+                // Close sits at the start like every manager form (UI audit 28 Nov 2026, U3).
+                Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                    val title = if (plantIn != null) "Mulai semai" else "Tambah greenhouse"
+                    IconButton(onClick = close, enabled = !busy) { com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.Close, "Tutup $title") }
+                    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
                 Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = FarmSpace.Medium),
                     verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     androidx.compose.animation.AnimatedContent(finished, label = "Wizard selesai", transitionSpec = {
@@ -254,14 +263,18 @@ fun GreenhouseWizardHost(
                         Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                         when (shown) {
                             1 -> {
-                                Text("Greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                                // One name, said once: the step bar already reads "Greenhouse" (UI audit 28 Nov 2026, U3).
                                 if (ghDone) FarmInfoCard { Text("Greenhouse ${name.trim()} sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }
-                                FarmFormSection("Data greenhouse") {
-                                    FinanceField("Nama greenhouse", name, { name = it }, "wizard-name", fieldErrors["name"], enabled = !busy && !ghDone)
+                                FarmFormSection("Greenhouse baru") {
+                                    FinanceField("Nama", name, { name = it }, "wizard-name", fieldErrors["name"], enabled = !busy && !ghDone,
+                                        hint = "Nama ini tampil di semua catatan, misalnya GH6")
+                                }
+                                if (plantIn == null && !ghDone) FarmInfoCard {
+                                    Text("Berikutnya: Mulai semai. Musim diberi nama otomatis, dan langkah ini boleh dilewati lalu diisi dari halaman greenhouse.",
+                                        style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                             else -> {
-                                if (plantIn == null) Text("Mulai semai", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                                 val saved = listOfNotNull(if (seasonDone) "musim" else null,
                                     (0 until count).filter { groupDone[it] }.takeIf { it.isNotEmpty() }?.joinToString(" dan ") { names[it].trim() })
                                 if (saved.isNotEmpty()) FarmInfoCard { Text(saved.joinToString(", ").replaceFirstChar { it.uppercase() } + " sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }

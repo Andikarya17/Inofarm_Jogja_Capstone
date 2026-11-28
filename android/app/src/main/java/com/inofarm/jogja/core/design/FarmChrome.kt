@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.dp
 internal enum class FarmIcon {
     Account, Sync, Eye, EyeOff, Close, ChevronRight, ChevronDown,
     Allocate, Payment, Asset, Depreciation, Report, Investment, Backup, Logout, Greenhouse, Schedule, Add,
-    Mail, Lock, AlertTriangle, Droplet, Basket, BarChart, CheckList, GreenhouseAdd, Check, Calendar, Trash, Wallet, TrendUp, Store, Truck, ChevronLeft, Download, Search
+    Mail, Lock, AlertTriangle, Droplet, Basket, BarChart, CheckList, GreenhouseAdd, Check, Calendar, Trash, Wallet, TrendUp, Store, Truck, ChevronLeft, Download, Search, Edit, Attach
 }
 
 @Composable internal fun FarmControlIcon(icon: FarmIcon, description: String?) {
@@ -117,6 +117,23 @@ internal enum class FarmIcon {
             FarmIcon.Close -> {
                 path.moveTo(6 * u, 6 * u); path.lineTo(18 * u, 18 * u)
                 path.moveTo(18 * u, 6 * u); path.lineTo(6 * u, 18 * u)
+            }
+            FarmIcon.Edit -> {
+                path.moveTo(4 * u, 20 * u); path.lineTo(4.6f * u, 16 * u); path.lineTo(15 * u, 5.6f * u)
+                path.lineTo(18.4f * u, 9 * u); path.lineTo(8 * u, 19.4f * u); path.close()
+                path.moveTo(13 * u, 7.6f * u); path.lineTo(16.4f * u, 11 * u)
+            }
+            FarmIcon.Attach -> {
+                path.moveTo(20 * u, 11.5f * u); path.lineTo(12 * u, 19.5f * u)
+                path.cubicTo(9.5f * u, 22 * u, 5.5f * u, 22 * u, 3.8f * u, 19.8f * u)
+                path.cubicTo(2 * u, 17.5f * u, 2.5f * u, 14.5f * u, 4.5f * u, 12.5f * u)
+                path.lineTo(12.5f * u, 4.5f * u)
+                path.cubicTo(14 * u, 3 * u, 16.5f * u, 3 * u, 18 * u, 4.5f * u)
+                path.cubicTo(19.5f * u, 6 * u, 19.5f * u, 8.5f * u, 18 * u, 10 * u)
+                path.lineTo(10 * u, 18 * u)
+                path.cubicTo(9.2f * u, 18.8f * u, 7.8f * u, 18.8f * u, 7 * u, 18 * u)
+                path.cubicTo(6.2f * u, 17.2f * u, 6.2f * u, 15.8f * u, 7 * u, 15 * u)
+                path.lineTo(14.5f * u, 7.5f * u)
             }
             FarmIcon.ChevronRight -> {
                 path.moveTo(9 * u, 5 * u); path.lineTo(16 * u, 12 * u); path.lineTo(9 * u, 19 * u)
@@ -350,7 +367,22 @@ internal enum class FarmIcon {
     }
 }
 
+/**
+ * Inside a manager record detail, plain facts read as one row each, label left and value right, so a detail scans like
+ * a receipt instead of a stack of same-size lines (UI audit 28 Nov 2026). Prominent facts and large fonts stay stacked.
+ */
+internal val LocalFarmFactsInline = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable internal fun FarmFact(label: String, value: String, modifier: Modifier = Modifier, prominent: Boolean = false) {
+    if (LocalFarmFactsInline.current && !prominent && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) {
+        Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
+            verticalAlignment = Alignment.Top) {
+            Text(label, Modifier.weight(0.42f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        return
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val style = if (prominent) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge

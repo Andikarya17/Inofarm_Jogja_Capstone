@@ -75,6 +75,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     exports: SeasonExportRepository? = null,
     /** True while a page with its own close button (cost sheet, buyers, season sales) is open, so the shell hides its bars. */
     onFullScreen: (Boolean) -> Unit = {},
+    /** Grows when the Keuangan tab is tapped again; the overview then returns to its first page. */
+    rootRequest: Int = 0,
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
@@ -99,6 +101,9 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             }
         loading = false
     }
+    // Skips the first composition, so opening the tab never resets a page restored after rotation.
+    var seenRoot by rememberSaveable { mutableIntStateOf(rootRequest) }
+    LaunchedEffect(rootRequest) { if (rootRequest != seenRoot) { seenRoot = rootRequest; page = FinancePage.OVERVIEW } }
     BackHandler(page != FinancePage.OVERVIEW) { page = if (page == FinancePage.LEDGER) ledgerReturn else FinancePage.OVERVIEW }
     val fullScreen = page in setOf(FinancePage.COSTS, FinancePage.CUSTOMERS, FinancePage.SALES)
     DisposableEffect(fullScreen) {

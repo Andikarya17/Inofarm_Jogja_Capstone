@@ -197,11 +197,11 @@ internal fun CanopyRecordRow(
         data.optString("recorded_by_role") == "worker")
         record.serverVersion?.let { checks["${record.id}#$it"] ?: "pending" } else null
     val (chipText, chipTone) = when {
-        cancelled -> "Dibatalkan" to FarmTone.Neutral
+        cancelled -> "Dibatalkan" to FarmTone.Muted
         checkDecision == "valid" -> "Sesuai" to FarmTone.Good
         checkDecision == "invalid" -> "Perlu diperbaiki" to FarmTone.Error
         checkDecision != null -> "Belum dicek" to FarmTone.Info
-        record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Good
+        record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Muted
         record.syncState == SyncState.LOCAL -> "Draf" to FarmTone.Amber
         record.syncState == SyncState.QUEUED -> "Belum terkirim" to FarmTone.Amber
         else -> record.syncState.label() to FarmTone.Error
@@ -217,7 +217,9 @@ internal fun CanopyRecordRow(
             FarmIconTile(icon, tone = if (record.syncState == SyncState.LOCAL) FarmTone.Amber else tone, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                signed?.let { FarmAmount(it, MaterialTheme.typography.titleMedium) }
+                // A cancelled amount no longer counts: struck through and dimmed, so it cannot be read as money spent.
+                signed?.let { FarmAmount(it, if (cancelled) MaterialTheme.typography.titleMedium.copy(color = colors.onSurfaceVariant,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else MaterialTheme.typography.titleMedium) }
                 grades.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (kind == OperationalKind.HARVEST && (facts.optJSONArray("items")?.length() ?: 0) > 2)
                     Text("${(facts.optJSONArray("items")?.length() ?: 0) - 2} grade lainnya di detail", style = MaterialTheme.typography.bodySmall)
@@ -282,10 +284,10 @@ internal fun CanopyEntryGroup(
     val active = records.filter { it.syncState == SyncState.ACCEPTED && it.body.optString("record_state") != "cancelled" }
     val cancelled = records.count { it.body.optString("record_state") == "cancelled" }
     val status = when {
-        cancelled == records.size -> "Dibatalkan" to FarmTone.Neutral
+        cancelled == records.size -> "Dibatalkan" to FarmTone.Muted
         cancelled > 0 -> "$cancelled dari ${records.size} dibatalkan" to FarmTone.Amber
         records.any { it.syncState != SyncState.ACCEPTED } -> "Belum terkirim" to FarmTone.Amber
-        else -> "Terkirim" to FarmTone.Good
+        else -> "Terkirim" to FarmTone.Muted
     }
     val clock = recordInstant(head)?.atZoneSameInstant(ActivityDraft.WIB)?.format(java.time.format.DateTimeFormatter.ofPattern("HH.mm"))
     val greenhouse = head.optString("greenhouse_name").takeUnless { head.isNull("greenhouse_name") || it.isBlank() }

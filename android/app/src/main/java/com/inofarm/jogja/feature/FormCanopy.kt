@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.liveRegion
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,6 +53,8 @@ internal fun FarmFormFrame(
     scroll: androidx.compose.foundation.ScrollState? = null,
     /** The form's current errors. Simpan never stays silent: the first one shows above the bar (QA 28 Nov 2026). */
     errors: Map<String, String> = emptyMap(),
+    /** Error keys (or key prefixes) in on-screen order, so the bar names the topmost problem, not the last checked. */
+    order: List<String> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val focus = remember { FirstErrorFocus() }
@@ -61,7 +65,7 @@ internal fun FarmFormFrame(
                 header()
                 content()
             }
-            FarmFormProblems(errors)
+            FarmFormProblems(errors, order)
             bar()
         }
     }
@@ -73,25 +77,70 @@ internal fun FarmFormFrame(
  */
 internal class FirstErrorFocus {
     private var claimedAt = 0L
+    /** Grows when the "Belum bisa disimpan" bar is tapped; every field with an error tries again and the topmost wins. */
+    var requests by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
     fun claim(): Boolean {
         val now = System.currentTimeMillis()
         if (now - claimedAt < 600) return false
         claimedAt = now; return true
     }
+    fun request() { claimedAt = 0L; requests++ }
+}
+
+/**
+ * Brings this element into view when it shows the first error of a save attempt, or when the error bar is tapped.
+ * Fields, chip groups and card groups use it, so the jump lands on whatever control carries the problem.
+ */
+@Composable
+internal fun Modifier.farmErrorAnchor(error: String?): Modifier {
+    val focus = LocalFirstErrorFocus.current ?: return this
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(error, focus.requests) { if (error != null && focus.claim()) view.bringIntoView() }
+    return this.bringIntoViewRequester(view)
 }
 internal val LocalFirstErrorFocus = compositionLocalOf<FirstErrorFocus?> { null }
 
-/** "Belum bisa disimpan" with the first reason, always visible above Batal / Simpan. */
+/** The errors in on-screen order: keys matching an earlier entry of [order] (exact or as a "prefix.") come first. */
+internal fun orderedErrors(errors: Map<String, String>, order: List<String>): List<String> {
+    fun rank(key: String) = order.indexOfFirst { key == it || key.startsWith("$it.") }.let { if (it < 0) order.size else it }
+    return errors.entries.filter { it.value.isNotBlank() }.sortedBy { rank(it.key) }.map { it.value }.distinct()
+}
+
+/**
+ * "Belum bisa disimpan" with the topmost reason, always visible above Batal / Simpan. It slides in instead of
+ * appearing, carries a warning icon, and a tap scrolls back to the field (UI audit 28 Nov 2026, U2).
+ */
 @Composable
-internal fun FarmFormProblems(errors: Map<String, String>) {
-    val first = errors.values.firstOrNull { it.isNotBlank() } ?: return
-    val more = errors.values.count { it.isNotBlank() } - 1
-    Surface(Modifier.fullBleed(FarmSpace.Page).testTag("form-problems"), color = MaterialTheme.colorScheme.errorContainer) {
-        Text("Belum bisa disimpan: " + first + if (more > 0) " ($more isian lain juga perlu diperbaiki)" else "",
-            Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+internal fun FarmFormProblems(errors: Map<String, String>, order: List<String> = emptyList()) {
+    val messages = orderedErrors(errors, order)
+    // The last text stays while the bar leaves, so it does not empty before it has slid away.
+    var shown by remember { mutableStateOf(messages) }
+    if (messages.isNotEmpty()) shown = messages
+    val focus = LocalFirstErrorFocus.current
+    androidx.compose.animation.AnimatedVisibility(messages.isNotEmpty(),
+        enter = androidx.compose.animation.expandVertically(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)) + fadeIn(tween(FarmMotion.State)),
+        exit = androidx.compose.animation.shrinkVertically(tween(FarmMotion.Press)) + fadeOut(tween(FarmMotion.Press))) {
+        val first = shown.firstOrNull() ?: return@AnimatedVisibility
+        val more = shown.size - 1
+        Surface(Modifier.fullBleed(FarmSpace.Page).testTag("form-problems")
+            .then(if (focus != null) Modifier.problemTap { focus.request() } else Modifier),
+            color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+            Row(Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                FarmControlIcon(FarmIcon.AlertTriangle, null)
+                Column(Modifier.weight(1f)) {
+                    Text("Belum bisa disimpan: $first", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(if (more > 0) "$more isian lain juga perlu diperbaiki · ketuk untuk melihat" else "Ketuk untuk melihat isiannya",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
+
+private fun Modifier.problemTap(onClick: () -> Unit): Modifier =
+    this.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Lihat isian yang perlu diperbaiki", onClick = onClick)
 
 /**
  * Close, title and draft state. Worker forms close by saving the draft. Manager forms have no draft: they pass
