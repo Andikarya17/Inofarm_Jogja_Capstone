@@ -119,17 +119,22 @@ internal fun ManagerActivityFacts(record: LocalRecord, session: FinanceSession, 
                 Text(draft.notes, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        // Who and how often it changed: context, not content, so it sits quietly at the end.
-        val recorder = record.body.optString("recorded_by_name").ifBlank { record.serverBody?.optString("recorded_by_name").orEmpty() }
-            .ifBlank { if (record.serverVersion == null || record.recorderId() == session.scope.accountId) session.name else "Nama pencatat belum tersedia" }
-        val revisions = record.serverVersion?.let { if (it > 1) "Sudah diubah ${it - 1} kali" else "Belum pernah diubah" } ?: "Belum diterima server"
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Pencatat: $recorder. $revisions" },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            FarmIconTile(FarmIcon.Account, size = 36.dp)
-            Column(Modifier.weight(1f)) {
-                Text(recorder, style = MaterialTheme.typography.titleSmall)
-                Text(revisions, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        RecorderFooter(record, session)
+    }
+}
+
+/** Who recorded it and how often it changed: context, not content, so it sits quietly at the end of a detail. */
+@Composable
+internal fun RecorderFooter(record: LocalRecord, session: FinanceSession) {
+    val recorder = record.body.optString("recorded_by_name").ifBlank { record.serverBody?.optString("recorded_by_name").orEmpty() }
+        .ifBlank { if (record.serverVersion == null || record.recorderId() == session.scope.accountId) session.name else "Nama pencatat belum tersedia" }
+    val revisions = record.serverVersion?.let { if (it > 1) "Sudah diubah ${it - 1} kali" else "Belum pernah diubah" } ?: "Belum diterima server"
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Pencatat: $recorder. $revisions" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        FarmIconTile(FarmIcon.Account, size = 36.dp)
+        Column(Modifier.weight(1f)) {
+            Text(recorder, style = MaterialTheme.typography.titleSmall)
+            Text(revisions, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

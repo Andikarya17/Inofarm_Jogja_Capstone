@@ -1675,7 +1675,7 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
     if (inBar) {
         ManagerRecordDetail(record, context, kind) {
             // An activity lays out its own tiles and panels; a card around them would nest cards.
-            if (kind == OperationalKind.ACTIVITY && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) {
+            if ((kind == OperationalKind.ACTIVITY && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) || kind == OperationalKind.HARVEST) {
                 RecordFacts(record, session, context, kind)
                 record.error?.let { FarmPanel { ErrorReasons(it) } }
             } else FarmPanel {
