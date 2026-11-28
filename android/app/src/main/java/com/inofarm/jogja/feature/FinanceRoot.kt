@@ -1634,9 +1634,11 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
         }, motif = false) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                FarmIconTile(kind.icon(), tone = FarmTone.Forest)
+                // An activity names its type (Pengukuran manual, Nutrisi…) instead of the generic "Kegiatan".
+                val typed = if (kind == OperationalKind.ACTIVITY) activityHeading(record.body) else null
+                FarmIconTile(typed?.second ?: kind.icon(), tone = FarmTone.Forest)
                 Column(Modifier.weight(1f)) {
-                    Text(kind.label.replaceFirstChar { it.uppercase() }, Modifier.semantics { heading() },
+                    Text(typed?.first ?: kind.label.replaceFirstChar { it.uppercase() }, Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     greenhouse?.takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1672,7 +1674,11 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         rememberShellBar("Detail ${kind.label}", null, if (returnToQueue) "Kembali ke belum terkirim" else "Kembali ke riwayat", onBack = onClose)
     if (inBar) {
         ManagerRecordDetail(record, context, kind) {
-            FarmPanel {
+            // An activity lays out its own tiles and panels; a card around them would nest cards.
+            if (kind == OperationalKind.ACTIVITY && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) {
+                RecordFacts(record, session, context, kind)
+                record.error?.let { FarmPanel { ErrorReasons(it) } }
+            } else FarmPanel {
                 CompositionLocalProvider(com.inofarm.jogja.core.design.LocalFarmFactsInline provides true) {
                     RecordFacts(record, session, context, kind)
                 }
@@ -1715,6 +1721,9 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
 }
 
 @Composable internal fun ActivityFacts(record:LocalRecord,session:FinanceSession,context:CultivationUiState, showComparison: Boolean = true) {
+        if(session.role==UserRole.MANAGER && LocalRecordHeaderShown.current && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) {
+            ManagerActivityFacts(record,session,context); return
+        }
         if(record.body.optString("record_state")=="cancelled") Text("Dibatalkan",color=MaterialTheme.colorScheme.error)
         if(com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) {
             // A greenhouse entry still on the device: it becomes one record per section when sent.

@@ -38,6 +38,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.inofarm.jogja.FinanceRuntime
@@ -552,8 +553,30 @@ internal fun ActivityVerificationFeedback(session: FinanceSession, record: Local
             }
     }
     val decision = reviews.firstOrNull { it.optLong(kind.versionKey) == version }
+    val label = verificationLabel(decision?.optString("decision") ?: status.orEmpty())
+    // In a manager's detail the check is a card with a toned chip, like the rest of the page (28 Nov 2026).
+    if (session.role == UserRole.MANAGER && com.inofarm.jogja.feature.LocalRecordHeaderShown.current) {
+        com.inofarm.jogja.core.design.FarmPanel(Modifier.testTag("verification-feedback")) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                com.inofarm.jogja.core.design.FarmIconTile(com.inofarm.jogja.core.design.FarmIcon.CheckList,
+                    tone = com.inofarm.jogja.feature.verificationTone(label), size = 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Cek pengelola", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+                    if (lastKnown) Text("Berdasarkan data tersimpan di perangkat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                com.inofarm.jogja.core.design.FarmStatusChip(label, tone = com.inofarm.jogja.feature.verificationTone(label))
+            }
+            decision?.let { DecisionFacts(it) }
+            reviews.filter { it.optLong(kind.versionKey) < version }.forEach {
+                Text("Revisi ${it.optLong(kind.versionKey)} · ${verificationLabel(it.optString("decision"))}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DecisionFacts(it)
+            }
+        }
+        return
+    }
     FarmSection(title = "Cek pengelola") {
-        Text(verificationLabel(decision?.optString("decision") ?: status.orEmpty()))
+        Text(label)
         if (lastKnown) Text("Status berdasarkan data tersimpan di perangkat.", style = MaterialTheme.typography.bodySmall)
         decision?.let { DecisionFacts(it) }
         reviews.filter { it.optLong(kind.versionKey) < version }.forEach {
