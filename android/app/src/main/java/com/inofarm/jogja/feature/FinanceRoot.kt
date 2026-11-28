@@ -863,6 +863,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     ) { Box(Modifier.fillMaxHeight(.92f).padding(horizontal = FarmSpace.Page)) { queueScreen() } }
     val translucentNavigation = false
     val wibNow = remember { java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Jakarta")) }
+    val shellBars = remember { ShellBars() }
+    var financeRoot by remember { mutableIntStateOf(0) }
     val managerBar: ManagerBar? = if (!manager) when {
         activity.draft != null || activity.entry != null || harvest.draft != null || runPhase >= 3 -> null
         tab == 0 && !correctionsOpen && !harvestProgressOpen && selectedGreenhouse == null -> ManagerBar("${greetingForWib(wibNow.hour, wibNow.minute)}, ${session.name.trim().substringBefore(' ')}",
@@ -872,8 +874,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             { setWorkerContext(HomeContext()) }, "Kembali ke semua greenhouse")
         tab == 5 && history.selected == null && harvestHistory.selected == null -> ManagerBar("Riwayat", null, null)
         else -> null
-    } else when {
-        tab == 0 && gh != null -> ManagerBar(homeSnapshot?.selected?.text("name") ?: "Greenhouse", null, onBack = { gh = null; periodReview = false })
+    } else shellBars.top ?: when {
+        tab == 0 && gh != null -> ManagerBar(homeSnapshot?.selected?.text("name") ?: greenhouseOpening.card(gh)?.text("name") ?: "Greenhouse", null,
+            onBack = { gh = null; periodReview = false })
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
         tab == 5 -> ManagerBar("Riwayat", null, null)
         tab == 4 -> ManagerBar("Keuangan", null, null)
@@ -894,18 +897,28 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     // Pengelola: once a form closes after Simpan, its result ("Tersimpan di server.", or why it is still queued)
     // shows here; before, nothing confirmed the save (QA 28 Nov 2026).
-    val managerSaved = if (!manager) null else listOfNotNull(
-        activity.message.takeIf { activity.draft == null && activity.entry == null },
-        harvest.message.takeIf { harvest.draft == null },
-        sale.message.takeIf { sale.draft == null },
-        financial.message.takeIf { financial.draft == null },
-        asset.entry.message.takeIf { asset.entry.draft == null },
+    // Which list holds the record, so the snackbar's "Lihat" can open it (UI audit 28 Nov 2026, U6 M4).
+    val managerSavedWhere = if (!manager) null else listOfNotNull(
+        activity.message.takeIf { activity.draft == null && activity.entry == null }?.let { it to "activity" },
+        harvest.message.takeIf { harvest.draft == null }?.let { it to "harvest" },
+        sale.message.takeIf { sale.draft == null }?.let { it to "finance" },
+        financial.message.takeIf { financial.draft == null }?.let { it to "finance" },
+        asset.entry.message.takeIf { asset.entry.draft == null }?.let { it to "finance" },
     ).firstOrNull()
+    val managerSaved = managerSavedWhere?.first
     LaunchedEffect(managerSaved) {
-        if (managerSaved != null) {
+        if (managerSavedWhere != null) {
+            val (text, where) = managerSavedWhere
+            // A save the server accepted answers with the confirm buzz; a queued or refused one stays quiet.
+            val accepted = text.startsWith("Tersimpan")
+            if (accepted) haptics.confirm()
             // Show first, then clear: clearing first changes the key and cancels this effect before the snackbar shows.
-            snackbar.showSnackbar(managerSaved)
+            val result = snackbar.showSnackbar(text, actionLabel = "Lihat", duration = SnackbarDuration.Short)
             vm.clearMessage(); harvestVm.clearMessage(); saleVm.clearMessage(); financialVm.clearMessage(); asset.vm.clearMessage()
+            if (result == SnackbarResult.ActionPerformed) when (where) {
+                "activity", "harvest" -> { historyChip = where; tab = 5 }
+                else -> tab = 4
+            }
         }
     }
     Scaffold(
@@ -930,6 +943,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     queueFocus = null
                     val target = internalTabs[index]
                     if (target != tab) { showOutbox = false; reviewActivity = null }
+                    // Tapping the tab you are on returns it to its first page (UI audit 28 Nov 2026, U1).
+                    else if (manager) when (target) {
+                        0 -> { gh = null; periodReview = false }
+                        4 -> financeRoot++
+                    }
                     correctionsOpen = false
                     tab = target
                 }
@@ -949,7 +967,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             contentAlignment = Alignment.TopCenter) {
         // The Catat button grows with the font, so a worker's list keeps more room behind it at large sizes.
         val recordInset = 8.dp
-        CompositionLocalProvider(LocalFarmListBottomInset provides recordInset) {
+        CompositionLocalProvider(LocalFarmListBottomInset provides recordInset, LocalShellBars provides shellBars.takeIf { manager }) {
         // Built when the run or its records change, not on every recomposition of the shell.
         val runItems = remember(runSaved, activity.records, context.greenhouses) {
             runSaved.split(',').filter { it.isNotBlank() }.mapNotNull { id ->
@@ -1145,11 +1163,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             financeLink++
                             saleHistoryVm.select(id) {}
                         },
-                        onFullScreen = { financeFullScreen = it }) { onBack ->
+                        onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot) { onBack ->
                         Column(Modifier.fillMaxSize()) {
-                            TextButton(onBack, Modifier.padding(horizontal = FarmSpace.Small).heightIn(min = FarmSpace.Touch).testTag("finance-ledger-back")) {
-                                Text("Kembali ke ringkasan keuangan")
-                            }
+                            // The real-cost ledger names itself in the bar; the arrow returns to the season overview.
+                            rememberShellBar("Biaya nyata", "Pembayaran, alokasi, aset dan penyusutan", "Kembali ke ringkasan keuangan", onBack = onBack)
                             FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,reports,investments,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates)
                         }
                     }
@@ -1226,7 +1243,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
 }
 
 /** Manager app bar content: a title, an optional second line, and a back action when a greenhouse is open. */
-internal class ManagerBar(val title: String, val subtitle: String?, val onBack: (() -> Unit)?, val backLabel: String = "Kembali ke semua greenhouse")
+internal class ManagerBar(val title: String, val subtitle: String?, val onBack: (() -> Unit)?, val backLabel: String = "Kembali ke semua greenhouse",
+    /** Test tag of the back arrow; a page that used to own its back button keeps that button's tag. */
+    val backTag: String = "manager-back")
 
 @Composable private fun FinanceToolbar(
     session: FinanceSession,
@@ -1283,7 +1302,7 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
     ) {
         if (bar != null) {
             bar.onBack?.let { back ->
-                IconButton(onClick = back, modifier = Modifier.testTag("manager-back").semantics { contentDescription = bar.backLabel }) {
+                IconButton(onClick = back, modifier = Modifier.testTag(bar.backTag).semantics { contentDescription = bar.backLabel }) {
                     Box(Modifier.graphicsLayer { rotationZ = 180f }) { FarmControlIcon(FarmIcon.ChevronRight, null) }
                 }
             }
@@ -1578,7 +1597,97 @@ internal fun ExpiredSessionNotice() {
             if(draft.reason.isNotBlank()) FarmFact("Alasan koreksi", draft.reason)
 }
 
+internal fun OperationalKind.icon(): FarmIcon = when (this) {
+    OperationalKind.ACTIVITY -> FarmIcon.CheckList; OperationalKind.HARVEST -> FarmIcon.Basket
+    OperationalKind.EXPENSE -> FarmIcon.Wallet; OperationalKind.COST_ALLOCATION -> FarmIcon.Allocate
+    OperationalKind.SALE -> FarmIcon.TrendUp; OperationalKind.ASSET -> FarmIcon.Asset
+    OperationalKind.DEPRECIATION -> FarmIcon.Depreciation
+}
+
+/** "Dibatalkan" wins over the sync state; otherwise the sync state with a tone that matches its meaning. */
+internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
+    record.body.optString("record_state") == "cancelled" -> "Dibatalkan" to FarmTone.Muted
+    record.syncState.needsReview -> record.syncState.label() to FarmTone.Error
+    record.syncState == SyncState.ACCEPTED -> record.syncState.label() to FarmTone.Good
+    else -> record.syncState.label() to FarmTone.Amber
+}
+
+/**
+ * A manager's record detail (UI audit 28 Nov 2026, U3): the shell bar carries the title and back arrow, a forest
+ * header names the kind, greenhouse and status once, facts read as label/value rows, and every follow-up action is a
+ * row in one "Tindakan" card instead of a stack of outlined buttons.
+ */
+@Composable private fun ManagerRecordDetail(record: LocalRecord, context: CultivationUiState, kind: OperationalKind, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = FarmSpace.Large),
+        verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        val (status, tone) = recordStatus(record)
+        val greenhouse = context.greenhouses.find { it.optString("id") == record.greenhouseId }?.optString("name")
+        // The header grows out of the row that was tapped and the facts follow a beat later (UI audit 28 Nov 2026, U6 M2):
+        // a short scale and fade, never a slide, so the shell's shared axis stays the only movement across the screen.
+        val arrive = remember(record.id) { Animatable(0f) }
+        LaunchedEffect(record.id) { arrive.animateTo(1f, tween(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate)) }
+        FarmHeroCard(Modifier.testTag("record-detail-header").graphicsLayer {
+            val t = arrive.value
+            alpha = 0.4f + 0.6f * t
+            val s = 0.94f + 0.06f * t
+            scaleX = s; scaleY = s
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+        }, motif = false) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                // An activity names its type (Pengukuran manual, Nutrisi…) instead of the generic "Kegiatan".
+                val typed = if (kind == OperationalKind.ACTIVITY) activityHeading(record.body) else null
+                FarmIconTile(typed?.second ?: kind.icon(), tone = FarmTone.Forest)
+                Column(Modifier.weight(1f)) {
+                    Text(typed?.first ?: kind.label.replaceFirstChar { it.uppercase() }, Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    greenhouse?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                FarmStatusChip(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = tone)
+            }
+        }
+        Column(Modifier.graphicsLayer {
+            val t = ((arrive.value - 0.25f) / 0.75f).coerceIn(0f, 1f)
+            alpha = t; translationY = (1f - t) * 12.dp.toPx()
+        }, verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            CompositionLocalProvider(LocalRecordHeaderShown provides true) { content() }
+        }
+    }
+}
+
+/** One card of follow-up actions; rows are [FarmActionRow]s separated by inset dividers. */
+@Composable internal fun RecordActions(rows: List<@Composable () -> Unit>) {
+    if (rows.isEmpty()) return
+    FarmPanel(Modifier.testTag("record-actions"), title = "Tindakan") {
+        Column {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) com.inofarm.jogja.core.design.FarmRowDivider(44.dp)
+                row()
+            }
+        }
+    }
+}
+
 @Composable internal fun RecordDetail(record:LocalRecord,session:FinanceSession,context:CultivationUiState,onClose:()->Unit,onEdit:()->Unit,kind:OperationalKind=OperationalKind.ACTIVITY,returnToQueue:Boolean=false,actions:@Composable ()->Unit={}) {
+    val inBar = session.role == UserRole.MANAGER &&
+        rememberShellBar("Detail ${kind.label}", null, if (returnToQueue) "Kembali ke belum terkirim" else "Kembali ke riwayat", onBack = onClose)
+    if (inBar) {
+        ManagerRecordDetail(record, context, kind) {
+            // An activity lays out its own tiles and panels; a card around them would nest cards.
+            if ((kind == OperationalKind.ACTIVITY && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) || kind == OperationalKind.HARVEST) {
+                RecordFacts(record, session, context, kind)
+                record.error?.let { FarmPanel { ErrorReasons(it) } }
+            } else FarmPanel {
+                CompositionLocalProvider(com.inofarm.jogja.core.design.LocalFarmFactsInline provides true) {
+                    RecordFacts(record, session, context, kind)
+                }
+                record.error?.let { ErrorReasons(it) }
+            }
+            actions()
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         FarmPageTitle("Detail ${kind.label}")
         FarmPanel {
@@ -1612,6 +1721,9 @@ internal fun ExpiredSessionNotice() {
 }
 
 @Composable internal fun ActivityFacts(record:LocalRecord,session:FinanceSession,context:CultivationUiState, showComparison: Boolean = true) {
+        if(session.role==UserRole.MANAGER && LocalRecordHeaderShown.current && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) {
+            ManagerActivityFacts(record,session,context); return
+        }
         if(record.body.optString("record_state")=="cancelled") Text("Dibatalkan",color=MaterialTheme.colorScheme.error)
         if(com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(record.body)) {
             // A greenhouse entry still on the device: it becomes one record per section when sent.
@@ -1711,7 +1823,7 @@ internal fun ExpiredSessionNotice() {
 }
 /** A field's error in the same place and style as a text field's supporting text, for pickers and chips. */
 @Composable internal fun FieldError(message: String) {
-    Text(message, Modifier.padding(start = FarmSpace.Medium).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+    Text(message, Modifier.farmErrorAnchor(message).padding(start = FarmSpace.Medium).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 @Composable internal fun Notice(message:String,error:Boolean=false) {
@@ -1733,10 +1845,7 @@ internal fun ExpiredSessionNotice() {
     val largeAmount = grouped && LocalDensity.current.fontScale > 1.3f
     val support = listOfNotNull(error ?: hint, if (largeAmount && value.isNotBlank()) "Tertulis: " + com.inofarm.jogja.core.design.IdrGrouping.group(value) else null)
         .joinToString("\n").ifEmpty { null }
-    val errorFocus = LocalFirstErrorFocus.current
-    val errorView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    LaunchedEffect(error) { if (error != null && errorFocus?.claim() == true) errorView.bringIntoView() }
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(errorView), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (labelAbove) Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge,
             fontWeight = if (canopy) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
         OutlinedTextField(

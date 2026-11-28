@@ -50,6 +50,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun CanopyTypeChips(selected: String, onSelect: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // Two rows with two jobs (UI audit 28 Nov 2026, U7): the chips that filter this list, then the money records that
+    // live in Keuangan as quiet links. The old single row hid "Biaya" half off screen behind a dashed outline.
+    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
         verticalAlignment = Alignment.CenterVertically) {
         listOf("activity" to "Kegiatan", "measurement" to "Pengukuran", "harvest" to "Panen").forEach { (id, label) ->
@@ -70,21 +73,23 @@ internal fun CanopyTypeChips(selected: String, onSelect: (String) -> Unit) {
                 }
             }
         }
-        Box(Modifier.width(1.dp).height(24.dp).background(colors.outlineVariant))
-        val dash = colors.outline
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Tiny),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Di Keuangan:", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         listOf("expense" to "Biaya", "sale" to "Penjualan", "asset" to "Aset").forEach { (id, label) ->
             Row(Modifier.heightIn(min = FarmSpace.Touch).testTag("history-chip-$id").clip10()
                 .semantics { contentDescription = "$label, buka di Keuangan" }
                 .clickable(role = Role.Button) { onSelect(id) }
-                .drawBehind {
-                    drawRoundRect(dash, cornerRadius = CornerRadius(10.dp.toPx()),
-                        style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-                }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                FarmControlIcon(FarmIcon.ChevronRight, null)
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.primary, fontWeight = FontWeight.SemiBold)
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.primary) {
+                    FarmControlIcon(FarmIcon.ChevronRight, null)
+                }
             }
         }
+    }
     }
 }
 
@@ -197,11 +202,11 @@ internal fun CanopyRecordRow(
         data.optString("recorded_by_role") == "worker")
         record.serverVersion?.let { checks["${record.id}#$it"] ?: "pending" } else null
     val (chipText, chipTone) = when {
-        cancelled -> "Dibatalkan" to FarmTone.Neutral
+        cancelled -> "Dibatalkan" to FarmTone.Muted
         checkDecision == "valid" -> "Sesuai" to FarmTone.Good
         checkDecision == "invalid" -> "Perlu diperbaiki" to FarmTone.Error
         checkDecision != null -> "Belum dicek" to FarmTone.Info
-        record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Good
+        record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Muted
         record.syncState == SyncState.LOCAL -> "Draf" to FarmTone.Amber
         record.syncState == SyncState.QUEUED -> "Belum terkirim" to FarmTone.Amber
         else -> record.syncState.label() to FarmTone.Error
@@ -217,7 +222,9 @@ internal fun CanopyRecordRow(
             FarmIconTile(icon, tone = if (record.syncState == SyncState.LOCAL) FarmTone.Amber else tone, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                signed?.let { FarmAmount(it, MaterialTheme.typography.titleMedium) }
+                // A cancelled amount no longer counts: struck through and dimmed, so it cannot be read as money spent.
+                signed?.let { FarmAmount(it, if (cancelled) MaterialTheme.typography.titleMedium.copy(color = colors.onSurfaceVariant,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else MaterialTheme.typography.titleMedium) }
                 grades.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (kind == OperationalKind.HARVEST && (facts.optJSONArray("items")?.length() ?: 0) > 2)
                     Text("${(facts.optJSONArray("items")?.length() ?: 0) - 2} grade lainnya di detail", style = MaterialTheme.typography.bodySmall)
@@ -282,10 +289,10 @@ internal fun CanopyEntryGroup(
     val active = records.filter { it.syncState == SyncState.ACCEPTED && it.body.optString("record_state") != "cancelled" }
     val cancelled = records.count { it.body.optString("record_state") == "cancelled" }
     val status = when {
-        cancelled == records.size -> "Dibatalkan" to FarmTone.Neutral
+        cancelled == records.size -> "Dibatalkan" to FarmTone.Muted
         cancelled > 0 -> "$cancelled dari ${records.size} dibatalkan" to FarmTone.Amber
         records.any { it.syncState != SyncState.ACCEPTED } -> "Belum terkirim" to FarmTone.Amber
-        else -> "Terkirim" to FarmTone.Good
+        else -> "Terkirim" to FarmTone.Muted
     }
     val clock = recordInstant(head)?.atZoneSameInstant(ActivityDraft.WIB)?.format(java.time.format.DateTimeFormatter.ofPattern("HH.mm"))
     val greenhouse = head.optString("greenhouse_name").takeUnless { head.isNull("greenhouse_name") || it.isBlank() }

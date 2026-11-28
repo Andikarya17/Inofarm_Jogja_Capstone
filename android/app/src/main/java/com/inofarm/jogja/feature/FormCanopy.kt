@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -14,6 +15,8 @@ import androidx.compose.ui.semantics.liveRegion
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,19 +54,39 @@ internal fun FarmFormFrame(
     scroll: androidx.compose.foundation.ScrollState? = null,
     /** The form's current errors. Simpan never stays silent: the first one shows above the bar (QA 28 Nov 2026). */
     errors: Map<String, String> = emptyMap(),
+    /** Error keys (or key prefixes) in on-screen order, so the bar names the topmost problem, not the last checked. */
+    order: List<String> = emptyList(),
+    /**
+     * Names one draft (for example "activity-<id>"). Ubah on the summary then returns to where the form was left instead
+     * of its top (UI audit 28 Nov 2026, U5). A new draft has a new key and starts at the top.
+     */
+    scrollKey: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val focus = remember { FirstErrorFocus() }
+    val remembered = scrollKey?.let { FormScrollMemory.of(it) } ?: 0
+    val own = rememberScrollState(remembered)
+    if (scrollKey != null && scroll == null) DisposableEffect(scrollKey) { onDispose { FormScrollMemory.keep(scrollKey, own.value) } }
     CompositionLocalProvider(LocalCanopyForm provides true, LocalFirstErrorFocus provides focus) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).verticalScroll(scroll ?: rememberScrollState()).padding(vertical = FarmSpace.Medium),
+            Column(Modifier.weight(1f).verticalScroll(scroll ?: own).padding(vertical = FarmSpace.Medium),
                 verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 header()
                 content()
             }
-            FarmFormProblems(errors)
+            FarmFormProblems(errors, order)
             bar()
         }
+    }
+}
+
+/** Where each open draft's form was scrolled to, for the life of the process; a handful of entries at most. */
+internal object FormScrollMemory {
+    private val positions = java.util.LinkedHashMap<String, Int>()
+    @Synchronized fun of(key: String): Int = positions[key] ?: 0
+    @Synchronized fun keep(key: String, value: Int) {
+        positions.remove(key); positions[key] = value
+        while (positions.size > 12) positions.remove(positions.keys.first())
     }
 }
 
@@ -73,25 +96,74 @@ internal fun FarmFormFrame(
  */
 internal class FirstErrorFocus {
     private var claimedAt = 0L
+    /** Grows when the "Belum bisa disimpan" bar is tapped; every field with an error tries again and the topmost wins. */
+    var requests by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
     fun claim(): Boolean {
         val now = System.currentTimeMillis()
         if (now - claimedAt < 600) return false
         claimedAt = now; return true
     }
+    fun request() { claimedAt = 0L; requests++ }
+}
+
+/**
+ * Brings this element into view when it shows the first error of a save attempt, or when the error bar is tapped.
+ * Fields, chip groups and card groups use it, so the jump lands on whatever control carries the problem.
+ */
+@Composable
+internal fun Modifier.farmErrorAnchor(error: String?): Modifier {
+    val focus = LocalFirstErrorFocus.current ?: return this
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(error, focus.requests) { if (error != null && focus.claim()) view.bringIntoView() }
+    return this.bringIntoViewRequester(view)
 }
 internal val LocalFirstErrorFocus = compositionLocalOf<FirstErrorFocus?> { null }
 
-/** "Belum bisa disimpan" with the first reason, always visible above Batal / Simpan. */
+/** The errors in on-screen order: keys matching an earlier entry of [order] (exact or as a "prefix.") come first. */
+internal fun orderedErrors(errors: Map<String, String>, order: List<String>): List<String> {
+    fun rank(key: String) = order.indexOfFirst { key == it || key.startsWith("$it.") }.let { if (it < 0) order.size else it }
+    return errors.entries.filter { it.value.isNotBlank() }.sortedBy { rank(it.key) }.map { it.value }.distinct()
+}
+
+/**
+ * "Belum bisa disimpan" with the topmost reason, always visible above Batal / Simpan. It slides in instead of
+ * appearing, carries a warning icon, and a tap scrolls back to the field (UI audit 28 Nov 2026, U2).
+ */
 @Composable
-internal fun FarmFormProblems(errors: Map<String, String>) {
-    val first = errors.values.firstOrNull { it.isNotBlank() } ?: return
-    val more = errors.values.count { it.isNotBlank() } - 1
-    Surface(Modifier.fullBleed(FarmSpace.Page).testTag("form-problems"), color = MaterialTheme.colorScheme.errorContainer) {
-        Text("Belum bisa disimpan: " + first + if (more > 0) " ($more isian lain juga perlu diperbaiki)" else "",
-            Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+internal fun FarmFormProblems(errors: Map<String, String>, order: List<String> = emptyList()) {
+    val messages = orderedErrors(errors, order)
+    // The last text stays while the bar leaves, so it does not empty before it has slid away.
+    var shown by remember { mutableStateOf(messages) }
+    if (messages.isNotEmpty()) shown = messages
+    val focus = LocalFirstErrorFocus.current
+    androidx.compose.animation.AnimatedVisibility(messages.isNotEmpty(),
+        enter = androidx.compose.animation.expandVertically(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)) + fadeIn(tween(FarmMotion.State)),
+        exit = androidx.compose.animation.shrinkVertically(tween(FarmMotion.Press)) + fadeOut(tween(FarmMotion.Press))) {
+        val first = shown.firstOrNull() ?: return@AnimatedVisibility
+        val more = shown.size - 1
+        Surface(Modifier.fullBleed(FarmSpace.Page).testTag("form-problems")
+            .then(if (focus != null) Modifier.problemTap { focus.request() } else Modifier),
+            color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+            Row(Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                FarmControlIcon(FarmIcon.AlertTriangle, null)
+                Column(Modifier.weight(1f)) {
+                    Text("Belum bisa disimpan: $first", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 3 else Int.MAX_VALUE,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    // At large fonts the bar keeps to the reason alone, so it does not cover the form it points into (U8).
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f)
+                        Text(if (more > 0) "$more isian lain juga perlu diperbaiki · ketuk untuk melihat" else "Ketuk untuk melihat isiannya",
+                            style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
+
+private fun Modifier.problemTap(onClick: () -> Unit): Modifier =
+    this.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Lihat isian yang perlu diperbaiki", onClick = onClick)
 
 /**
  * Close, title and draft state. Worker forms close by saving the draft. Manager forms have no draft: they pass
@@ -151,18 +223,25 @@ internal fun FarmDiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
 @Composable
 internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String?, icon: FarmIcon = FarmIcon.Greenhouse,
                               action: (@Composable () -> Unit)? = null) {
+    // In dark mode the page itself is forest, so the strip lifts one step and gains an edge to stay a canopy (U8, P1-9).
+    val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
         Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            color = ForestScheme.background, contentColor = ForestScheme.onBackground) {
-            Row(Modifier.padding(FarmSpace.Medium), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
-                verticalAlignment = Alignment.CenterVertically) {
-                FarmIconTile(icon, tone = FarmTone.Forest, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    planting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant) }
+            color = if (dark) FarmColors.ForestContainer else ForestScheme.background, contentColor = ForestScheme.onBackground,
+            border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
+            // At large fonts the action moves under the text, which otherwise shrank to a word per line (U8).
+            val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+            Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
+                    FarmIconTile(icon, tone = FarmTone.Forest, size = 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        planting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant) }
+                    }
+                    age?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                    if (!large) action?.invoke()
                 }
-                age?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
-                action?.invoke()
+                if (large) action?.invoke()
             }
         }
     }
@@ -172,7 +251,8 @@ internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String
 @Composable
 internal fun FarmFormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    // Opening an optional part (penyemprotan, nutrisi tambahan, a second line) grows the card instead of jumping (U6 M7).
+    Surface(Modifier.fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             content()
@@ -259,8 +339,12 @@ internal fun FarmReviewFrame(
     hint: String = "Pastikan isinya benar. Setelah disimpan, catatan dikirim saat ada koneksi.",
     summary: Boolean = false,
     summaryHint: String = "Periksa sekali lagi. Setelah disimpan, catatan terkirim otomatis saat ada internet.",
-    content: @Composable ColumnScope.() -> Unit,
+    rawContent: @Composable ColumnScope.() -> Unit,
 ) {
+    // The manager's summary reads like a receipt: label left, value right; the main figure stays large (U5).
+    val content: @Composable ColumnScope.() -> Unit = if (!summary) rawContent else ({
+        CompositionLocalProvider(com.inofarm.jogja.core.design.LocalFarmFactsInline provides true) { rawContent() }
+    })
     FarmFormFrame(
         header = {
             if (summary) {

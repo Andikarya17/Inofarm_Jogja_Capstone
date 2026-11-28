@@ -83,10 +83,10 @@ internal fun FarmPicker(
 }
 
 @Composable
-internal fun FarmSheetHeading(title: String, onDismiss: () -> Unit, enabled: Boolean = true) {
+internal fun FarmSheetHeading(title: String, onDismiss: () -> Unit, enabled: Boolean = true, closeTag: String? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        IconButton(onClick = onDismiss, enabled = enabled) { FarmControlIcon(FarmIcon.Close, "Tutup $title") }
+        IconButton(onClick = onDismiss, enabled = enabled, modifier = if (closeTag != null) Modifier.testTag(closeTag) else Modifier) { FarmControlIcon(FarmIcon.Close, "Tutup $title") }
     }
 }
 
@@ -120,15 +120,17 @@ internal fun FarmActionRow(
     icon: FarmIcon,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** A row that throws work away or cancels a record: label and icon in the error colour. */
+    destructive: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val contentColor = if (enabled) colors.onSurface else colors.onSurfaceVariant
+    val contentColor = if (!enabled) colors.onSurfaceVariant else if (destructive) colors.error else colors.onSurface
     Row(modifier.fillMaxWidth().heightIn(min = 72.dp).farmRowFocus().clip(FarmShape.Control)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Small),
         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-        CompositionLocalProvider(LocalContentColor provides if (enabled) colors.primary else colors.onSurfaceVariant) {
+        CompositionLocalProvider(LocalContentColor provides if (!enabled) colors.onSurfaceVariant else if (destructive) colors.error else colors.primary) {
             FarmControlIcon(icon, null)
         }
         FarmRowText(label, detail, Modifier.weight(1f), contentColor, colors.onSurfaceVariant)

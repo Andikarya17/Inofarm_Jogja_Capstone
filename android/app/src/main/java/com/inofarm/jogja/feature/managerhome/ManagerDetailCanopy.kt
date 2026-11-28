@@ -4,6 +4,7 @@ package com.inofarm.jogja.feature.managerhome
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -137,5 +138,53 @@ private fun CashLine(label: String, note: String, total: JSONObject) {
         labels(Modifier.fillMaxWidth()); amount()
     } else Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
         labels(Modifier.weight(1f)); amount()
+    }
+}
+
+/**
+ * The hero in one line, pinned with the section tabs once the full hero has scrolled away (UI audit 28 Nov 2026, U4):
+ * variety, group and the plant age Inofarm last typed, on the same forest as the hero it stands for.
+ */
+@Composable
+internal fun CompactGreenhouseHero(selected: JSONObject) {
+    val period = selected.optJSONObject("period") ?: JSONObject()
+    val ready = period.text("state") == "ready"
+    val manual = if (ready) period.optJSONObject("manual_age") else null
+    val age = manual?.let { "${(it.text("basis") ?: "").uppercase()} ${it.text("day").orEmpty()}".trim() }
+    val line = if (ready) listOfNotNull(period.text("variety"), period.text("group_name")?.let { "Kelompok $it" }).joinToString(" · ")
+        else "Belum ada tanam saat ini"
+    MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
+        val dark = LocalFarmTheme.current.dark
+        Row(Modifier.fillMaxWidth().background(if (dark) FarmColors.ForestContainer else ForestScheme.background, FarmShape.Tile)
+            .then(if (dark) Modifier.border(1.dp, ForestScheme.outlineVariant, FarmShape.Tile) else Modifier).padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Small)
+            .semantics(mergeDescendants = true) {}.testTag("manager-detail-compact"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            FarmIconTile(FarmIcon.Greenhouse, tone = FarmTone.Forest, size = 32.dp)
+            Text(line, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                color = ForestScheme.onBackground, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            age?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = FarmType.HeroAmount.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize), color = FarmColors.Sage)
+            }
+        }
+    }
+}
+
+/**
+ * Still outlines while the cached summary has not answered (no shimmer, DESIGN.md): the hero's section tabs and two
+ * reading cards on a detail, three greenhouse cards on the list. TalkBack reads one sentence for all of it.
+ */
+@Composable
+internal fun HomeSkeleton(detail: Boolean) {
+    val shade = MaterialTheme.colorScheme.surfaceVariant
+    val block: @Composable (Modifier) -> Unit = { m -> Box(m.background(shade, FarmShape.Card)) }
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Memuat ringkasan greenhouse" }
+        .testTag("manager-home-skeleton"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        if (detail) {
+            block(Modifier.fillMaxWidth().height(48.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                block(Modifier.weight(1f).height(112.dp)); block(Modifier.weight(1f).height(112.dp))
+            }
+            block(Modifier.fillMaxWidth().height(72.dp))
+        } else repeat(3) { block(Modifier.fillMaxWidth().height(104.dp)) }
     }
 }

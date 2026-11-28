@@ -37,6 +37,8 @@ import com.inofarm.jogja.core.database.LocalHistoryFilter
 import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.database.QueuedOperation
 import com.inofarm.jogja.core.design.FarmMotion
+import com.inofarm.jogja.core.design.FarmActionRow
+import com.inofarm.jogja.core.design.FarmIcon
 import com.inofarm.jogja.core.design.FarmAmount
 import com.inofarm.jogja.core.design.FarmMenuHeader
 import com.inofarm.jogja.core.design.FarmMenuList
@@ -84,7 +86,10 @@ import java.util.Locale
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     historyKindPicker?.invoke()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        Text(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER), Modifier.weight(1f),
+                        // Scope and freshness share one line beside Filter, so the records start on the first screen (U7).
+                        val updated = context.lastSyncedAt?.let { "diperbarui " + java.time.Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'")) }
+                        Text(listOfNotNull(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER).ifBlank { null }, updated).joinToString(" · ")
+                            .replaceFirstChar { it.uppercase() }, Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         HistoryFilters(context, state.filter, state.filterSeason, vm::filter, kind, pickDates = session.role == UserRole.WORKER,
                             badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
@@ -94,13 +99,6 @@ import java.util.Locale
                     if (activeFilterCount(state.filter, state.filterSeason) > 0) TextButton(
                         onClick = { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }), null) },
                         modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("history-clear-filter")) { Text("Hapus filter, tampilkan semua") }
-                    context.lastSyncedAt?.let {
-                        Text("Diperbarui ${java.time.Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    recordScope?.let {
-                        Text("Catatan baru · $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
             } else item("history-filters") {
                 FarmRecordCard {
@@ -119,7 +117,8 @@ import java.util.Locale
                 }
             }
             if (session.expired()) item("history-session") { Faded(fade) { ExpiredSessionNotice() }}
-            else if (context.message != null || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
+            // "Data sudah diperbarui." is the normal outcome of a sync, not news; the Canopy list keeps only messages that matter.
+            else if ((context.message != null && !(canopy && context.message == "Data sudah diperbarui.")) || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
                 FarmRecordCard {
                     context.message?.let { Text(it, Modifier.testTag("finance-sync-message"),
                         style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -143,13 +142,13 @@ import java.util.Locale
                     }
                 }}
                 state.records.isEmpty() -> item("history-empty") { Faded(fade) {
-                    FarmPanel(title=if (filtered) "Belum ada catatan yang cocok dengan filter ini."
-                        else "Belum ada catatan ${kind.label}.") {
-                        if (filtered) TextButton(onClick={vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }))},
-                            modifier=Modifier.heightIn(min=FarmSpace.Touch)) { Text("Hapus filter") }
-                        else if (onSync != null && !session.expired()) TextButton(onClick=onSync,enabled=!context.loading,
-                            modifier=Modifier.heightIn(min=FarmSpace.Touch)) { Text("Perbarui") }
-                    }
+                    // Same empty-state language as the rest of the manager pages (U8).
+                    if (filtered) com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Search,
+                        "Belum ada catatan yang cocok dengan filter ini.", "Ubah atau hapus filter untuk melihat catatan lain.",
+                        secondary = "Hapus filter" to { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType })) })
+                    else com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Schedule,
+                        "Belum ada catatan ${kind.label}.", "Catatan dari tombol Catat dan dari pekerja muncul di sini.",
+                        secondary = if (onSync != null && !session.expired()) ("Perbarui" to onSync) else null)
                 }}
             }
             if (canopy) {
@@ -396,8 +395,9 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         if (kind == OperationalKind.HARVEST) com.inofarm.jogja.feature.verification.ActivityVerificationFeedback(
             session, record, com.inofarm.jogja.feature.verification.ReviewKind.HARVEST)
         val attachments=com.inofarm.jogja.feature.attachments.LocalAttachmentAction.current
-        if(attachments!=null && kind in setOf(OperationalKind.ACTIVITY,OperationalKind.HARVEST,OperationalKind.EXPENSE) && record.serverVersion!=null) OutlinedButton(onClick={attachments(record)},modifier=Modifier.fillMaxWidth().testTag("history-attachments")) {Text("Lampiran dan bukti catatan")}
-        state.message?.let {Notice(it,true)}
+        if(session.role!=UserRole.MANAGER && attachments!=null && kind in setOf(OperationalKind.ACTIVITY,OperationalKind.HARVEST,OperationalKind.EXPENSE) && record.serverVersion!=null) OutlinedButton(onClick={attachments(record)},modifier=Modifier.fillMaxWidth().testTag("history-attachments")) {Text("Lampiran dan bukti catatan")}
+        // The manager header already says "Dibatalkan"; repeating it in red read as a second, different problem.
+        state.message?.takeUnless {session.role==UserRole.MANAGER && record.body.optString("record_state")=="cancelled" && it=="Catatan dibatalkan."}?.let {Notice(it,true)}
         pending.forEach {op ->
             var expanded by rememberSaveable(op.id) {mutableStateOf(false)}
             TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth().testTag("history-operation-${op.id}")) {Text(if(expanded) "Tutup isi yang belum terkirim" else "Lihat isi yang belum terkirim")}
@@ -428,9 +428,32 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
             Notice("Catatan tertahan karena musim ditutup. Setelah musim dibuka, kirim ulang.")
             OutlinedButton(onClick=vm::retryClosed,enabled=!state.busy,modifier=Modifier.fillMaxWidth().testTag("history-retry-closed")) {Text("Kirim ulang")}
         }
-        if(session.role==UserRole.MANAGER && record.syncState==SyncState.ACCEPTED && record.body.optString("record_state")!="cancelled") OutlinedButton(onClick={cancelReview=record},enabled=!state.busy,modifier=Modifier.fillMaxWidth().testTag("history-cancel")) {Text("Batalkan catatan")}
+        val manager=session.role==UserRole.MANAGER
+        val cancellable=manager && record.syncState==SyncState.ACCEPTED && record.body.optString("record_state")!="cancelled"
+        if(manager) {
+            // UI audit 28 Nov 2026 (U3): follow-ups are rows in one card, Batalkan last and in red.
+            val editable=record.body.optString("record_state")!="cancelled"
+            val attach=attachments.takeIf {kind in setOf(OperationalKind.ACTIVITY,OperationalKind.HARVEST,OperationalKind.EXPENSE) && record.serverVersion!=null}
+            com.inofarm.jogja.feature.RecordActions(buildList {
+                if(editable) add {
+                    FarmActionRow(if(record.serverVersion==null) "Lanjutkan draf" else "Koreksi catatan", "Membuat revisi baru; versi lama tetap di riwayat",
+                        FarmIcon.Edit, Modifier.testTag("finance-edit"), enabled=!state.busy) {onEdit(record,reviewable)}
+                }
+                if(attach!=null) add {
+                    FarmActionRow("Lampiran dan bukti", "Foto nota atau dokumen pendukung", FarmIcon.Attach, Modifier.testTag("history-attachments")) {attach(record)}
+                }
+                if(record.serverVersion!=null) add {
+                    FarmActionRow(if(state.auditLoading) "Memuat…" else "Riwayat perubahan", "Siapa mengubah apa dan kapan", FarmIcon.Schedule,
+                        Modifier.testTag("history-audit"), enabled=!state.auditLoading) {vm.audit()}
+                }
+                if(cancellable) add {
+                    FarmActionRow("Batalkan catatan", "Catatan tetap ada di riwayat dan tidak dihitung lagi", FarmIcon.Trash,
+                        Modifier.testTag("history-cancel"), enabled=!state.busy, destructive=true) {cancelReview=record}
+                }
+            })
+        } else if(cancellable) OutlinedButton(onClick={cancelReview=record},enabled=!state.busy,modifier=Modifier.fillMaxWidth().testTag("history-cancel")) {Text("Batalkan catatan")}
         if(record.serverVersion!=null) {
-            OutlinedButton(onClick={vm.audit()},enabled=!state.auditLoading,modifier=Modifier.fillMaxWidth().testTag("history-audit")) {Text(if(state.auditLoading) "Memuat…" else "Lihat riwayat perubahan")}
+            if(!manager) OutlinedButton(onClick={vm.audit()},enabled=!state.auditLoading,modifier=Modifier.fillMaxWidth().testTag("history-audit")) {Text(if(state.auditLoading) "Memuat…" else "Lihat riwayat perubahan")}
             state.audit?.let {audit ->
                 Text("Diperbarui ${timeLabel(Instant.ofEpochMilli(audit.fetchedAt).toString())}",style=MaterialTheme.typography.bodySmall)
                 if(audit.cached) Notice("Menampilkan data tersimpan. Belum bisa memperbarui.")

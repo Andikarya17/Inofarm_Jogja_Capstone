@@ -272,6 +272,20 @@ Berlaku untuk pengeluaran, alokasi, penjualan, aset, penyusutan, kegiatan, pengu
 **Chip Cacat amber.** Pada pilihan kondisi panen, chip `Cacat` terpilih memakai `warning` (#805016) dengan teks putih (kontras 6,83:1) lewat `warningId = HarvestQuality.DEFECTIVE.wire` di `HarvestScreen.kt`. Pasangan ini khusus chip terpilih; status teks tetap tertulis.
 
 
+### Halaman dalam pengelola (audit UI 28 November 2026, U1–U3)
+
+- **Top bar halaman dalam.** Halaman yang dibuka di dalam tab (detail catatan, Biaya nyata, Evaluasi musim, Analisis investasi) menaruh judul dan panah kembali di top bar shell lewat `rememberShellBar` (`feature/ShellBar.kt`). Tautan teks "Kembali ke …" di isi halaman dihapus untuk pengelola; panah mewarisi tag tombol lama bila ada (`report-back`, `investment-back`), selain itu `manager-back`. Pekerja tidak memakai mekanisme ini. Ketuk ulang tab aktif mengembalikan Beranda ke semua greenhouse dan Keuangan ke ringkasan musim.
+- **Detail catatan pengelola.** Header forest tanpa motif berisi ubin ikon jenis, nama jenis, greenhouse dan chip status (`recordStatus`: "Dibatalkan" mengalahkan status kirim). Fakta tampil sebagai baris label kiri / nilai kanan (`LocalFarmFactsInline`, bertumpuk lagi di atas skala font 1,3); nominal tetap besar. Semua tindak lanjut ada di satu kartu **Tindakan** (`RecordActions`, baris `FarmActionRow` berikon: Koreksi, Lampiran dan bukti, Riwayat perubahan, Batalkan catatan merah di akhir). Tag lama tetap (`finance-edit`, `history-attachments`, `history-audit`, `history-cancel`).
+- **Nada status.** `FarmTone.Muted` untuk status yang tidak meminta apa pun (Terkirim, Dibatalkan); `Good` kini bidang sage agar "Sesuai" terbedakan. Nominal yang dibatalkan dicoret dan diredupkan di daftar.
+- **Kondisi kosong.** `FarmEmptyState`: ubin ikon 52 dp, judul, satu kalimat sebab, maksimal dua aksi; tanpa ilustrasi atau emoji. Dipakai di Evaluasi musim, Cek catatan (inbox habis = nada Good) dan penjualan tanpa stok (nada Amber, "Ganti GH").
+- **Validasi.** Bar "Belum bisa disimpan" menyebut galat paling atas di layar (`orderedErrors` + daftar urutan per form, penjualan memakai `SaleErrorOrder`), masuk dengan expand + fade 200 ms, berikon peringatan, dan bisa diketuk untuk menggulir ke isiannya (`FirstErrorFocus.request`, `Modifier.farmErrorAnchor`). Grup chip (`FarmChoiceChips(error = …)`) dan kartu tipe pembeli mendapat garis error dan pesan di bawah grupnya sendiri.
+- **Wizard.** Tombol tutup di kiri seperti form, satu label per isian ("Greenhouse baru" → "Nama"), kartu info langkah berikutnya, haptik tolak saat langkah ditolak.
+
+- **Detail greenhouse (U4).** Hero tampil dari data kartu yang diketuk sampai ringkasan menjawab, dengan kerangka diam (`HomeSkeleton`) di bawahnya. Saat digulir hero memudar/mengecil dan tab bagian menempel bersama `CompactGreenhouseHero`. Motif daun hanya di sepertiga kanan hero.
+- **Form (U5).** Kegiatan pengelola memakai `FarmWhenCard`; satu label per isian; `FarmFormFrame(scrollKey)` menjaga posisi gulir saat Ubah dari Ringkasan; Ringkasan memakai fakta dua kolom.
+- **Umpan balik (U6).** Simpan yang diterima server: getar konfirmasi dan snackbar dengan aksi Lihat. Header detail catatan masuk skala 0,94→1 + fade 300 ms, fakta menyusul; kartu bagian form mengembang dengan `animateContentSize`.
+- **Riwayat dan Keuangan (U7).** Cakupan + waktu pembaruan satu baris; chip penyaring dan tautan "Di Keuangan" dua baris terpisah. Grafik antarmusim hanya bila ≥2 musim; GH tanpa penjualan diringkas; Retail memakai teal info `#365B66`.
+
 ### Motion dan umpan balik
 
 Panel login masuk selama 240 ms. Label tombol merespons status request selama 160 ms, dan ruang pesan dapat berubah tinggi selama 200 ms. Shell baru muncul dengan fade 220 ms setelah sesi tersedia. Indikator tab dan warna status draf bertransisi selama 200 ms. Review memakai fade dan pergeseran 12 dp selama 220 ms. Kartu audit dan baris rumus berubah tinggi saat rincian dibuka. Sheet mengikuti transisi Material. Compose memakai skala animasi sistem. Angka pengukuran dan nominal langsung menampilkan nilai tersedia, dan ilustrasi tetap diam.

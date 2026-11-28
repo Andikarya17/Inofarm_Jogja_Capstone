@@ -120,7 +120,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
         contentWindowInsets = { WindowInsets.safeDrawing }
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page)) {
-            FarmSheetHeading("Alat keuangan", { showTools = false })
+            FarmSheetHeading("Alat keuangan", { showTools = false }, closeTag = "finance-tools-close")
             greenhouses.find { it.optString("id") == gh }?.optString("name")?.takeIf { it.isNotBlank() }?.let {
                 Text("Untuk $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -164,9 +164,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                 FarmSection("Pemeliharaan") {
                     com.inofarm.jogja.feature.recovery.RecoveryBackupButton(onOpen = { showTools = false })
                 }
-                TextButton(onClick = { showTools = false }, modifier = Modifier.fillMaxWidth().testTag("finance-tools-close")) {
-                    Text("Kembali ke keuangan")
-                }
+                Spacer(Modifier.height(FarmSpace.Large))
             }
         }
     }
@@ -201,17 +199,15 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     val draft=state.draft ?: return
     val greenhouse=context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan"
     val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
-    val scroll = androidx.compose.foundation.rememberScrollState()
-    // A refused Simpan scrolls back up so the first marked field is in view instead of the form seeming not to react.
-    LaunchedEffect(state.errors) { if (state.errors.isNotEmpty()) scroll.animateScrollTo(0) }
-    FarmFormFrame(scroll = scroll, errors = state.errors,
+    // A refused Simpan brings the first marked field into view (farmErrorAnchor); Ubah returns to where the form was left.
+    FarmFormFrame(errors = state.errors, scrollKey = "finance-${draft.id}",
         header = { FarmFormHeader("${if(draft.baseVersion==null) "Catat" else "Koreksi"} ${draft.kind.label}", state.saved, "expense-draft-status", "expense-close", cancel, !state.busy,
             showDraftStatus = false, closeLabel = "Batal", step = 1) },
         bar = { FarmFormBar("expense-cancel", cancel, "expense-review", "Simpan", { vm.review(FinanceLimits.allocation(draft, context)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }
     ) {
         FarmContextStrip(greenhouse, null, null)
         FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Nominal pembayaran" else "Nominal alokasi") {
-            FinanceField("Nominal IDR (Rp)", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
+            FinanceField("Jumlah", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
                 "expense-amount", state.errors["amount"], KeyboardType.Decimal,
                 hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
         }
@@ -264,9 +260,9 @@ private val InlineExpenseErrors = setOf("amount", "category", "payment_kind", "p
         .getOrDefault("Belum lengkap: ${draft.amount}"), Modifier.testTag("expense-amount-fact"), prominent = true)
     FarmFact("Greenhouse", context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan")
     if(draft.kind==RecordKind.EXPENSE) {
-        Text(context.expenseCategories.find {it.optString("id")==draft.categoryId}?.optString("name") ?: "Kategori tidak tersedia pada daftar acuan terakhir")
-        Text(when(draft.paymentKind) {"operating" -> "Pembayaran operasi";"asset_acquisition" -> "Pembelian aset Â· beban musim melalui penyusutan";else -> "Jenis pembayaran belum dipilih"})
-        Text("Dibayar ${com.inofarm.jogja.core.design.FarmFormat.date(draft.date)} pukul ${draft.time} WIB");if(draft.notes.isNotBlank()) Text(draft.notes)
+        FarmFact("Kategori", context.expenseCategories.find {it.optString("id")==draft.categoryId}?.optString("name") ?: "Kategori tidak tersedia pada daftar acuan terakhir")
+        FarmFact("Jenis", when(draft.paymentKind) {"operating" -> "Pembayaran operasi";"asset_acquisition" -> "Pembelian aset Â· beban musim melalui penyusutan";else -> "Jenis pembayaran belum dipilih"})
+        FarmFact("Dibayar", "${com.inofarm.jogja.core.design.FarmFormat.date(draft.date)} Â· ${draft.time} WIB");if(draft.notes.isNotBlank()) FarmFact("Keterangan", draft.notes)
     } else {
         val source=context.expenses.find {it.optString("id")==draft.expenseId}
         FarmFact("Pembayaran sumber", source?.let(::sourceName) ?: "Belum tersedia pada data tersimpan")
@@ -283,25 +279,25 @@ private val InlineExpenseErrors = setOf("amount", "category", "payment_kind", "p
     val draft=runCatching {FinancialDraft.from(record.id,kind,record.greenhouseId,record.body,record.baseVersion)}.getOrNull()
     if(draft==null) {Notice("Isi catatan belum dapat dibaca lengkap. Data tetap tersimpan.",true);return}
     FinancialDraftFacts(draft,context)
-    if(record.body.has("category_name")) Text("Kategori saat diterima: ${record.body.getString("category_name")}")
-    if(record.body.has("season_name")) Text("Musim saat diterima: ${record.body.getString("season_name")}")
-    record.body.optString("recorded_by_name").takeIf {it.isNotBlank()}?.let {Text("Dicatat oleh: $it")}
+    // The name at acceptance only matters when the category was renamed since.
+    val currentCategory=context.expenseCategories.find {it.optString("id")==draft.categoryId}?.optString("name")
+    if(record.body.has("category_name") && record.body.getString("category_name")!=currentCategory) FarmFact("Kategori saat diterima", record.body.getString("category_name"))
+    if(record.body.has("season_name")) FarmFact("Musim saat diterima", record.body.getString("season_name"))
+    record.body.optString("recorded_by_name").takeIf {it.isNotBlank()}?.let {FarmFact("Dicatat oleh", it)}
     if(kind==RecordKind.EXPENSE && record.body.has("version")) ExpenseBalanceCard(record.body,context)
-    if(record.body.optString("record_state")=="cancelled") Notice("Catatan telah dibatalkan.",true)
+    // A manager detail shows "Dibatalkan" in its header; elsewhere (audit, review) the notice stays.
+    if(record.body.optString("record_state")=="cancelled" && !LocalRecordHeaderShown.current) Notice("Catatan telah dibatalkan.",true)
 }
 
 @Composable fun ExpenseBalanceCard(expense:JSONObject?,context:CultivationUiState) {
     val balance=expense?.let {source -> context.expenseBalances.find {it.optString("expense_id")==source.optString("id") && it.optLong("expense_version")==source.optLong("version")}}
     if(balance==null) Notice("Saldo alokasi belum tersedia untuk versi pembayaran ini. Perbarui; nilai kosong tidak dianggap nol.")
-    else FarmSection("Saldo terakhir tersimpan Â· versi ${balance.optLong("version")}") {
+    else FarmSection("Saldo alokasi") {
         FarmFact("Sisa untuk alokasi", moneyLabel(balance.getString("available_amount")),
             Modifier.testTag("expense-remaining-fact").semantics(mergeDescendants = true) {}, prominent = true)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large),
-            verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            Text("Terbayar ${moneyLabel(balance.getString("amount"))}")
-            Text("Teralokasi ${moneyLabel(balance.getString("allocated_amount"))}")
-        }
-        if(!balance.optBoolean("active")) Text("Sumber tidak tersedia untuk alokasi biaya operasi.")
+        FarmFact("Terbayar", moneyLabel(balance.getString("amount")))
+        FarmFact("Teralokasi", moneyLabel(balance.getString("allocated_amount")))
+        if(!balance.optBoolean("active")) Text("Sumber tidak tersedia untuk alokasi biaya operasi.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Saldo bisa berubah sebelum catatan terkirim.",style=MaterialTheme.typography.bodySmall)
         Text(context.lastSyncedAt?.let {"Diperbarui: ${timeLabel(java.time.Instant.ofEpochMilli(it).toString())}"} ?: "Waktu pemeriksaan terakhir belum tersedia.",style=MaterialTheme.typography.bodySmall)
     }

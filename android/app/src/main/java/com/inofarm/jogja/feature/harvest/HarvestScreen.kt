@@ -241,6 +241,7 @@ import java.math.BigDecimal
 }
 
 @Composable fun HarvestFacts(record:LocalRecord,session:FinanceSession,context:CultivationUiState) {
+    if(session.role==UserRole.MANAGER && com.inofarm.jogja.feature.LocalRecordHeaderShown.current) { ManagerHarvestFacts(record,session,context); return }
     val draft=runCatching {HarvestDraft.from(record.id,record.greenhouseId,record.body,record.baseVersion)}.getOrNull()
     if(record.body.optString("record_state")=="cancelled") Text("Dibatalkan",color=MaterialTheme.colorScheme.error)
     if(draft!=null) {

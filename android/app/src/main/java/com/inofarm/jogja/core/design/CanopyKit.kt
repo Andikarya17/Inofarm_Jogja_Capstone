@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -50,10 +52,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
+import com.inofarm.jogja.feature.farmErrorAnchor
 import kotlin.math.roundToInt
 
 /** Colour roles for tiles and chips. Meaning is always written out; the colour only marks it. */
-internal enum class FarmTone { Neutral, Good, Info, Amber, Error, Forest, Brand }
+/** [Muted] is for a state that needs nothing from the reader (sent, cancelled): it recedes so the states that do stand out. */
+internal enum class FarmTone { Neutral, Good, Info, Amber, Error, Forest, Brand, Muted }
 
 private val ForestTile = FarmColors.ForestSurface
 
@@ -62,12 +66,14 @@ private val ForestTile = FarmColors.ForestSurface
     val dark = LocalFarmTheme.current.dark
     return when (tone) {
         FarmTone.Neutral -> c.secondaryContainer to (if (dark) c.primary else FarmColors.Brand)
-        FarmTone.Good -> (if (dark) c.primaryContainer else FarmColors.Soft) to (if (dark) c.primary else FarmColors.Brand)
+        // Sage, not Soft: "Sesuai" must read differently from the neutral chips around it (UI audit 28 Nov 2026).
+        FarmTone.Good -> (if (dark) c.primaryContainer else FarmColors.Sage) to (if (dark) c.primary else FarmColors.Brand)
         FarmTone.Info -> c.tertiaryContainer to c.onTertiaryContainer
         FarmTone.Amber -> (if (dark) FarmColors.WarningSurfaceDark else FarmColors.WarningSurface) to (if (dark) ForestScheme.secondary else FarmColors.Warning)
         FarmTone.Error -> c.errorContainer to c.onErrorContainer
         FarmTone.Forest -> ForestTile to FarmColors.Sage
         FarmTone.Brand -> c.primary to c.onPrimary
+        FarmTone.Muted -> c.surfaceVariant to c.onSurfaceVariant
     }
 }
 
@@ -192,7 +198,10 @@ internal fun Modifier.farmListItem(scope: androidx.compose.foundation.lazy.LazyI
             color = if (dark) ForestTile else ForestScheme.background, contentColor = ForestScheme.onBackground,
             border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
             Box {
-                if (motif) FarmLeafMotif(Modifier.matchParentSize(), shift = motifShift, alpha = motifAlpha)
+                // The leaves keep to the outer corner, so their strokes never run through figures or buttons (UI audit 28 Nov 2026).
+                if (motif) Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomEnd) {
+                    FarmLeafMotif(Modifier.fillMaxHeight().fillMaxWidth(0.34f), shift = motifShift, alpha = motifAlpha * 0.8f)
+                }
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = content)
             }
         }
@@ -285,10 +294,12 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
  */
 @Composable internal fun FarmChoiceChips(
     label: String, selected: String?, options: List<JSONObject>, tag: String,
-    loading: Boolean = false, scroll: Boolean = false, warningId: String? = null, onSelect: (String) -> Unit
+    loading: Boolean = false, scroll: Boolean = false, warningId: String? = null,
+    /** Shown under the chips; unselected chips get an error outline so the group itself reads as the problem. */
+    error: String? = null, onSelect: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val canopyForm = com.inofarm.jogja.feature.LocalCanopyForm.current
         Text(label, style = MaterialTheme.typography.labelLarge, color = if (canopyForm) colors.onSurface else colors.onSurfaceVariant,
             fontWeight = if (canopyForm) FontWeight.SemiBold else null)
@@ -302,7 +313,7 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
                     tween(FarmMotion.State), label = "Chip")
                 val content by animateColorAsState(if (on) (if (id == warningId) Color.White else colors.onPrimary) else colors.onSurface,
                     tween(FarmMotion.State), label = "Teks chip")
-                val edge by animateColorAsState(if (on) container else colors.outline, tween(FarmMotion.State), label = "Tepi chip")
+                val edge by animateColorAsState(if (on) container else if (error != null) colors.error else colors.outline, tween(FarmMotion.State), label = "Tepi chip")
                 Surface(
                     Modifier.heightIn(min = FarmSpace.Touch).testTag("$tag-option-$id")
                         .selectable(on, enabled = !loading, role = Role.RadioButton, onClick = { onSelect(id) }),
@@ -319,6 +330,7 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
         }
         if (scroll) Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
         else FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+        error?.let { Text(it, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.error) }
     }
 }
 
@@ -423,5 +435,39 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
             }
         }
         content()
+    }
+}
+
+/**
+ * An empty or blocked state that says why and offers the one action that fills it (UI audit 28 Nov 2026): an icon
+ * tile, a title, one sentence and up to two actions. No illustration, no emoji. [tone] Amber marks a state that blocks
+ * the task (for example a sale with no harvest to sell); Good marks a finished inbox.
+ */
+@Composable internal fun FarmEmptyState(
+    icon: FarmIcon, title: String, body: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral,
+    action: Pair<String, () -> Unit>? = null, secondary: Pair<String, () -> Unit>? = null, actionTag: String? = null
+) {
+    Surface(modifier.fillMaxWidth().semantics(mergeDescendants = false) {}, shape = FarmShape.Card,
+        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            // A finished inbox earns one small settle of its tick; other empty states stay still.
+            val settle = remember { Animatable(if (tone == FarmTone.Good) 0.8f else 1f) }
+            LaunchedEffect(tone) { if (tone == FarmTone.Good) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+            FarmIconTile(icon, Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value }, tone = tone, size = 52.dp)
+            Text(title, Modifier.padding(top = FarmSpace.Tiny), style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (action != null || secondary != null) Row(Modifier.padding(top = FarmSpace.Small),
+                horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small, Alignment.CenterHorizontally)) {
+                secondary?.let { (label, onClick) ->
+                    OutlinedButton(onClick, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text(label) }
+                }
+                action?.let { (label, onClick) ->
+                    Button(onClick, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)
+                        .then(if (actionTag != null) Modifier.testTag(actionTag) else Modifier)) { Text(label) }
+                }
+            }
+        }
     }
 }
