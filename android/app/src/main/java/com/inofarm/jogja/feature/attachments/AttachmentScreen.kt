@@ -1,5 +1,14 @@
 package com.inofarm.jogja.feature.attachments
 
+import com.inofarm.jogja.core.design.farmCardEdge
+import com.inofarm.jogja.core.design.farmCardShadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -53,37 +62,70 @@ val LocalAttachmentAction=staticCompositionLocalOf<((LocalRecord)->Unit)?> {null
         }
         state.message?.let {Notice(it,true)}
         val policy=state.policy
-        FarmSection(title = "Batas lampiran") {
+        // Mockup Lampiran: the policy as one muted line under the add tile; warnings stay as notices.
+        val limits = policy?.takeIf { it.optBoolean("configured") }?.let {
+            "Maks ${sizeLabel(it.optLong("max_bytes"))} per berkas, ${it.optLong("max_files")} berkas · " +
+                (it.optJSONArray("allowed_mime_types")?.let { a -> (0 until a.length()).joinToString("/") { i -> typeLabel(a.getString(i)) } } ?: "")
+        }
         if(policy==null) Notice("Batas lampiran belum bisa dicek. Berkas tetap bisa disimpan sebagai draf.")
         else {
             if(!policy.optBoolean("configured")) Notice("Lampiran belum diaktifkan. Hubungi operator sistem.")
-            else Text("Maksimal ${policy.optLong("max_bytes")} byte per berkas dan ${policy.optLong("max_files")} berkas. Jenis: ${policy.optJSONArray("allowed_mime_types")?.let {a -> (0 until a.length()).joinToString {typeLabel(a.getString(it))}}}")
-            if(policy.has("fetched_at")) Text("${if(state.policyCached) "Batas tersimpan" else "Diperbarui"}: ${timeLabel(Instant.ofEpochMilli(policy.getLong("fetched_at")).toString())}",style=MaterialTheme.typography.bodySmall)
             policy.optJSONArray("reasons")?.let {reasons -> repeat(reasons.length()) {Notice(reasons.getString(it),true)}}
         }
-        OutlinedButton(onClick=vm::refreshPolicy,enabled=!state.busy,modifier=Modifier.fillMaxWidth()) {Text("Perbarui")}
-        }
         if(state.selected==null) {
-            FarmFact("Catatan terkait", RecordKind.entries.single { it.wire == parent.kind }.label.replaceFirstChar { it.uppercaseChar() })
+            Text(RecordKind.entries.single { it.wire == parent.kind }.label.replaceFirstChar { it.uppercaseChar() } +
+                (context.greenhouses.find { it.optString("id") == parent.greenhouseId }?.optString("name")?.let { " · $it" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val canChoose=session.role==UserRole.MANAGER || parent.recorderId()==session.scope.accountId
-            if(canChoose) Button(onClick={pickerScope=session.scope.key;pickerOwner=parent.id;pickerTicket=ticket;picker.launch(AttachmentContract.supportedMimes.toTypedArray())},enabled=!state.busy,shape=FarmShape.Control,modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("attachment-choose")) {Text("Pilih berkas")}
-            if(state.rows.isEmpty() && !state.loading) Notice("Belum ada lampiran.")
-            state.rows.forEach {row -> FarmRecordCard(
-                Modifier.testTag("attachment-${row.id}"), onOpen={vm.select(row.id)}) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        FarmControlIcon(FarmIcon.Report, null)
-                        Text(row.body.optString("original_name","Berkas belum selesai disimpan"),
-                            Modifier.weight(1f), style=MaterialTheme.typography.titleMedium)
-                        FarmControlIcon(FarmIcon.ChevronRight, null)
+            if(canChoose) {
+                val outline = MaterialTheme.colorScheme.outline
+                Column(Modifier.fillMaxWidth().heightIn(min = 120.dp).clip(com.inofarm.jogja.core.design.FarmShape.Card)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .drawBehind {
+                        val stroke = 1.5.dp.toPx()
+                        drawRoundRect(outline, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
                     }
-                    row.body.optLong("bytes", -1).takeIf { it >= 0 }?.let {
-                        Text("$it byte · ${typeLabel(row.body.optString("mime"))}", style = MaterialTheme.typography.bodySmall)
+                    .clickable(enabled = !state.busy, role = androidx.compose.ui.semantics.Role.Button) {
+                        pickerScope=session.scope.key;pickerOwner=parent.id;pickerTicket=ticket;picker.launch(AttachmentContract.supportedMimes.toTypedArray())
+                    }.testTag("attachment-choose").padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                    com.inofarm.jogja.core.design.FarmIconTile(FarmIcon.Attach, tone = com.inofarm.jogja.core.design.FarmTone.Good)
+                    Text("Tambah foto atau PDF", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.SemiBold)
+                    Text(limits ?: "Jenis dan ukuran mengikuti kebijakan server", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if(state.rows.isEmpty() && !state.loading) Text("Belum ada lampiran.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if(state.rows.isNotEmpty()) Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = com.inofarm.jogja.core.design.FarmShape.Card,
+                color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
+                Column {
+                    state.rows.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        val cancelled = row.body.optString("record_state") == "cancelled"
+                        Row(Modifier.fillMaxWidth().testTag("attachment-${row.id}").clickable(role = androidx.compose.ui.semantics.Role.Button) { vm.select(row.id) }
+                            .alpha(if (cancelled) 0.7f else 1f).padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center) { FarmControlIcon(FarmIcon.Report, null) }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(row.body.optString("original_name","Berkas belum selesai disimpan"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp,
+                                    textDecoration = if (cancelled) androidx.compose.ui.text.style.TextDecoration.LineThrough else null), fontWeight = FontWeight.Bold,
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(if (cancelled) "Dibatalkan. Riwayatnya tetap ada." else listOfNotNull(row.body.optLong("bytes", -1).takeIf { it >= 0 }?.let(::sizeLabel),
+                                    typeLabel(row.body.optString("mime")).takeIf { row.body.has("mime") }, copyLabel(row.body).takeIf { row.serverVersion == null }).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            com.inofarm.jogja.core.design.FarmStatusChip(if (cancelled) "Dibatalkan" else row.syncState.label(),
+                                tone = when { cancelled -> com.inofarm.jogja.core.design.FarmTone.Neutral; row.syncState == SyncState.ACCEPTED -> com.inofarm.jogja.core.design.FarmTone.Good
+                                    row.syncState.needsReview -> com.inofarm.jogja.core.design.FarmTone.Error; else -> com.inofarm.jogja.core.design.FarmTone.Amber })
+                        }
                     }
-                    Text(copyLabel(row.body),style=MaterialTheme.typography.bodyMedium)
-                    RecordStatus(row.syncState)
-                    if(row.body.optString("record_state")=="cancelled") Text("Lampiran dibatalkan. Riwayatnya tetap ada.")
-            }}
+                }
+            }
+            Text("Berkas disimpan privat. Membatalkan lampiran butuh alasan.", Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = vm::refreshPolicy, enabled = !state.busy, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Perbarui batas lampiran") }
             if(state.hasMore) OutlinedButton(onClick=vm::more,enabled=!state.loading) {Text("Tampilkan 50 lagi")}
             OutlinedButton(onClick=vm::close,enabled=!state.busy,modifier=Modifier.fillMaxWidth().testTag("attachment-close")) {Text("Kembali ke catatan")}
         } else {
@@ -142,3 +184,10 @@ val LocalAttachmentAction=staticCompositionLocalOf<((LocalRecord)->Unit)?> {null
 }
 private fun copyLabel(body:JSONObject)=when(body.optString("_copy_state")) {"COPYING" -> "Salinan berkas belum selesai.";"FAILED" -> "Berkas gagal disalin. Pilih berkas lagi.";"READY" -> "Berkas tersimpan di perangkat.";else -> "Berkas sudah terkirim. Salinan diunduh saat dibuka."}
 private fun typeLabel(mime:String)=when(mime) {"image/png" -> "PNG";"image/jpeg" -> "JPEG";"application/pdf" -> "PDF";else -> "Jenis tidak diketahui"}
+
+/** "1,2 MB", "340 KB": file sizes as people read them (the server keeps bytes). */
+private fun sizeLabel(bytes: Long): String = when {
+    bytes >= 1024L * 1024 -> java.math.BigDecimal(bytes).divide(java.math.BigDecimal(1024 * 1024), 1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " MB"
+    bytes >= 1024 -> "${(bytes + 512) / 1024} KB"
+    else -> "$bytes byte"
+}

@@ -318,12 +318,14 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
     label: String, selected: String?, options: List<JSONObject>, tag: String,
     loading: Boolean = false, scroll: Boolean = false, warningId: String? = null,
     /** Shown under the chips; unselected chips get an error outline so the group itself reads as the problem. */
-    error: String? = null, onSelect: (String) -> Unit
+    error: String? = null,
+    /** False when the chips explain themselves (mockup Cek catatan status pills): the label is then read by TalkBack only. */
+    showLabel: Boolean = true, onSelect: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val canopyForm = com.inofarm.jogja.feature.LocalCanopyForm.current
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (canopyForm) colors.onSurface else colors.onSurfaceVariant,
+        if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge, color = if (canopyForm) colors.onSurface else colors.onSurfaceVariant,
             fontWeight = if (canopyForm) FontWeight.SemiBold else null)
         Box(Modifier.size(1.dp).testTag(tag))
         val chips: @Composable () -> Unit = {
@@ -474,27 +476,24 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
     icon: FarmIcon, title: String, body: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral,
     action: Pair<String, () -> Unit>? = null, secondary: Pair<String, () -> Unit>? = null, actionTag: String? = null
 ) {
-    Surface(modifier.farmCardShadow().fillMaxWidth().semantics(mergeDescendants = false) {}, shape = FarmShape.Card,
-        color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
-        Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            // A finished inbox earns one small settle of its tick; other empty states stay still.
-            val settle = remember { Animatable(if (tone == FarmTone.Good) 0.8f else 1f) }
-            LaunchedEffect(tone) { if (tone == FarmTone.Good) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
-            FarmIconTile(icon, Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value }, tone = tone, size = 52.dp)
-            Text(title, Modifier.padding(top = FarmSpace.Tiny), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (action != null || secondary != null) Row(Modifier.padding(top = FarmSpace.Small),
-                horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small, Alignment.CenterHorizontally)) {
-                secondary?.let { (label, onClick) ->
-                    OutlinedButton(onClick, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text(label) }
-                }
-                action?.let { (label, onClick) ->
-                    Button(onClick, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)
-                        .then(if (actionTag != null) Modifier.testTag(actionTag) else Modifier)) { Text(label) }
-                }
-            }
+    // Mockup Keadaan: no card, a large tile (88, radius 28) in the kind's tone, title 18/700, the main action as a small
+    // button and the secondary one as a link under it.
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = false) {}.padding(horizontal = 16.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // A finished inbox earns one small settle of its tick; other empty states stay still.
+        val settle = remember { Animatable(if (tone == FarmTone.Good) 0.8f else 1f) }
+        LaunchedEffect(tone) { if (tone == FarmTone.Good) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+        FarmIconTile(icon, Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value }, tone = if (tone == FarmTone.Neutral) FarmTone.Good else tone,
+            size = 88.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center)
+        action?.let { (label, onClick) ->
+            Button(onClick, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), modifier = Modifier.padding(top = 6.dp).heightIn(min = FarmSpace.Touch)
+                .then(if (actionTag != null) Modifier.testTag(actionTag) else Modifier)) { Text(label, fontWeight = FontWeight.Bold) }
+        }
+        secondary?.let { (label, onClick) ->
+            TextButton(onClick, Modifier.heightIn(min = FarmSpace.Touch)) { Text(label, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

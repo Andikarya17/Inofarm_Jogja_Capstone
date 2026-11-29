@@ -1,5 +1,10 @@
 package com.inofarm.jogja.feature
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -75,17 +80,25 @@ internal fun QueueScreen(
     FarmMenuList(Modifier.testTag("finance-queue-list")) {
         item("queue-header") {
             val waiting = queue.count { it.state == SyncState.QUEUED.name }
-            FarmMenuHeader(title, if (worker && waiting > 0) "$waiting catatan aman di perangkat, menunggu internet." else "") {
+            // Mockup Belum terkirim: an amber tile, the title 20/700 and "Tersimpan aman di perangkat ini" under it.
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FarmIconTile(FarmIcon.Upload, tone = FarmTone.Amber)
+                Column(Modifier.weight(1f)) {
+                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
+                    Text(if (waiting > 0) "$waiting catatan tersimpan aman di perangkat ini" else "Tersimpan aman di perangkat ini",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            run {
                 if (onVerification != null) TextButton(onClick = onVerification, modifier = Modifier.heightIn(min = FarmSpace.Touch)) {
                     Text("Kembali ke cek catatan")
                 }
-                if (onSendNow != null) Button(onClick = onSendNow, shape = FarmShape.Control,
-                    modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("queue-send-now")) {
-                    if (worker) {
-                        FarmControlIcon(FarmIcon.Sync, null)
-                        Spacer(Modifier.width(FarmSpace.Small))
-                    }
-                    Text("Kirim sekarang")
+                if (onSendNow != null) Button(onClick = onSendNow, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("queue-send-now")) {
+                    FarmControlIcon(FarmIcon.Sync, null)
+                    Spacer(Modifier.width(FarmSpace.Small))
+                    Text("Kirim sekarang", fontWeight = FontWeight.Bold)
                 }
                 if (activity.queueLoaded && activity.queueLoadError == null && queue.isNotEmpty()) {
                     val counts = listOf(
@@ -93,32 +106,29 @@ internal fun QueueScreen(
                         queue.count { it.state == SyncState.QUEUED.name } to "Menunggu",
                         (if (worker) 0 else queue.count { it.state == SyncState.ACCEPTED.name }) to "Terkirim"
                     ).filter { it.first > 0 }
-                    if (counts.isNotEmpty() && !worker) {
-                        FarmPanel {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Section),
-                                verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                                counts.forEach { (count, label) ->
-                                    Column {
-                                        Text(count.toString(), style = MaterialTheme.typography.titleLarge,
-                                            color = MaterialTheme.colorScheme.primary)
-                                        Text(label, style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
+                    // The counts as toned chips: rejected red, waiting amber, sent sage.
+                    if (counts.isNotEmpty() && !worker) FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
+                        verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                        counts.forEach { (count, label) ->
+                            FarmStatusChip("$count ${label.lowercase()}", tone = when (label) { "Perlu dicek" -> FarmTone.Error; "Menunggu" -> FarmTone.Amber; else -> FarmTone.Good })
                         }
                     }
                     if (queue.size == 1000) Text("Menampilkan 1.000 catatan terbaru.", style = MaterialTheme.typography.bodySmall)
                 }
             }
+            }
         }
         if (expired) item("queue-session") { ExpiredSessionNotice() }
         else if (context.message != null || context.lastSyncedAt != null) item("queue-sync") {
-            FarmPanel {
-                context.message?.let {
-                    Text(it, Modifier.testTag("finance-sync-message"), style = MaterialTheme.typography.bodyMedium)
+            // Mockup: the connection state as one amber note.
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Amber only when something is wrong (no signal, a failed send); a plain update reads teal.
+                context.message?.let { message ->
+                    val trouble = listOf("belum", "tidak", "gagal", "sinyal", "offline", "koneksi").any { message.lowercase().contains(it) }
+                    FarmInfoNote(message, Modifier.testTag("finance-sync-message"), tone = if (trouble) FarmTone.Amber else FarmTone.Info)
                 }
                 context.lastSyncedAt?.let {
-                    Text("Diperbarui ${timeLabel(Instant.ofEpochMilli(it).toString())}",
+                    Text("Diperbarui ${timeLabel(Instant.ofEpochMilli(it).toString())}", Modifier.padding(start = 4.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -138,9 +148,7 @@ internal fun QueueScreen(
                 }
             }
             queue.isEmpty() -> item("queue-empty") {
-                FarmPanel(title = "Semua catatan sudah terkirim.") {
-                    Text("Catatan yang baru disimpan muncul di sini sampai terkirim.", style = MaterialTheme.typography.bodyMedium)
-                }
+                FarmEmptyState(FarmIcon.Check, "Semua catatan sudah terkirim.", "Catatan yang baru disimpan muncul di sini sampai terkirim.", tone = FarmTone.Good)
             }
         }
         // Each heading is its own keyed row, so sending the first record of a group does not fade its heading with it.
@@ -186,16 +194,31 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
     val recovery = LocalRecoveryActions.current
     val reviewReceipt = recovery?.canReview?.invoke(operation) == true
     var expanded by rememberSaveable(operation.id) { mutableStateOf(initiallyExpanded) }
+    // Mockup Belum terkirim: the kind's tile, what it is and when, its state as a chip on the right.
+    val (tileIcon, tileTone) = when (kind) {
+        OperationalKind.HARVEST.wire -> FarmIcon.Basket to FarmTone.Good
+        OperationalKind.SALE.wire -> FarmIcon.TrendUp to FarmTone.Sales
+        OperationalKind.ACTIVITY.wire -> FarmIcon.Schedule to FarmTone.Info
+        else -> FarmIcon.Payment to FarmTone.Neutral
+    }
+    val chip = when {
+        state == SyncState.ACCEPTED && reviewReceipt -> "Perlu dicek" to FarmTone.Error
+        state == SyncState.QUEUED -> (if (worker) "Belum terkirim" else "Menunggu") to FarmTone.Amber
+        state == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Good
+        state?.needsReview == true -> state.label() to FarmTone.Error
+        state != null -> state.label() to FarmTone.Neutral
+        else -> (if (operation.state == "SUPERSEDED") "Sudah diganti" else "Perlu dicek") to FarmTone.Neutral
+    }
     FarmRecordCard(Modifier.animateContentSize(tween(FarmMotion.State))) {
-        if (state == SyncState.ACCEPTED && reviewReceipt) {
-            Text("Catatan sebelum data dipulihkan", style = MaterialTheme.typography.labelMedium)
-            RecordStatus(SyncState.EPOCH_REVIEW)
-        } else if (state == SyncState.QUEUED && worker) FarmStatusChip("Belum terkirim", tone = FarmTone.Amber)
-        else if (state != null) RecordStatus(state)
-        else Text(if (operation.state == "SUPERSEDED") "Sudah diganti" else "Perlu dicek",
-            style = MaterialTheme.typography.labelMedium)
-        Text(label.replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.titleMedium)
-        time?.let { Text(timeLabel(it), style = MaterialTheme.typography.bodySmall) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FarmIconTile(tileIcon, tone = tileTone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label.replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+                time?.let { Text(timeLabel(it), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { FarmStatusChip(chip.first, tone = chip.second) }
+        }
+        if (state == SyncState.ACCEPTED && reviewReceipt) Text("Catatan sebelum data dipulihkan", style = MaterialTheme.typography.labelMedium)
         operation.error?.let { ErrorReasons(it) }
         reviewError?.let { Notice(it,true) }
         when (state) {

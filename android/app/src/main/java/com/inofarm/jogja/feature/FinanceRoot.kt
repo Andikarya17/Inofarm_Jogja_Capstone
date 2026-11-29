@@ -927,7 +927,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         }
     }
     Scaffold(
-        contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) },topBar={ Column(
+        contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
                 .background(MaterialTheme.colorScheme.background)
@@ -2077,5 +2077,24 @@ private fun HarvestPatternSection(greenhouseId: String, context: com.inofarm.jog
         val group = groups.first { it.optString("id") == pattern.groupId }
         val name = context.varieties.firstOrNull { it.optString("id") == group.optString("variety_id") }?.optString("name") ?: group.optString("name")
         com.inofarm.jogja.core.design.FarmHeroCard(motif = false) { com.inofarm.jogja.feature.harvest.HarvestPatternChart(pattern, name, onDark = true) }
+    }
+}
+
+/** Mockup Umpan: a forest card with a sage tick, the message bold, and "Lihat" in sage. */
+@Composable private fun FarmSnackbar(data: SnackbarData) {
+    Surface(Modifier.padding(horizontal = FarmSpace.Page, vertical = 8.dp).fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        color = FarmColors.ForestContainer, contentColor = FarmColors.Surface, shadowElevation = 8.dp) {
+        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(36.dp).background(FarmColors.Sage, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                CompositionLocalProvider(LocalContentColor provides FarmColors.Ink) { Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.Check, null) } }
+            }
+            Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+            data.visuals.actionLabel?.let { label ->
+                TextButton(onClick = { data.performAction() }, Modifier.heightIn(min = FarmSpace.Touch)) {
+                    Text(label, color = FarmColors.Sage, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }

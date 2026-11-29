@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature
 
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
@@ -217,12 +218,29 @@ internal fun rememberEntryCancel(busy: Boolean, hasChanges: () -> Boolean, onCan
 /** Asked before a manager entry with changes is thrown away. */
 @Composable
 internal fun FarmDiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
-    AlertDialog(onDismissRequest = onKeep, containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Buang isian ini?") },
-        text = { Text("Isian ini belum disimpan dan akan dibuang. Catatan yang sudah tersimpan tidak berubah.") },
-        confirmButton = { TextButton(onClick = onDiscard, modifier = Modifier.testTag("entry-discard-confirm"),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Buang") } },
-        dismissButton = { TextButton(onClick = onKeep, modifier = Modifier.testTag("entry-discard-keep")) { Text("Lanjut mengisi") } })
+    // Mockup Umpan: an amber tile, the question 20/700, the consequence, then "Lanjut mengisi" and a soft red "Buang" side by side.
+    // The words stay as decided by the user (29 Nov 2026).
+    androidx.compose.ui.window.Dialog(onDismissRequest = onKeep) {
+        Surface(Modifier.fillMaxWidth().semantics { paneTitle = "Buang isian ini?" }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                FarmIconTile(FarmIcon.AlertTriangle, tone = FarmTone.Amber)
+                Text("Buang isian ini?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
+                Text("Isian ini belum disimpan dan akan dibuang. Catatan yang sudah tersimpan tidak berubah.",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onKeep, Modifier.weight(1f).heightIn(min = 48.dp).testTag("entry-discard-keep"), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text("Lanjut mengisi", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                    }
+                    Button(onDiscard, Modifier.weight(1f).heightIn(min = 48.dp).testTag("entry-discard-confirm"), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.error)) {
+                        Text("Buang", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Forest strip with the greenhouse and planting the form is for; [age] sits on the right when known, or an [action] such as "Ganti GH". */
