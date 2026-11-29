@@ -79,6 +79,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     onFullScreen: (Boolean) -> Unit = {},
     /** Grows when the Keuangan tab is tapped again; the overview then returns to its first page. */
     rootRequest: Int = 0,
+    /** Picks the record kind the real-cost ledger opens on (the four buttons on the Biaya nyata card). */
+    onLedgerKind: (String) -> Unit = {},
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
@@ -125,7 +127,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             filter = salesFilter, onFilter = { salesFilter = it }, refresh = refresh,
             seasonLoading = overview == null && error == null, seasonError = error.takeIf { overview == null }, onRetry = { reload++ })
         FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSequence = { sequence = it }, onRetry = { reload++ },
-            onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it })
+            onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it },
+            openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER })
     }
     if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.sequences.orEmpty(), overview?.selected?.sequence) { exportOpen = false }
 }
@@ -133,6 +136,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
 @Composable private fun Overview(
     session: FinanceSession, preference: FinanceVisibilityPreference, overview: SeasonOverview?, error: String?, loading: Boolean,
     onSequence: (Int) -> Unit, onRetry: () -> Unit, onRecordSale: () -> Unit, onExcel: ((Int?) -> Unit)?, open: (FinancePage) -> Unit,
+    openLedger: (String) -> Unit = { open(FinancePage.LEDGER) },
 ) {
     var showReal by remember(session.scope.key) { mutableStateOf(preference.showRealCosts(session.scope.key)) }
     val selected = overview?.selected
@@ -185,15 +189,39 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         if (showReal) Surface(Modifier.fillMaxWidth().dashedEdge(MaterialTheme.colorScheme.outline), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FarmIconTile(FarmIcon.Wallet, tone = FarmTone.Neutral, size = 36.dp, shape = RoundedCornerShape(12.dp))
-                    Text("Biaya nyata", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    FarmIconTile(FarmIcon.Report, tone = FarmTone.Neutral, size = 36.dp, shape = RoundedCornerShape(12.dp))
+                    Text("Biaya nyata", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
                     FarmStatusChip("Rujukan")
                 }
-                Text("Pembayaran, alokasi, aset dan penyusutan tetap bisa dicatat. Angka musim di atas memakai biaya standar.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Pembayaran, alokasi, aset dan penyusutan tetap bisa dicatat. Angka musim di atas tidak memakainya; musim memakai biaya standar.",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Mockup Biaya nyata: the four kinds as soft buttons, two per row; each opens the ledger on that kind.
+                val kinds = listOf(
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE.wire, "Pembayaran", FarmIcon.Payment),
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.COST_ALLOCATION.wire, "Alokasi", FarmIcon.Allocate),
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.ASSET.wire, "Aset", FarmIcon.Asset),
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.DEPRECIATION.wire, "Penyusutan", FarmIcon.Depreciation))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    kinds.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { (wire, label, icon) ->
+                                FilledTonalButton({ openLedger(wire) }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("finance-ledger-$wire"),
+                                    shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 14.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurface)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.size(18.dp)) { FarmControlIcon(icon, null) }
+                                        Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 OutlinedButton({ open(FinancePage.LEDGER) }, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("finance-open-ledger")) {
-                    Text("Buka pencatatan biaya nyata", fontWeight = FontWeight.SemiBold)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("finance-open-ledger")) {
+                    Text("Buka riwayat biaya nyata", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(6.dp)); Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.ChevronRight, null) }
                 }
             }
         }

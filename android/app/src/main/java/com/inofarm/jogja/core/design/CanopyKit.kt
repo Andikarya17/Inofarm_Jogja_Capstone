@@ -1,5 +1,6 @@
 package com.inofarm.jogja.core.design
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -308,6 +309,7 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
  * Same signature as the dropdown `Choice`. [tag] marks a 1 dp inert node so tests that tap the container first
  * do nothing; each chip is tagged "$tag-option-$id".
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable internal fun FarmChoiceChips(
     label: String, selected: String?, options: List<JSONObject>, tag: String,
     loading: Boolean = false, scroll: Boolean = false, warningId: String? = null,
@@ -330,8 +332,11 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
                     tween(FarmMotion.State), label = "Chip")
                 val content by animateColorAsState(if (on) (if (id == warningId) Color.White else colors.onPrimary) else colors.onSurface,
                     tween(FarmMotion.State), label = "Teks chip")
+                // A sideways row brings the chosen chip into view, e.g. when a page opens on a kind past the edge.
+                val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                if (scroll) LaunchedEffect(on) { if (on) runCatching { reveal.bringIntoView() } }
                 Surface(
-                    Modifier.heightIn(min = FarmSpace.Touch).testTag("$tag-option-$id")
+                    Modifier.bringIntoViewRequester(reveal).heightIn(min = FarmSpace.Touch).testTag("$tag-option-$id")
                         .selectable(on, enabled = !loading, role = Role.RadioButton, onClick = { onSelect(id) }),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
                     color = container,

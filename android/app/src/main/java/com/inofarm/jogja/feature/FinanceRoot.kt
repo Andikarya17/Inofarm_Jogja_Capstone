@@ -1169,10 +1169,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             financeLink++
                             saleHistoryVm.select(id) {}
                         },
-                        onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot) { onBack ->
+                        onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot,
+                        onLedgerKind = { kind -> financeKind = kind; financeLink++ }) { onBack ->
                         Column(Modifier.fillMaxSize()) {
                             // The real-cost ledger names itself in the bar; the arrow returns to the season overview.
-                            rememberShellBar("Biaya nyata", "Pembayaran, alokasi, aset dan penyusutan", "Kembali ke ringkasan keuangan", onBack = onBack)
+                            rememberShellBar("Biaya nyata", "Rujukan, tidak dipakai angka musim", "Kembali ke ringkasan keuangan", onBack = onBack)
                             FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,reports,investments,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates)
                         }
                     }
