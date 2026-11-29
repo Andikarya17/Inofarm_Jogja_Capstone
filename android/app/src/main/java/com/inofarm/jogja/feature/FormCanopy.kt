@@ -393,7 +393,7 @@ internal fun FarmFormBar(
 }
 
 /** The shell and the wizard pad the page horizontally; the sticky bar cancels that padding so it meets the screen edges. */
-private fun Modifier.fullBleed(inset: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.fullBleed(inset: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
     val extra = inset.roundToPx() * 2
     val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }

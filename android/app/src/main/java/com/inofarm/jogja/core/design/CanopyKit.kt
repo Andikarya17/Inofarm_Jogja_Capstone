@@ -258,6 +258,8 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
     modifier: Modifier = Modifier, tagPrefix: String = "hub-section-", equalWidth: Boolean = false,
     /** Separate pills on the page instead of one tonal track: cream when idle, brand when chosen (mockup greenhouse sections). */
     separate: Boolean = false,
+    /** One cream track lifted off the page (mockup `.seg`), instead of the tonal track. */
+    lifted: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val positions = remember { mutableStateMapOf<String, Triple<Int, Int, Int>>() }
@@ -269,10 +271,12 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
     val scroll = rememberScrollState()
     val margin = with(LocalDensity.current) { 16.dp.roundToPx() }
     LaunchedEffect(selected, target) { if (!equalWidth && target != null) scroll.animateScrollTo((target.first - margin).coerceAtLeast(0)) }
-    val track = if (separate) Color.Transparent else colors.secondaryContainer
+    val track = if (separate) Color.Transparent else if (lifted) colors.surface else colors.secondaryContainer
     val density = LocalDensity.current
     val pill = androidx.compose.foundation.shape.RoundedCornerShape(if (separate) 13.dp else 14.dp)
-    Box(modifier.fillMaxWidth().background(track, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+    Box(modifier.fillMaxWidth().then(if (lifted) Modifier.farmShadow(androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            listOf(FarmShadowLayer(1.dp, 2.dp, 0.06f)), colors.surface) else Modifier)
+        .background(track, androidx.compose.foundation.shape.RoundedCornerShape(if (lifted) 16.dp else 18.dp))
         .drawWithContent {
             drawContent()
             if (!equalWidth && scroll.canScrollForward) {
@@ -288,7 +292,7 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
             horizontalArrangement = Arrangement.spacedBy(if (separate) 8.dp else 2.dp)) {
             tabs.forEach { (id, label) ->
                 val on = id == selected
-                val text by animateColorAsState(if (on) colors.onPrimary else if (separate) colors.onSurface else colors.onSecondaryContainer, tween(FarmMotion.State), label = "Teks tab")
+                val text by animateColorAsState(if (on) colors.onPrimary else if (separate || lifted) colors.onSurface else colors.onSecondaryContainer, tween(FarmMotion.State), label = "Teks tab")
                 Box(Modifier.then(if (equalWidth) Modifier.weight(1f).fillMaxHeight() else Modifier)
                     .then(if (separate && !on) Modifier.background(colors.surface, pill) else Modifier).heightIn(min = FarmSpace.Touch)
                     .onGloballyPositioned {

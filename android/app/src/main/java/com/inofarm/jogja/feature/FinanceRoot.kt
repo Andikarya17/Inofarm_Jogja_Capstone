@@ -1906,7 +1906,9 @@ internal val LocalAddMaster = staticCompositionLocalOf<((AdminResource, String) 
 
 @Composable internal fun Choice(
     label: String, selected: String?, options: List<JSONObject>, tag: String,
-    loading: Boolean = false, master: MasterGap? = null, error: String? = null, onSelect: (String) -> Unit
+    loading: Boolean = false, master: MasterGap? = null, error: String? = null,
+    /** A filter button (mockup `.in` on cream, lifted): the value on one line, the label read by TalkBack only. */
+    compact: Boolean = false, onSelect: (String) -> Unit
 ) {
     val addMaster = LocalAddMaster.current
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -1928,19 +1930,24 @@ internal val LocalAddMaster = staticCompositionLocalOf<((AdminResource, String) 
             restoreFocus = focused
             sheet = !dialogOnly && options.size > 6
             expanded = true
-        }, shape = if (LocalCanopyForm.current) CanopyFieldShape else FarmShape.Control,
+        }, shape = if (compact) CanopyFieldShape else if (LocalCanopyForm.current) CanopyFieldShape else FarmShape.Control,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
-        border = BorderStroke(if (error != null) 2.dp else 1.dp, if (error != null) MaterialTheme.colorScheme.error
+        border = if (compact && error == null) null else BorderStroke(if (error != null) 2.dp else 1.dp, if (error != null) MaterialTheme.colorScheme.error
             else if (LocalCanopyForm.current) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag(tag)
+        contentPadding = if (compact) PaddingValues(start = 14.dp, end = 12.dp) else ButtonDefaults.ContentPadding,
+        modifier = Modifier.fillMaxWidth().then(if (compact) Modifier.farmShadow(CanopyFieldShape, listOf(com.inofarm.jogja.core.design.FarmShadowLayer(1.dp, 2.dp, 0.08f)),
+                MaterialTheme.colorScheme.surface).semantics { contentDescription = "$label: $value" } else Modifier)
+            .heightIn(min = if (compact) 46.dp else FarmSpace.Touch).testTag(tag)
             .focusRequester(focus).onFocusChanged { focused = it.isFocused }
     ) {
-        Column(Modifier.weight(1f).padding(vertical = FarmSpace.Tiny), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
+        if (compact) Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        else Column(Modifier.weight(1f).padding(vertical = FarmSpace.Tiny), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(Modifier.width(FarmSpace.Small))
-        FarmControlIcon(FarmIcon.ChevronDown, null)
+        Spacer(Modifier.width(if (compact) 6.dp else FarmSpace.Small))
+        if (compact) Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.ChevronDown, null) } else FarmControlIcon(FarmIcon.ChevronDown, null)
     }
     error?.let { FieldError(it) }
     if (expanded) FarmPicker(

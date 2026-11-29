@@ -1,5 +1,13 @@
 package com.inofarm.jogja.feature.investments
 
+import com.inofarm.jogja.core.design.farmCardEdge
+import com.inofarm.jogja.core.design.farmCardShadow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import com.inofarm.jogja.core.design.FarmAmount
 import com.inofarm.jogja.core.design.FarmDraftStatus
@@ -57,7 +65,7 @@ internal fun investmentConclusion(metrics:JSONObject,discount:String):String? {
         else if(state.cancelReason!=null) "Simpan dan kembali" else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali"
     // The page names itself in the shell bar; the arrow keeps the old button's label and tag (UI audit 28 Nov 2026, U1).
     val inBar=com.inofarm.jogja.feature.rememberShellBar(when {state.scenarioDraft!=null -> "Skenario investasi";state.reportDraft!=null -> "Laporan investasi";else -> "Analisis investasi"},
-        null,backLabel,"investment-back") {if(!state.busy) vm.back(returnToQueue)}
+        "Investasi awal dan arus kas tahunan".takeIf {state.scenarioDraft==null && state.reportDraft==null},backLabel,"investment-back") {if(!state.busy) vm.back(returnToQueue)}
     LazyColumn(Modifier.fillMaxSize().testTag("investment-list"),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=16.dp)) {
         item {
             if(!inBar) {
@@ -91,10 +99,11 @@ internal fun investmentConclusion(metrics:JSONObject,discount:String):String? {
             item {OutlinedButton(onClick={vm.back(returnToQueue)},shape=FarmShape.Control,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("investment-entry-cancel")) {Text("Batal")}}
         } else if(state.selected!=null) {
             val row=state.selected;val accepted=row.serverVersion!=null;val body=row.serverBody ?: row.body
-            item {Notice(if(accepted) {if(state.fresh) "Salinan sudah dicocokkan dengan data terbaru." else "Menampilkan salinan di perangkat. Belum bisa dicocokkan dengan data terbaru."} else "Catatan ini belum terkirim.",!state.fresh);Text(row.syncState.label())}
+            item {Notice(if(accepted) {if(state.fresh) "Salinan sudah dicocokkan dengan data terbaru." else "Menampilkan salinan di perangkat. Belum bisa dicocokkan dengan data terbaru."} else "Catatan ini belum terkirim.",!state.fresh)
+                Text("Status: ${row.syncState.label()}",Modifier.padding(start=4.dp,top=6.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             row.error?.let {item {ErrorReasons(it)}}
             if(row.kind==InvestmentContract.SCENARIO) {
-                if(accepted) scenario(body) else rawScenario(InvestmentScenarioDraft.from(row.id,row.greenhouseId,row.body,row.baseVersion))
+                if(accepted) scenario(body,context.greenhouses.find {it.optString("id")==row.greenhouseId}?.optString("name")) else rawScenario(InvestmentScenarioDraft.from(row.id,row.greenhouseId,row.body,row.baseVersion))
                 if(row.syncState==SyncState.CONFLICT) {
                     item {Notice("Data ini baru diubah di perangkat lain. Pakai data terbaru atau simpan koreksi Anda.",true)}
                     if(row.body.has("_local_form")) rawScenario(InvestmentScenarioDraft.from(row.id,row.greenhouseId,row.body,row.baseVersion))
@@ -130,15 +139,30 @@ internal fun investmentConclusion(metrics:JSONObject,discount:String):String? {
                 if(!audit.isNull("next_cursor")) item {OutlinedButton(onClick=vm::audit,modifier=Modifier.fillMaxWidth().testTag("investment-audit-more")) {Text("Perubahan berikutnya")}}
             }
         } else {
-            item {Choice("Riwayat investasi",state.kind,listOf(option(InvestmentContract.SCENARIO,"Skenario dan arus kas"),option(InvestmentContract.REPORT,"Laporan investasi")),"investment-kind",onSelect=vm::filter)}
-            item {Button(onClick={vm.newScenario()},enabled=state.greenhouse.isNotBlank(),modifier=Modifier.fillMaxWidth().testTag("investment-new")) {Text("Tambah skenario investasi")};if(state.greenhouse.isBlank()) Text("Pilih greenhouse di halaman Keuangan untuk skenario baru.")}
-            if(state.records.isEmpty()) item {Text("Belum ada catatan.")}
-            items(state.records,key={it.id}) {row->
-                OutlinedCard(onClick={vm.select(row.id)},modifier=Modifier.fillMaxWidth().testTag("investment-record-${row.id}")) {Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    val data=row.serverBody ?: row.body
-                    Text(if(row.kind==InvestmentContract.SCENARIO) data.optString("name").ifBlank {data.optJSONObject("_local_form")?.optString("name").orEmpty().ifBlank {"Draf skenario"}} else data.optJSONObject("scope")?.optJSONObject("scenario")?.optString("name") ?: "Laporan investasi",style=MaterialTheme.typography.titleMedium)
-                    Text(row.syncState.label());if(row.serverVersion!=null) Text("Versi ${row.serverVersion}")
-                }}
+            // Mockup Investasi: the two kinds as a segmented control, the records as rows in one card.
+            item {com.inofarm.jogja.core.design.FarmSegmentedTabs(listOf(InvestmentContract.SCENARIO to "Skenario dan arus kas",InvestmentContract.REPORT to "Laporan investasi"),
+                state.kind,vm::filter,tagPrefix="investment-kind-",equalWidth=true,lifted=true)}
+            if(state.records.isEmpty()) item {com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Investment,
+                if(state.kind==InvestmentContract.SCENARIO) "Belum ada skenario" else "Belum ada laporan investasi",
+                if(state.kind==InvestmentContract.SCENARIO) "Tambah skenario dengan investasi awal dan kas neto tiap tahun." else "Buka satu skenario, lalu Evaluasi skenario ini.")}
+            else item("investment-rows") {
+                Surface(Modifier.fillMaxWidth().farmCardShadow(),shape=FarmShape.Card,color=MaterialTheme.colorScheme.surface,border=farmCardEdge()) {
+                    Column {
+                        state.records.forEachIndexed {index,row ->
+                            if(index>0) HorizontalDivider(color=MaterialTheme.colorScheme.surfaceVariant)
+                            InvestmentRow(row) {vm.select(row.id)}
+                        }
+                    }
+                }
+            }
+            item {
+                Button(onClick={vm.newScenario()},enabled=state.greenhouse.isNotBlank(),shape=androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("investment-new")) {
+                    Box(Modifier.size(18.dp)) {com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.Add,null)}
+                    Spacer(Modifier.width(8.dp));Text("Tambah skenario investasi",fontWeight=FontWeight.Bold)
+                }
+                if(state.greenhouse.isBlank()) Text("Pilih greenhouse di halaman Keuangan untuk skenario baru.",Modifier.padding(top=FarmSpace.Tiny),
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(state.more) item {OutlinedButton(onClick={vm.reload(true)},modifier=Modifier.fillMaxWidth().testTag("investment-history-more")) {Text("Catatan berikutnya")}}
         }
@@ -206,9 +230,98 @@ private fun LazyListScope.rawScenario(d:InvestmentScenarioDraft) {
     item {Text("Isian Anda",style=MaterialTheme.typography.titleLarge);Text("${d.name} · tanggal ${d.baseDate} · ${d.horizon} tahun");Text("Investasi awal: ${d.initial.ifBlank {"belum diketahui"}} IDR; ${sourceLabel(d.initialKind)}");Text("${d.initialReference}\n${d.initialBasis}");Text("Diskonto: ${d.discountPercent.ifBlank {"belum diketahui"}}%; cara hitung: ${d.convention.ifBlank {"belum dipilih"}}");Text("${d.notes}\nAlasan: ${d.reason}")}
     d.flows.forEachIndexed {i,f->item {Text(listOf("Tahun ${i+1}: ${f.amount.ifBlank {null}?.let { com.inofarm.jogja.core.design.FarmFormat.money(it.replace(",",".")) } ?: "belum diketahui"} · ${sourceLabel(f.kind)}",f.reference,f.basis).filter {it.isNotBlank()}.joinToString("\n"))}}
 }
-private fun LazyListScope.scenario(data:JSONObject) {
-    item {Text(data.getString("name"),style=MaterialTheme.typography.titleLarge);Text("Versi ${data.getInt("version")} · ${if(data.getString("record_state")=="cancelled") "Dibatalkan" else "Aktif"}");Text("Tanggal dasar ${com.inofarm.jogja.core.design.FarmFormat.date(data.getString("base_date"))} · ${data.getInt("horizon_years")} tahun");Text("Investasi awal: ${com.inofarm.jogja.core.design.FarmFormat.money(nullable(data,"initial_outlay"))}");val source=data.getJSONObject("initial_source");Text(listOf(sourceLabel(source.optString("kind")),source.getString("reference"),source.getString("basis")).filter {it.isNotBlank()}.joinToString("\n"));Text("Diskonto: ${if(data.isNull("discount_rate")) "belum diketahui" else InvestmentInputs.percentFromRate(data.getString("discount_rate"))+"%"}");Text("Cara hitung waktu pengembalian: ${when(nullable(data,"payback_convention")) {"interpolation"->"Interpolasi bagian tahun";"end_of_year"->"Akhir tahun penerimaan";else->"Belum dipilih"}}");Text(listOf(data.getString("notes"),"Dicatat ${data.getString("recorded_by_name")}").filter {it.isNotBlank()}.joinToString("\n"));Notice(if(data.getString("source_provenance")=="declared_complete") "Sumber dan dasar dinyatakan lengkap oleh pengelola." else "Sumber atau dasar belum lengkap.")}
-    val flows=data.getJSONArray("cash_flows");repeat(flows.length()) {i->val f=flows.getJSONObject(i);item {Text(listOf("Tahun ${f.getInt("year")}: ${com.inofarm.jogja.core.design.FarmFormat.money(nullable(f,"amount"))} · ${sourceLabel(f.optString("source_kind"))}",f.getString("source_reference"),f.getString("basis")).filter {it.isNotBlank()}.joinToString("\n"))}}
+/** Mockup Investasi: hero with the initial outlay, the yearly cash flows with their source, then the formula and assumptions. */
+private fun LazyListScope.scenario(data:JSONObject,greenhouse:String?) {
+    val cancelled=data.getString("record_state")=="cancelled"
+    item("scenario-hero") {
+        com.inofarm.jogja.core.design.FarmHeroCard(Modifier.testTag("investment-scenario-hero"),motif=false) {
+            val muted=MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(listOfNotNull("Skenario",greenhouse).joinToString(" · "),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium.copy(fontSize=13.sp),color=muted)
+                    Text("Versi ${data.getInt("version")} · ${if(cancelled) "Dibatalkan" else "Aktif"}",Modifier.background(com.inofarm.jogja.core.design.FarmColors.Sage.copy(alpha=0.16f),
+                        androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal=10.dp,vertical=4.dp),
+                        style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,color=com.inofarm.jogja.core.design.FarmColors.Sage)
+                }
+                Text(data.getString("name"),style=MaterialTheme.typography.titleLarge.copy(fontSize=20.sp),fontWeight=FontWeight.Bold)
+            }
+            Column {
+                Text("Investasi awal (I0)",style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=muted)
+                Text(if(data.isNull("initial_outlay")) "Belum diketahui" else com.inofarm.jogja.core.design.FarmFormat.money(data.getString("initial_outlay")),
+                    style=com.inofarm.jogja.core.design.FarmType.HeroNumber.copy(fontFeatureSettings="tnum"))
+                val source=data.getJSONObject("initial_source")
+                Text("Sumber: "+listOf(sourceLabel(source.optString("kind")).lowercase(),source.getString("reference")).filter {it.isNotBlank()}.joinToString(" · "),
+                    style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=muted)
+            }
+        }
+    }
+    item("scenario-flows") {
+        val flows=data.getJSONArray("cash_flows")
+        val baseYear=runCatching {java.time.LocalDate.parse(data.getString("base_date")).year}.getOrNull()
+        Surface(Modifier.fillMaxWidth().farmCardShadow(),shape=FarmShape.Card,color=MaterialTheme.colorScheme.surface,border=farmCardEdge()) {
+            Column {
+                Text("Arus kas tahunan",Modifier.padding(start=16.dp,end=16.dp,top=16.dp,bottom=6.dp).semantics {heading()},
+                    style=MaterialTheme.typography.titleMedium.copy(fontSize=16.sp),fontWeight=FontWeight.Bold)
+                repeat(flows.length()) {i ->
+                    val f=flows.getJSONObject(i)
+                    if(i>0) HorizontalDivider(color=MaterialTheme.colorScheme.surfaceVariant)
+                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true) {}.padding(horizontal=16.dp,vertical=13.dp),
+                        verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                            Text("Tahun ${f.getInt("year")}",style=MaterialTheme.typography.bodyLarge.copy(fontSize=14.5.sp),fontWeight=FontWeight.Bold)
+                            val sub=listOfNotNull(baseYear?.let {(it+f.getInt("year")-1).toString()},f.getString("source_reference").takeIf {it.isNotBlank()}).joinToString(" · ")
+                            if(sub.isNotBlank()) Text(sub,style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(horizontalAlignment=androidx.compose.ui.Alignment.End,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Text(if(f.isNull("amount")) "—" else com.inofarm.jogja.core.design.FarmFormat.money(f.getString("amount")),
+                                style=MaterialTheme.typography.bodyLarge.copy(fontSize=15.sp,fontFeatureSettings="tnum"),fontWeight=FontWeight.ExtraBold,
+                                color=if(f.isNull("amount")) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                            val kind=f.optString("source_kind")
+                            com.inofarm.jogja.core.design.FarmStatusChip(sourceLabel(kind),tone=when(kind) {"actual"->com.inofarm.jogja.core.design.FarmTone.Good
+                                "projection"->com.inofarm.jogja.core.design.FarmTone.Info;else->com.inofarm.jogja.core.design.FarmTone.Neutral})
+                        }
+                    }
+                }
+            }
+        }
+    }
+    item("scenario-assumptions") {
+        Surface(Modifier.fillMaxWidth().farmCardShadow(),shape=FarmShape.Card,color=MaterialTheme.colorScheme.surface,border=farmCardEdge()) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Rumus dan asumsi",Modifier.semantics {heading()},style=MaterialTheme.typography.titleMedium.copy(fontSize=16.sp),fontWeight=FontWeight.Bold)
+                Kv("Tingkat diskonto",if(data.isNull("discount_rate")) "Belum diketahui" else InvestmentInputs.percentFromRate(data.getString("discount_rate"))+"%")
+                Kv("Cara hitung pengembalian",when(nullable(data,"payback_convention")) {"interpolation"->"Interpolasi bagian tahun";"end_of_year"->"Akhir tahun penerimaan";else->"Belum dipilih"})
+                Kv("Tanggal dasar","${com.inofarm.jogja.core.design.FarmFormat.date(data.getString("base_date"))} · ${data.getInt("horizon_years")} tahun")
+                Text(listOf(if(data.getString("source_provenance")=="declared_complete") "Sumber dan dasar dinyatakan lengkap oleh pengelola." else "Sumber atau dasar belum lengkap.",
+                    "NPV, IRR, PP dan DPP dihitung server saat evaluasi dibuat, bukan dari satu panen.",data.getString("notes"),"Dicatat ${data.getString("recorded_by_name")}")
+                    .filter {it.isNotBlank()}.joinToString("\n"),style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+@Composable private fun Kv(label:String,value:String) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.Bold)
+    }
+}
+/** One scenario or report in the shared card: tile, name, sync state and version, chevron. */
+@Composable private fun InvestmentRow(row:com.inofarm.jogja.core.database.LocalRecord,onOpen:()->Unit) {
+    val data=row.serverBody ?: row.body
+    val scenario=row.kind==InvestmentContract.SCENARIO
+    val name=if(scenario) data.optString("name").ifBlank {data.optJSONObject("_local_form")?.optString("name").orEmpty().ifBlank {"Draf skenario"}}
+        else data.optJSONObject("scope")?.optJSONObject("scenario")?.optString("name") ?: "Laporan investasi"
+    Row(Modifier.fillMaxWidth().testTag("investment-record-${row.id}").clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onOpen)
+        .padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        com.inofarm.jogja.core.design.FarmIconTile(if(scenario) com.inofarm.jogja.core.design.FarmIcon.Investment else com.inofarm.jogja.core.design.FarmIcon.Report,
+            tone=if(scenario) com.inofarm.jogja.core.design.FarmTone.Good else com.inofarm.jogja.core.design.FarmTone.Neutral)
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text(name,style=MaterialTheme.typography.titleSmall.copy(fontSize=15.sp),fontWeight=FontWeight.Bold)
+            Text(listOfNotNull(row.syncState.label(),row.serverVersion?.let {"versi $it"}).joinToString(" · "),
+                style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.ChevronRight,null)
+    }
 }
 private fun LazyListScope.report(data:JSONObject,accepted:Boolean) {
     item {
