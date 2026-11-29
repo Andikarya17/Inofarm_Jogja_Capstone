@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1835,6 +1836,8 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
     ) { Text(message, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
 }
+/** Field corner in Canopy forms (mockup `.in`, 13 px). */
+internal val CanopyFieldShape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
 @Composable internal fun FinanceField(label:String,value:String,onChange:(String)->Unit,tag:String,error:String?=null,keyboard:KeyboardType=KeyboardType.Text,hint:String?=null,singleLine:Boolean=true,enabled:Boolean=true,suffix:String?=null,prominent:Boolean=false,visual:androidx.compose.ui.text.input.VisualTransformation=androidx.compose.ui.text.input.VisualTransformation.None,leadingIcon:(@Composable ()->Unit)?=null,trailingAction:(@Composable ()->Unit)?=null) {
     val canopy = LocalCanopyForm.current
     val labelAbove = LocalDensity.current.fontScale > 1.5f || canopy
@@ -1846,14 +1849,23 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
     val support = listOfNotNull(error ?: hint, if (largeAmount && value.isNotBlank()) "Tertulis: " + com.inofarm.jogja.core.design.IdrGrouping.group(value) else null)
         .joinToString("\n").ifEmpty { null }
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (labelAbove) Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge,
+        // Canopy fields follow the mockup `.fl`/`.in`: label 12.5/600 above, radius 13, divider edge, brand when focused.
+        if (labelAbove) Text(label, Modifier.clearAndSetSemantics {}, style = if (canopy) MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp) else MaterialTheme.typography.labelLarge,
             fontWeight = if (canopy) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
         OutlinedTextField(
-            value, change, shape = if (canopy) FarmShape.Tile else FarmShape.Control,
+            value, change, shape = if (canopy) CanopyFieldShape else FarmShape.Control,
             suffix = if (largeAmount) null else suffix?.let { unit -> { Text(unit) } },
             textStyle = if (prominent && largeAmount) MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
-                else if (prominent) MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum") else LocalTextStyle.current,
-            colors = OutlinedTextFieldDefaults.colors(
+                else if (prominent && canopy) MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFeatureSettings = "tnum")
+                else if (prominent) MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum")
+                else if (canopy) LocalTextStyle.current.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                else LocalTextStyle.current,
+            colors = if (canopy) OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = MaterialTheme.colorScheme.primary
+            ) else OutlinedTextFieldDefaults.colors(
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                 focusedContainerColor = MaterialTheme.colorScheme.surface
             ),
@@ -1895,9 +1907,10 @@ internal val LocalAddMaster = staticCompositionLocalOf<((AdminResource, String) 
             restoreFocus = focused
             sheet = !dialogOnly && options.size > 6
             expanded = true
-        }, shape = FarmShape.Control,
+        }, shape = if (LocalCanopyForm.current) CanopyFieldShape else FarmShape.Control,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
-        border = BorderStroke(if (error != null) 2.dp else 1.dp, if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline),
+        border = BorderStroke(if (error != null) 2.dp else 1.dp, if (error != null) MaterialTheme.colorScheme.error
+            else if (LocalCanopyForm.current) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag(tag)
             .focusRequester(focus).onFocusChanged { focused = it.isFocused }
     ) {

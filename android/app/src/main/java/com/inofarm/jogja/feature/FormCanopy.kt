@@ -179,7 +179,7 @@ internal fun FarmFormHeader(title: String, saved: Boolean, statusTag: String, cl
                 FarmControlIcon(FarmIcon.Close, closeLabel)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp), fontWeight = FontWeight.Bold)
                 if (showDraftStatus) FarmDraftStatus(saved, Modifier.testTag(statusTag))
             }
         }
@@ -191,8 +191,11 @@ internal fun FarmFormHeader(title: String, saved: Boolean, statusTag: String, cl
 @Composable
 internal fun FarmEntrySteps(step: Int) {
     val names = listOf("Isi data", "Ringkasan")
-    Box(Modifier.fillMaxWidth().semantics { contentDescription = "Langkah $step dari 2, ${names[step - 1].lowercase()}" }) {
-        FarmStepIndicator(step, names)
+    // Mockup `.steps`: 20 px from the screen edge (the page already pads 16) and 38 px from the labels to the next card,
+    // 12 of which the form column already adds (user edit on the canvas, 29 Nov 2026).
+    Box(Modifier.fillMaxWidth().padding(start = FarmSpace.Tiny, end = FarmSpace.Tiny, top = FarmSpace.Tiny, bottom = 26.dp)
+        .semantics { contentDescription = "Langkah $step dari 2, ${names[step - 1].lowercase()}" }) {
+        FarmStepIndicator(step, names.mapIndexed { index, name -> "${index + 1} · $name" })
     }
 }
 
@@ -337,8 +340,11 @@ internal fun FarmFormBar(
     enabled: Boolean = true, mainIcon: Boolean = false, saveLabel: String = "Simpan draf",
     mainEnabled: Boolean = enabled, showSave: Boolean = true,
     busy: Boolean = false, busyLabel: String = "Menyimpan…",
+    /** A running total shown at the left of the bar, as in the harvest and sale forms (mockup `.bar`). */
+    total: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
     // A local save usually ends within a frame or two; the status only appears when it does not.
     var showBusy by remember { mutableStateOf(false) }
     // At large font sizes the status word needs the whole button, so the indicator and some padding give way to it.
@@ -346,16 +352,24 @@ internal fun FarmFormBar(
     LaunchedEffect(busy) {
         if (busy) { delay(FarmMotion.BusyReveal); showBusy = true } else showBusy = false
     }
-    Surface(Modifier.fullBleed(FarmSpace.Page), color = colors.surface, shadowElevation = 4.dp) {
+    // Light: a soft upward shadow and no rule (mockup `0 -6px 18px rgba(20,43,35,.08)`); dark keeps the rule, where a shadow does not read.
+    val lift = if (dark) Modifier else Modifier.farmShadow(androidx.compose.ui.graphics.RectangleShape,
+        listOf(com.inofarm.jogja.core.design.FarmShadowLayer((-6).dp, 18.dp, 0.08f)), colors.surface)
+    Surface(Modifier.fullBleed(FarmSpace.Page).then(lift), color = colors.surface) {
         Column {
-        HorizontalDivider(color = colors.outlineVariant)
+        if (dark) HorizontalDivider(color = colors.outlineVariant)
         // Both buttons take the taller one's height, so a label that wraps at large font sizes does not leave them uneven.
-        Row(Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        Row(Modifier.padding(start = FarmSpace.Page, end = FarmSpace.Page, top = FarmSpace.Medium, bottom = 18.dp).height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            total?.let { Box(Modifier.weight(1f)) { it() } }
             if (showSave) OutlinedButton(onClick = onSave, enabled = enabled && !busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, colors.outline),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 // At large font sizes "Simpan sebagai draf" needs three lines and the narrower padding, or a word breaks mid-way.
                 contentPadding = if (largeFont) PaddingValues(horizontal = FarmSpace.Small, vertical = FarmSpace.Small) else ButtonDefaults.ContentPadding,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).testTag(saveTag)) {
-                Text(saveLabel, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(saveLabel, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
             }
             Button(onClick = onMain, enabled = mainEnabled && !busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 // The working button keeps its filled colour, so it reads as in progress, not as unavailable.
@@ -369,7 +383,7 @@ internal fun FarmFormBar(
                         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                         if (working && !largeFont) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                         else if (!working && mainIcon) FarmControlIcon(FarmIcon.Check, null)
-                        Text(if (working) busyLabel else mainLabel, maxLines = 2)
+                        Text(if (working) busyLabel else mainLabel, maxLines = 2, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -489,7 +503,10 @@ internal fun FarmInfoCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Three segments for the wizard: steps before [step] are done (check), [step] is the current one. */
+/**
+ * One bar per step with its label centred under it (mockup `.steps`): bars up to [step] fill in brand, the rest stay
+ * divider; the current label is bold ink, the others muted.
+ */
 @Composable
 internal fun FarmStepIndicator(step: Int, labels: List<String>) {
     val colors = MaterialTheme.colorScheme
@@ -499,15 +516,15 @@ internal fun FarmStepIndicator(step: Int, labels: List<String>) {
             // The bar fills from the start when a step is reached and empties toward it on Kembali.
             val fill by androidx.compose.animation.core.animateFloatAsState(if (number <= step) 1f else 0f,
                 tween(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate), label = "Batang langkah")
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.fillMaxWidth().height(6.dp).background(colors.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth(fill).height(6.dp).background(colors.primary, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val bar = androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
+                Box(Modifier.fillMaxWidth().height(5.dp).background(colors.outlineVariant, bar)) {
+                    Box(Modifier.fillMaxWidth(fill).height(5.dp).background(colors.primary, bar))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (number < step) Box(Modifier.size(16.dp)) { androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides colors.primary) { FarmControlIcon(FarmIcon.Check, null) } }
-                    Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (number == step) FontWeight.Bold else FontWeight.Medium,
-                        color = if (number <= step) colors.onSurface else colors.onSurfaceVariant)
-                }
+                Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                    fontWeight = if (number == step) FontWeight.Bold else FontWeight.Medium,
+                    color = if (number == step) colors.onSurface else colors.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
