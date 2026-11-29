@@ -1640,26 +1640,33 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         // a short scale and fade, never a slide, so the shell's shared axis stays the only movement across the screen.
         val arrive = remember(record.id) { Animatable(0f) }
         LaunchedEffect(record.id) { arrive.animateTo(1f, tween(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate)) }
-        FarmHeroCard(Modifier.testTag("record-detail-header").graphicsLayer {
+        // Mockup detail pages: a light header (the kind's tinted tile, "Panen · GH2", the day) so the figure below is the
+        // screen's one dark block.
+        Row(Modifier.testTag("record-detail-header").graphicsLayer {
             val t = arrive.value
             alpha = 0.4f + 0.6f * t
             val s = 0.94f + 0.06f * t
             scaleX = s; scaleY = s
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-        }, motif = false) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                // An activity names its type (Pengukuran manual, Nutrisi…) instead of the generic "Kegiatan".
-                val typed = if (kind == OperationalKind.ACTIVITY) activityHeading(record.body) else null
-                FarmIconTile(typed?.second ?: kind.icon(), tone = FarmTone.Forest)
-                Column(Modifier.weight(1f)) {
-                    Text(typed?.first ?: kind.label.replaceFirstChar { it.uppercase() }, Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    greenhouse?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                FarmStatusChip(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = tone)
+        }.padding(horizontal = FarmSpace.Tiny), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // An activity names its type (Pengukuran manual, Nutrisi…) instead of the generic "Kegiatan".
+            val typed = if (kind == OperationalKind.ACTIVITY) activityHeading(record.body) else null
+            val kindTone = when (kind) {
+                OperationalKind.ACTIVITY -> FarmTone.Info
+                OperationalKind.HARVEST -> FarmTone.Good
+                OperationalKind.SALE -> FarmTone.Sales
+                else -> FarmTone.Neutral
             }
+            FarmIconTile(typed?.second ?: kind.icon(), tone = kindTone, size = 56.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(listOfNotNull(typed?.first ?: kind.label.replaceFirstChar { it.uppercase() }, greenhouse?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                val day = listOf("occurred_at", "paid_at", "created_at").firstNotNullOfOrNull { key ->
+                    record.body.optString(key).takeUnless { record.body.isNull(key) || it.isBlank() }
+                }?.let { runCatching { com.inofarm.jogja.core.design.dateLabel(java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.of("Asia/Jakarta")).toLocalDate()) }.getOrNull() }
+                day?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            FarmStatusChip(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = tone)
         }
         Column(Modifier.graphicsLayer {
             val t = ((arrive.value - 0.25f) / 0.75f).coerceIn(0f, 1f)

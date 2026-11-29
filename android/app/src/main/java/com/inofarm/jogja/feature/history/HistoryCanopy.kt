@@ -29,6 +29,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.inofarm.jogja.core.design.farmToneColors
+import com.inofarm.jogja.core.design.farmCardShadow
+import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.contracts.OperationalKind
 import com.inofarm.jogja.core.contracts.SyncState
 import com.inofarm.jogja.core.database.LocalRecord
@@ -46,50 +49,52 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 
-/** One scrolling row of type chips: three filters, a divider, then three links that open Keuangan. Tags are history-chip-*. */
+/**
+ * The record types as one cream segmented control with a coloured dot each (mockup Riwayat), then the money records
+ * that live in Keuangan as soft pills. Tags are history-chip-*.
+ */
 @Composable
 internal fun CanopyTypeChips(selected: String, onSelect: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // Two rows with two jobs (UI audit 28 Nov 2026, U7): the chips that filter this list, then the money records that
-    // live in Keuangan as quiet links. The old single row hid "Biaya" half off screen behind a dashed outline.
-    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
-        verticalAlignment = Alignment.CenterVertically) {
-        listOf("activity" to "Kegiatan", "measurement" to "Pengukuran", "harvest" to "Panen").forEach { (id, label) ->
-            val on = selected == id
-            val container by androidx.compose.animation.animateColorAsState(if (on) colors.primary else colors.surface,
-                androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Chip riwayat")
-            val content by androidx.compose.animation.animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
-                androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Teks chip riwayat")
-            val edge by androidx.compose.animation.animateColorAsState(if (on) colors.primary else colors.outline,
-                androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Tepi chip riwayat")
-            Surface(Modifier.heightIn(min = FarmSpace.Touch).testTag("history-chip-$id")
-                .selectable(on, role = Role.RadioButton) { onSelect(id) },
-                shape = FarmShape.Control, color = container,
-                contentColor = content,
-                border = BorderStroke(1.dp, edge)) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        Row(Modifier.fillMaxWidth().farmCardShadow(RoundedCornerShape(16.dp)).background(colors.surface, RoundedCornerShape(16.dp)).padding(4.dp)
+            .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(Triple("activity", "Kegiatan", FarmTone.Info), Triple("measurement", "Pengukuran", FarmTone.Info),
+                Triple("harvest", "Panen", FarmTone.Good)).forEach { (id, label, tone) ->
+                val on = selected == id
+                val container by androidx.compose.animation.animateColorAsState(if (on) colors.primary else androidx.compose.ui.graphics.Color.Transparent,
+                    androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Chip riwayat")
+                val content by androidx.compose.animation.animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
+                    androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Teks chip riwayat")
+                Row(Modifier.weight(1f).heightIn(min = FarmSpace.Touch).clip(RoundedCornerShape(12.dp)).background(container)
+                    .selectable(on, role = Role.Tab) { onSelect(id) }.testTag("history-chip-$id").padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Box(Modifier.size(8.dp).background(if (on) com.inofarm.jogja.core.design.FarmColors.Sage else farmToneColors(tone).second, RoundedCornerShape(4.dp)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = content, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-    }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Tiny),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text("Di Keuangan:", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-        listOf("expense" to "Biaya", "sale" to "Penjualan", "asset" to "Aset").forEach { (id, label) ->
-            Row(Modifier.heightIn(min = FarmSpace.Touch).testTag("history-chip-$id").clip10()
-                .semantics { contentDescription = "$label, buka di Keuangan" }
-                .clickable(role = Role.Button) { onSelect(id) }
-                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.primary, fontWeight = FontWeight.SemiBold)
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.primary) {
-                    FarmControlIcon(FarmIcon.ChevronRight, null)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Di Keuangan", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = colors.onSurfaceVariant)
+            listOf("expense" to "Biaya", "sale" to "Penjualan", "asset" to "Aset").forEach { (id, label) ->
+                Row(Modifier.heightIn(min = FarmSpace.Touch).testTag("history-chip-$id")
+                    .semantics { contentDescription = "$label, buka di Keuangan" }
+                    .clickable(role = Role.Button) { onSelect(id) }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.height(32.dp).background(colors.surfaceVariant, RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.size(16.dp)) {
+                            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.onSurfaceVariant) {
+                                FarmControlIcon(FarmIcon.ChevronRight, null)
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
     }
 }
 
@@ -97,9 +102,9 @@ private fun Modifier.clip10(): Modifier = this.then(Modifier.clip(RoundedCornerS
 
 @Composable
 internal fun CanopyDayHeader(label: String) {
-    Text(label, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = FarmSpace.Small)
+    Text(label, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = FarmSpace.Tiny, top = 14.dp, bottom = FarmSpace.Small)
         .semantics { heading() },
-        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun recordInstant(data: org.json.JSONObject): OffsetDateTime? =
@@ -118,11 +123,12 @@ internal fun dayHeading(record: LocalRecord, today: LocalDate): String {
     }
 }
 
+/** The tile of a record in its kind's colour (mockup 29 Nov 2026). */
 private fun tileFor(kind: OperationalKind, activityType: String?): Pair<FarmIcon, FarmTone> = when (kind) {
-    OperationalKind.ACTIVITY -> if (activityType == ActivityType.MEASUREMENT.wire) FarmIcon.Droplet to FarmTone.Info else FarmIcon.Schedule to FarmTone.Neutral
-    OperationalKind.HARVEST -> FarmIcon.Basket to FarmTone.Neutral
-    OperationalKind.EXPENSE -> FarmIcon.Wallet to FarmTone.Amber
-    OperationalKind.SALE -> FarmIcon.TrendUp to FarmTone.Good
+    OperationalKind.ACTIVITY -> if (activityType == ActivityType.MEASUREMENT.wire) FarmIcon.Droplet to FarmTone.Info else FarmIcon.Schedule to FarmTone.Info
+    OperationalKind.HARVEST -> FarmIcon.Basket to FarmTone.Good
+    OperationalKind.EXPENSE -> FarmIcon.Wallet to FarmTone.Neutral
+    OperationalKind.SALE -> FarmIcon.TrendUp to FarmTone.Sales
     else -> FarmIcon.Report to FarmTone.Neutral
 }
 
@@ -206,7 +212,7 @@ internal fun CanopyRecordRow(
         checkDecision == "valid" -> "Sesuai" to FarmTone.Good
         checkDecision == "invalid" -> "Perlu diperbaiki" to FarmTone.Error
         checkDecision != null -> "Belum dicek" to FarmTone.Info
-        record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Muted
+        record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Good
         record.syncState == SyncState.LOCAL -> "Draf" to FarmTone.Amber
         record.syncState == SyncState.QUEUED -> "Belum terkirim" to FarmTone.Amber
         else -> record.syncState.label() to FarmTone.Error
@@ -215,34 +221,54 @@ internal fun CanopyRecordRow(
     val summary = listOfNotNull(title, spoken ?: grades.firstOrNull() ?: notes, meta.ifBlank { null }, clock, chipText).joinToString(", ")
     val large = LocalDensity.current.fontScale > 1.3f
     val (icon, tone) = tileFor(kind, type)
+    // Mockup Riwayat: a harvest reads "Panen · GH2", its conditions on one line and the total kilograms on the right.
+    val harvestLine = if (kind == OperationalKind.HARVEST) facts.optJSONArray("items")?.let { arr ->
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.joinToString(" · ") { line ->
+            val name = line.optString("grade_name").ifBlank {
+                context.grades.find { it.optString("id") == line.optString("grade_id") }?.optString("name") ?: "Grade"
+            }
+            val weight = line.optString("weight_kg").takeUnless { line.isNull("weight_kg") || it.isBlank() }?.let { FarmFormat.number(it) + " kg" } ?: "belum diisi"
+            val count = line.optString("fruit_count").takeUnless { line.isNull("fruit_count") || it.isBlank() }?.let { " · $it buah" }.orEmpty()
+            "$name $weight$count"
+        }.ifBlank { null }
+    } else null
+    val harvestTotal = if (kind == OperationalKind.HARVEST) facts.optJSONArray("items")?.let { arr ->
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("weight_kg")?.toBigDecimalOrNull() }
+            .takeIf { it.isNotEmpty() }?.fold(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)
+    }?.let { FarmFormat.number(it.toPlainString()) + " kg" } else null
+    val heading = if (kind == OperationalKind.HARVEST && greenhouse != null) "$title · $greenhouse" else title
+    val line = harvestLine ?: notes
+    val metaLine = listOfNotNull(if (kind == OperationalKind.HARVEST) group else greenhouse?.let { g -> listOfNotNull(g, group).joinToString(" · ") },
+        recorder, clock).joinToString(" · ")
+    val figure = signed ?: harvestTotal
+    val struck = if (cancelled) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
         .testTag("finance-record-${record.id}").semantics(mergeDescendants = true) { contentDescription = summary }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Medium),
-            horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
-            FarmIconTile(icon, tone = if (record.syncState == SyncState.LOCAL) FarmTone.Amber else tone, size = 40.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = FarmSpace.Large, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
+            FarmIconTile(icon, tone = if (record.syncState == SyncState.LOCAL) FarmTone.Amber else tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                // A cancelled amount no longer counts: struck through and dimmed, so it cannot be read as money spent.
-                signed?.let { FarmAmount(it, if (cancelled) MaterialTheme.typography.titleMedium.copy(color = colors.onSurfaceVariant,
-                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else MaterialTheme.typography.titleMedium) }
-                grades.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                if (kind == OperationalKind.HARVEST && (facts.optJSONArray("items")?.length() ?: 0) > 2)
-                    Text("${(facts.optJSONArray("items")?.length() ?: 0) - 2} grade lainnya di detail", style = MaterialTheme.typography.bodySmall)
-                if (grades.isEmpty() && notes != null) Text(notes, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2)
+                Text(heading, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, textDecoration = struck), fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                line?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis) }
+                if (metaLine.isNotBlank()) Text(metaLine, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2)
                 if (skipped) Text("Kegiatan dilewati", style = MaterialTheme.typography.labelMedium)
                 if (clock == null) Text("Waktu belum tersedia", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 if (large) {
-                    clock?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
+                    figure?.let { Text(it, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, textDecoration = struck), fontWeight = FontWeight.ExtraBold,
+                        color = if (cancelled) colors.onSurfaceVariant else colors.onSurface) }
                     FarmStatusChip(chipText, tone = chipTone)
                 }
             }
             if (!large) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                clock?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
+                // A cancelled amount no longer counts: struck through and dimmed, so it cannot be read as money spent.
+                figure?.let { Text(it, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, textDecoration = struck, fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.ExtraBold, color = if (cancelled) colors.onSurfaceVariant else colors.onSurface) }
                 FarmStatusChip(chipText, tone = chipTone)
             }
         }
-        if (!last) HorizontalDivider(Modifier.padding(start = 68.dp, end = FarmSpace.Medium), color = colors.outlineVariant)
+        if (!last) HorizontalDivider(Modifier.padding(start = 72.dp, end = FarmSpace.Large), color = colors.surfaceVariant)
     }
 }
 

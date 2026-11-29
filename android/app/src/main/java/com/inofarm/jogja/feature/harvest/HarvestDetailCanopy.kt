@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.session.FinanceSession
@@ -46,16 +47,9 @@ internal fun ManagerHarvestFacts(record: LocalRecord, session: FinanceSession, c
         val source = record.body.optJSONObject("reference_snapshot")
         val variety = source?.optJSONObject("variety")?.optString("name")?.takeIf { it.isNotBlank() } ?: plantingLabel(context, draft.groupId)
         val group = context.groups.find { it.optString("id") == draft.groupId }?.optString("name")?.takeIf { it.isNotBlank() && it != variety }
-        Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                FarmControlIcon(FarmIcon.Calendar, null)
-                Text(harvestDay(draft.date), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                variety?.let { FarmStatusChip(it, tone = FarmTone.Forest) }
-                group?.let { FarmStatusChip("Kelompok $it", tone = FarmTone.Neutral) }
-            }
-        }
+        // The variety and group of this harvest, under the light header (mockup Detail panen).
+        Text(listOfNotNull(variety, group?.let { "Kelompok $it" }).joinToString(" · "), Modifier.padding(horizontal = FarmSpace.Tiny),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val lines = draft.items.filter { it.sent }
         // Typed weights keep the decimal comma ("5,5"); the server's use a dot.
         fun kg(v: String) = v.trim().replace(',', '.').toBigDecimalOrNull() ?: BigDecimal.ZERO
@@ -64,21 +58,22 @@ internal fun ManagerHarvestFacts(record: LocalRecord, session: FinanceSession, c
         val fruits = lines.mapNotNull { it.fruitCount.trim().toLongOrNull() }.takeIf { it.isNotEmpty() }?.sum()
         // The total is the figure a manager came for; the bar says at a glance how much of it can be sold.
         FarmHeroCard(Modifier.testTag("harvest-total"), motif = false) {
-            Text("Total panen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(harvestDecimal(total.toPlainString()), style = FarmType.HeroNumber)
-                Text(listOfNotNull("kg", fruits?.let { "· $it buah" }).joinToString(" "), Modifier.padding(bottom = 3.dp),
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Total panen", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(harvestDecimal(total.toPlainString()), style = FarmType.HeroNumber.copy(fontSize = 40.sp, lineHeight = 42.sp, letterSpacing = (-0.8).sp))
+                Text(listOfNotNull("kg", fruits?.let { "· $it buah" }).joinToString(" "), Modifier.padding(bottom = 4.dp),
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (total.signum() > 0) {
                 val share = saleable.divide(total, 4, RoundingMode.HALF_UP).toFloat()
                 val defective = total - saleable
-                Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
-                    .semantics { contentDescription = "Layak ${harvestDecimal(saleable.toPlainString())} kg, cacat ${harvestDecimal(defective.toPlainString())} kg" }) {
-                    if (share > 0f) Box(Modifier.weight(share).fillMaxHeight().background(FarmColors.Sage))
-                    if (share < 1f) Box(Modifier.weight(1f - share).fillMaxHeight().background(DefectiveOnForest))
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(10.dp)
+                    .semantics { contentDescription = "Layak ${harvestDecimal(saleable.toPlainString())} kg, cacat ${harvestDecimal(defective.toPlainString())} kg" },
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (share > 0f) Box(Modifier.weight(share).fillMaxHeight().background(FarmColors.Sage, RoundedCornerShape(5.dp)))
+                    if (share < 1f) Box(Modifier.weight(1f - share).fillMaxHeight().background(DefectiveOnForest, RoundedCornerShape(5.dp)))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     LegendDot(FarmColors.Sage, "Layak ${harvestDecimal(saleable.toPlainString())} kg")
                     LegendDot(DefectiveOnForest, "Cacat ${harvestDecimal(defective.toPlainString())} kg")
                 }
@@ -113,7 +108,7 @@ internal fun ManagerHarvestFacts(record: LocalRecord, session: FinanceSession, c
 @Composable private fun LegendDot(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, fontFeatureSettings = "tnum"))
     }
 }
 
@@ -125,7 +120,7 @@ internal fun ManagerHarvestFacts(record: LocalRecord, session: FinanceSession, c
             Text(count.trim().takeIf { it.isNotBlank() }?.let { "$it buah" } ?: "Buah tidak dihitung", Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             Text(if (weight.isBlank()) "Bobot belum diisi" else "${harvestDecimal(weight)} kg",
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
         }
         val left = available?.toBigDecimalOrNull()
         val done = sold?.toBigDecimalOrNull()

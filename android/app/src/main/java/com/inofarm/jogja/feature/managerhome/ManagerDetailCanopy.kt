@@ -87,8 +87,14 @@ internal fun HarvestRow(title: String, headline: String, note: String?, tag: Str
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FarmIconTile(FarmIcon.Basket, tone = FarmTone.Good, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(headline, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold)
+                // A figure ("29,7 kg") sits on the right; a sentence goes under the title instead (Riwayat's Rekap panen link).
+                val figure = headline.length <= 14
+                Column(Modifier.weight(1f)) {
+                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (!figure) Text(headline, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                }
+                if (figure) Text(headline, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold)
+                else Box(Modifier.size(18.dp)) { CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) { FarmControlIcon(FarmIcon.ChevronRight, null) } }
             }
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant) }
         }
