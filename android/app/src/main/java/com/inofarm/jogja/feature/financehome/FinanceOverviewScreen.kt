@@ -49,9 +49,8 @@ internal object FinanceChart {
     val Retail = Color(0xFF365B66)
     val Consumer = Color(0xFFE8C48A)
     val Untyped = Color(0xFFC9D1C2)
-    /** Amount text on light cards; amber dark enough for 4.5:1 on the cream surface. */
-    val SalesInk = Color(0xFF8A5414)
-    val SalesPanel = Color(0xFFF6EEDD)
+    val SalesInk = FarmColors.SalesInk
+    val SalesPanel = FarmColors.SalesSurface
     val SalesPanelLabel = Color(0xFF6B4A1C)
     val SalesTrack = Color(0xFFF2EADB)
     val SelectedColumn = Color(0xFFF1F3E8)

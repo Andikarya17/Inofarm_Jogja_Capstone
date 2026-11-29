@@ -57,25 +57,31 @@ import kotlin.math.roundToInt
 
 /** Colour roles for tiles and chips. Meaning is always written out; the colour only marks it. */
 /** [Muted] is for a state that needs nothing from the reader (sent, cancelled): it recedes so the states that do stand out. */
-internal enum class FarmTone { Neutral, Good, Info, Amber, Error, Forest, Brand, Muted }
+/**
+ * One colour per kind of record (mockup 29 Nov 2026): [Info] activities, measurements and checks; [Good] harvest,
+ * greenhouses and cultivation; [Sales] sales, prices and buyers; [Neutral] costs, assets and reports; [Amber] the
+ * Cacat condition and warnings; [Error] only errors and Batalkan.
+ */
+internal enum class FarmTone { Neutral, Good, Info, Amber, Error, Forest, Brand, Muted, Sales }
 
 private val ForestTile = FarmColors.ForestSurface
 
-@Composable internal fun farmToneColors(tone: FarmTone): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    val dark = LocalFarmTheme.current.dark
-    return when (tone) {
-        FarmTone.Neutral -> c.secondaryContainer to (if (dark) c.primary else FarmColors.Brand)
-        // Sage, not Soft: "Sesuai" must read differently from the neutral chips around it (UI audit 28 Nov 2026).
-        FarmTone.Good -> (if (dark) c.primaryContainer else FarmColors.Sage) to (if (dark) c.primary else FarmColors.Brand)
-        FarmTone.Info -> c.tertiaryContainer to c.onTertiaryContainer
-        FarmTone.Amber -> (if (dark) FarmColors.WarningSurfaceDark else FarmColors.WarningSurface) to (if (dark) ForestScheme.secondary else FarmColors.Warning)
-        FarmTone.Error -> c.errorContainer to c.onErrorContainer
-        FarmTone.Forest -> ForestTile to FarmColors.Sage
-        FarmTone.Brand -> c.primary to c.onPrimary
-        FarmTone.Muted -> c.surfaceVariant to c.onSurfaceVariant
-    }
+/** Container to content for [tone]; pure so the mapping is tested without a composition. */
+internal fun farmTonePair(tone: FarmTone, dark: Boolean): Pair<Color, Color> = when (tone) {
+    FarmTone.Neutral -> if (dark) ForestScheme.secondaryContainer to ForestScheme.primary else FarmColors.Soft to FarmColors.Ink
+    // Sage, not Soft: "Sesuai" must read differently from the neutral chips around it (UI audit 28 Nov 2026).
+    FarmTone.Good -> if (dark) ForestScheme.primaryContainer to ForestScheme.primary else FarmColors.Sage to FarmColors.Brand
+    FarmTone.Info -> if (dark) ForestScheme.tertiaryContainer to ForestScheme.onTertiaryContainer else FarmColors.InfoSurface to FarmColors.Info
+    FarmTone.Amber -> if (dark) FarmColors.WarningSurfaceDark to ForestScheme.secondary else FarmColors.WarningSurface to FarmColors.Warning
+    // The same pair the Keuangan sales panel already uses in both themes.
+    FarmTone.Sales -> if (dark) FarmColors.WarningSurfaceDark to ForestScheme.secondary else FarmColors.SalesSurface to FarmColors.SalesInk
+    FarmTone.Error -> if (dark) ForestScheme.errorContainer to ForestScheme.onErrorContainer else FarmColors.ErrorSurface to FarmColors.Error
+    FarmTone.Forest -> ForestTile to FarmColors.Sage
+    FarmTone.Brand -> if (dark) ForestScheme.primary to ForestScheme.onPrimary else FarmColors.Brand to Color.White
+    FarmTone.Muted -> if (dark) ForestScheme.surfaceVariant to ForestScheme.onSurfaceVariant else FarmColors.Soft to FarmColors.Muted
 }
+
+@Composable internal fun farmToneColors(tone: FarmTone): Pair<Color, Color> = farmTonePair(tone, LocalFarmTheme.current.dark)
 
 /** Press scales the element with a spring; hover lifts it 2 dp. Both stop on their own when the pointer leaves. */
 @Composable internal fun Modifier.farmPressable(

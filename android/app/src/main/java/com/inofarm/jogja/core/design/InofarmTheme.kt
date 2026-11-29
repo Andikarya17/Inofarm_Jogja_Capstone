@@ -32,6 +32,9 @@ internal object FarmColors {
     val Info = Color(0xFF365B66)
     val InfoSurface = Color(0xFFE7F0F2)
     val Navigation = Color(0xFFE9EEDF)
+    /** Sales, prices and buyers: the Keuangan chart amber, dark enough for 4.5:1 on the cream surface. */
+    val SalesInk = Color(0xFF8A5414)
+    val SalesSurface = Color(0xFFF6EEDD)
     /** Forest surfaces in dark mode and the dock: card, raised container, selected pill, and the amber chip surface. */
     val ForestSurface = Color(0xFF203B30)
     val ForestContainer = Color(0xFF263F34)
