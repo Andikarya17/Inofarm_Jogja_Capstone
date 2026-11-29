@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.financehome
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
@@ -344,7 +345,9 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
             TextButton(onBuyers, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-customers")) { Text("Daftar pembeli", fontWeight = FontWeight.SemiBold) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(rupiah(sales.total.amount), style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold,
+            // Mockup Keuangan: the season's sales in the sales amber, 28/800.
+            Text(rupiah(sales.total.amount), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp,
+                fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = farmToneColors(FarmTone.Sales).second,
                 modifier = Modifier.testTag("finance-sales-total"))
             Text("${kgLabel(sales.total.kg)} terjual · ${sales.total.count} transaksi lunas", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

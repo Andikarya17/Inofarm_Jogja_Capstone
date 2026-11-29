@@ -2,6 +2,11 @@
 
 package com.inofarm.jogja.feature.verification
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -163,8 +168,27 @@ internal fun ActivityVerificationScreen(
         FarmMenuList(Modifier.testTag("${kind.wire}-verification-list")) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    FarmChoiceChips("Jenis catatan", kind.wire, listOf(option("activity", "Kegiatan"), option("harvest", "Panen")),
-                        "verification-kind") { wire -> onKind(ReviewKind.entries.first { it.wire == wire }) }
+                    // Mockup Cek catatan: the two kinds as one cream segmented control, each with its colour dot.
+                    val colors = MaterialTheme.colorScheme
+                    androidx.compose.foundation.layout.Box(Modifier.size(1.dp).testTag("verification-kind"))
+                    Row(Modifier.fillMaxWidth().farmCardShadow(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .background(colors.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(4.dp)
+                        .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(Triple("activity", "Kegiatan", FarmTone.Info), Triple("harvest", "Panen", FarmTone.Good)).forEach { (wire, label, tone) ->
+                            val on = kind.wire == wire
+                            Row(Modifier.weight(1f).heightIn(min = FarmSpace.Touch).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(if (on) colors.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onKind(ReviewKind.entries.first { it.wire == wire }) }
+                                .testTag("verification-kind-option-$wire"), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center) {
+                                androidx.compose.foundation.layout.Box(Modifier.size(8.dp).background(if (on) FarmColors.Sage else farmToneColors(tone).second,
+                                    androidx.compose.foundation.shape.CircleShape))
+                                Spacer(Modifier.width(6.dp))
+                                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                                    color = if (on) colors.onPrimary else colors.onSurface)
+                            }
+                        }
+                    }
                     FarmChoiceChips("Status", status, listOf(
                         option("pending", "Belum dicek"), option("decided", "Sudah dicek"),
                         option("valid", "Sesuai"), option("invalid", "Perlu diperbaiki"),

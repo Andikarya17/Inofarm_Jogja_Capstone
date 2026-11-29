@@ -119,7 +119,16 @@ internal fun ManagerHomeScreen(
             AttentionRow("Belum terkirim", queued.error?.text("message") ?: "Ada catatan yang perlu dicek.", FarmIcon.AlertTriangle, FarmTone.Amber,
                 onClick = { onQueue(queued) })
         }}
-        items(findings, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
+        // Several greenhouses without today's reading read as one row naming them (real data showed one row per GH).
+        val missing = findings.filter { it.text("type") != "period_review" && it.text("type") != "measurement_outside_range" }
+        if (missing.size > 1) item("attention-missing") { HomeItem(trailing) {
+            AttentionRow("${missing.size} greenhouse belum diukur hari ini", missing.joinToString(", ") { it.getString("greenhouse_name") },
+                FarmIcon.Droplet, FarmTone.Info, Modifier.testTag("manager-attention-missing"), onClick = {
+                    onOpen(HomeDestination(OperationalKind.ACTIVITY, LocalHistoryFilter(type = ActivityType.MEASUREMENT.wire,
+                        from = today.toString(), until = today.toString(), recordState = "active")))
+                })
+        }}
+        items(findings.filter { missing.size <= 1 || it !in missing }, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
             val periodFinding = finding.text("type") == "period_review"
             val outside = finding.text("type") == "measurement_outside_range"
             val gh = finding.getString("greenhouse_id")
