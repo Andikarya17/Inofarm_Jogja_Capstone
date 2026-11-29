@@ -303,6 +303,22 @@ internal fun ManagerHomeScreen(
                         modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Lihat kegiatan") }
                 }
             }}
+            // Mockup GH Ringkasan: the two latest activities of this greenhouse, with "Semua" to its activity history.
+            if (section == "summary") snapshot.json.rows("recent").filter { it.text("kind") != "harvest" }.take(2).takeIf { it.isNotEmpty() }?.let { latest ->
+                item("recent-activities") { HomeItem(trailing) {
+                    RecentRecords(latest, false, names, false, onOpen = { record ->
+                        val date = Instant.parse(record.getString("occurred_at")).atZone(ActivityDraft.WIB).toLocalDate().toString()
+                        onOpen(HomeDestination(OperationalKind.ACTIVITY, LocalHistoryFilter(greenhouseId = record.getString("greenhouse_id"),
+                            groupId = record.text("group_id"), type = record.text("activity_type"), from = date, until = date, recordState = "active"),
+                            record.getString("id"), record.text("season_id")))
+                    }, onAllActivities = {}, onAllHarvests = {}, title = "Kegiatan terakhir",
+                        onAll = { onOpen(HomeDestination(OperationalKind.ACTIVITY, activities, seasonLabelId = periodId)) },
+                        modifier = Modifier.testTag("hub-recent-activities"))
+                }}
+            }
+            if (section == "harvest") item("harvest-pattern") { HomeItem(trailing) {
+                Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) { harvestPattern(selected.optString("id")) }
+            }}
             if (section in setOf("summary", "harvest")) item("harvest") { HomeItem(trailing) {
                 val harvest = snapshot.detail?.optJSONObject("harvest")
                 val title = if (period == null) "Riwayat panen" else "Panen tanam saat ini"
@@ -314,10 +330,10 @@ internal fun ManagerHomeScreen(
                         listOfNotNull("$weight kg", harvest.fruitText()).joinToString(" · ") to "${harvest.getInt("records")} catatan panen"
                     }
                 }
-                HarvestRow(title, headline, note) { onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId)) }
-            }}
-            if (section == "harvest") item("harvest-pattern") { HomeItem(trailing) {
-                FarmRecordCard { harvestPattern(selected.optString("id")) }
+                // On the Panen tab the card is the way into the recap (mockup "Rekap panen · Target dan hasil kelompok tanam").
+                if (section == "harvest") HarvestRow("Rekap panen", headline, listOfNotNull(note, "target dan hasil kelompok tanam").joinToString(" · ")) {
+                    onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId))
+                } else HarvestRow(title, headline, note) { onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId)) }
             }}
             if (section == "settings") item("settings") { HomeItem(trailing) {
                 val active = selected.optBoolean("active", true)
@@ -351,7 +367,8 @@ internal fun ManagerHomeScreen(
                         groupId = record.text("group_id"), type = type, from = date, until = date, recordState = "active"),
                         record.getString("id"), record.text("season_id")))
                 }, onAllActivities = { onOpen(HomeDestination(OperationalKind.ACTIVITY, activities, seasonLabelId = periodId)) },
-                    onAllHarvests = { onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId)) })
+                    onAllHarvests = { onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId)) },
+                    title = when { selection == null -> "Catatan terbaru"; section == "harvest" -> "Catatan panen"; else -> "Catatan kegiatan" })
             }}
             if (selection != null && section in setOf("summary", "finance")) item("cash") { HomeItem(trailing) {
                 val cash = snapshot.cash

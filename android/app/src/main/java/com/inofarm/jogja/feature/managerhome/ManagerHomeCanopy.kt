@@ -290,13 +290,20 @@ internal fun AttentionCard(title: String, content: @Composable ColumnScope.() ->
 @Composable
 internal fun RecentRecords(
     records: List<JSONObject>, unreadable: Boolean, names: Map<String, String>, showAllLinks: Boolean,
-    onOpen: (JSONObject) -> Unit, onAllActivities: () -> Unit, onAllHarvests: () -> Unit
+    onOpen: (JSONObject) -> Unit, onAllActivities: () -> Unit, onAllHarvests: () -> Unit,
+    title: String = "Catatan terbaru",
+    /** A "Semua" link beside the title (mockup GH Ringkasan "Kegiatan terakhir"). */
+    onAll: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
-        Column(Modifier.padding(vertical = FarmSpace.Small)) {
-            Text("Catatan terbaru", Modifier.padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium)
+    Surface(modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Column(Modifier.padding(bottom = FarmSpace.Tiny)) {
+            Row(Modifier.fillMaxWidth().padding(start = FarmSpace.Large, end = FarmSpace.Small, top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).padding(vertical = FarmSpace.Small).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
+                onAll?.let { TextButton(it, Modifier.heightIn(min = FarmSpace.Touch)) { Text("Semua", fontWeight = FontWeight.SemiBold) } }
+            }
             if (unreadable) Caption2("Catatan terbaru belum dapat dibaca lengkap.")
             else if (records.isEmpty()) Caption2("Belum ada catatan.")
             records.forEachIndexed { index, record ->
@@ -316,17 +323,20 @@ internal fun RecentRecords(
                         .padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small),
                     horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Mockup: kegiatan teal, panen sage, small 36 tiles; title 15/700.
                     FarmIconTile(if (harvest) FarmIcon.Basket else if (measurement) FarmIcon.Droplet else FarmIcon.Schedule,
-                        tone = if (measurement) FarmTone.Info else FarmTone.Neutral, size = 40.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(listOfNotNull(names[gh], record.text("recorded_by_name") ?: "Pencatat belum tersedia").joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        tone = if (harvest) FarmTone.Good else FarmTone.Info, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                        // Mockup: "Pengelola 1 · 18 Nov, 21.44" on one line instead of a wrapped time column.
+                        val at = runCatching { java.time.Instant.parse(record.getString("occurred_at")).atZone(java.time.ZoneId.of("Asia/Jakarta"))
+                            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH.mm", java.util.Locale.forLanguageTag("id-ID"))) }.getOrNull()
+                        Text(listOfNotNull(names[gh], record.text("recorded_by_name") ?: "Pencatat belum tersedia", at).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
                     }
-                    Text(timeLabel(record.getString("occurred_at")), Modifier.widthIn(max = 120.dp),
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    FarmControlIcon(FarmIcon.ChevronRight, null)
                 }
-                if (index < records.lastIndex) HorizontalDivider(Modifier.padding(start = 68.dp, end = FarmSpace.Large))
+                if (index < records.lastIndex) HorizontalDivider(color = colors.surfaceVariant)
             }
             if (showAllLinks) FlowRow(Modifier.padding(horizontal = FarmSpace.Small), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 TextButton(onClick = onAllActivities, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Lihat semua kegiatan") }

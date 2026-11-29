@@ -2071,11 +2071,11 @@ private fun HarvestPatternSection(greenhouseId: String, context: com.inofarm.jog
         com.inofarm.jogja.feature.harvest.domain.HarvestPattern.build(
             records.filter { it.greenhouseId == greenhouseId }.map { it.serverBody ?: it.body }, groups.map { it.optString("id") })
     }
-    Text("Pola panen", style = MaterialTheme.typography.titleMedium)
-    if (patterns.isEmpty()) Text("Belum ada musim berjalan.", style = MaterialTheme.typography.bodyMedium)
+    // Mockup GH Panen: each variety's harvest pattern is the page's dark block.
+    if (patterns.isEmpty()) com.inofarm.jogja.core.design.FarmRecordCard { Text("Belum ada musim berjalan.", style = MaterialTheme.typography.bodyMedium) }
     patterns.forEach { pattern ->
         val group = groups.first { it.optString("id") == pattern.groupId }
         val name = context.varieties.firstOrNull { it.optString("id") == group.optString("variety_id") }?.optString("name") ?: group.optString("name")
-        com.inofarm.jogja.feature.harvest.HarvestPatternChart(pattern, name)
+        com.inofarm.jogja.core.design.FarmHeroCard(motif = false) { com.inofarm.jogja.feature.harvest.HarvestPatternChart(pattern, name, onDark = true) }
     }
 }

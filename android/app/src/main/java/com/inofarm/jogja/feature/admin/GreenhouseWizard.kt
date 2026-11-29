@@ -1,5 +1,7 @@
 package com.inofarm.jogja.feature.admin
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.alpha
 import com.inofarm.jogja.feature.FarmFormBar
 import com.inofarm.jogja.feature.FarmFormSection
 import com.inofarm.jogja.feature.FarmInfoCard
@@ -245,8 +247,10 @@ fun GreenhouseWizardHost(
                             modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-open")) { Text("Ke greenhouse") }
                     } else {
                         if (plantIn == null) FarmStepIndicator(step, listOf("1 · Greenhouse", "2 · Musim dan semai"))
+                        // Mockup Wizard: the step bar alone says where the manager is; the step line stays for TalkBack as an announcement.
                         Text(if (plantIn != null) name.trim() else if (step == 1) "Langkah 1 dari 2" else "Langkah 2 dari 2 · bisa dilewati",
-                            Modifier.testTag("wizard-step").semantics { liveRegion = LiveRegionMode.Polite },
+                            Modifier.testTag("wizard-step").semantics { liveRegion = LiveRegionMode.Polite }
+                                .then(if (plantIn == null) Modifier.size(1.dp).alpha(0f) else Modifier),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         progress?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }); LinearProgressIndicator(Modifier.fillMaxWidth()) }
                         error?.let { Notice(it, true) }
@@ -267,13 +271,12 @@ fun GreenhouseWizardHost(
                                 if (ghDone) FarmInfoCard { Text("Greenhouse ${name.trim()} sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }
                                 FarmFormSection("Greenhouse baru", com.inofarm.jogja.feature.sectionStatus(listOf("name"), fieldErrors, name.isNotBlank()),
                                     FarmIcon.Greenhouse, FarmTone.Good, "Wajib") {
-                                    FinanceField("Nama", name, { name = it }, "wizard-name", fieldErrors["name"], enabled = !busy && !ghDone,
-                                        hint = "Nama ini tampil di semua catatan, misalnya GH6")
+                                    FinanceField("Nama greenhouse", name, { name = it }, "wizard-name", fieldErrors["name"], enabled = !busy && !ghDone,
+                                        hint = "Dipakai di semua daftar dan laporan, misalnya GH6.")
                                 }
-                                if (plantIn == null && !ghDone) FarmInfoCard {
-                                    Text("Berikutnya: Mulai semai. Musim diberi nama otomatis, dan langkah ini boleh dilewati lalu diisi dari halaman greenhouse.",
-                                        style = MaterialTheme.typography.bodyMedium)
-                                }
+                                // Saved at "Simpan dan lanjut", so the note says when, not "saat selesai" (the mockup's wording).
+                                if (plantIn == null && !ghDone) com.inofarm.jogja.feature.FarmInfoNote(
+                                    "Butuh koneksi. Greenhouse tersimpan di server saat Simpan dan lanjut. Langkah musim dan semai boleh dilewati.")
                             }
                             else -> {
                                 val saved = listOfNotNull(if (seasonDone) "musim" else null,
@@ -284,33 +287,46 @@ fun GreenhouseWizardHost(
                                     // Named by the app, never typed (Inofarm, 20 Nov 2026); a reused open season keeps its name.
                                     val shown = if (seasonDone || !plantIn?.seasonName.isNullOrBlank()) season
                                         else WizardRules.seasonName(name, plantIn?.seasonNames.orEmpty())
-                                    FarmFact("Nama musim", shown, Modifier.testTag("wizard-season"))
+                                    // Mockup: "Nama musim" as one label / value line.
+                                    CompositionLocalProvider(com.inofarm.jogja.core.design.LocalFarmFactsInline provides true) {
+                                        FarmFact("Nama musim", shown, Modifier.testTag("wizard-season"))
+                                    }
                                     fieldErrors["season"]?.let { Notice(it, true) }
                                     FinanceDateField("Tanggal mulai musim", start, { start = it }, "wizard-start", fieldErrors["start"], enabled = !busy && !seasonDone)
                                 }
                                 val planted = groupDone.any { it }
-                                FarmFormSection("Semai dan varietas", com.inofarm.jogja.feature.sectionStatus(listOf("sowing", "transplant"), fieldErrors, sowing.isNotBlank()),
-                                    FarmIcon.Basket, FarmTone.Good, "Wajib") {
+                                // Mockup Wizard step 2: dates side by side and the varieties in one "Semai dan varietas" section.
+                                val keys = listOf("sowing", "transplant") + (0 until count).flatMap { listOf("variety$it", "population$it") }
+                                FarmFormSection("Semai dan varietas", com.inofarm.jogja.feature.sectionStatus(keys, fieldErrors,
+                                    sowing.isNotBlank() && (0 until count).all { names[it].isNotBlank() && populations[it].isNotBlank() }),
+                                    FarmIcon.Leaf, FarmTone.Good, "$count dari 2 varietas") {
                                     Text("Semua varietas di greenhouse ini disemai serentak.", style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    FinanceDateField("Tanggal semai", sowing, { sowing = it }, "wizard-sowing", fieldErrors["sowing"], enabled = !busy && !planted)
-                                    FinanceDateField("Tanggal pindah tanam (opsional)", transplant, { transplant = it }, "wizard-transplant", fieldErrors["transplant"], enabled = !busy && !planted)
-                                }
-                                for (index in 0 until count) {
-                                    FarmFormSection(if (count == 1) "Varietas" else "Varietas ${index + 1}",
-                                        com.inofarm.jogja.feature.sectionStatus(listOf("variety$index", "population$index"), fieldErrors, names[index].isNotBlank() && populations[index].isNotBlank()),
-                                        FarmIcon.Basket, FarmTone.Good, "Wajib") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(Modifier.weight(1f)) { FinanceDateField("Tanggal semai", sowing, { sowing = it }, "wizard-sowing", fieldErrors["sowing"], enabled = !busy && !planted) }
+                                        Box(Modifier.weight(1f)) { FinanceDateField("Pindah tanam (opsional)", transplant, { transplant = it }, "wizard-transplant", fieldErrors["transplant"], enabled = !busy && !planted) }
+                                    }
+                                    for (index in 0 until count) {
                                         val locked = busy || varietyDone[index]
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Varietas ${index + 1}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                            if (index == 1 && !varietyDone[1]) TextButton(onClick = { twoVarieties = false; names = listOf(names[0], ""); populations = listOf(populations[0], "") },
+                                                enabled = !busy, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("wizard-remove-variety")) { Text("Hapus") }
+                                        }
                                         FinanceField("Nama varietas", names[index], { value -> names = names.toMutableList().also { it[index] = value }; fieldErrors = fieldErrors - "variety$index" },
                                             "wizard-variety-$index", fieldErrors["variety$index"], enabled = !locked)
                                         FinanceField("Jumlah tanaman", populations[index], { value -> populations = populations.toMutableList().also { it[index] = value }; fieldErrors = fieldErrors - "population$index" },
                                             "wizard-population-$index", fieldErrors["population$index"], KeyboardType.Number, enabled = !busy && !groupDone[index], suffix = "tanaman")
-                                        if (index == 1 && !varietyDone[1]) TextButton(onClick = { twoVarieties = false; names = listOf(names[0], ""); populations = listOf(populations[0], "") },
-                                            enabled = !busy, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("wizard-remove-variety")) { Text("Hapus varietas kedua") }
+                                    }
+                                    if (!twoVarieties && !planted) FilledTonalButton(onClick = { twoVarieties = true }, enabled = !busy,
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-add-variety")) {
+                                        Box(Modifier.size(18.dp)) { com.inofarm.jogja.core.design.FarmControlIcon(FarmIcon.Add, null) }
+                                        Spacer(Modifier.width(8.dp)); Text("Tambah varietas kedua", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                        Spacer(Modifier.weight(1f))
                                     }
                                 }
-                                if (!twoVarieties && !planted) OutlinedButton(onClick = { twoVarieties = true }, enabled = !busy, shape = FarmShape.Control,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-add-variety")) { Text("Tambah varietas kedua") }
                                 if (plantIn == null) TextButton(onClick = { finished = true }, enabled = !busy,
                                     modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("wizard-skip")) { Text("Lewati langkah ini") }
                             }
@@ -321,9 +337,9 @@ fun GreenhouseWizardHost(
                     }
                     }
                 }
-                if (!finished) FarmFormBar("wizard-back", { step-- }, "wizard-next", if (step == 2) "Simpan dan selesai" else "Simpan dan lanjut",
+                if (!finished) FarmFormBar("wizard-back", { if (step > 1 && plantIn == null) step-- else close() }, "wizard-next", if (step == 2) "Simpan dan selesai" else "Simpan dan lanjut",
                     { if (step == 1) saveGreenhouse() else savePlanting() },
-                    enabled = !busy, busy = busy, saveLabel = "Kembali", showSave = step > 1 && plantIn == null)
+                    enabled = !busy, busy = busy, saveLabel = if (step == 1 || plantIn != null) "Batal" else "Kembali", showSave = true)
             }
             }
         }
