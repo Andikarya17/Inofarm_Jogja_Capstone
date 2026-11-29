@@ -211,7 +211,7 @@ internal fun CanopyRecordRow(
         cancelled -> "Dibatalkan" to FarmTone.Muted
         checkDecision == "valid" -> "Sesuai" to FarmTone.Good
         checkDecision == "invalid" -> "Perlu diperbaiki" to FarmTone.Error
-        checkDecision != null -> "Belum dicek" to FarmTone.Info
+        checkDecision != null -> "Belum dicek" to FarmTone.Amber
         record.syncState == SyncState.ACCEPTED -> "Terkirim" to FarmTone.Good
         record.syncState == SyncState.LOCAL -> "Draf" to FarmTone.Amber
         record.syncState == SyncState.QUEUED -> "Belum terkirim" to FarmTone.Amber

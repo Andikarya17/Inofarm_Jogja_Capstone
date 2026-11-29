@@ -597,7 +597,8 @@ private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSON
     val chip = if (cancelled) "Dibatalkan" else verificationLabel(statusCode)
     val tone = when {
         cancelled -> FarmTone.Neutral
-        statusCode == "pending" -> FarmTone.Info
+        // Mockup Cek catatan: waiting for a check reads amber, like the other "needs you" chips.
+        statusCode == "pending" -> FarmTone.Amber
         statusCode == "valid" -> FarmTone.Good
         statusCode == "invalid" -> FarmTone.Error
         else -> FarmTone.Neutral
@@ -618,7 +619,7 @@ private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSON
         Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
                 FarmIconTile(if (kind == ReviewKind.HARVEST) FarmIcon.Basket else if (measurement) FarmIcon.Droplet else FarmIcon.Schedule,
-                    tone = if (measurement) FarmTone.Info else FarmTone.Neutral, size = 40.dp)
+                    tone = if (kind == ReviewKind.HARVEST) FarmTone.Good else FarmTone.Info)
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     Text(who, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
