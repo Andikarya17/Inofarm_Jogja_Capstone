@@ -1,10 +1,18 @@
 package com.inofarm.jogja.feature.harvest
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -122,50 +130,76 @@ private fun HarvestProgressDetail(
     val progress = data ?: return
     val completion = progress.optJSONObject("completion")
     val target = progress.optJSONObject("target")
-    FarmPanel(title = progress.getString("group")) {
-        Text("${progress.getString("greenhouse")} · ${progress.getString("season")}")
-        FarmFact("Varietas", progress.optJSONObject("variety")?.optString("name") ?: "Belum tersedia")
-        FarmFact("Populasi", "${progress.getLong("population")} tanaman")
-        FarmFact("Tanggal semai", com.inofarm.jogja.core.design.FarmFormat.date(progress.getString("sowing_date")))
-        FarmFact("Status", if (completion == null) "Panen bertahap" else "Panen selesai")
-        completion?.let {
-            Text("${it.getString("by_name")} · ${timeLabel(it.getString("at"))}")
-            if (!it.isNull("reason")) Text(it.optString("reason"))
-        }
-    }
-    FarmSection(title = "Target dan hasil layak") {
-        if (target == null) Text("Target buah belum ditetapkan untuk kelompok ini.")
-        else {
-            FarmFact("Target buah", target.fruitText() ?: "Tanpa jumlah buah")
-            if (!target.isNull("weight_kg")) FarmFact("Target bobot", "${harvestDecimal(target.getString("weight_kg"))} kg")
-            Text(target.getString("basis"))
-            Text("Versi target ${target.getInt("version")} · ${target.getString("set_by_name")} · ${timeLabel(target.getString("set_at"))}")
-        }
-        val records = progress.getInt("records")
-        if (records == 0) Text("Belum ada panen tercatat.")
-        else {
-            Text("$records catatan panen aktif")
-            val totals = progress.getJSONObject("totals")
-            listOf("saleable" to "Layak", "defective" to "Cacat").forEach { (key, label) ->
-                val value = totals.getJSONObject(key)
-                FarmFact(label, value.harvestAmount())
+    // Mockup Rekap panen: one card per planting group — sage tile, name and place, the state chip, the result in kg with
+    // the Layak/Cacat split, then the target as a note.
+    val colors = MaterialTheme.colorScheme
+    val records = progress.getInt("records")
+    val totals = progress.optJSONObject("totals")
+    fun kgOf(key: String) = totals?.optJSONObject(key)?.optString("weight_kg")?.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
+    val saleable = kgOf("saleable")
+    val defective = kgOf("defective")
+    val unknown = kgOf("unknown")
+    val total = saleable + defective + unknown
+    Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                FarmIconTile(FarmIcon.Basket, tone = FarmTone.Good)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(progress.optJSONObject("variety")?.optString("name")?.takeIf { it.isNotBlank() } ?: progress.getString("group"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                    Text("${progress.getString("greenhouse")} · Kelompok ${progress.getString("group")} · ${progress.getString("season")}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                }
+                FarmStatusChip(if (completion == null) "Berjalan" else "Selesai", tone = if (completion == null) FarmTone.Good else FarmTone.Muted)
             }
-            if (!progress.getBoolean("complete_quality")) {
-                val unknown = totals.getJSONObject("unknown")
-                FarmFact("Kondisi belum diketahui", unknown.harvestAmount())
-                Text("Capaian menunggu klasifikasi rincian lama.")
+            Text("Populasi ${progress.getLong("population")} tanaman · semai ${com.inofarm.jogja.core.design.FarmFormat.date(progress.getString("sowing_date"))}",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text("Hasil", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text("${harvestDecimal(total.toPlainString())} kg", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
             }
-            if (!progress.isNull("achievement_percent")) {
-                FarmFact("Capaian buah", "${harvestDecimal(progress.getString("achievement_percent"))}%", prominent = true)
-                val remaining = progress.getLong("difference_fruit")
-                Text(when {
-                    remaining > 0 -> "Selisih ke target $remaining buah."
-                    remaining < 0 -> "Melampaui target ${-remaining} buah."
-                    else -> "Target buah tercapai."
-                })
+            if (records > 0 && total.signum() > 0) {
+                Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (saleable.signum() > 0) Box(Modifier.weight(saleable.toFloat()).fillMaxHeight().background(colors.primary))
+                    if (defective.signum() > 0) Box(Modifier.weight(defective.toFloat()).fillMaxHeight().background(ForestScheme.secondary))
+                    if (unknown.signum() > 0) Box(Modifier.weight(unknown.toFloat()).fillMaxHeight().background(colors.outlineVariant))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
+                    Legend(colors.primary, "Layak ${harvestDecimal(saleable.toPlainString())} kg")
+                    Legend(ForestScheme.secondary, "Cacat ${harvestDecimal(defective.toPlainString())} kg")
+                }
+                if (!progress.getBoolean("complete_quality")) Text("Kondisi belum diketahui ${harvestDecimal(unknown.toPlainString())} kg · capaian menunggu klasifikasi rincian lama.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            } else {
+                Box(Modifier.fillMaxWidth().height(10.dp).background(colors.surfaceVariant, RoundedCornerShape(5.dp)))
+                Text("Belum ada panen. Panen tampil di sini begitu dicatat.", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
             }
+            val (noteBg, noteInk) = farmToneColors(if (target == null) FarmTone.Amber else FarmTone.Info)
+            Column(Modifier.fillMaxWidth().background(noteBg, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = FarmSpace.Medium),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (target == null) Text("Target belum ada", style = MaterialTheme.typography.bodyMedium, color = noteInk)
+                else {
+                    Text(listOfNotNull("Target ${target.fruitText() ?: "tanpa jumlah buah"}",
+                        if (!target.isNull("weight_kg")) "${harvestDecimal(target.getString("weight_kg"))} kg" else null).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = noteInk)
+                    if (!progress.isNull("achievement_percent")) {
+                        val remaining = progress.getLong("difference_fruit")
+                        Text("Capaian ${harvestDecimal(progress.getString("achievement_percent"))}% · " + when {
+                            remaining > 0 -> "selisih $remaining buah"
+                            remaining < 0 -> "melampaui ${-remaining} buah"
+                            else -> "target tercapai"
+                        }, style = MaterialTheme.typography.bodySmall, color = noteInk)
+                    }
+                    Text("Versi ${target.getInt("version")} · ${target.getString("set_by_name")} · ${target.getString("basis")}",
+                        style = MaterialTheme.typography.bodySmall, color = noteInk)
+                }
+            }
+            completion?.let {
+                Text("Selesai · ${it.getString("by_name")} · ${timeLabel(it.getString("at"))}" + (if (!it.isNull("reason")) " · ${it.optString("reason")}" else ""),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Text("Diperbarui ${timeLabel(progress.getString("as_of"))}", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        Text("Diperbarui ${timeLabel(progress.getString("as_of"))}")
     }
     val local = transition?.takeUnless { it.syncState == SyncState.ACCEPTED }
     if (local != null) FarmSection(title = "Belum terkirim") {
@@ -187,7 +221,8 @@ private fun HarvestProgressDetail(
         }
         OutlinedButton(onClick = onOutbox) { Text("Lihat belum terkirim") }
     } else if (progress.getString("season_status") == "open" && (completion != null || progress.getInt("records") > 0)) {
-        Button(onClick = { decision = completion == null }, enabled = !busy && !loading && error == null,
+        Button(onClick = { decision = completion == null }, enabled = !busy && !loading && error == null, shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("harvest-progress-transition")) {
             Text(if (completion == null) "Tandai panen selesai" else "Buka kembali panen")
         }
@@ -214,5 +249,12 @@ private fun HarvestProgressDetail(
                     }
                 }
             })
+    }
+}
+
+@Composable private fun Legend(color: androidx.compose.ui.graphics.Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(4.dp)))
+        Text(text, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

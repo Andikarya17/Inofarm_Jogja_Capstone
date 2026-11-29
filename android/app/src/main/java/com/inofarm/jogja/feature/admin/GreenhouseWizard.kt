@@ -244,7 +244,7 @@ fun GreenhouseWizardHost(
                         OutlinedButton(onClick = { onOpenGreenhouse(ghId) }, shape = FarmShape.Control,
                             modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-open")) { Text("Ke greenhouse") }
                     } else {
-                        if (plantIn == null) FarmStepIndicator(step, listOf("Greenhouse", "Mulai semai"))
+                        if (plantIn == null) FarmStepIndicator(step, listOf("1 · Greenhouse", "2 · Musim dan semai"))
                         Text(if (plantIn != null) name.trim() else if (step == 1) "Langkah 1 dari 2" else "Langkah 2 dari 2 · bisa dilewati",
                             Modifier.testTag("wizard-step").semantics { liveRegion = LiveRegionMode.Polite },
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -265,7 +265,8 @@ fun GreenhouseWizardHost(
                             1 -> {
                                 // One name, said once: the step bar already reads "Greenhouse" (UI audit 28 Nov 2026, U3).
                                 if (ghDone) FarmInfoCard { Text("Greenhouse ${name.trim()} sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }
-                                FarmFormSection("Greenhouse baru") {
+                                FarmFormSection("Greenhouse baru", com.inofarm.jogja.feature.sectionStatus(listOf("name"), fieldErrors, name.isNotBlank()),
+                                    FarmIcon.Greenhouse, FarmTone.Good, "Wajib") {
                                     FinanceField("Nama", name, { name = it }, "wizard-name", fieldErrors["name"], enabled = !busy && !ghDone,
                                         hint = "Nama ini tampil di semua catatan, misalnya GH6")
                                 }
@@ -278,7 +279,8 @@ fun GreenhouseWizardHost(
                                 val saved = listOfNotNull(if (seasonDone) "musim" else null,
                                     (0 until count).filter { groupDone[it] }.takeIf { it.isNotEmpty() }?.joinToString(" dan ") { names[it].trim() })
                                 if (saved.isNotEmpty()) FarmInfoCard { Text(saved.joinToString(", ").replaceFirstChar { it.uppercase() } + " sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }
-                                FarmFormSection("Musim") {
+                                FarmFormSection("Musim", com.inofarm.jogja.feature.sectionStatus(listOf("season", "start"), fieldErrors, start.isNotBlank()),
+                                    FarmIcon.Calendar, FarmTone.Neutral, "Wajib") {
                                     // Named by the app, never typed (Inofarm, 20 Nov 2026); a reused open season keeps its name.
                                     val shown = if (seasonDone || !plantIn?.seasonName.isNullOrBlank()) season
                                         else WizardRules.seasonName(name, plantIn?.seasonNames.orEmpty())
@@ -287,14 +289,17 @@ fun GreenhouseWizardHost(
                                     FinanceDateField("Tanggal mulai musim", start, { start = it }, "wizard-start", fieldErrors["start"], enabled = !busy && !seasonDone)
                                 }
                                 val planted = groupDone.any { it }
-                                FarmFormSection("Semai") {
+                                FarmFormSection("Semai dan varietas", com.inofarm.jogja.feature.sectionStatus(listOf("sowing", "transplant"), fieldErrors, sowing.isNotBlank()),
+                                    FarmIcon.Basket, FarmTone.Good, "Wajib") {
                                     Text("Semua varietas di greenhouse ini disemai serentak.", style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     FinanceDateField("Tanggal semai", sowing, { sowing = it }, "wizard-sowing", fieldErrors["sowing"], enabled = !busy && !planted)
                                     FinanceDateField("Tanggal pindah tanam (opsional)", transplant, { transplant = it }, "wizard-transplant", fieldErrors["transplant"], enabled = !busy && !planted)
                                 }
                                 for (index in 0 until count) {
-                                    FarmFormSection(if (count == 1) "Varietas" else "Varietas ${index + 1}") {
+                                    FarmFormSection(if (count == 1) "Varietas" else "Varietas ${index + 1}",
+                                        com.inofarm.jogja.feature.sectionStatus(listOf("variety$index", "population$index"), fieldErrors, names[index].isNotBlank() && populations[index].isNotBlank()),
+                                        FarmIcon.Basket, FarmTone.Good, "Wajib") {
                                         val locked = busy || varietyDone[index]
                                         FinanceField("Nama varietas", names[index], { value -> names = names.toMutableList().also { it[index] = value }; fieldErrors = fieldErrors - "variety$index" },
                                             "wizard-variety-$index", fieldErrors["variety$index"], enabled = !locked)

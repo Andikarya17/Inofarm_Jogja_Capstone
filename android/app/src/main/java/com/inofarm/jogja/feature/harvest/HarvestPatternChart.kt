@@ -43,9 +43,10 @@ import java.util.Locale
 private val DayLabel = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID"))
 private fun kg(value: BigDecimal) = value.stripTrailingZeros().toPlainString().replace('.', ',')
 
-/** Layak in the brand green, cacat in the error red of the Canopy palette. */
+/** Layak in the brand green, cacat in the warning amber of the Canopy palette. */
 private val Saleable = com.inofarm.jogja.core.design.FarmColors.Brand
-private val Defective = com.inofarm.jogja.core.design.FarmColors.Error
+// Red is kept for errors (mockup 29 Nov 2026); Cacat takes the warning amber, as in its chip.
+private val Defective = com.inofarm.jogja.core.design.FarmColors.Warning
 
 /**
  * The harvest pattern of one variety (Inofarm, 20 Nov 2026): kg layak and cacat stacked per harvest date. A bar shows

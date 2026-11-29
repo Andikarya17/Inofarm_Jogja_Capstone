@@ -17,7 +17,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.inofarm.jogja.core.contracts.OperationalKind
 import com.inofarm.jogja.core.database.LocalHistoryFilter
-import com.inofarm.jogja.core.design.FarmMotion
+import com.inofarm.jogja.core.design.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
 import com.inofarm.jogja.core.design.FarmPanel
 import com.inofarm.jogja.core.design.FarmFact
 import com.inofarm.jogja.core.design.FarmSheetHeading
@@ -138,21 +146,26 @@ internal fun RunningPeriodSheet(
                         val label = candidate.text("group_name").takeIf { seasonGroups.size > 1 } ?: candidate.getString("variety")
                         val detail = listOfNotNull(candidate.getString("variety").takeIf { it != label },
                             "Semai ${dateLabel(candidate.getString("sowing_date"))}").joinToString(" · ")
-                        if (id == current) Surface(shape = FarmShape.Control, color = MaterialTheme.colorScheme.primaryContainer) {
-                            Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
-                                Text("Tanam saat ini", style = MaterialTheme.typography.labelLarge)
-                                Text(label, style = MaterialTheme.typography.titleMedium)
-                                Text(detail, style = MaterialTheme.typography.bodySmall)
+                        // Mockup sheet Tanam saat ini: each group as a radio card, the current one sage with a brand edge and
+                        // "Sekarang"; tapping another eligible group opens the save step below.
+                        val on = id == current
+                        val choosable = !on && candidate.optBoolean("eligible") && greenhouse.optBoolean("active") && pending == null
+                        val colors = MaterialTheme.colorScheme
+                        Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                            .background(if (on) farmToneColors(FarmTone.Good).first else colors.surfaceVariant)
+                            .then(if (on) Modifier.border(1.5.dp, colors.primary, androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) else Modifier)
+                            .then(if (choosable) Modifier.clickable(enabled = !state.cached && !busy, role = androidx.compose.ui.semantics.Role.RadioButton) { review(id) }
+                                .testTag("manager-period-option-$id") else Modifier)
+                            .padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                            Box(Modifier.size(22.dp).border(2.dp, if (on) colors.primary else colors.outline, androidx.compose.foundation.shape.CircleShape),
+                                contentAlignment = Alignment.Center) {
+                                if (on) Box(Modifier.size(10.dp).background(colors.primary, androidx.compose.foundation.shape.CircleShape))
                             }
-                        }
-                        else {
-                            FarmFact(label, detail)
-                        }
-                        if (id != current && candidate.optBoolean("eligible") && greenhouse.optBoolean("active") && pending == null) {
-                            TextButton(onClick = { review(id) }, enabled = !state.cached && !busy,
-                                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manager-period-option-$id")) {
-                                Text("Jadikan tanam saat ini")
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                                Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = if (on) colors.primary else colors.onSurfaceVariant)
                             }
+                            if (on) FarmStatusChip("Sekarang", tone = FarmTone.Neutral)
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
