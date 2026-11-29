@@ -60,7 +60,7 @@ import java.math.BigDecimal
 }
 
 @Composable private fun HarvestFormGroup(canopy:Boolean,title:String,content:@Composable ColumnScope.()->Unit) {
-    if (canopy) FarmFormSection(title, content) else FarmSection(title = title, content = content)
+    if (canopy) FarmFormSection(title, content = content) else FarmSection(title = title, content = content)
 }
 
 /** Fields shared by the worker and manager layouts. Only the manager layout (canopy) changes shape; the worker body is as before. */

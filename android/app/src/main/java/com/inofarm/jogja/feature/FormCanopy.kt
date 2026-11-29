@@ -266,16 +266,64 @@ internal fun FarmStripAction(label: String, onClick: () -> Unit, modifier: Modif
     }
 }
 
-/** A form group as a card with a title. Replaces the divider-and-heading section in manager forms. */
+/**
+ * A form group as a card (mockup `.sec`). The edge is the section's [status]: brand when complete, error when something
+ * needs fixing, none while untouched; the header says the same in words, after an optional [icon] tile in [tone].
+ * [idleLabel] ("Wajib", "Opsional", "Belum diisi") shows while untouched; without it an untouched header shows no word.
+ */
 @Composable
-internal fun FarmFormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun FarmFormSection(
+    title: String,
+    status: FormSectionStatus = FormSectionStatus.Idle,
+    icon: FarmIcon? = null,
+    tone: FarmTone = FarmTone.Neutral,
+    idleLabel: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
+    val edge = when (status) {
+        FormSectionStatus.Complete -> BorderStroke(1.5.dp, colors.primary)
+        FormSectionStatus.Problem -> BorderStroke(1.5.dp, colors.error)
+        FormSectionStatus.Idle -> farmCardEdge()
+    }
     // Opening an optional part (penyemprotan, nutrisi tambahan, a second line) grows the card instead of jumping (U6 M7).
-    Surface(Modifier.farmCardShadow().fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
-        Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Surface(Modifier.farmCardShadow().fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = edge) {
+        Column(Modifier.padding(start = FarmSpace.Large, end = FarmSpace.Large, top = 14.dp, bottom = FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            FarmFormSectionHeader(title, status, icon, tone, idleLabel, trailing)
             content()
         }
+    }
+}
+
+@Composable
+private fun FarmFormSectionHeader(title: String, status: FormSectionStatus, icon: FarmIcon?, tone: FarmTone, idleLabel: String?,
+                                  trailing: (@Composable () -> Unit)?) {
+    val colors = MaterialTheme.colorScheme
+    val label = if (status == FormSectionStatus.Idle) idleLabel else sectionStatusLabel(status, idleLabel.orEmpty())
+    val word: (@Composable () -> Unit)? = label?.let { text -> {
+        val color = when (status) {
+            FormSectionStatus.Complete -> colors.primary
+            FormSectionStatus.Problem -> colors.error
+            FormSectionStatus.Idle -> colors.onSurfaceVariant
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (status == FormSectionStatus.Complete) Box(Modifier.size(15.dp)) {
+                CompositionLocalProvider(LocalContentColor provides color) { FarmControlIcon(FarmIcon.Check, null) }
+            }
+            Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = color)
+        }
+    } }
+    // TalkBack reads the title and its state as one heading, for example "Pengukuran, Lengkap".
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    Column(Modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            icon?.let { FarmIconTile(it, tone = tone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.5.sp, lineHeight = 21.sp), fontWeight = FontWeight.Bold)
+            if (!large) word?.invoke()
+            trailing?.invoke()
+        }
+        if (large) word?.invoke()
     }
 }
 
