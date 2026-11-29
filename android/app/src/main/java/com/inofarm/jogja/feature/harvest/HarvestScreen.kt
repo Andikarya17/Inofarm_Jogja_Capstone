@@ -235,7 +235,7 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
     if (!worker) {
         val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
         FarmReviewFrame("panen", "$greenhouse · ${harvestDay(draft.date)}", FarmIcon.Basket, busy, "harvest-queue", "harvest-back", onBack, onQueue, summary = true) {
-            FarmFormSection("Waktu") { HarvestReviewTime(draft, context, readable = true) }
+            FarmFormSection("Waktu", icon = FarmIcon.Calendar, tone = FarmTone.Neutral) { HarvestReviewTime(draft, context, readable = true) }
             HarvestReviewParts(draft, context)
             if(draft.replaceValidationRejected) Notice("Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.")
         }
@@ -244,7 +244,7 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
     val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
     FarmReviewFrame("panen", "$greenhouse · ${harvestDay(draft.date)}", FarmIcon.Basket, busy, "harvest-queue", "harvest-back", onBack, onQueue,
         mainLabel = "Kirim", hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
-        FarmFormSection("Waktu") { HarvestReviewTime(draft, context, readable = true) }
+        FarmFormSection("Waktu", icon = FarmIcon.Calendar, tone = FarmTone.Neutral) { HarvestReviewTime(draft, context, readable = true) }
         HarvestReviewParts(draft, context)
         if(draft.replaceValidationRejected) Notice("Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.")
         if (draft.baseVersion != null) Notice("Hasil panen yang sudah dijual perlu dicek pengelola sebelum diubah.")
@@ -261,9 +261,9 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
 
 /** One results section per variety that has lines; a single-variety harvest keeps its "Hasil per grade" section. */
 @Composable private fun HarvestReviewParts(draft:HarvestDraft,context:CultivationUiState) {
-    if (draft.companion == null) { FarmFormSection("Hasil panen") { HarvestReviewResults(draft, context) }; return }
+    if (draft.companion == null) { FarmFormSection("Hasil panen", icon = FarmIcon.Basket, tone = FarmTone.Good) { HarvestReviewResults(draft, context) }; return }
     draft.parts().forEach { part ->
-        FarmFormSection(plantingLabel(context, part.groupId) ?: "Varietas") { HarvestReviewResults(part, context) }
+        FarmFormSection(plantingLabel(context, part.groupId) ?: "Varietas", icon = FarmIcon.Basket, tone = FarmTone.Good) { HarvestReviewResults(part, context) }
     }
 }
 

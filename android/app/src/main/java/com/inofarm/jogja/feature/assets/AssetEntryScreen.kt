@@ -44,17 +44,17 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
         showDraftStatus = false, closeLabel = "Batal", step = 1) },
         bar = { FarmFormBar("asset-cancel", cancel, "asset-review", "Simpan", { vm.review(com.inofarm.jogja.feature.expenses.FinanceLimits.asset(draft, context)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }) {
         if(draft.kind==AssetKind.ASSET) {
-            FarmFormSection("Identitas dan nilai aset") {
+            FarmFormSection("Identitas dan nilai aset", com.inofarm.jogja.feature.sectionStatus(listOf("name", "cost"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Asset, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
                 FinanceField("Nama aset",draft.name,{value -> vm.edit {it.copy(name=value)}},"asset-name",state.errors["name"])
                 FinanceField("Harga perolehan (IDR)",draft.cost,{value -> vm.edit {it.copy(cost=value)}},"asset-cost",state.errors["cost"],KeyboardType.Decimal, suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
                 FinanceField("Nilai sisa (IDR)",draft.residual,{value -> vm.edit {it.copy(residual=value)}},"asset-residual",state.errors["cost"],KeyboardType.Decimal, suffix = "IDR", visual = com.inofarm.jogja.core.design.IdrGrouping)
             }
-            FarmFormSection("Pembayaran sumber") {
+            FarmFormSection("Pembayaran sumber", com.inofarm.jogja.feature.sectionStatus(listOf("expense"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             val sources=context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("payment_kind")=="asset_acquisition" && it.optString("record_state")=="active"}.map {JSONObject(it.toString()).put("name","${moneyLabel(it.optString("amount"))} · ${it.optString("notes")} · ${it.optString("id").take(8)}")}
             if(draft.lockedParents) Text("Pembayaran sumber: ${sources.find {it.optString("id")==draft.expenseId}?.optString("name") ?: "terakhir tersimpan"}")
             else Choice("Pembayaran pembelian aset",draft.expenseId,sources,"asset-expense") {value -> vm.edit {it.copy(expenseId=value)}}
             }
-            FarmFormSection("Masa pemakaian") {
+            FarmFormSection("Masa pemakaian", com.inofarm.jogja.feature.sectionStatus(listOf("usage_year"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Calendar, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             FinanceField("Umur pemakaian (tahun)",draft.lifeYears,{value -> vm.edit {it.copy(lifeYears=value)}},"asset-life",state.errors["depreciation"],KeyboardType.Number, suffix = "tahun")
             FinanceDateField("Mulai dipakai",draft.inServiceDate,{value -> vm.edit {it.copy(inServiceDate=value)}},"asset-start",state.errors["depreciation"])
             runCatching {DepreciationAmounts.year(AssetDraft.money(draft.cost).toPlainString(),AssetDraft.money(draft.residual).toPlainString(),AssetDraft.year(draft.lifeYears),1,AssetDraft.date(draft.inServiceDate))}.getOrNull()?.let {
@@ -64,14 +64,14 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
             }
         } else {
             val sources=context.assets.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("record_state")=="active"}
-            FarmFormSection("Aset dan musim tujuan") {
+            FarmFormSection("Aset dan musim tujuan", com.inofarm.jogja.feature.sectionStatus(listOf("season", "depreciation"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Asset, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             if(draft.lockedParents) Text("Aset: ${sources.find {it.optString("id")==draft.assetId}?.optString("name") ?: "terakhir tersimpan"} · musim ${context.seasons.find {it.optString("id")==draft.seasonId}?.optString("name") ?: "terakhir tersimpan"}")
             else {
                 Choice("Aset sumber",draft.assetId,sources,"asset-source") {value -> vm.edit {it.copy(assetId=value)}}
                 Choice("Musim tujuan",draft.seasonId,context.seasons.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("status")=="open"},"asset-season") {value -> vm.edit {it.copy(seasonId=value)}}
             }
             }
-            FarmFormSection("Periode pemakaian") {
+            FarmFormSection("Periode pemakaian", com.inofarm.jogja.feature.sectionStatus(listOf("period"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Calendar, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             if(draft.lockedParents) Text("Tahun ${draft.usageYear} · ${draft.periodStart} hingga ${draft.periodEnd} (akhir eksklusif)")
             else {
                 FinanceField("Tahun pemakaian ke",draft.usageYear,{value -> vm.edit {it.copy(usageYear=value)}},"asset-usage-year",state.errors["usage_year"],KeyboardType.Number)
@@ -81,7 +81,7 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
             if(draft.usageReference.isBlank()) OutlinedButton(onClick={vm.edit {it.copy(usageReference=UUID.randomUUID().toString())}},modifier=Modifier.testTag("asset-new-usage")) {Text("Buat referensi pemakaian baru")}
             else Text("Pastikan pemakaian aset untuk periode ini belum pernah dicatat.")
             }
-            FarmFormSection("Nominal alokasi") {
+            FarmFormSection("Nominal alokasi", com.inofarm.jogja.feature.sectionStatus(listOf("amount"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             FinanceField("Nominal alokasi (IDR)",draft.amount,{value -> vm.edit {it.copy(amount=value)}},"asset-amount",state.errors["amount"],KeyboardType.Decimal,
                 hint = "Isi nominal pemakaian untuk musim tujuan.", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
             runCatching {val source=sources.single {it.getString("id")==draft.assetId};DepreciationAmounts.year(source.getString("cost"),source.getString("residual"),source.getInt("life_years"),AssetDraft.year(draft.usageYear),AssetDraft.date(source.getString("in_service_date")))}.getOrNull()?.let {
@@ -90,7 +90,7 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
             }
             }
         }
-        FarmFormSection("Dasar dan catatan") {
+        FarmFormSection("Dasar dan catatan", com.inofarm.jogja.feature.sectionStatus(listOf("basis", "notes"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Edit, com.inofarm.jogja.core.design.FarmTone.Neutral, "Opsional") {
         FinanceField("Dasar pemakaian / pembagian",draft.basis,{value -> vm.edit {it.copy(basis=value)}},"asset-basis",state.errors["basis"],singleLine=false)
         if(draft.baseVersion!=null) FinanceField(vm.reasonLabel,draft.reason,{value -> vm.edit {it.copy(reason=value)}},"asset-reason",state.errors["reason"],singleLine=false)
         }

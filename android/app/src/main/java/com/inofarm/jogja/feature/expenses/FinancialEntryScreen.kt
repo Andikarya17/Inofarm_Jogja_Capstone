@@ -206,12 +206,15 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
         bar = { FarmFormBar("expense-cancel", cancel, "expense-review", "Simpan", { vm.review(FinanceLimits.allocation(draft, context)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }
     ) {
         FarmContextStrip(greenhouse, null, null)
-        FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Nominal pembayaran" else "Nominal alokasi") {
+        FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Nominal pembayaran" else "Nominal alokasi", com.inofarm.jogja.feature.sectionStatus(listOf("amount"), state.errors, draft.amount.isNotBlank()),
+            com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             FinanceField("Jumlah", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
                 "expense-amount", state.errors["amount"], KeyboardType.Decimal,
                 hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
         }
-        FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Pembayaran" else "Sumber dan musim tujuan") {
+        FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Pembayaran" else "Sumber dan musim tujuan",
+            com.inofarm.jogja.feature.sectionStatus(listOf("category", "payment_kind", "paid_at", "expense", "season", "cost_class"), state.errors, draft.date.isNotBlank()),
+            com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
         if(draft.kind==RecordKind.EXPENSE) {
             Choice("Kategori pengeluaran",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"],master=com.inofarm.jogja.feature.MasterGap(com.inofarm.jogja.feature.admin.AdminResource.CATEGORY,draft.greenhouseId)) {v -> vm.edit {it.copy(categoryId=v)}}
             if(draft.lockedParents) Text(if(draft.paymentKind=="asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
@@ -235,7 +238,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
             FinanceField("Dasar alokasi",draft.basis,{v -> vm.edit {it.copy(basis=v)}},"allocation-basis",state.errors["basis"],singleLine=false,hint="Jelaskan dasar nominal untuk musim ini. Tidak dihitung otomatis.")
         }
         }
-        if(draft.kind==RecordKind.EXPENSE) FarmFormSection("Keterangan") {
+        if(draft.kind==RecordKind.EXPENSE) FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("notes"), state.errors, false), com.inofarm.jogja.core.design.FarmIcon.Edit, com.inofarm.jogja.core.design.FarmTone.Neutral, "Opsional") {
             FinanceField("Keterangan pembayaran",draft.notes,{v -> vm.edit {it.copy(notes=v)}},"expense-notes",state.errors["notes"],singleLine=false)
         }
         if(draft.baseVersion!=null) FinanceField(vm.reasonLabel,draft.reason,{v -> vm.edit {it.copy(reason=v)}},"expense-reason",state.errors["reason"],singleLine=false)

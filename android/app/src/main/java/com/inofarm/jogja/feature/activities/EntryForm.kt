@@ -335,12 +335,12 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         vm::backToForm, vm::queueEntry, mainLabel = if (worker) "Kirim" else "Simpan", summary = !worker,
         hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
         state.message?.let { Notice(it, true) }
-        FarmFormSection("Umum") {
+        FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {
             FarmFact("Umur tanaman", "${entry.ageBasis.uppercase()} ${entry.ageDay}")
             FarmFact("Berlaku untuk", "Seluruh greenhouse")
             if (entry.notes.isNotBlank()) FarmFact("Catatan", entry.notes)
         }
-        if (entry.hasMeasurement) FarmFormSection("Pengukuran") {
+        if (entry.hasMeasurement) FarmFormSection("Pengukuran", icon = FarmIcon.Droplet, tone = FarmTone.Info) {
             entry.measurements.filter { it.filled }.forEach { block ->
                 MeasureMoments[block.moment]?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 FarmFact("EC", "${measureText(block.ec)} mS/cm")
@@ -349,13 +349,13 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
                 if (block.waterTemperature.isNotBlank()) FarmFact("Suhu air", "${block.waterTemperature} °C")
             }
         }
-        if (entry.nutritionMaterials.isNotEmpty()) FarmFormSection("Nutrisi AB Mix") { entry.nutritionMaterials.forEach { Text(material(it)) } }
-        if (entry.hasSpray) FarmFormSection("Penyemprotan") {
+        if (entry.nutritionMaterials.isNotEmpty()) FarmFormSection("Nutrisi AB Mix", icon = FarmIcon.Flask, tone = FarmTone.Good) { entry.nutritionMaterials.forEach { Text(material(it)) } }
+        if (entry.hasSpray) FarmFormSection("Penyemprotan", icon = FarmIcon.Spray, tone = FarmTone.Info) {
             FarmFact("Waktu", "${com.inofarm.jogja.feature.dayText(entry.sprayDate)} · ${SprayPeriods[entry.sprayPeriod].orEmpty()}")
             FarmFact("Varietas", entry.sprayGroups.sorted().joinToString(", ") { names[it] ?: "Varietas" })
             entry.spray.forEach { Text(material(it)) }
         }
-        if (entry.stage.isNotBlank()) FarmFormSection("Stadia/Fase") { Text(entry.stage) }
+        if (entry.stage.isNotBlank()) FarmFormSection("Stadia/Fase", icon = FarmIcon.Leaf, tone = FarmTone.Good) { Text(entry.stage) }
         if (worker) FarmInfoCard { Text("Muncul di Riwayat dengan label Belum terkirim sampai diterima, lalu menunggu cek pengelola.") }
     }
 }
