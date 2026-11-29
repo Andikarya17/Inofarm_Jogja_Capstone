@@ -298,9 +298,9 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
                     .onGloballyPositioned {
                         positions[id] = Triple(it.positionInParent().x.roundToInt(), it.size.width, it.size.height)
                     }.selectable(on, onClick = { onSelect(id) }, role = Role.Tab)
-                    .padding(horizontal = if (equalWidth) 8.dp else 14.dp, vertical = if (equalWidth) 4.dp else 0.dp)
+                    .padding(horizontal = if (lifted) 4.dp else if (equalWidth) 8.dp else 14.dp, vertical = if (equalWidth) 4.dp else 0.dp)
                     .testTag("$tagPrefix$id"), contentAlignment = Alignment.Center) {
-                    Text(label, style = if (separate) MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp) else MaterialTheme.typography.labelLarge,
+                    Text(label, style = if (separate || lifted) MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp) else MaterialTheme.typography.labelLarge,
                         fontWeight = if (on || separate) FontWeight.SemiBold else FontWeight.Medium,
                         color = text, maxLines = if (equalWidth) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }

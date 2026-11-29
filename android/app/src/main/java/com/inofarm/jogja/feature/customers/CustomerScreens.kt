@@ -1,5 +1,8 @@
 package com.inofarm.jogja.feature.customers
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.sp
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,41 +46,65 @@ import kotlinx.coroutines.withContext
         delay(250); rows = null
         runCatching { repository.search(session, ticket, type, query, 100) }.onSuccess { rows = it; error = null }.onFailure { rows = emptyList(); error = userMessage(it) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = FarmSpace.Medium),
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = FarmSpace.Small, bottom = FarmSpace.Medium),
         verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("customers-back")) { FarmControlIcon(FarmIcon.Close, "Kembali ke Keuangan") }
-            Text("Daftar pembeli", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        // Mockup Pembeli: back chevron, title with "Dipilih di form penjualan", the buyer types as a cream segmented control.
+        Row(Modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("customers-back")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali ke Keuangan") }
+            Column(Modifier.weight(1f)) {
+                Text("Daftar pembeli", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
+                Text("Dipilih di form penjualan", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant)
+            }
         }
-        FarmSegmentedTabs(listOf("consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra"), type, { type = it }, tagPrefix = "customers-type-", equalWidth = true)
-        Button({ importing = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customers-import"), shape = RoundedCornerShape(14.dp)) {
-            Text("Impor dari Excel")
-        }
-        FinanceField("Cari", query, { query = it }, "customers-search", null, hint = "Nama atau nomor WhatsApp")
+        FarmSegmentedTabs(listOf("consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra"), type, { type = it }, tagPrefix = "customers-type-",
+            equalWidth = true, lifted = true)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().farmShadow(RoundedCornerShape(13.dp), listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)), colors.surface)
+            .testTag("customers-search"), singleLine = true, placeholder = { Text("Cari nama atau nomor WhatsApp") },
+            leadingIcon = { FarmControlIcon(FarmIcon.Search, null) }, shape = RoundedCornerShape(13.dp),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface, focusedContainerColor = colors.surface,
+                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = colors.primary))
         error?.let { Notice("Daftar pembeli butuh koneksi. $it", true) }
         when (val list = rows) {
             null -> Text("Memuat pembeli…")
             else -> if (list.isEmpty()) Text(if (query.isBlank()) "Belum ada pembeli. Impor dari Excel, atau catat penjualan dengan pembeli baru." else "Tidak ada pembeli yang cocok.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else OutlinedCard(Modifier.fillMaxWidth()) {
-                list.forEachIndexed { index, c ->
-                    if (index > 0) HorizontalDivider()
-                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(c.name, fontWeight = FontWeight.Bold)
-                            Text(c.whatsappDisplay ?: "Tanpa WhatsApp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(if (c.purchases == 0) (if (c.source == "import") "Dari impor" else "-") else com.inofarm.jogja.feature.financehome.kg(java.math.BigDecimal(c.totalKg)),
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-                            Text(if (c.purchases == 0) "Belum beli" else "${c.purchases} kali", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            else Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+                Column {
+                    val (tileIcon, tileTone) = when (type) { "partner" -> FarmIcon.Truck to FarmTone.Sales; "retail" -> FarmIcon.Store to FarmTone.Info
+                        else -> FarmIcon.Account to FarmTone.Amber }
+                    list.forEachIndexed { index, c ->
+                        if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
+                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = FarmSpace.Large, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FarmIconTile(tileIcon, tone = tileTone)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(c.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                                Text(listOf(c.whatsappDisplay ?: "Tanpa WhatsApp", if (c.purchases == 0) (if (c.source == "import") "dari impor, belum ada transaksi" else "belum ada transaksi")
+                                    else "${c.purchases} transaksi").joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                            }
+                            if (c.purchases > 0) Text(com.inofarm.jogja.feature.financehome.kg(java.math.BigDecimal(c.totalKg)),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
             }
         }
+    }
+    // Buyers are added from the sale form; this page imports a list. The import is the bar's one action.
+    val dark = LocalFarmTheme.current.dark
+    Surface(Modifier.layout { measurable, constraints ->
+        val bleed = FarmSpace.Page.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed * 2, minWidth = constraints.maxWidth + bleed * 2))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+    }.then(if (dark) Modifier else Modifier.farmShadow(androidx.compose.ui.graphics.RectangleShape, listOf(FarmShadowLayer((-6).dp, 18.dp, 0.08f)), colors.surface)),
+        color = colors.surface) {
+        Button({ importing = true }, Modifier.fillMaxWidth().padding(start = FarmSpace.Page, end = FarmSpace.Page, top = 12.dp, bottom = 18.dp)
+            .heightIn(min = 52.dp).testTag("customers-import"), shape = RoundedCornerShape(16.dp)) {
+            FarmControlIcon(FarmIcon.Upload, null); Spacer(Modifier.width(8.dp)); Text("Impor dari Excel", fontWeight = FontWeight.Bold)
+        }
+    }
     }
 }
 

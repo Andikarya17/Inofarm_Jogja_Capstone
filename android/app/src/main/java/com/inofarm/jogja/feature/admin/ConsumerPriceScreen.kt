@@ -1,5 +1,9 @@
 package com.inofarm.jogja.feature.admin
 
+import com.inofarm.jogja.core.design.*
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -87,7 +91,7 @@ internal fun ConsumerPriceScreen(session: FinanceSession, ticket: Long, reposito
                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
             conflict?.let { message -> item("conflict") { Notice("$message Daftar sudah dimuat ulang; ubah lagi bila perlu.", true) } }
-            saved?.let { message -> item("saved") { Notice(message) } }
+            saved?.let { message -> item("saved") { com.inofarm.jogja.feature.FarmInfoNote(message, tone = FarmTone.Sales) } }
             error?.let { message -> item("error") {
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                     Notice("$message Butuh koneksi untuk melihat dan mengubah harga.", true)
@@ -100,15 +104,22 @@ internal fun ConsumerPriceScreen(session: FinanceSession, ticket: Long, reposito
                 Text("Belum ada varietas. Tambah varietas di pengaturan greenhouse, lalu atur harganya di sini.", style = MaterialTheme.typography.bodyMedium)
             }
             if (list != null) QUALITIES.forEach { (quality, label) ->
-                item("section-$quality") { KelolaSectionTitle(label) }
+                // Mockup Harga perorangan: the quality as a chip with how many prices are set, then one row per variety.
+                item("section-$quality") {
+                    val set = varieties.count { ConsumerPrices.find(list, it, quality) != null }
+                    Row(Modifier.padding(start = 4.dp, top = FarmSpace.Medium).semantics(mergeDescendants = true) { heading() },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FarmStatusChip(label, tone = if (quality == "defective") FarmTone.Amber else FarmTone.Good)
+                        Text("$set dari ${varieties.size} diatur", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                    }
+                }
                 item("card-$quality") {
                     KelolaCard {
                         varieties.forEachIndexed { index, name ->
-                            if (index > 0) FarmRowDivider(FarmSpace.Large)
+                            if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
                             val price = ConsumerPrices.find(list, name, quality)
-                            KelolaRow(name, if (price != null) ConsumerPrices.display(price) else "Atur",
-                                Modifier.testTag("consumer-price-$quality-${tagKey(name)}"),
-                                hint = if (price != null) changedOn(price.updatedAt) else "Belum diatur, diketik saat menjual") {
+                            PriceRow(name, price, if (price != null) changedOn(price.updatedAt) else "Belum diatur, diketik saat menjual",
+                                Modifier.testTag("consumer-price-$quality-${tagKey(name)}")) {
                                 saved = null; conflict = null
                                 editing = ConsumerPriceDraft(price?.id, name, quality, typed(price), price?.version)
                             }
@@ -196,5 +207,26 @@ private fun ConsumerPriceSheet(session: FinanceSession, ticket: Long, repository
                 }
             }
         }
+    }
+}
+
+/** One variety's price: an amber tile and the amount when set, a neutral tile and a soft "Atur" when not. */
+@Composable private fun PriceRow(name: String, price: ConsumerPrice?, hint: String?, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .padding(horizontal = FarmSpace.Large, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FarmIconTile(FarmIcon.TrendUp, tone = if (price != null) FarmTone.Sales else FarmTone.Neutral, size = 36.dp,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant) }
+        }
+        if (price != null) Row(verticalAlignment = Alignment.Bottom) {
+            Text(com.inofarm.jogja.feature.financehome.rupiah(java.math.BigDecimal(price.pricePerKg)),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold,
+                color = farmToneColors(FarmTone.Sales).second)
+            Text("/kg", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.onSurfaceVariant)
+        } else Text("Atur", Modifier.background(colors.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }

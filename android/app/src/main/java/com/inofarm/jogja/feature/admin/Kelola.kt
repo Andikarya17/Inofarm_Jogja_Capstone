@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.admin
 
+import com.inofarm.jogja.core.design.farmShadow
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -99,7 +100,7 @@ internal fun KelolaHome(
     val colors = MaterialTheme.colorScheme
     if (pricesOpen && consumerPrices != null) FarmFullScreenDialog(onDismissRequest = { pricesOpen = false }) {
         androidx.activity.compose.BackHandler { pricesOpen = false }
-        val statusStrip = colors.surface
+        val statusStrip = colors.background
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             Column(Modifier.fillMaxSize().drawBehind { drawRect(statusStrip, size = androidx.compose.ui.geometry.Size(size.width, statusTop.toPx())) }
@@ -319,10 +320,13 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
 
 /** A sticky bar at the bottom of a page with its one main action. */
 @Composable private fun KelolaBottomBar(content: @Composable RowScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    // Mockup `.bar`: a soft upward shadow in light; dark keeps the rule, where a shadow does not read.
+    val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
+    Surface(if (dark) Modifier else Modifier.farmShadow(androidx.compose.ui.graphics.RectangleShape,
+        listOf(com.inofarm.jogja.core.design.FarmShadowLayer((-6).dp, 18.dp, 0.08f)), MaterialTheme.colorScheme.surface), color = MaterialTheme.colorScheme.surface) {
         Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Medium),
+            if (dark) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(start = FarmSpace.Page, end = FarmSpace.Page, top = 12.dp, bottom = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = content)
         }
     }
@@ -364,7 +368,6 @@ internal fun ColumnScope.GreenhouseSettingsPage(
     val enabled = !state.busy
     KelolaTopBar(row?.optString("name") ?: "Greenhouse", "Pengaturan greenhouse", back, "Kembali",
         trailing = row?.let { { ActiveChip(active) } })
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     KelolaPageList("gh-settings") {
         item("resume") { resume() }
         state.message?.let { item("message") { Notice(it) } }
@@ -476,21 +479,28 @@ internal fun ColumnScope.MasterListPage(
         rows.filter { masterRowOn(resource, it) == (filter == "on") }
             .filter { search.isBlank() || masterRowTitle(resource, it).contains(search.trim(), true) || (masterRowDetail(resource, it)?.contains(search.trim(), true) == true) }
     }
+    // Mockup DataMaster: "Tambah" is a brand round button in the top bar, not a bottom bar.
+    val canAdd = !state.busy && (resource == AdminResource.GREENHOUSE || greenhouse != null)
     KelolaTopBar(if (resource == AdminResource.GROUP) "Musim dan kelompok tanam" else if (resource == AdminResource.SEASON) "Musim dan kelompok tanam" else title,
-        listOf(greenhouseName, masterListPurpose(resource)).filter { it.isNotBlank() }.joinToString(" · "), back, "Kembali")
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Medium),
+        listOf(greenhouseName, masterListPurpose(resource)).filter { it.isNotBlank() }.joinToString(" · "), back, "Kembali", trailing = {
+            Surface(onAdd, Modifier.size(FarmSpace.Touch).testTag("admin-new"), enabled = canAdd, shape = CircleShape,
+                color = if (canAdd) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (canAdd) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
+                Box(contentAlignment = Alignment.Center) { FarmControlIcon(FarmIcon.Add, masterAddLabel(resource)) }
+            }
+        })
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(top = FarmSpace.Tiny),
             verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             if (resource == AdminResource.SEASON || resource == AdminResource.GROUP)
                 FarmSegmentedTabs(listOf(AdminResource.SEASON.name to "Musim", AdminResource.GROUP.name to "Kelompok tanam"), resource.name,
-                    { onSwitch(AdminResource.valueOf(it)) }, tagPrefix = "admin-list-", equalWidth = true)
+                    { onSwitch(AdminResource.valueOf(it)) }, tagPrefix = "admin-list-", equalWidth = true, lifted = true)
             if (rows.size > 6) FinanceField("Cari ${title.lowercase()}", search, { search = it }, "admin-search",
                 leadingIcon = null)
             if (rows.isNotEmpty()) FarmSegmentedTabs(listOf("on" to "$onLabel · $on", "off" to "$offLabel · ${rows.size - on}"), filter,
-                { filter = it }, tagPrefix = "admin-filter-", equalWidth = true)
+                { filter = it }, tagPrefix = "admin-filter-", separate = true)
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     KelolaPageList("admin-list") {
         item("resume") { resume() }
         state.message?.let { item("message") { Notice(it) } }
@@ -514,17 +524,21 @@ internal fun ColumnScope.MasterListPage(
             KelolaCard {
                 visible.forEachIndexed { index, row ->
                     if (index > 0) FarmRowDivider(FarmSpace.Large)
-                    KelolaRow(masterRowTitle(resource, row), masterRowDetail(resource, row), Modifier.testTag("admin-row-${row.optString("id")}"), !state.busy) { onOpen(row) }
+                    KelolaRow(masterRowTitle(resource, row), masterRowDetail(resource, row), Modifier.testTag("admin-row-${row.optString("id")}"), !state.busy,
+                        tile = resourceTile(resource, row)) { onOpen(row) }
                 }
             }
         }
         if (state.cursor != null && loaded) item("more") {
             TextButton(onClick = { vm.reload(true) }, enabled = !state.busy, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Muat berikutnya") }
         }
-    }
-    KelolaBottomBar {
-        KelolaMainButton(masterAddLabel(resource), "admin-new", !state.busy && (resource == AdminResource.GREENHOUSE || greenhouse != null),
-            Modifier.fillMaxWidth(), FarmIcon.Add, onAdd)
+        if (rows.isNotEmpty() && resource in MasterResources && state.options["greenhouses"].orEmpty().any { it.optString("id") != greenhouse }) item("copy") {
+            FilledTonalButton(onClick = { copyOpen = true }, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("admin-copy-masters-list")) {
+                FarmControlIcon(FarmIcon.CheckList, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Salin daftar dari greenhouse lain", fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
     CopyMastersFlow(state, copyOpen, { copyOpen = false }, onCopy)
 }
@@ -545,14 +559,13 @@ internal fun ColumnScope.PeoplePage(session: FinanceSession, state: AdminState, 
             .sortedWith(compareBy({ !it.optBoolean("active", true) }, { it.optString("name").lowercase() }))
     }
     KelolaTopBar("Pekerja dan akun", "Pekerja bisa mencatat di semua greenhouse aktif", back, "Kembali")
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(top = FarmSpace.Tiny), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             FarmSegmentedTabs(listOf("all" to "Semua · ${rows.size}", "worker" to "Pekerja · $workers", "manager" to "Pengelola · ${rows.size - workers}"),
-                filter, { filter = it }, tagPrefix = "people-filter-", equalWidth = true)
+                filter, { filter = it }, tagPrefix = "people-filter-", equalWidth = true, lifted = true)
             if (rows.size > 8) FinanceField("Cari nama atau email", search, { search = it }, "admin-search")
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     KelolaPageList("people-list") {
         item("resume") { resume() }
         state.message?.let { item("message") { Notice(it) } }
@@ -560,8 +573,14 @@ internal fun ColumnScope.PeoplePage(session: FinanceSession, state: AdminState, 
         if (state.resource == AdminResource.USER && state.greenhouse == null && state.listChecked) item("no-gh") {
             Text("Tambah greenhouse dulu sebelum membuat akun.")
         }
-        visible.forEach { row ->
-            item(row.optString("id")) { PersonCard(row, row.optString("id") == session.scope.accountId) { push("account:${row.optString("id")}") } }
+        // Mockup Pekerja dan akun: every account as a row in one card.
+        if (visible.isNotEmpty()) item("people") {
+            KelolaCard {
+                visible.forEachIndexed { index, row ->
+                    if (index > 0) FarmRowDivider(FarmSpace.Large)
+                    PersonCard(row, row.optString("id") == session.scope.accountId) { push("account:${row.optString("id")}") }
+                }
+            }
         }
         item("note") {
             Text("Tidak ada pendaftaran sendiri. Akun baru dibuat di sini, lalu passwordnya diberikan langsung ke orangnya.",
@@ -575,9 +594,10 @@ internal fun ColumnScope.PeoplePage(session: FinanceSession, state: AdminState, 
 }
 
 @Composable private fun Avatar(name: String, manager: Boolean, size: androidx.compose.ui.unit.Dp) {
-    Box(Modifier.size(size).background(if (manager) FarmColors.Brand else FarmColors.Sage, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Text(initialsOf(name), style = if (size > 48.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold, color = if (manager) FarmColors.Surface else FarmColors.Ink)
+    // Mockup: a worker's initials on the teal of people, a manager's on brand.
+    Box(Modifier.size(size).background(if (manager) FarmColors.Brand else FarmColors.InfoSurface, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Text(initialsOf(name), style = if (size > 48.dp) MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp) else MaterialTheme.typography.labelLarge,
+            fontWeight = if (size > 48.dp) FontWeight.ExtraBold else FontWeight.Bold, color = if (manager) FarmColors.Surface else FarmColors.Info)
     }
 }
 
@@ -585,21 +605,19 @@ private fun roleLabel(row: JSONObject) = if (row.optString("role") == "manager")
 
 @Composable private fun PersonCard(row: JSONObject, self: Boolean, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onOpen, Modifier.farmCardShadow().fillMaxWidth().testTag("person-${row.optString("id")}"), shape = FarmShape.Card, color = colors.surface,
-        border = farmCardEdge()) {
-        Row(Modifier.padding(horizontal = FarmSpace.Large, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(row.optString("name"), row.optString("role") == "manager", 44.dp)
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.optString("name"), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (self) Text(" (Anda)", style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant)
-                }
-                Text("${roleLabel(row)} · ${row.optString("email")}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen).testTag("person-${row.optString("id")}")
+        .padding(horizontal = FarmSpace.Large, vertical = 13.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(row.optString("name"), row.optString("role") == "manager", 44.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.optString("name"), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (self) Text(" (Anda)", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
             }
-            ActiveChip(row.optBoolean("active", true))
+            Text("${roleLabel(row)} · ${row.optString("email")}", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        ActiveChip(row.optBoolean("active", true))
     }
 }
 
@@ -609,7 +627,6 @@ internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state:
     val self = id == session.scope.accountId
     val colors = MaterialTheme.colorScheme
     KelolaTopBar("Akun", null, back, "Kembali ke pekerja dan akun")
-    HorizontalDivider(color = colors.outlineVariant)
     KelolaPageList("account-page") {
         state.message?.let { item("message") { Notice(it) } }
         if (row == null) {
@@ -624,44 +641,47 @@ internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state:
         item("hero") {
             FarmHeroCard(motif = false) {
                 Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(64.dp).background(FarmColors.Sage, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                        Text(initialsOf(row.optString("name")), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = FarmColors.Ink)
-                    }
+                    Avatar(row.optString("name"), manager, 64.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
-                        Text(row.optString("name") + if (self) " (Anda)" else "", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(row.optString("name") + if (self) " (Anda)" else "", style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp), fontWeight = FontWeight.ExtraBold)
                         Text("${row.optString("email")} · ${roleLabel(row)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FarmStatusChip(if (active) "Aktif" else "Nonaktif", tone = if (active) FarmTone.Forest else FarmTone.Amber)
+                        // Mockup: the status on a sage wash inside the forest hero.
+                        Text(if (active) "Aktif" else "Nonaktif", Modifier.background((if (active) FarmColors.Sage else MaterialTheme.colorScheme.secondary).copy(alpha = 0.16f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (active) FarmColors.Sage else MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
         }
-        item("work-title") { KelolaGroupTitle("Kerja") }
+        // Mockup DetailAkun: what the account reaches as two tiled rows, then the actions in one card with its title inside.
         item("work") {
             KelolaCard {
-                Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    FarmFact("Greenhouse", if (manager) "Semua greenhouse, termasuk yang nonaktif" else "Semua greenhouse yang aktif")
-                    FarmFact("Yang bisa dilakukan", if (manager) "Mencatat, mengecek catatan pekerja, keuangan dan Kelola" else "Mencatat kegiatan, pengukuran dan panen")
-                }
+                FactRow(FarmIcon.Greenhouse, FarmTone.Good, "Greenhouse", if (manager) "Semua greenhouse, termasuk yang nonaktif" else "Semua greenhouse yang aktif")
+                FarmRowDivider(FarmSpace.Large)
+                FactRow(FarmIcon.CheckList, FarmTone.Info, "Yang bisa dilakukan", if (manager) "Mencatat, mengecek catatan pekerja, keuangan dan Kelola" else "Mencatat kegiatan, pengukuran dan panen")
             }
         }
-        item("actions-title") { KelolaGroupTitle("Tindakan") }
         item("actions") {
             val enabled = !state.busy
             KelolaCard {
-                KelolaRow("Ubah nama dan email", null, Modifier.testTag("account-edit"), enabled) { edit(row, setOf("name", "email", "reason"), emptyMap()) }
+                Text("Tindakan", Modifier.padding(start = FarmSpace.Large, end = FarmSpace.Large, top = FarmSpace.Large, bottom = 4.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
+                KelolaRow("Ubah nama dan email", null, Modifier.testTag("account-edit"), enabled, tile = FarmIcon.Edit to FarmTone.Neutral) { edit(row, setOf("name", "email", "reason"), emptyMap()) }
                 if (!self) {
                     FarmRowDivider(FarmSpace.Large)
-                    KelolaRow(if (manager) "Jadikan pekerja" else "Jadikan pengelola", null, Modifier.testTag("account-role"), enabled, hint = "Akun perlu masuk ulang") {
+                    KelolaRow(if (manager) "Jadikan pekerja" else "Jadikan pengelola", null, Modifier.testTag("account-role"), enabled, hint = "Akun perlu masuk ulang",
+                        tile = FarmIcon.Account to FarmTone.Neutral) {
                         edit(row, setOf("role", "reason"), mapOf("role" to if (manager) "worker" else "manager"))
                     }
                 }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Atur ulang password", null, Modifier.testTag("account-password"), enabled, hint = "Akun keluar dari semua perangkat") { edit(row, setOf("password"), emptyMap()) }
+                KelolaRow("Atur ulang password", null, Modifier.testTag("account-password"), enabled, hint = "Akun keluar dari semua perangkat",
+                    tile = FarmIcon.Lock to FarmTone.Neutral) { edit(row, setOf("password"), emptyMap()) }
                 if (!self) {
                     FarmRowDivider(FarmSpace.Large)
-                    if (active) KelolaRow("Nonaktifkan akun", null, Modifier.testTag("account-deactivate"), enabled, danger = true) {
+                    if (active) KelolaRow("Nonaktifkan akun", null, Modifier.testTag("account-deactivate"), enabled, danger = true, tile = FarmIcon.Logout to FarmTone.Error) {
                         edit(row, setOf("active", "reason"), mapOf("active" to "false"))
-                    } else KelolaRow("Aktifkan lagi", null, Modifier.testTag("account-activate"), enabled, hint = "Akun bisa masuk lagi") {
+                    } else KelolaRow("Aktifkan lagi", null, Modifier.testTag("account-activate"), enabled, hint = "Akun bisa masuk lagi", tile = FarmIcon.Check to FarmTone.Good) {
                         edit(row, setOf("active", "reason"), mapOf("active" to "true"))
                     }
                 }
@@ -694,7 +714,6 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
     LaunchedEffect(state.message) { if (state.message != null && row?.optBoolean("active", true) != false) sent = false }
     val ready = row != null && period != null && row.optBoolean("active", true) && !running && unsent == 0
     KelolaTopBar("Nonaktifkan $name?", if (ready) "Syarat sudah beres" else "Selesaikan dulu yang ditandai", back, "Batal, kembali ke pengaturan", FarmIcon.Close)
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     KelolaPageList("deactivate-page") {
         state.message?.let { item("message") { Notice(it) } }
         if (row == null || period == null) { item("loading") { Loading(state, "Memeriksa greenhouse…") }; return@KelolaPageList }
@@ -704,8 +723,8 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
                 if (running) listOfNotNull(text("group_name") ?: text("variety"), text("season_name")).joinToString(" · ")
                     .let { if (it.isBlank()) "" else "$it. " } + "Kosongkan dulu. Catatan baru tidak bisa masuk ke greenhouse nonaktif."
                 else "Catatan baru tidak lagi ditujukan ke greenhouse ini.") {
-                if (running) Button(onClick = { vm.clearPeriod(onAccepted) }, enabled = !state.busy, shape = FarmShape.Control,
-                    modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("deactivate-clear-period")) { Text("Kosongkan tanam saat ini") }
+                if (running) Button(onClick = { vm.clearPeriod(onAccepted) }, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("deactivate-clear-period")) { Text("Kosongkan tanam saat ini", fontWeight = FontWeight.Bold) }
             }
         }
         item("unsent") {
@@ -714,39 +733,56 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
                 else "Kirim dulu dari Beranda: ketuk \"belum terkirim\" di atas, lalu Kirim sekarang. Setelah itu buka halaman ini lagi.") {}
         }
         item("kept") {
-            Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-                Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Yang tetap tersimpan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Riwayat kegiatan, panen, penjualan dan laporan $name. Greenhouse bisa diaktifkan lagi dari halaman pengaturannya di Kelola.",
-                        style = MaterialTheme.typography.bodyMedium)
-                }
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Yang tetap tersimpan", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold)
+                Text("Riwayat kegiatan, panen, penjualan dan laporan $name. Greenhouse bisa diaktifkan lagi dari halaman pengaturannya di Kelola.",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp))
             }
         }
     }
     KelolaBottomBar {
-        OutlinedButton(onClick = back, enabled = !state.busy, shape = FarmShape.Control,
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("deactivate-cancel")) { Text("Batal") }
+        OutlinedButton(onClick = back, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("deactivate-cancel")) { Text("Batal", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
         Button(onClick = { if (row != null) { sent = true; vm.setActive(row, false, onAccepted) } }, enabled = ready && !state.busy,
-            shape = FarmShape.Control, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError, disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
             modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-toggle-confirm")) {
             Text(if (state.busy && sent) "Menyimpan…" else "Nonaktifkan", fontWeight = FontWeight.Bold)
         }
     }
 }
 
+/** Mockup Nonaktifkan: each condition a section edged in brand when met and in red when not, its tile in the same mood. */
 @Composable private fun Condition(done: Boolean, title: String, detail: String, action: @Composable ColumnScope.() -> Unit) {
-    KelolaCard {
-        Row(Modifier.padding(FarmSpace.Large), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            FarmIconTile(if (done) FarmIcon.Check else FarmIcon.AlertTriangle, size = 32.dp, tone = if (done) FarmTone.Good else FarmTone.Amber,
-                shape = CircleShape, description = if (done) "Beres" else "Perlu diselesaikan")
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                action()
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, if (done) colors.primary else colors.error)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FarmIconTile(if (done) FarmIcon.Check else FarmIcon.AlertTriangle, size = 36.dp, tone = if (done) FarmTone.Good else FarmTone.Amber,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), description = if (done) "Beres" else "Perlu diselesaikan")
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.5.sp), fontWeight = FontWeight.Bold)
             }
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp), color = colors.onSurfaceVariant)
+            action()
         }
     }
+}
+
+/** The tile of a master row (mockup DataMaster): nutrition sage, spray teal, the rest by what the list holds. */
+internal fun resourceTile(resource: AdminResource, row: JSONObject? = null): Pair<FarmIcon, FarmTone> = when (resource) {
+    AdminResource.MATERIAL -> if (row?.optString("purpose") == "spray") FarmIcon.Spray to FarmTone.Info else FarmIcon.Flask to FarmTone.Good
+    AdminResource.VARIETY, AdminResource.SEASON, AdminResource.GROUP -> FarmIcon.Leaf to FarmTone.Good
+    AdminResource.SCHEDULE -> FarmIcon.Schedule to FarmTone.Info
+    AdminResource.TARGET -> FarmIcon.Droplet to FarmTone.Info
+    AdminResource.UNIT -> FarmIcon.BarChart to FarmTone.Neutral
+    AdminResource.GRADE -> FarmIcon.Basket to FarmTone.Good
+    AdminResource.CATEGORY -> FarmIcon.Wallet to FarmTone.Neutral
+    AdminResource.ASSIGNMENT, AdminResource.USER -> FarmIcon.Account to FarmTone.Info
+    AdminResource.GREENHOUSE -> FarmIcon.Greenhouse to FarmTone.Good
+    else -> FarmIcon.CheckList to FarmTone.Neutral
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -790,13 +826,17 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
         CompositionLocalProvider(LocalCanopyForm provides true) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large).testTag("admin-sheet"),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Mockup UbahBahan: the kind's tile, the title 20/700 over the context, a soft round close.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val (tileIcon, tileTone) = resourceTile(form.resource, JSONObject().put("purpose", form.values["purpose"].orEmpty()))
+                FarmIconTile(tileIcon, tone = tileTone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (showSummary) "Ringkasan $noun" else "$action $noun", Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (context.isNotBlank()) Text(context, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
+                    if (context.isNotBlank()) Text(context, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = vm::requestCancel, enabled = !state.busy, modifier = Modifier.testTag("admin-close")) { FarmControlIcon(FarmIcon.Close, "Batal") }
+                Surface(vm::requestCancel, Modifier.size(44.dp).testTag("admin-close"), enabled = !state.busy, shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant) { Box(contentAlignment = Alignment.Center) { FarmControlIcon(FarmIcon.Close, "Batal") } }
             }
             if (!state.pending) FarmEntrySteps(if (showSummary) 2 else 1)
             if (showSummary) {
@@ -812,10 +852,11 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    OutlinedButton(onClick = { summary = false }, enabled = !state.busy, shape = FarmShape.Control,
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-summary-back")) { Text("Ubah") }
-                    Button(onClick = { vm.submit(password, onAccepted) }, enabled = !state.busy, shape = FarmShape.Control,
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-save")) {
+                    OutlinedButton(onClick = { summary = false }, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-summary-back")) { Text("Ubah", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
+                    Button(onClick = { vm.submit(password, onAccepted) }, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("admin-save")) {
                         Text(if (state.busy) "Menyimpan…" else confirmation?.third ?: "Simpan", fontWeight = FontWeight.Bold)
                     }
                 }
@@ -838,11 +879,12 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
                 }
                 AdminConflict(state, vm)
                 Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    OutlinedButton(onClick = vm::requestCancel, enabled = !state.busy, shape = FarmShape.Control,
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-cancel")) { Text("Batal") }
+                    OutlinedButton(onClick = vm::requestCancel, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-cancel")) { Text("Batal", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
                     Button(onClick = { if (state.pending) vm.submit(password, onAccepted) else summary = true },
-                        enabled = !state.busy && !state.rejected && passwordOk, shape = FarmShape.Control,
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-submit")) {
+                        enabled = !state.busy && !state.rejected && passwordOk, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("admin-submit")) {
                         Text(if (state.busy) "Mengirim…" else if (state.pending) "Kirim ulang" else "Simpan", fontWeight = FontWeight.Bold)
                     }
                 }
@@ -856,13 +898,26 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
 
 @Composable private fun ActiveSwitch(resource: AdminResource, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val (label, note) = switchText(resource)
-    Row(Modifier.fillMaxWidth().clip(FarmShape.Tile).background(MaterialTheme.colorScheme.secondaryContainer)
-        .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(14.dp).testTag("admin-active"),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Mockup `.note.neu` with a switch: bold label, muted note.
+    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 14.dp, vertical = 12.dp).testTag("admin-active"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold)
+            Text(note, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(on, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** A label / value row with a small tile (mockup DetailAkun facts). */
+@Composable private fun FactRow(icon: FarmIcon, tone: FarmTone, label: String, value: String) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = FarmSpace.Large, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FarmIconTile(icon, tone = tone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+        }
     }
 }
