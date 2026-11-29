@@ -19,6 +19,9 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.contracts.OperationalKind
 import com.inofarm.jogja.core.database.LocalHistoryFilter
 import com.inofarm.jogja.core.database.QueuedOperation
@@ -99,6 +102,53 @@ internal fun ManagerHomeScreen(
 
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(state.loading) { if (!state.loading) pulled = false }
+    val findings = snapshot?.json?.rows("attention").orEmpty().filter {
+        !state.cached && (it.text("type") == "period_review" || validToday)
+    }
+    val reviewsWaiting = selection == null && (reviewCount ?: 0) > 0
+    val hasAttention = findings.isNotEmpty() || queued != null || reviewsWaiting
+    // "Perlu perhatian" as card rows (mockup Beranda): at the top of the overview, under the summary of one greenhouse.
+    fun androidx.compose.foundation.lazy.LazyListScope.attention() {
+        if (!hasAttention) return
+        item("attention") { HomeItem(trailing) { SectionTitle("Perlu perhatian") }}
+        if (reviewsWaiting) item("attention-review") { HomeItem(trailing) {
+            AttentionRow("${reviewCount} catatan pekerja perlu dicek", "Kegiatan dan panen dari pekerja", FarmIcon.CheckList, FarmTone.Info,
+                Modifier.testTag("manager-attention-review"), onClick = onReviewInbox)
+        }}
+        if (queued != null) item("local-queue") { HomeItem(trailing) {
+            AttentionRow("Belum terkirim", queued.error?.text("message") ?: "Ada catatan yang perlu dicek.", FarmIcon.AlertTriangle, FarmTone.Amber,
+                onClick = { onQueue(queued) })
+        }}
+        items(findings, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
+            val periodFinding = finding.text("type") == "period_review"
+            val outside = finding.text("type") == "measurement_outside_range"
+            val gh = finding.getString("greenhouse_id")
+            val detail = when {
+                periodFinding -> "Tanam saat ini perlu ditetapkan"
+                outside -> {
+                    val target = finding.getJSONObject("target")
+                    val basis = target.text("target_value")?.let { "$it ± ${target.getString("tolerance")}" }
+                        ?: "${target.getString("minimum")}–${target.getString("maximum")}"
+                    "PPM di luar acuan · ${finding.getString("actual")} ppm (acuan $basis)"
+                }
+                else -> "Belum ada pengukuran tercatat hari ini"
+            }
+            val open = {
+                if (periodFinding) {
+                    if (selection != gh) onSelect(gh)
+                    onPeriodReview(true)
+                } else {
+                    onOpen(HomeDestination(OperationalKind.ACTIVITY, LocalHistoryFilter(
+                        greenhouseId = gh, groupId = finding.text("group_id"),
+                        type = ActivityType.MEASUREMENT.wire.takeUnless { outside },
+                        from = today.toString(), until = today.toString(), recordState = "active"), finding.text("source_record_id")))
+                }
+            }
+            AttentionRow(finding.getString("greenhouse_name"), detail,
+                if (periodFinding) FarmIcon.Greenhouse else FarmIcon.Droplet, if (periodFinding || outside) FarmTone.Amber else FarmTone.Info,
+                action = if (periodFinding) "Tetapkan" else null, onClick = open)
+        } }
+    }
     PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize().graphicsLayer { alpha = appearance.value }.testTag("finance-home-list"),
@@ -129,11 +179,12 @@ internal fun ManagerHomeScreen(
             } }
         }
         if (selection == null) {
+            attention()
             if (snapshot != null) item("cash-hero") { HomeItem(trailing) {
                 CashHero(snapshot, when {
                     state.cached -> "Data tersimpan · ${timeLabel(snapshot.asOf.toString())}"
-                    else -> "Diperbarui ${snapshot.asOf.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH:mm 'WIB'"))}"
-                }, state.loading, onOpen)
+                    else -> "Diperbarui ${snapshot.asOf.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}"
+                }, state.loading, onOpen, compact = hasAttention)
             }}
             item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
         }
@@ -144,7 +195,7 @@ internal fun ManagerHomeScreen(
             item("greenhouse-title") { HomeItem(trailing) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { SectionTitle("Greenhouse") }
-                    Text("${snapshot.cards.size} greenhouse", style = MaterialTheme.typography.bodySmall,
+                    Text("${snapshot.cards.size} greenhouse", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }}
@@ -174,11 +225,13 @@ internal fun ManagerHomeScreen(
                         CompactGreenhouseHero(selected)
                     }
                     FarmSegmentedTabs(listOf("summary" to "Ringkasan", "activity" to "Kegiatan", "harvest" to "Panen",
-                        "finance" to "Keuangan", "settings" to "Pengaturan"), section, { section = it })
+                        "finance" to "Keuangan", "settings" to "Pengaturan"), section, { section = it }, separate = true)
                 }
             }}
             if (section == "summary") item("measurement") { HomeItem(trailing) {
-                Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                // Mockup "Pengukuran terakhir": one card with a teal tile, the time on the right and the two readings.
+                Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
+                Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     val server = snapshot.detail?.optJSONObject("measurement")
                     val dayState = snapshot.detail?.text("measurement_day_state")
                     val checked = validToday && period != null && snapshot.detail?.optBoolean("measurement_available", true) != false
@@ -193,7 +246,10 @@ internal fun ManagerHomeScreen(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         // The cards fall back to the last reading, so the heading only says "hari ini" when it is today's.
-                        Text(if (serverToday) "Pengukuran hari ini" else "Pengukuran terakhir", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                        FarmIconTile(FarmIcon.Droplet, tone = FarmTone.Info, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(if (serverToday) "Pengukuran hari ini" else "Pengukuran terakhir", Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         if (serverToday) server?.text("occurred_at")?.let { at ->
                             Text(Instant.parse(at).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'")),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -219,6 +275,7 @@ internal fun ManagerHomeScreen(
                     if (state.measurement?.queued == false && check?.text("status") !in setOf("within_range", "outside_range")) {
                         Caption("PPM belum dapat dibandingkan dengan acuan saat pengukuran.")
                     }
+                }
                 }
             }}
             if (section == "activity") item("work") { HomeItem(trailing) {
@@ -271,51 +328,7 @@ internal fun ManagerHomeScreen(
                 }
             }}
         }
-        val findings = snapshot?.json?.rows("attention").orEmpty().filter {
-            !state.cached && (it.text("type") == "period_review" || validToday)
-        }
-        if ((findings.isNotEmpty() || queued != null) && (selection == null || section == "summary")) {
-            item("attention") { HomeItem(trailing) { SectionTitle("Perlu perhatian") }}
-            if (queued != null) item("local-queue") { HomeItem(trailing) {
-                AttentionCard("Belum terkirim") {
-                    Caption(queued.error?.text("message") ?: "Ada catatan yang perlu dicek.")
-                    TextButton(onClick = { onQueue(queued) }, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Lihat rinciannya") }
-                }
-            }}
-            items(findings, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
-                val periodFinding = finding.text("type") == "period_review"
-                val outside = finding.text("type") == "measurement_outside_range"
-                val gh = finding.getString("greenhouse_id")
-                val title = when {
-                    periodFinding -> "Tanam saat ini belum dipilih"
-                    outside -> "PPM di luar acuan"
-                    else -> "Belum ada pengukuran tercatat hari ini"
-                }
-                AttentionCard(title) {
-                    Caption("${finding.getString("greenhouse_name")} · ${timeLabel(finding.getString("checked_at"))}")
-                    if (outside) {
-                        val target = finding.getJSONObject("target")
-                        val basis = target.text("target_value")?.let { "$it ± ${target.getString("tolerance")}" }
-                            ?: "${target.getString("minimum")}–${target.getString("maximum")}"
-                        Text("${finding.getString("actual")} ppm · ${timeLabel(finding.getString("occurred_at"))}")
-                        Caption("Acuan versi ${target.getInt("version")} · $basis ppm")
-                    }
-                    TextButton(onClick = {
-                        if (periodFinding) {
-                            if (selection != gh) onSelect(gh)
-                            onPeriodReview(true)
-                        } else {
-                            onOpen(HomeDestination(OperationalKind.ACTIVITY, LocalHistoryFilter(
-                                greenhouseId = gh, groupId = finding.text("group_id"),
-                                type = ActivityType.MEASUREMENT.wire.takeUnless { outside },
-                                from = today.toString(), until = today.toString(), recordState = "active"), finding.text("source_record_id")))
-                        }
-                    }, modifier = Modifier.heightIn(min = FarmSpace.Touch)) {
-                        Text(if (periodFinding) "Pilih tanam saat ini" else "Lihat riwayat pengukuran")
-                    }
-                }
-            } }
-        }
+        if (selection != null && section == "summary") attention()
         if (snapshot != null) {
             if (selection == null || section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
                 val recent = snapshot.json.rows("recent").filter {
@@ -375,10 +388,13 @@ private fun PeriodFacts(period: JSONObject, expanded: Boolean) {
     }
 }
 
+/** A section heading on the Beranda (mockup: 18/700, "Perlu perhatian" a quieter 13/700). */
 @Composable
 internal fun SectionTitle(label: String) {
-    Text(label, Modifier.padding(top = FarmSpace.Small).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium)
+    val quiet = label == "Perlu perhatian"
+    Text(label, Modifier.padding(top = FarmSpace.Small, start = FarmSpace.Tiny).semantics { heading() },
+        style = if (quiet) MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp) else MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+        fontWeight = FontWeight.Bold, color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -101,7 +102,7 @@ private fun MeasurementPair(pair: ManualMeasurement?, loading: Boolean, unavaila
         if (stacked) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             MeasurementCard("EC", ec, pair?.ec != null, "mS/cm", Modifier.fillMaxWidth())
             MeasurementCard("PPM", ppm, pair?.ppm != null, "ppm", Modifier.fillMaxWidth())
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MeasurementCard("EC", ec, pair?.ec != null, "mS/cm", Modifier.weight(1f))
             MeasurementCard("PPM", ppm, pair?.ppm != null, "ppm", Modifier.weight(1f))
         }
@@ -160,20 +161,21 @@ internal fun MeasurementSource(
     }
 }
 
+/** One reading as a teal tile (mockup "Pengukuran terakhir"): the label in teal, the value large, the unit small. */
 @Composable
 private fun MeasurementCard(label: String, value: String, measured: Boolean, unit: String, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val (container, ink) = com.inofarm.jogja.core.design.farmToneColors(com.inofarm.jogja.core.design.FarmTone.Info)
     Surface(
-        modifier.farmCardShadow().testTag(if (label == "EC") "measurement-card-ec" else "measurement-card-ppm"),
-        shape = FarmShape.Card,
-        color = colors.surface,
-        contentColor = colors.onSurface,
-        border = farmCardEdge()
+        modifier.testTag(if (label == "EC") "measurement-card-ec" else "measurement-card-ppm"),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        color = container,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-            Text(value, style = if (measured) MaterialTheme.typography.displaySmall else MaterialTheme.typography.bodyMedium)
-            Text(unit, style = MaterialTheme.typography.labelMedium)
+        Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = ink)
+            Text(value, style = if (measured) MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 28.sp, fontFeatureSettings = "tnum")
+                else MaterialTheme.typography.bodyMedium, fontWeight = if (measured) androidx.compose.ui.text.font.FontWeight.ExtraBold else null)
+            Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

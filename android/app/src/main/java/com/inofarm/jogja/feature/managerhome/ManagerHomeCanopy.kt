@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.contracts.OperationalKind
 import com.inofarm.jogja.core.database.LocalHistoryFilter
 import com.inofarm.jogja.core.design.*
@@ -40,9 +41,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Cash for the current WIB month on forest. Only the two recorded totals; no profit and no month-over-month change. */
+/**
+ * Cash for the current WIB month on forest (mockup Beranda). Only the two recorded totals; no profit and no
+ * month-over-month change. [compact] is the shorter hero under "Perlu perhatian": one title line and the two amounts.
+ */
 @Composable
-internal fun CashHero(snapshot: HomeSnapshot, updated: String, loading: Boolean, onOpen: (HomeDestination) -> Unit) {
+internal fun CashHero(snapshot: HomeSnapshot, updated: String, loading: Boolean, onOpen: (HomeDestination) -> Unit, compact: Boolean = false) {
     val cash = snapshot.cash
     val from = cash.getString("from")
     val until = cash.getString("until")
@@ -51,63 +55,81 @@ internal fun CashHero(snapshot: HomeSnapshot, updated: String, loading: Boolean,
     val month = LocalDate.parse(from).format(DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("id-ID")))
     val empty = receipts.getLong("records") + payments.getLong("records") == 0L
     val filter = LocalHistoryFilter(greenhouseId = snapshot.selection, from = from, until = until, recordState = "active")
-    FarmHeroCard(Modifier.testTag("manager-cash-hero"), motifAlpha = 0.16f) {
-        Text("Kas $month · WIB", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Semua greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    val open = { onOpen(HomeDestination(OperationalKind.EXPENSE, filter)) }
+    FarmHeroCard(Modifier.testTag("manager-cash-hero").then(if (compact) Modifier.clip(FarmShape.Hero).clickable(role = Role.Button, onClick = open) else Modifier),
+        motifAlpha = 0.16f) {
+        // Read inside the hero: it runs under the forest scheme, where the muted ink is #C4CEC3.
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (compact) "Kas $month · WIB · semua greenhouse" else "Kas $month · WIB", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = muted)
+            if (!compact) Text("Semua greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), fontWeight = FontWeight.SemiBold)
+        }
         if (empty) {
             Text("Belum ada transaksi tercatat bulan ini.", style = MaterialTheme.typography.bodyMedium)
-        } else CashColumns(receipts, payments)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(updated, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { onOpen(HomeDestination(OperationalKind.EXPENSE, filter)) },
-                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manager-home-finance")) { Text("Lihat keuangan") }
+        } else CashColumns(receipts, payments, compact)
+        if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(updated, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted)
+            HeroPill("Lihat keuangan", open, Modifier.testTag("manager-home-finance"))
+        }
+    }
+}
+
+/** A quiet sage pill on the forest hero, the mockup's "Lihat keuangan". */
+@Composable
+internal fun HeroPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(onClick, modifier.heightIn(min = FarmSpace.Touch), shape = RoundedCornerShape(12.dp), color = FarmColors.Sage.copy(alpha = 0.14f),
+        contentColor = FarmColors.Sage) {
+        Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 /** The two recorded cash totals with the proportion bar. Meant to sit inside a forest hero. */
 @Composable
-internal fun CashColumns(receipts: JSONObject, payments: JSONObject) {
+internal fun CashColumns(receipts: JSONObject, payments: JSONObject, compact: Boolean = false) {
     val longest = listOf(receipts, payments).maxOf { t ->
         if (t.getLong("records") > 0) wholeRupiah(moneyLabel(t.getString("amount"))).length else 0
     }
     val stack = LocalDensity.current.fontScale > 1.3f || longest > 11
     val columns: @Composable (Modifier) -> Unit = { m ->
-        HeroTotal("Penerimaan", "Penjualan lunas", receipts, m, FarmColors.Sage)
-        HeroTotal("Pengeluaran", "Pembayaran aktual", payments, m, ForestScheme.secondary)
+        HeroTotal("Penerimaan", "Penjualan lunas", receipts, m, FarmColors.Sage, compact)
+        HeroTotal("Pengeluaran", "Pembayaran aktual", payments, m, ForestScheme.secondary, compact)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (stack) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) { columns(Modifier.fillMaxWidth()) }
-        else Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large)) { columns(Modifier.weight(1f)) }
+        else Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) { columns(Modifier.weight(1f)) }
         val share = cashShare(receipts.optString("amount").toBigDecimalOrNull(), payments.optString("amount").toBigDecimalOrNull())
-        if (share != null) Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).clearAndSetSemantics {}) {
-            if (share.first > 0f) Box(Modifier.weight(share.first).fillMaxHeight().background(FarmColors.Sage))
-            if (share.first > 0f && share.second > 0f) Spacer(Modifier.width(2.dp))
-            if (share.second > 0f) Box(Modifier.weight(share.second).fillMaxHeight().background(ForestScheme.secondary))
+        if (share != null && !compact) Row(Modifier.fillMaxWidth().height(8.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (share.first > 0f) Box(Modifier.weight(share.first).fillMaxHeight().background(FarmColors.Sage, RoundedCornerShape(4.dp)))
+            if (share.second > 0f) Box(Modifier.weight(share.second).widthIn(min = 8.dp).fillMaxHeight().background(ForestScheme.secondary, RoundedCornerShape(4.dp)))
         }
     }
 }
 
 @Composable
-private fun HeroTotal(label: String, note: String, total: JSONObject, modifier: Modifier, marker: androidx.compose.ui.graphics.Color) {
+private fun HeroTotal(label: String, note: String, total: JSONObject, modifier: Modifier, marker: androidx.compose.ui.graphics.Color, compact: Boolean) {
     val records = total.getLong("records")
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // Mockup: label 13, amount 24/800 (22 in the compact hero), note 12.
+    val amountStyle = FarmType.HeroAmount.copy(fontSize = if (compact) 22.sp else 24.sp, lineHeight = if (compact) 28.sp else 30.sp,
+        fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(8.dp).background(marker, RoundedCornerShape(4.dp)).clearAndSetSemantics {})
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = if (compact) 12.5.sp else 13.sp), color = muted)
         }
         if (records > 0) {
             val full = moneyLabel(total.getString("amount"))
             // Long amounts break after a thousands dot; clipping would drop digits silently.
-            Text(com.inofarm.jogja.core.design.rupiahGroupSeparator.replace(wholeRupiah(full), ".​"), Modifier.clearAndSetSemantics { contentDescription = full },
-                style = FarmType.HeroAmount)
-        } else Text("Belum ada", style = FarmType.HeroAmount, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(if (records > 0) "$note · $records" else note, style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(com.inofarm.jogja.core.design.rupiahGroupSeparator.replace(wholeRupiah(full), ".\u200B"), Modifier.clearAndSetSemantics { contentDescription = full },
+                style = amountStyle)
+        } else Text("Belum ada", style = amountStyle, color = muted)
+        if (!compact) Text(if (records > 0) "$note · $records" else note, style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }
 
-private class Shortcut(val tag: String, val label: String, val icon: FarmIcon, val badge: Int?, val onClick: () -> Unit)
+private class Shortcut(val tag: String, val label: String, val icon: FarmIcon, val badge: Int?, val tone: FarmTone, val onClick: () -> Unit)
 
 /** Four shortcuts to places that already exist; wraps 2 by 2 on narrow screens or large fonts. */
 @Composable
@@ -116,16 +138,16 @@ internal fun HomeShortcuts(
 ) {
     val twoByTwo = LocalConfiguration.current.screenWidthDp < 380 || LocalDensity.current.fontScale > 1.15f
     val items = listOf(
-        Shortcut("manager-review-inbox", "Cek catatan", FarmIcon.CheckList, reviewCount, onReview),
-        Shortcut("manager-add-greenhouse", "Tambah greenhouse", FarmIcon.GreenhouseAdd, null, onAddGreenhouse),
-        Shortcut("manager-home-harvest-progress", "Rekap panen", FarmIcon.BarChart, null, onHarvestProgress),
-        Shortcut("manager-home-season-report", "Evaluasi musim", FarmIcon.Report, null, onSeasonReport),
+        Shortcut("manager-review-inbox", "Cek catatan", FarmIcon.CheckList, reviewCount, FarmTone.Info, onReview),
+        Shortcut("manager-add-greenhouse", "Tambah greenhouse", FarmIcon.GreenhouseAdd, null, FarmTone.Neutral, onAddGreenhouse),
+        Shortcut("manager-home-harvest-progress", "Rekap panen", FarmIcon.BarChart, null, FarmTone.Good, onHarvestProgress),
+        Shortcut("manager-home-season-report", "Evaluasi musim", FarmIcon.Report, null, FarmTone.Neutral, onSeasonReport),
     )
     val perRow = if (twoByTwo) 2 else 4
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
         items.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                row.forEach { FarmQuickAction(it.icon, it.label, it.onClick, Modifier.weight(1f).testTag(it.tag), badge = it.badge, badgeNote = if (it.badge != null) "perlu dicek" else "") }
+                row.forEach { FarmQuickAction(it.icon, it.label, it.onClick, Modifier.weight(1f).testTag(it.tag), badge = it.badge, badgeNote = if (it.badge != null) "perlu dicek" else "", tone = it.tone) }
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -171,25 +193,37 @@ internal fun GreenhouseCard(card: JSONObject, index: Int, outsideRange: Boolean,
             .semantics(mergeDescendants = true) { contentDescription = summary },
         shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()
     ) {
-        Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        // Mockup Beranda card: tile, name and planting line, the age figure on the right, then the last record under a rule.
+        Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 val attention = state == "needs_review" || (!ready && !inactive)
                 Box(Modifier.then(if (inactive) Modifier.graphicsAlpha(0.6f) else Modifier)) {
                     FarmIconTile(if (attention) FarmIcon.AlertTriangle else FarmIcon.Greenhouse,
-                        tone = if (attention) FarmTone.Amber else FarmTone.Neutral)
+                        tone = if (attention) FarmTone.Amber else if (inactive) FarmTone.Neutral else FarmTone.Good)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(line, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = colors.onSurfaceVariant,
+                        maxLines = if (large) 3 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (large && figure != null) AgeFigure(figure, Alignment.Start)
                 }
                 if (!large && figure != null) AgeFigure(figure, Alignment.End)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Facts the mockup sample had no data for (phase, harvest, PPM warning) stay as chips when the greenhouse has them.
+            if (phase != null || harvest != null || outsideRange) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 phase?.let { FarmStatusChip("Fase $it") }
                 harvest?.let { FarmStatusChip("Panen $it kg", tone = FarmTone.Good) }
-                FarmStatusChip(last ?: "Belum ada catatan", tone = FarmTone.Neutral)
                 if (outsideRange) FarmStatusChip("PPM di luar acuan", tone = FarmTone.Amber)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalDivider(color = colors.surfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                    Box(Modifier.size(16.dp)) {
+                        CompositionLocalProvider(LocalContentColor provides farmToneColors(FarmTone.Info).second) { FarmControlIcon(FarmIcon.Schedule, null) }
+                    }
+                    Text(last?.replaceFirst("Catatan ", "Catatan terakhir ") ?: "Belum ada catatan",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                }
             }
         }
     }
@@ -200,8 +234,40 @@ private fun Modifier.graphicsAlpha(alpha: Float): Modifier = this.then(Modifier.
 @Composable
 private fun AgeFigure(figure: Pair<Int, String>, align: Alignment.Horizontal) {
     Column(horizontalAlignment = align) {
-        Text(figure.first.toString(), style = FarmType.HeroNumber, color = MaterialTheme.colorScheme.onSurface)
-        Text(figure.second, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(figure.first.toString(), style = FarmType.HeroNumber.copy(fontSize = 24.sp, lineHeight = 26.sp, letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurface)
+        Text(figure.second, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * One "Perlu perhatian" item as a card row (mockup Beranda): a tone tile, a bold title over a short line, and either an
+ * action button or a chevron when the whole row opens something.
+ */
+@Composable
+internal fun AttentionRow(
+    title: String, detail: String, icon: FarmIcon, tone: FarmTone, modifier: Modifier = Modifier,
+    action: String? = null, onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val row: @Composable RowScope.() -> Unit = {
+        FarmIconTile(icon, tone = tone)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+            Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+        }
+        if (action != null) Button(onClick, Modifier.heightIn(min = 40.dp), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant, contentColor = colors.onSurface),
+            contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Text(action, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        } else Box(Modifier.size(18.dp)) {
+            CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+        }
+    }
+    val inner = Modifier.padding(horizontal = FarmSpace.Large, vertical = 13.dp)
+    if (action == null) Surface(onClick, modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Row(inner, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = row)
+    } else Surface(modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Row(inner, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = row)
     }
 }
 

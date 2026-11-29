@@ -21,6 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.inofarm.jogja.core.design.*
@@ -29,7 +33,7 @@ private typealias Admin = com.inofarm.jogja.feature.admin.AdminResource
 
 /** What the manager can record from the "Catat" button. */
 internal enum class RecordChoice(val label: String, val detail: String, val icon: FarmIcon) {
-    ACTIVITY("Kegiatan", "Ukur, nutrisi, semprot", FarmIcon.Schedule),
+    ACTIVITY("Kegiatan", "Ukur, nutrisi, semprot", FarmIcon.Droplet),
     MEASUREMENT("Pengukuran", "EC dan PPM", FarmIcon.Droplet),
     HARVEST("Panen", "Layak dan cacat per varietas", FarmIcon.Basket),
     EXPENSE("Biaya", "Uang keluar", FarmIcon.Wallet),
@@ -104,10 +108,10 @@ internal fun RecordSheet(
                     if (worker.onStartPlanting != null && ghId != null && choice in FieldChoices && worker.notPlanted(ghId)) askStart = ghId
                     else worker.onPick(choice, chosen)
                 } else onPick
-                if (field.isNotEmpty()) RecordGroup(if (worker != null) null else "Di greenhouse", field, 3, 0, pick,
+                if (field.isNotEmpty()) RecordGroup("Budidaya", field, 2, 0, pick,
                     if (worker?.workerDetails == true) WorkerRecordDetails else emptyMap())
                 worker?.onNutritionRun?.let { NutritionRunRow(it) }
-                if (money.isNotEmpty()) RecordGroup("Uang", money, 2, field.size, pick)
+                if (money.isNotEmpty()) RecordGroup("Uang", money, 1, field.size, pick)
                 if (money.isNotEmpty() && worker == null) Text(
                     "Greenhouse lain? Pilih dulu di Beranda, atau biaya dan penjualan akan menanyakan greenhouse-nya.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -167,16 +171,27 @@ private fun StartPlantingCard(onClick: () -> Unit) {
     }
 }
 
+/** The colour of each kind of record (mockup 29 Nov 2026): activities teal, harvest sage, sales amber, costs neutral. */
+internal val RecordChoice.tone: FarmTone get() = when (this) {
+    RecordChoice.ACTIVITY, RecordChoice.MEASUREMENT -> FarmTone.Info
+    RecordChoice.HARVEST -> FarmTone.Good
+    RecordChoice.SALE -> FarmTone.Sales
+    RecordChoice.EXPENSE -> FarmTone.Neutral
+}
+
 @Composable
 private fun RecordGroup(title: String?, items: List<RecordChoice>, columns: Int, offset: Int, onPick: (RecordChoice) -> Unit,
     details: Map<RecordChoice, String> = emptyMap()) {
     val perRow = if (LocalDensity.current.fontScale > 1.3f) 1 else columns
-    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        title?.let { FarmSectionHeading(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Mockup: a quiet 13/600 label over each group.
+        title?.let { Text(it, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items.chunked(perRow).forEachIndexed { row, rowItems ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowItems.forEachIndexed { col, choice ->
-                    RecordTile(choice, offset + row * perRow + col, Modifier.weight(1f).fillMaxHeight(), onPick, details[choice] ?: choice.detail)
+                    RecordTile(choice, offset + row * perRow + col, Modifier.weight(1f).fillMaxHeight(), onPick, details[choice] ?: choice.detail,
+                        wide = columns == 1)
                 }
                 repeat(perRow - rowItems.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -184,21 +199,35 @@ private fun RecordGroup(title: String?, items: List<RecordChoice>, columns: Int,
     }
 }
 
+/**
+ * One kind of record as a tinted card (mockup sheet Catat): a cream icon box, the name and a line in the kind's ink.
+ * [wide] lays it out as a row with a chevron, for the money group.
+ */
 @Composable
-private fun RecordTile(choice: RecordChoice, index: Int, modifier: Modifier, onPick: (RecordChoice) -> Unit, detail: String) {
+private fun RecordTile(choice: RecordChoice, index: Int, modifier: Modifier, onPick: (RecordChoice) -> Unit, detail: String, wide: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
-    Column(
-        modifier.farmStaggerEntrance(index, "record-tile-${choice.name}", 30)
-            .farmPressable(interaction, 0.96f).clip(FarmShape.Card)
-            .background(MaterialTheme.colorScheme.surface, FarmShape.Card)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, FarmShape.Card)
-            .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button) { onPick(choice) }
-            .testTag("record-${choice.name.lowercase()}").padding(FarmSpace.Medium),
-        verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)
-    ) {
-        FarmIconTile(choice.icon, tone = FarmTone.Neutral)
-        Text(choice.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val (container, ink) = farmToneColors(choice.tone)
+    val box: @Composable () -> Unit = {
+        Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(choice.icon, null) }
+        }
+    }
+    val words: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(choice.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = ink)
+        }
+    }
+    val base = modifier.farmStaggerEntrance(index, "record-tile-${choice.name}", 30)
+        .farmPressable(interaction, 0.96f).clip(FarmShape.Card).background(container, FarmShape.Card)
+        .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button) { onPick(choice) }
+        .testTag("record-${choice.name.lowercase()}")
+    if (wide) Row(base.padding(horizontal = FarmSpace.Large, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        box(); words(Modifier.weight(1f))
+        CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+    } else Column(base.heightIn(min = 150.dp).padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        box(); words(Modifier)
     }
 }
 

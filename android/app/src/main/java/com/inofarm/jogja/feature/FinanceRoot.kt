@@ -876,8 +876,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         tab == 5 && history.selected == null && harvestHistory.selected == null -> ManagerBar("Riwayat", null, null)
         else -> null
     } else shellBars.top ?: when {
-        tab == 0 && gh != null -> ManagerBar(homeSnapshot?.selected?.text("name") ?: greenhouseOpening.card(gh)?.text("name") ?: "Greenhouse", null,
-            onBack = { gh = null; periodReview = false })
+        tab == 0 && gh != null -> {
+            val card = homeSnapshot?.selected ?: greenhouseOpening.card(gh)
+            val active = card?.optBoolean("active", true) != false
+            ManagerBar(card?.text("name") ?: "Greenhouse", card?.optJSONObject("period")?.text("variety"),
+                onBack = { gh = null; periodReview = false }, badge = if (active) "Aktif" to FarmTone.Good else "Nonaktif" to FarmTone.Neutral)
+        }
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
         tab == 5 -> ManagerBar("Riwayat", null, null)
         tab == 4 -> ManagerBar("Keuangan", null, null)
@@ -924,8 +928,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     Scaffold(
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) },topBar={ Column(
+            // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(horizontal=FarmSpace.Page)
         ) {
@@ -1246,7 +1251,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
 /** Manager app bar content: a title, an optional second line, and a back action when a greenhouse is open. */
 internal class ManagerBar(val title: String, val subtitle: String?, val onBack: (() -> Unit)?, val backLabel: String = "Kembali ke semua greenhouse",
     /** Test tag of the back arrow; a page that used to own its back button keeps that button's tag. */
-    val backTag: String = "manager-back")
+    val backTag: String = "manager-back",
+    /** A state chip at the right of the title, such as "Aktif" on a greenhouse (mockup GHDetail). */
+    val badge: Pair<String, FarmTone>? = null)
 
 @Composable private fun FinanceToolbar(
     session: FinanceSession,
@@ -1269,20 +1276,19 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
     val stackUnsent = (largeFont || !manager) && unsent > 0
     val amber = farmToneColors(FarmTone.Amber).second
     val unsentButton: @Composable () -> Unit = {
-        OutlinedButton(onClick = onUnsent, shape = FarmShape.Control,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = amber),
-            border = androidx.compose.foundation.BorderStroke(1.dp, amber.copy(alpha = 0.5f)),
-            contentPadding = PaddingValues(horizontal = FarmSpace.Medium),
-            modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-unsent")
+        // A filled amber chip with the upload mark (mockup `.chip.warn`): it asks for attention without shouting.
+        val (amberSurface, _) = farmToneColors(FarmTone.Amber)
+        Button(onClick = onUnsent, shape = FarmShape.Chip,
+            colors = ButtonDefaults.buttonColors(containerColor = amberSurface, contentColor = amber),
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            modifier = Modifier.heightIn(min = FarmSpace.Touch).padding(vertical = 6.dp).testTag("finance-unsent")
                 .semantics { liveRegion = LiveRegionMode.Polite }) {
-            if (!manager) {
-                FarmControlIcon(FarmIcon.Sync, null)
-                Spacer(Modifier.width(FarmSpace.Small))
-            }
+            Box(Modifier.size(15.dp)) { FarmControlIcon(FarmIcon.Sync, null) }
+            Spacer(Modifier.width(4.dp))
             // The count changes by crossfade, never by counting up or down.
             androidx.compose.animation.AnimatedContent(unsent, transitionSpec = {
                 androidx.compose.animation.fadeIn(tween(FarmMotion.State)) togetherWith androidx.compose.animation.fadeOut(tween(FarmMotion.State))
-            }, label = "Jumlah belum terkirim") { count -> Text("$count belum terkirim", style = MaterialTheme.typography.labelLarge) }
+            }, label = "Jumlah belum terkirim") { count -> Text("$count belum terkirim", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         }
     }
     val allSentChip: @Composable () -> Unit = {
@@ -1307,11 +1313,18 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
                     Box(Modifier.graphicsLayer { rotationZ = 180f }) { FarmControlIcon(FarmIcon.ChevronRight, null) }
                 }
             }
-            Column(Modifier.weight(1f).padding(vertical = FarmSpace.Small)) {
+            // Tab pages carry a large title (25/700) and the date (14); inner pages a 20/700 title beside the back arrow (mockup `.top`).
+            val root = bar.onBack == null
+            Column(Modifier.weight(1f).padding(top = if (root) FarmSpace.Medium else FarmSpace.Small, bottom = if (root) 6.dp else FarmSpace.Small)) {
                 Text(bar.title, Modifier.semantics { heading() }, maxLines = if (!manager && largeFont) 2 else 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                bar.subtitle?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = if (root) MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
+                        else MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                bar.subtitle?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (root) 14.sp else 13.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
+            bar.badge?.let { (label, tone) -> FarmStatusChip(label, Modifier.padding(end = FarmSpace.Small), tone = tone) }
         } else Text("Inofarm", Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleLarge)
         if (unsent > 0) { if (!stackUnsent) unsentButton() }
