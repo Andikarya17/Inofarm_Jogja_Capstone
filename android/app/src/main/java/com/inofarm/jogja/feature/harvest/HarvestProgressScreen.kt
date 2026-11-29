@@ -55,8 +55,10 @@ internal fun HarvestProgressScreen(
     LaunchedEffect(greenhouse, groups, context.check) {
         if (group == null) group = groups.singleOrNull()?.optString("id")
     }
+    // Manager: the title and back arrow sit in the top bar (UI audit U1); without a shell bar the page keeps its own.
+    val inBar = com.inofarm.jogja.feature.rememberShellBar("Rekap panen", null, backLabel, onBack = onBack)
     FarmMenuList(Modifier.testTag("harvest-progress")) {
-        item {
+        if (!inBar) item {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text(backLabel) }
             FarmPageTitle("Rekap panen")
         }

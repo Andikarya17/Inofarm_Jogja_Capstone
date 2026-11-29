@@ -456,6 +456,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var contextChange by rememberSaveable { mutableStateOf<String?>(null) }
     var managerRecording by rememberSaveable { mutableStateOf<String?>(null) }
     var harvestProgressOpen by rememberSaveable { mutableStateOf(false) }
+    // Rekap panen of every group (Beranda shortcut, 29 Nov 2026); a card opens the per-group rekap and back returns here.
+    var harvestRecapList by rememberSaveable { mutableStateOf(false) }
+    // Dasbor pengukuran: a null focus lists every greenhouse, an id shows that one.
+    var measurementOpen by rememberSaveable { mutableStateOf(false) }
+    var measurementFocus by rememberSaveable { mutableStateOf<String?>(null) }
+    var measurementFromList by rememberSaveable { mutableStateOf(false) }
     var correctionsOpen by rememberSaveable { mutableStateOf(false) }
     // Nutrition run: 0 off, 1 filling a greenhouse, 2 saving it, 3 reviewing all, 4 sending. Ids are kept as text so the run survives recreation.
     var runPhase by rememberSaveable { mutableIntStateOf(0) }
@@ -512,7 +518,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             if (season == null || selectedGroup == null) group = null
         }
     }
-    val backEnabled = harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
+    val backEnabled = measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
     // One back action for the system Back button, the gesture and the predictive preview below.
     val handleBack: () -> Unit = {
         when {
@@ -548,7 +554,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             history.selected!=null -> historyVm.close()
             harvestHistory.comparison!=null -> harvestHistoryVm.closeComparison()
             harvestHistory.selected!=null -> harvestHistoryVm.close()
-            harvestProgressOpen -> harvestProgressOpen = false
+            measurementOpen -> if (measurementFocus != null && measurementFromList) measurementFocus = null else { measurementOpen = false; measurementFocus = null }
+            harvestProgressOpen -> if (manager && harvestRecapList && harvestProgressGroup != null) harvestProgressGroup = null
+                else { harvestProgressOpen = false; harvestRecapList = false }
             correctionsOpen -> correctionsOpen = false
             tab == 1 && reviewActivity != null -> reviewActivity = null
             tab == 0 && !manager && selectedGreenhouse != null -> { gh = null; season = null; group = null }
@@ -624,7 +632,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val managerFormOpen = manager && (activity.draft != null || activity.entry != null || harvest.draft != null || sale.draft != null ||
         financial.draft != null || asset.entry.draft != null || reports.state.draft != null ||
         investments.state.scenarioDraft != null || investments.state.reportDraft != null)
-    val showNavigation = !financePageOpen && runPhase != 3 && !harvestProgressOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
+    val showNavigation = !financePageOpen && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
     val sessionExpired = session.expired()
     val detailOpen = history.selected != null || harvestHistory.selected != null
     val formOpen = activity.draft != null || activity.entry != null || harvest.draft != null
@@ -1021,6 +1029,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 session.role==UserRole.MANAGER && allocationHistory.selected!=null -> HistoryScreen(session,context,allocationHistory,allocationHistoryVm,activity.queue,onEdit={record,replace -> financialVm.open(record,replace);allocationHistoryVm.close()},kind=OperationalKind.COST_ALLOCATION,returnToQueue=tab==1)
                 history.selected!=null -> HistoryScreen(session,context,history,historyVm,activity.queue,onEdit={record,replace -> vm.open(record,replace);historyVm.close()},returnToQueue=tab==1 || detailFromOutbox)
                 harvestHistory.selected!=null -> HistoryScreen(session,context,harvestHistory,harvestHistoryVm,activity.queue,onEdit={record,replace -> harvestVm.open(record,replace);harvestHistoryVm.close()},kind=OperationalKind.HARVEST,returnToQueue=tab==1 || detailFromOutbox)
+                manager && measurementOpen -> com.inofarm.jogja.feature.activities.MeasurementTrendScreen(session, ticket, runtime.measurementTrend,
+                    com.inofarm.jogja.feature.activities.trendCards(context), context.targets, syncUpdates, measurementFocus,
+                    onFocus = { measurementFocus = it }, onBack = { measurementOpen = false; measurementFocus = null },
+                    focusFromList = measurementFromList)
                 // The home shortcut opens Rekap panen on this tab, so the progress screen below must win over the home list.
                 tab == 0 && manager && !harvestProgressOpen -> tabState.SaveableStateProvider("manager-home-${gh.orEmpty()}") {
                     ManagerHomeScreen(gh, managerHome, activity.queue, PaddingValues(
@@ -1049,10 +1061,13 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onAddGreenhouse = onAddGreenhouse,
                         onAdminFor = { resource, edit -> onAdmin(resource); onAdminGreenhouse(gh, edit) },
                         onHarvestProgress = {
+                            // From Beranda (no greenhouse) the shortcut opens the list of every group.
+                            harvestRecapList = gh == null
                             harvestProgressGreenhouse = gh
-                            harvestProgressGroup = runningGroup
+                            harvestProgressGroup = if (gh == null) null else runningGroup
                             harvestProgressOpen = true
                         },
+                        onMeasurementTrend = { measurementFocus = gh; measurementFromList = false; measurementOpen = true },
                         onSeasonReport = { reports.vm.show("") },
                         opening = greenhouseOpening,
                         harvestPattern = { ghId -> HarvestPatternSection(ghId, context, harvest.records) })
@@ -1133,13 +1148,20 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         }
                     }
                 }  }}
+                harvestProgressOpen && manager && harvestRecapList && harvestProgressGroup == null ->
+                    // Kept across a visit to a group's rekap, so its tab and greenhouse filter are still set on return.
+                    tabState.SaveableStateProvider("harvest-recap") {
+                        com.inofarm.jogja.feature.harvest.HarvestRecapScreen(session, ticket, context, runtime.harvest, syncUpdates,
+                            onBack = { harvestProgressOpen = false; harvestRecapList = false },
+                            onOpen = { ghId, groupId -> harvestProgressGreenhouse = ghId; harvestProgressGroup = groupId })
+                    }
                 harvestProgressOpen && manager -> HarvestProgressScreen(session, ticket, context, runtime.harvest,
                     harvestProgressGreenhouse, harvestProgressGroup, syncUpdates,
-                    { harvestProgressOpen = false }, onSync, {
+                    { if (harvestRecapList) harvestProgressGroup = null else harvestProgressOpen = false }, onSync, {
                         harvestProgressOpen = false
                         showOutbox = true
                         tab = 1
-                    }, backLabel = if (tab == 0) "Kembali ke Beranda" else "Kembali ke Panen")
+                    }, backLabel = if (harvestRecapList) "Kembali ke Rekap panen" else if (tab == 0) "Kembali ke Beranda" else "Kembali ke Panen")
                 harvestProgressOpen -> tabState.SaveableStateProvider("worker-progress-${harvestProgressGreenhouse.orEmpty()}-${harvestProgressGroup.orEmpty()}") {
                     WorkerHarvestProgress(session, ticket, context, runtime.harvest,
                         harvestProgressGreenhouse, harvestProgressGroup, syncUpdates, { harvestProgressOpen = false },
@@ -1228,9 +1250,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             }
                         }) else null,
                         header = {
+                            if (manager && historyChip == "measurement") item("measurement-trend-link") {
+                                com.inofarm.jogja.feature.managerhome.HarvestRow("Tren pengukuran", "EC sebelum dan sesudah inject per greenhouse", null,
+                                    tag = "measurement-trend-open") { measurementFocus = null; measurementFromList = true; measurementOpen = true }
+                            }
                             if (manager && !isActivity) item("harvest-progress-link") {
                                 com.inofarm.jogja.feature.managerhome.HarvestRow("Rekap panen", "Target dan hasil kelompok tanam", null,
                                     tag = "harvest-progress-open") {
+                                    harvestRecapList = false
                                     harvestProgressGreenhouse = gh
                                     harvestProgressGroup = runningGroup
                                     harvestProgressOpen = true

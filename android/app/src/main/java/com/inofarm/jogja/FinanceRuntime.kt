@@ -42,6 +42,7 @@ class FinanceDependencies(application:Application) {
     val context=ContextRepository(vault,store,sync)
     val history=HistoryRepository(vault,store,api)
     val harvest=HarvestRepository(vault,store,api)
+    val measurementTrend=com.inofarm.jogja.feature.activities.MeasurementTrendRepository(vault,store)
     val harvestHistory=HistoryRepository(vault,store,api,OperationalKind.HARVEST)
     val recovery=com.inofarm.jogja.feature.recovery.RecoveryRepository(vault,store,api)
     val reportExports=com.inofarm.jogja.feature.exports.ReportExportRepository(application,vault,store,api)
@@ -71,6 +72,7 @@ class FinanceRuntime(application:Application):AndroidViewModel(application) {
     val context get()=dependencies.context
     val history get()=dependencies.history
     val harvest get()=dependencies.harvest
+    val measurementTrend get()=dependencies.measurementTrend
     val harvestHistory get()=dependencies.harvestHistory
     val recovery get()=dependencies.recovery
     val reportExports get()=dependencies.reportExports

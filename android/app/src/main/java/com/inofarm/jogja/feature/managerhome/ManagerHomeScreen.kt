@@ -73,6 +73,8 @@ internal fun ManagerHomeScreen(
     onAdminFor: (AdminResource, Boolean) -> Unit = { _, _ -> },
     onHarvestProgress: () -> Unit = {},
     onSeasonReport: () -> Unit = {},
+    /** Dasbor pengukuran of the selected greenhouse (29 Nov 2026). */
+    onMeasurementTrend: () -> Unit = {},
     opening: GreenhouseOpening? = null,
     /** The harvest pattern of the selected greenhouse's open season (Inofarm, 20 Nov 2026). */
     harvestPattern: @Composable (String) -> Unit = {},
@@ -283,6 +285,13 @@ internal fun ManagerHomeScreen(
                     val check = server?.optJSONObject("reference_snapshot")?.optJSONObject("checks")?.optJSONObject("manual_ppm")
                     if (state.measurement?.queued == false && check?.text("status") !in setOf("within_range", "outside_range")) {
                         Caption("PPM belum dapat dibandingkan dengan acuan saat pengukuran.")
+                    }
+                    androidx.compose.material3.FilledTonalButton(onMeasurementTrend, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("manager-measurement-trend"),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface)) {
+                        Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.BarChart, null) }
+                        Spacer(Modifier.width(8.dp)); Text("Lihat tren EC", fontWeight = FontWeight.SemiBold)
                     }
                 }
                 }
