@@ -1,57 +1,141 @@
-# Inofarm — pencatatan operasional dan evaluasi keuangan
+# Inofarm: pencatatan operasional dan keuangan greenhouse melon
 
-Produk aktif: aplikasi Android native Kotlin + Jetpack Compose, Laravel REST API v2 dan MySQL. Pekerja/pengelola memasukkan data manual per greenhouse, musim dan kelompok tanam. Tidak ada koneksi sensor, ESP32, kontrol perangkat atau dosing.
+Aplikasi Android untuk kebun melon hidroponik Inofarm Jogja. Pekerja mencatat kegiatan harian dan panen di setiap greenhouse (GH). Pengelola memeriksa catatan itu, mengatur kebun, dan melihat biaya serta penjualan per musim tanam.
 
-Fitur mencakup catat kegiatan per greenhouse (HSS/HST, pengukuran EC/PPM sebelum dan sesudah inject, nutrisi AB Mix, penyemprotan per varietas), panen per varietas dengan Layak/Cacat, cek catatan pekerja, keuangan per **Musim ke-n** (biaya standar FC/VC yang sama untuk setiap GH, TC, grafik penjualan, unduh Excel), penjualan per baris varietas dengan pembeli Perorangan/Retail/Mitra dan stok panen FIFO, aset/penyusutan, investasi, ekspor serta recovery terkontrol. Lihat [status implementasi](docs/context/IMPLEMENTATION_STATUS.md), [kontrak executable](contracts/v2/README.md) dan [CLAUDE.md](CLAUDE.md) untuk konteks lengkap.
+Semua data diketik manual di HP. Tidak ada sensor, IoT, ESP32 atau dosing otomatis; nama repo masih memakai nama lama proyek.
 
-## Setelah `git pull` dari main (untuk anggota tim)
+| Bagian | Teknologi |
+|---|---|
+| Aplikasi | Android (Kotlin, Jetpack Compose), minSdk 29 / Android 10 |
+| Server | Laravel 13 + Sanctum, API di `/api/v2/` |
+| Database | MySQL 8 |
+| Penyimpanan di HP | SQLite terenkripsi untuk draf dan antrean offline |
 
-Lakukan langkah ini setiap kali menarik main, supaya backend, database dan APK kamu sama dengan main. Jalankan dari folder root repo di PowerShell.
+## Cara kerjanya
 
-### 1. Tarik main
+Satu kebun punya beberapa **greenhouse**. Setiap GH berjalan per **musim** (`<GH> Musim <n>`), dan dalam satu musim ada satu atau dua **kelompok tanam** (varietas melon). Musim dimulai dengan **Mulai semai**.
+
+Catatan bisa dibuat tanpa sinyal. Aplikasi menyimpannya di HP lalu mengirimnya ke server begitu ada koneksi; jumlah yang belum terkirim tampil di bagian atas layar.
+
+## Peran dan fitur
+
+Ada dua peran: **pekerja** dan **pengelola**. Akun dibuat oleh pengelola; tidak ada pendaftaran sendiri.
+
+### Pekerja
+
+Pekerja bisa mencatat di semua greenhouse yang aktif, tetapi tidak bisa melihat keuangan.
+
+- **Beranda**: kartu per greenhouse berisi jadwal hari ini dan pengukuran terakhir, plus kartu "N catatan perlu diperbaiki".
+- **Catat kegiatan** (pilih greenhouse, lalu satu form):
+  - umur tanaman HSS/HST
+  - pengukuran EC (wajib) dan PPM (opsional), sebelum dan sesudah inject sekaligus
+  - nutrisi AB Mix dan nutrisi tambahan
+  - penyemprotan per varietas
+  - stadia/fase dan catatan bebas
+- **Catat panen**: per varietas, dengan baris Layak dan Cacat (kg, jumlah buah opsional).
+- **Simpan sebagai draf, Periksa, Kirim.** Catatan yang belum terkirim bisa dikirim ulang lewat "Kirim sekarang".
+- **Riwayat**: kegiatan, pengukuran dan panen, dengan status Draf, Belum dicek, Sesuai atau Perlu diperbaiki.
+- **Koreksi** catatan milik sendiri, dengan alasan wajib. Koreksi menjadi revisi baru yang dicek ulang.
+- Progres panen dan "Cek nutrisi semua greenhouse".
+
+### Pengelola
+
+Pengelola adalah super admin: bisa mengakses semua greenhouse dan semua akun. Aplikasinya punya empat tab, **Beranda, Riwayat, Keuangan, Kelola**, ditambah tombol **Catat**.
+
+- **Beranda**
+  - semua greenhouse dan kas bulan ini
+  - kartu "N catatan pekerja perlu dicek"
+  - Rekap panen semua kelompok
+  - Tambah greenhouse (wizard)
+  - halaman detail per GH: Ringkasan, Kegiatan, Panen, Keuangan, Pengaturan
+- **Cek catatan**: menilai setiap catatan pekerja sebagai Sesuai, atau Perlu diperbaiki dengan alasan.
+- **Catat**: kegiatan, panen, biaya dan penjualan. Setiap form berakhir di Ringkasan, dan Simpan menunggu jawaban server.
+- **Riwayat**
+  - kegiatan, pengukuran dan panen dari semua GH
+  - Tren pengukuran: grafik EC/PPM sebelum dan sesudah inject untuk 7 atau 14 hari
+- **Keuangan** per *Musim ke-n*:
+  - biaya standar FC/VC yang sama untuk setiap GH, dan TC
+  - grafik penjualan per tipe pembeli
+  - daftar penjualan dan unduh Excel
+  - biaya nyata, alokasi, aset dan penyusutan
+  - evaluasi musim, skenario investasi, dan laporan terbit (PDF/CSV)
+- **Penjualan**
+  - satu transaksi bisa berisi beberapa varietas dengan baris Layak/Cacat
+  - stok panen dikurangi otomatis dari panen paling lama
+  - tiga tipe pembeli: **Perorangan** (harga tetap), **Retail** (harga ditawar per transaksi) dan **Mitra** (grade A/B/C)
+- **Kelola**
+  - Greenhouse: pengaturan, tanam saat ini, tutup/buka musim, selesai panen, nonaktifkan
+  - Orang: akun pekerja/pengelola dan reset password, daftar pembeli (bisa impor .xlsx/.csv), harga perorangan
+  - data master (varietas, bahan, satuan, kategori biaya), jadwal dan target
+  - Akun saya: tema Terang/Gelap
+
+Server tetap menolak tindakan yang merusak riwayat: data tidak pernah dihapus permanen, laporan terbit tidak bisa diubah, dan musim yang sudah ditutup harus dibuka dulu sebelum diubah.
+
+## Setelah pull dari main
+
+Bagian ini untuk anggota tim **dan untuk Claude Code**. Kalau kamu menyuruh Claude Code "pull main" atau "update dari main", ia diarahkan ke sini lewat `CLAUDE.md`. Semua perintah dijalankan di PowerShell dari folder root repo.
+
+### 1. Cek dulu, lalu pull
 
 ```powershell
-git checkout main
+git status
+```
+
+Kalau ada perubahan lokal yang belum di-commit, **berhenti dan tanyakan pemiliknya** (commit, stash, atau biarkan). Jangan pernah membuangnya dengan `git checkout -- .`, `git reset --hard` atau `git clean`.
+
+```powershell
+$old = git rev-parse HEAD
+git switch main
 git pull github main
+git diff --name-only $old HEAD
 ```
 
-Nama remote di laptop kamu mungkin `origin`; cek dengan `git remote -v`.
+Nama remote bisa `origin`; cek dengan `git remote -v`. Daftar file dari perintah terakhir menentukan langkah selanjutnya.
 
-### 2. Dependency backend
+### 2. Kerjakan sesuai file yang berubah
+
+| Kalau yang berubah | Lakukan |
+|---|---|
+| `backend/composer.lock` | `composer install --working-dir=backend` |
+| `backend/database/migrations/` | Langkah 3 (database) |
+| `backend/.env.example` | Bandingkan dengan `backend/.env` milikmu, lalu tambahkan key yang baru. Jangan menimpa nilai yang sudah ada. |
+| `android/` | Langkah 4 (APK) |
+| `backend/app/`, `backend/routes/`, `backend/config/` | Restart backend (langkah 5) |
+| Hanya `docs/`, `contracts/` atau file `.md` | Tidak perlu apa-apa |
+
+### 3. Database: backup, lalu migrate
+
+Cek dulu database mana yang akan disentuh (`DB_DATABASE` di `backend/.env`), lalu lihat migration yang belum diterapkan:
 
 ```powershell
-composer install --working-dir=backend
-```
-
-Wajib bila `backend/composer.lock` berubah. Aman dijalankan ulang.
-
-### 3. Database: backup dulu, lalu migrate
-
-Main sekarang sampai **migration finance 24** (29 file migration, 60 tabel). Migration 23 menambah biaya standar per musim dan daftar pembeli; migration 24 menambah baris penjualan (`sale_lines`), pembeli retail dan harga perorangan (`consumer_prices`). Data lama tetap ada, penjualan lama otomatis diberi baris.
-
-```powershell
-# Lihat migration yang belum diterapkan di database backend/.env kamu
 php backend/artisan migrate:status --pending=1
+```
 
-# Backup dulu (simpan di luar repo)
+Kalau ada yang tertunda, **backup dulu** ke folder di luar repo, baru migrate:
+
+```powershell
 ./scripts/backup-mysql.ps1 -OutDir D:/inofarm-backup -EnvFile backend/.env
+```
 
-# Terapkan migration yang tertunda
+```powershell
 php backend/artisan migrate
 ```
 
-Jangan pakai `migrate:fresh`, `migrate:reset` atau `db:seed` pada database yang berisi data, karena semuanya menghapus data.
-
-Bila belum punya database sama sekali (laptop baru), lihat [Setup pertama kali](#setup-pertama-kali) di bawah.
+Jalankan `migrate:status --pending=1` sekali lagi; perintah itu baru berhasil kalau tidak ada lagi migration yang tertunda. Migration di proyek ini hanya menambah tabel/kolom dan memindahkan data lama, jadi data yang sudah ada tetap aman. `backup-mysql.ps1` memakai `mysqldump` dari Laragon secara bawaan; kalau lokasinya berbeda, tambahkan `-MysqlDump <path ke mysqldump.exe>`.
 
 ### 4. Build dan pasang APK
 
 ```powershell
-./scripts/build-android.ps1 -JavaHome $env:JAVA_HOME -SdkPath "$env:LOCALAPPDATA/Android/Sdk"
+./scripts/build-android.ps1 -JavaHome $env:JAVA_HOME -SdkPath "$env:LOCALAPPDATA/Android/Sdk" -Tasks ':app:assembleDebug'
+```
+
+```powershell
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Pakai `adb install -r` (pasang ulang). Jangan uninstall atau Clear data, karena draf dan antrean yang belum terkirim tersimpan di HP. Bisa juga lewat Android Studio: buka folder `android/`, Sync Gradle, lalu Run.
+Hapus `-Tasks ...` kalau ingin sekaligus menjalankan tes unit dan lint. `JavaHome` boleh JDK 25 atau JBR bawaan Android Studio (`C:/Program Files/Android/Android Studio/jbr`). Selalu pakai `install -r`. **Jangan uninstall aplikasi atau Clear data**, karena draf dan antrean yang belum terkirim tersimpan di HP.
+
+Cara lain: klik ganda `Run-Inofarm.cmd`. Launcher ini menyalakan backend dan emulator, mem-build APK debug, lalu memasangnya dengan `install -r`.
 
 ### 5. Jalankan backend
 
@@ -59,41 +143,42 @@ Pakai `adb install -r` (pasang ulang). Jangan uninstall atau Clear data, karena 
 ./scripts/start-backend.ps1
 ```
 
-Server berjalan di `http://127.0.0.1:8000`. Emulator memakai `http://10.0.2.2:8000/api/v2/` secara bawaan. HP fisik di Wi-Fi yang sama butuh `./scripts/start-backend.ps1 -BindAddress 0.0.0.0` dan alamat IP laptop di layar login.
+Server berjalan di `http://127.0.0.1:8000`, dan emulator memakai `http://10.0.2.2:8000/api/v2/` secara bawaan. Untuk HP fisik di Wi-Fi yang sama, jalankan `./scripts/start-backend.ps1 -BindAddress 0.0.0.0` lalu isi alamat IP laptop di layar login. Kalau backend sudah berjalan sebelum pull, hentikan (Ctrl+C) lalu jalankan lagi.
 
-### 6. Cek cepat (opsional)
+### 6. Laporkan hasilnya
 
-```powershell
-./scripts/test-backend.ps1
-```
+Setelah selesai, sampaikan: commit lama dan baru, migration yang diterapkan, lokasi file backup, dan apakah APK dipasang ulang.
 
-Tes backend hanya berjalan pada database `inofarm_test` (lewat `backend/.env.testing`) dan menolak database lain.
+### Larangan
 
-### Ringkasan perubahan terbaru di main
+- `migrate:fresh`, `migrate:reset`, `migrate:rollback` atau `db:seed` pada database yang berisi data, karena semuanya menghapus data.
+- `./scripts/local-database.ps1` pada laptop yang sudah punya `backend/.env`. Skrip itu hanya untuk setup pertama.
+- Menjalankan tes pada database selain `inofarm_test`. `./scripts/test-backend.ps1` sudah menolak database lain lewat `backend/.env.testing`.
+- Menjalankan PHPUnit dan tes perangkat Android bersamaan pada `inofarm_test`.
+- Uninstall aplikasi atau Clear data di HP.
+- Commit `backend/.env`, `backend/.env.testing`, `android/local.properties`, file backup atau dump database.
 
-| Bagian | Yang berubah |
-|---|---|
-| Keuangan | Tab Keuangan per Musim ke-n: FC, VC, TC per GH dan total kebun, grafik penjualan Mitra/Retail/Perorangan, daftar penjualan per musim dan unduh Excel. Laba, R/C, B/C, BEP dan TR tidak lagi tampil. |
-| Penjualan | Satu penjualan bisa berisi beberapa varietas, masing-masing Layak/Cacat dengan kg, jumlah buah (opsional) dan harga per kg. Stok panen dikurangi server dari panen paling lama. |
-| Pembeli | Tiga tipe: Perorangan (harga tetap, atur di Kelola → Harga perorangan), Retail (harga ditawar per transaksi) dan Mitra (grade A/B/C). |
-| Kelola | Diatur per objek: Greenhouse, Orang, Akun saya. Mode Terang/Gelap pindah ke Kelola → Akun saya. |
-| Database | Migration 23 dan 24 (lihat langkah 3). |
+## Setup pertama kali (laptop baru)
 
-## Setup pertama kali
+Prasyarat: PHP sesuai `backend/composer.lock` (PHP 8.5 sudah diuji), Composer, MySQL 8, JDK 25 atau JBR Android Studio, Android SDK 37, dan emulator atau HP Android 10 ke atas. Tidak perlu npm.
 
-Prasyarat: PHP sesuai `backend/composer.lock` (PHP 8.5 diuji), Composer, MySQL 8, JDK 25 (atau JBR Android Studio), Android SDK 37 dan emulator/HP Android 10 (API 29) ke atas. Tidak perlu npm.
-
-1. `composer install --working-dir=backend`
-2. Database:
-   - Cara cepat, bila memakai MySQL Laragon 8.0.30 dan belum ada `backend/.env`: `./scripts/local-database.ps1`. Skrip ini menyalakan MySQL di port 3307, membuat `inofarm_local` + `inofarm_test` beserta user acak, lalu menulis `backend/.env` dan `backend/.env.testing`.
-   - Atau manual: salin `backend/.env.example` menjadi `backend/.env`, isi `DB_*`, lalu `php backend/artisan key:generate`.
+1. Clone repo, lalu `composer install --working-dir=backend`.
+2. Siapkan database:
+   - **Cara cepat** (MySQL Laragon 8.0.30, belum ada `backend/.env`): `./scripts/local-database.ps1`. Skrip ini menyalakan MySQL di port 3307, membuat database `inofarm_local` dan `inofarm_test` dengan user acak, lalu menulis `backend/.env` dan `backend/.env.testing`.
+   - **Manual**: salin `backend/.env.example` menjadi `backend/.env`, isi `DB_*`, lalu `php backend/artisan key:generate`.
 3. `php backend/artisan migrate`
-4. Buat akun pengelola: `php backend/artisan inofarm:finance-user email@contoh.com --name="Pengelola" --role=manager` (password diminta interaktif). Greenhouse, varietas dan akun pekerja lalu dibuat dari aplikasi pengelola.
-5. Build/pasang APK dan jalankan backend seperti langkah 4 dan 5 di atas.
+4. Buat akun pengelola pertama (password diminta interaktif):
 
-File `backend/.env`, `backend/.env.testing` dan `android/local.properties` tidak di-commit; masing-masing anggota membuat sendiri. Android Studio membuat `local.properties` (`sdk.dir=...`) saat pertama membuka folder `android/`.
+   ```powershell
+   php backend/artisan inofarm:finance-user email@contoh.com --name="Pengelola" --role=manager
+   ```
 
-## Verifikasi lengkap
+5. Opsional, isi daftar bahan semprot awal untuk setiap greenhouse: `php backend/artisan inofarm:spray-materials email@contoh.com`.
+6. Jalankan backend dan pasang APK (langkah 4 dan 5 di atas). Masuk sebagai pengelola, lalu buat greenhouse, varietas dan akun pekerja dari aplikasi.
+
+Android Studio membuat `android/local.properties` (`sdk.dir=...`) saat folder `android/` pertama kali dibuka.
+
+## Pemeriksaan
 
 ```powershell
 ./scripts/test-backend.ps1
@@ -101,6 +186,12 @@ File `backend/.env`, `backend/.env.testing` dan `android/local.properties` tidak
 python scripts/check-finance-context.py
 ```
 
-Jangan menjalankan tes perangkat (HTTP fixture) dan PHPUnit bersamaan pada `inofarm_test`. Build debug bukan persetujuan UAT, pentest atau produksi. Release (`com.inofarm.jogja`) memerlukan signing dan URL HTTPS tersendiri; debug memakai `com.inofarm.jogja.finance`. [Panduan instalasi lengkap](docs/migration/finance-20261029/FIN17_INSTALL_RUN.md).
+Build debug (`com.inofarm.jogja.finance`) bukan rilis. Rilis (`com.inofarm.jogja`) membutuhkan signing dan URL HTTPS tersendiri.
 
-Source v1/owner/IoT, firmware dan prototipe React sudah dilepas dari produk aktif; tabel/migration historis dan [arsip](docs/archive/pre-finance-20261029/INDEX.md) dipertahankan.
+## Dokumen lain
+
+- [CLAUDE.md](CLAUDE.md): konteks lengkap untuk Claude Code, berisi keputusan, kontrak API, database dan riwayat perubahan
+- [Status implementasi](docs/context/IMPLEMENTATION_STATUS.md)
+- [Kontrak API v2](contracts/v2/README.md)
+- [Panduan instalasi lengkap](docs/migration/finance-20261029/FIN17_INSTALL_RUN.md)
+- [Arsip versi IoT lama](docs/archive/pre-finance-20261029/INDEX.md)
