@@ -266,7 +266,9 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
     label: String, value: String?, modifier: Modifier = Modifier, enabled: Boolean = true, chip: String? = null,
     danger: Boolean = false, icon: FarmIcon? = null, chevron: Boolean = true, hint: String? = null,
     /** The icon tile's colour: what kind of thing the row opens (mockup Kelola: people teal, prices amber). */
-    tone: FarmTone = FarmTone.Neutral, onClick: () -> Unit,
+    tone: FarmTone = FarmTone.Neutral,
+    /** A 36 px tile at the start of a settings row (mockup Pengaturan greenhouse), in the kind's colour. */
+    tile: Pair<FarmIcon, FarmTone>? = null, onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val text = if (danger) colors.error else colors.onSurface
@@ -278,9 +280,11 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
             Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold, color = text)
             value?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant) }
         } else {
+            tile?.let { (glyph, kind) -> FarmIconTile(glyph, tone = kind, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) }
             // A hint explains what the action does to the account, so it sits under the label instead of in the value slot.
             Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = text)
+                Text(label, style = if (tile != null) MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp) else MaterialTheme.typography.titleSmall,
+                    fontWeight = if (tile != null) FontWeight.Bold else FontWeight.SemiBold, color = text)
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
             }
             value?.let { Text(it, Modifier.widthIn(max = 160.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
@@ -296,16 +300,17 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
 /** Title bar of a page inside the Kelola host: back, title with a second line, and an optional status on the right. */
 @Composable internal fun KelolaTopBar(title: String, subtitle: String?, onBack: () -> Unit, backLabel: String,
                                      backIcon: FarmIcon = FarmIcon.ChevronRight, trailing: (@Composable () -> Unit)? = null) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    // On the page tint like the shell bar (mockup inner pages), not a cream band.
+    Surface(color = MaterialTheme.colorScheme.background) {
         Row(Modifier.fillMaxWidth().padding(start = FarmSpace.Tiny, end = FarmSpace.Page, top = FarmSpace.Small, bottom = FarmSpace.Small),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
             IconButton(onClick = onBack, modifier = Modifier.size(FarmSpace.Touch).testTag("kelola-back").semantics { contentDescription = backLabel }) {
                 Box(if (backIcon == FarmIcon.ChevronRight) Modifier.graphicsLayer { rotationZ = 180f } else Modifier) { FarmControlIcon(backIcon, null) }
             }
             Column(Modifier.weight(1f)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp), fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             trailing?.invoke()
         }
@@ -375,26 +380,26 @@ internal fun ColumnScope.GreenhouseSettingsPage(
         item("grow-title") { KelolaGroupTitle("Budidaya") }
         item("grow") {
             KelolaCard {
-                KelolaRow("Musim dan kelompok tanam", "${settings.openSeasons} musim berjalan", Modifier.testTag("gh-seasons"), enabled) { push(listRoute(AdminResource.SEASON, id)) }
+                KelolaRow("Musim dan kelompok tanam", "${settings.openSeasons} musim berjalan", Modifier.testTag("gh-seasons"), enabled, tile = FarmIcon.Leaf to FarmTone.Good) { push(listRoute(AdminResource.SEASON, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Varietas", "${settings.varieties}", Modifier.testTag("gh-varieties"), enabled) { push(listRoute(AdminResource.VARIETY, id)) }
+                KelolaRow("Varietas", "${settings.varieties}", Modifier.testTag("gh-varieties"), enabled, tile = FarmIcon.Leaf to FarmTone.Good) { push(listRoute(AdminResource.VARIETY, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Jadwal kegiatan", "${settings.schedules}", Modifier.testTag("gh-schedules"), enabled) { push(listRoute(AdminResource.SCHEDULE, id)) }
+                KelolaRow("Jadwal kegiatan", "${settings.schedules}", Modifier.testTag("gh-schedules"), enabled, tile = FarmIcon.Schedule to FarmTone.Info) { push(listRoute(AdminResource.SCHEDULE, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Target EC, PPM dan pH", if (settings.targets > 0) "${settings.targets}" else null, Modifier.testTag("gh-targets"), enabled,
+                KelolaRow("Target EC, PPM dan pH", if (settings.targets > 0) "${settings.targets}" else null, Modifier.testTag("gh-targets"), enabled, tile = FarmIcon.Droplet to FarmTone.Info,
                     chip = if (settings.targets == 0) "Belum diatur" else null) { push(listRoute(AdminResource.TARGET, id)) }
             }
         }
         item("supply-title") { KelolaGroupTitle("Bahan, panen dan biaya") }
         item("supply") {
             KelolaCard {
-                KelolaRow("Bahan", "${settings.materials} aktif", Modifier.testTag("gh-materials"), enabled) { push(listRoute(AdminResource.MATERIAL, id)) }
+                KelolaRow("Bahan", "${settings.materials} aktif", Modifier.testTag("gh-materials"), enabled, tile = FarmIcon.Flask to FarmTone.Neutral) { push(listRoute(AdminResource.MATERIAL, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Satuan", shortNames(settings.units), Modifier.testTag("gh-units"), enabled) { push(listRoute(AdminResource.UNIT, id)) }
+                KelolaRow("Satuan", shortNames(settings.units), Modifier.testTag("gh-units"), enabled, tile = FarmIcon.BarChart to FarmTone.Neutral) { push(listRoute(AdminResource.UNIT, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Kualitas panen", shortNames(settings.grades), Modifier.testTag("gh-grades"), enabled) { push(listRoute(AdminResource.GRADE, id)) }
+                KelolaRow("Kualitas panen", shortNames(settings.grades), Modifier.testTag("gh-grades"), enabled, tile = FarmIcon.Basket to FarmTone.Good) { push(listRoute(AdminResource.GRADE, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Kategori biaya", "${settings.categories}", Modifier.testTag("gh-categories"), enabled) { push(listRoute(AdminResource.CATEGORY, id)) }
+                KelolaRow("Kategori biaya", "${settings.categories}", Modifier.testTag("gh-categories"), enabled, tile = FarmIcon.Wallet to FarmTone.Neutral) { push(listRoute(AdminResource.CATEGORY, id)) }
             }
         }
         if (state.options["greenhouses"].orEmpty().any { it.optString("id") != id }) item("copy") {
@@ -406,9 +411,9 @@ internal fun ColumnScope.GreenhouseSettingsPage(
         item("people-title") { KelolaGroupTitle("Orang dan status") }
         item("people") {
             KelolaCard {
-                KelolaRow("Pekerja di greenhouse ini", "${settings.workers}", Modifier.testTag("gh-workers"), enabled) { push(listRoute(AdminResource.ASSIGNMENT, id)) }
+                KelolaRow("Pekerja di greenhouse ini", "${settings.workers}", Modifier.testTag("gh-workers"), enabled, tile = FarmIcon.Account to FarmTone.Info) { push(listRoute(AdminResource.ASSIGNMENT, id)) }
                 FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Ubah nama", null, Modifier.testTag("gh-rename"), enabled && row != null) { edit(row, setOf("name", "reason"), emptyMap()) }
+                KelolaRow("Ubah nama", null, Modifier.testTag("gh-rename"), enabled && row != null, tile = FarmIcon.Edit to FarmTone.Neutral) { edit(row, setOf("name", "reason"), emptyMap()) }
                 FarmRowDivider(FarmSpace.Large)
                 if (active) KelolaRow("Nonaktifkan greenhouse", null, Modifier.testTag("admin-toggle-active"), enabled, danger = true) { push("off:$id") }
                 else KelolaRow("Aktifkan lagi", "Bisa dipakai mencatat lagi", Modifier.testTag("admin-toggle-active"), enabled && row != null) {
@@ -426,7 +431,7 @@ private fun PeriodHero(id: String, period: JSONObject?, active: Boolean, enabled
     fun text(key: String) = period?.optString(key)?.takeIf { !period.isNull(key) && it.isNotBlank() }
     val stateName = period?.optString("state")
     FarmHeroCard(motif = false) {
-        Text("Tanam saat ini", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tanam saat ini", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
                 when {
@@ -441,9 +446,8 @@ private fun PeriodHero(id: String, period: JSONObject?, active: Boolean, enabled
                 }
             }
             if (active && stateName in setOf("ready", "needs_review") && onReviewPeriod != null)
-                OutlinedButton(onClick = { onReviewPeriod(id) }, enabled = enabled, shape = FarmShape.Control,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-setup-period")) { Text(if (stateName == "ready") "Ganti" else "Tetapkan") }
+                com.inofarm.jogja.feature.managerhome.HeroPill(if (stateName == "ready") "Ganti" else "Tetapkan", { if (enabled) onReviewPeriod(id) },
+                    Modifier.testTag("admin-setup-period"))
             else if (active && stateName == "no_active_period" && onStartPlanting != null)
                 Button(onClick = { onStartPlanting(id) }, enabled = enabled, shape = FarmShape.Control,
                     modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("gh-start-planting")) { Text("Mulai semai") }
