@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.admin
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -113,14 +114,15 @@ internal fun KelolaHome(
         item("gh-head") {
             Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.Bold)
                     data?.let { d ->
                         val active = d.greenhouses.count { it.active }
                         val off = d.greenhouses.size - active
-                        Text(if (off > 0) "$active aktif · $off nonaktif" else "$active aktif", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Text(if (off > 0) "$active aktif · $off nonaktif" else "$active aktif", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
                     }
                 }
-                OutlinedButton(onClick = onAddGreenhouse, enabled = enabled, shape = FarmShape.Control,
+                // Mockup Kelola: a filled brand "Tambah".
+                Button(onClick = onAddGreenhouse, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manage-add-greenhouse")) {
                     FarmControlIcon(FarmIcon.Add, null); Spacer(Modifier.width(6.dp)); Text("Tambah")
                 }
@@ -165,14 +167,14 @@ internal fun KelolaHome(
         item("people") {
             KelolaCard {
                 KelolaRow("Pekerja dan akun", data?.let { "${it.managers} pengelola · ${it.workers} pekerja" + if (it.inactiveAccounts > 0) " · ${it.inactiveAccounts} nonaktif" else "" },
-                    Modifier.testTag("manage-users"), enabled = enabled, icon = FarmIcon.Account, onClick = onPeople)
+                    Modifier.testTag("manage-users"), enabled = enabled, icon = FarmIcon.Account, tone = FarmTone.Info, onClick = onPeople)
             }
         }
         if (consumerPrices != null) {
             item("master-head") { KelolaSectionTitle("Data master") }
             item("master") {
                 KelolaCard {
-                    KelolaRow("Harga perorangan", priceCount?.let { "$it harga" }, Modifier.testTag("kelola-consumer-prices"), enabled = enabled, icon = FarmIcon.Basket) { pricesOpen = true }
+                    KelolaRow("Harga perorangan", priceCount?.let { "$it harga" }, Modifier.testTag("kelola-consumer-prices"), enabled = enabled, icon = FarmIcon.TrendUp, tone = FarmTone.Sales) { pricesOpen = true }
                 }
             }
         }
@@ -180,16 +182,24 @@ internal fun KelolaHome(
         item("me") {
             KelolaCard {
                 Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    Column {
-                        Text(session.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("Pengelola · semua greenhouse dan akun", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                        // Mockup Akun saya: initials on a brand circle.
+                        Box(Modifier.size(48.dp).background(colors.primary, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                            Text(com.inofarm.jogja.core.design.initialsOf(session.name), color = colors.onPrimary, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(session.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                            Text("Pengelola · semua greenhouse dan akun", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                        }
                     }
                     val theme = LocalFarmTheme.current
                     Text("Tampilan", Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
                     FarmSegmentedTabs(listOf("light" to "Terang", "dark" to "Gelap"), if (theme.dark) "dark" else "light",
                         { theme.select(if (it == "dark") ThemeMode.DARK else ThemeMode.LIGHT) }, tagPrefix = "theme-", equalWidth = true)
-                    OutlinedButton(onClick = onLogout, enabled = enabled, shape = FarmShape.Control,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                    // Red stays for errors (mockup 29 Nov 2026): Keluar is a neutral outline.
+                    OutlinedButton(onClick = onLogout, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                         modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("manage-logout")) {
                         FarmControlIcon(FarmIcon.Logout, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Keluar")
                     }
@@ -215,13 +225,14 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).farmRowFocus().clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
         .padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small).testTag("manage-gh-${gh.id}"),
         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-        FarmIconTile(FarmIcon.Greenhouse, size = 40.dp, tone = if (warn) FarmTone.Amber else FarmTone.Neutral, shape = FarmShape.Control)
-        Column(Modifier.weight(1f)) {
-            Text(gh.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = if (warn) amber else colors.onSurfaceVariant, maxLines = 2)
+        FarmIconTile(FarmIcon.Greenhouse, tone = if (warn) FarmTone.Amber else if (gh.active) FarmTone.Good else FarmTone.Neutral)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(gh.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = if (warn) amber else colors.onSurfaceVariant, maxLines = 2)
         }
         when {
-            notPlanted -> FilledTonalButton(onClick = onStart, enabled = enabled, shape = FarmShape.Control,
+            notPlanted -> FilledTonalButton(onClick = onStart, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.surfaceVariant, contentColor = colors.onSurface),
                 contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 40.dp).testTag("manage-start-${gh.id}")) { Text("Mulai semai") }
             gh.hasTargets == false -> FarmStatusChip("Target belum ada", tone = FarmTone.Amber)
             else -> FarmControlIcon(FarmIcon.ChevronRight, null)
@@ -241,7 +252,7 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
 }
 
 @Composable internal fun KelolaSectionTitle(title: String) {
-    Text(title, Modifier.padding(top = FarmSpace.Small).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(title, Modifier.padding(top = FarmSpace.Medium, start = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.Bold)
 }
 
 /** A small heading above a group of rows on a settings page. */
@@ -253,17 +264,19 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
 /** One tappable row: a label, an optional value or status chip on the right, and a chevron. */
 @Composable internal fun KelolaRow(
     label: String, value: String?, modifier: Modifier = Modifier, enabled: Boolean = true, chip: String? = null,
-    danger: Boolean = false, icon: FarmIcon? = null, chevron: Boolean = true, hint: String? = null, onClick: () -> Unit,
+    danger: Boolean = false, icon: FarmIcon? = null, chevron: Boolean = true, hint: String? = null,
+    /** The icon tile's colour: what kind of thing the row opens (mockup Kelola: people teal, prices amber). */
+    tone: FarmTone = FarmTone.Neutral, onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val text = if (danger) colors.error else colors.onSurface
     Row(modifier.fillMaxWidth().heightIn(min = 52.dp).farmRowFocus().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small),
         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-        icon?.let { FarmIconTile(it, size = 40.dp, shape = FarmShape.Control) }
-        if (icon != null) Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = text)
-            value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+        icon?.let { FarmIconTile(it, tone = tone) }
+        if (icon != null) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold, color = text)
+            value?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant) }
         } else {
             // A hint explains what the action does to the account, so it sits under the label instead of in the value slot.
             Column(Modifier.weight(1f)) {
