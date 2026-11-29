@@ -609,11 +609,11 @@ private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSON
     val ppm = activity.text("manual_ppm")?.let(::measureText)
     val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Surface(
-        Modifier.fillMaxWidth().testTag(tag).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+        Modifier.farmCardShadow().fillMaxWidth().testTag(tag).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
             .semantics(mergeDescendants = true) {
                 contentDescription = listOfNotNull(title, who.ifBlank { null }, chip, ec?.let { "EC $it mS/cm" }, ppm?.let { "PPM $it ppm" }, context.ifBlank { null }).joinToString(", ")
             },
-        shape = FarmShape.Card, color = colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)
+        shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()
     ) {
         Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {

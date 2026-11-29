@@ -142,8 +142,8 @@ internal fun RecorderFooter(record: LocalRecord, session: FinanceSession) {
 @Composable
 private fun ReadingTile(name: String, value: String, unit: String, verdict: Verdict, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.semantics(mergeDescendants = true) { contentDescription = "$name $value $unit, ${verdict.text}".replace("  ", " ") },
-        shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(modifier.farmCardShadow().semantics(mergeDescendants = true) { contentDescription = "$name $value $unit, ${verdict.text}".replace("  ", " ") },
+        shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
             Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

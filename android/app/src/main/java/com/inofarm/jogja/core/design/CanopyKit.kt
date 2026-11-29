@@ -453,8 +453,8 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
     icon: FarmIcon, title: String, body: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral,
     action: Pair<String, () -> Unit>? = null, secondary: Pair<String, () -> Unit>? = null, actionTag: String? = null
 ) {
-    Surface(modifier.fillMaxWidth().semantics(mergeDescendants = false) {}, shape = FarmShape.Card,
-        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.farmCardShadow().fillMaxWidth().semantics(mergeDescendants = false) {}, shape = FarmShape.Card,
+        color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
         Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             // A finished inbox earns one small settle of its tick; other empty states stay still.

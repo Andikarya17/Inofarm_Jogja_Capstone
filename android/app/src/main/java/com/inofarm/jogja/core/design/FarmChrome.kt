@@ -337,8 +337,8 @@ internal enum class FarmIcon {
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(modifier.fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface,
+        border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             title?.let { Text(it, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
             content()

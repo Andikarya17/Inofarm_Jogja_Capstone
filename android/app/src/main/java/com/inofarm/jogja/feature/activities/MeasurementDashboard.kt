@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.inofarm.jogja.FinanceRuntime
 import com.inofarm.jogja.core.design.FarmShape
+import com.inofarm.jogja.core.design.farmCardEdge
+import com.inofarm.jogja.core.design.farmCardShadow
 import com.inofarm.jogja.core.design.FarmSpace
 import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.feature.Notice
@@ -162,11 +164,11 @@ internal fun MeasurementSource(
 private fun MeasurementCard(label: String, value: String, measured: Boolean, unit: String, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier.testTag(if (label == "EC") "measurement-card-ec" else "measurement-card-ppm"),
+        modifier.farmCardShadow().testTag(if (label == "EC") "measurement-card-ec" else "measurement-card-ppm"),
         shape = FarmShape.Card,
         color = colors.surface,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, colors.outlineVariant)
+        border = farmCardEdge()
     ) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = colors.primary)

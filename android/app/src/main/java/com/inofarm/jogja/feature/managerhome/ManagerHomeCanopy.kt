@@ -164,12 +164,12 @@ internal fun GreenhouseCard(card: JSONObject, index: Int, outsideRange: Boolean,
     // Where the card sits on screen, so the detail hero can open out of it. Read only when tapped.
     val bounds = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
     Surface(
-        Modifier.fillMaxWidth().onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+        Modifier.farmCardShadow().fillMaxWidth().onGloballyPositioned { bounds[0] = it.boundsInRoot() }
             .farmStaggerEntrance(index, "greenhouse-$id").farmPressable(interaction)
             .testTag("manager-greenhouse-$id")
             .clip(FarmShape.Card).clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button) { onClick(bounds[0]) }
             .semantics(mergeDescendants = true) { contentDescription = summary },
-        shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)
+        shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()
     ) {
         Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
@@ -227,7 +227,7 @@ internal fun RecentRecords(
     onOpen: (JSONObject) -> Unit, onAllActivities: () -> Unit, onAllHarvests: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(vertical = FarmSpace.Small)) {
             Text("Catatan terbaru", Modifier.padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small).semantics { heading() },
                 style = MaterialTheme.typography.titleMedium)

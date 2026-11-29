@@ -252,7 +252,7 @@ internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String
 internal fun FarmFormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     // Opening an optional part (penyemprotan, nutrisi tambahan, a second line) grows the card instead of jumping (U6 M7).
-    Surface(Modifier.fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(Modifier.farmCardShadow().fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             content()

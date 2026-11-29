@@ -82,8 +82,8 @@ private fun AgeTile(label: String, value: String, modifier: Modifier, small: Boo
 @Composable
 internal fun HarvestRow(title: String, headline: String, note: String?, tag: String = "manager-harvest-row", onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth().testTag(tag), shape = FarmShape.Card, color = colors.surface,
-        border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(Modifier.farmCardShadow().fillMaxWidth().testTag(tag), shape = FarmShape.Card, color = colors.surface,
+        border = farmCardEdge()) {
         Row(Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(FarmSpace.Medium),
             horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
             FarmIconTile(FarmIcon.Basket)
@@ -104,7 +104,7 @@ internal fun CashCard(snapshot: HomeSnapshot, onFinance: () -> Unit, onSales: ()
     val receipts = cash.getJSONObject("receipts")
     val payments = cash.getJSONObject("payments")
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             Text("Keuangan bulan ini", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Caption("${dateLabel(cash.getString("from"))} – ${dateLabel(cash.getString("until"))} WIB · ${snapshot.selected?.getString("name") ?: "Semua greenhouse"}")

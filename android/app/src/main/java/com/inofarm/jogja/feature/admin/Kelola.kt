@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.design.FarmBusyReveal
+import com.inofarm.jogja.core.design.farmCardEdge
+import com.inofarm.jogja.core.design.farmCardShadow
 import com.inofarm.jogja.core.design.FarmColors
 import com.inofarm.jogja.core.design.FarmControlIcon
 import com.inofarm.jogja.core.design.FarmFact
@@ -233,7 +235,7 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
 
 @Composable internal fun KelolaCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(content = content)
     }
 }
@@ -566,8 +568,8 @@ private fun roleLabel(row: JSONObject) = if (row.optString("role") == "manager")
 
 @Composable private fun PersonCard(row: JSONObject, self: Boolean, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onOpen, Modifier.fillMaxWidth().testTag("person-${row.optString("id")}"), shape = FarmShape.Card, color = colors.surface,
-        border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(onOpen, Modifier.farmCardShadow().fillMaxWidth().testTag("person-${row.optString("id")}"), shape = FarmShape.Card, color = colors.surface,
+        border = farmCardEdge()) {
         Row(Modifier.padding(horizontal = FarmSpace.Large, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(row.optString("name"), row.optString("role") == "manager", 44.dp)
             Column(Modifier.weight(1f)) {

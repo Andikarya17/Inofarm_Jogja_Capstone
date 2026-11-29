@@ -130,7 +130,8 @@ internal fun FinanceLogin(
     }
     val buttonShape = RoundedCornerShape(16.dp)
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
+    // The login keeps its cream page; the app pages moved to the navigation tint (visual upgrade 29 Nov 2026).
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (dark) colors.background else com.inofarm.jogja.core.design.FarmColors.Background)) {
         val viewport = maxHeight
         val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

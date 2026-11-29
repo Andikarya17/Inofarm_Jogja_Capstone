@@ -36,7 +36,7 @@ import java.util.UUID
     }
     if (draft.buyerExisting) {
         val colors = MaterialTheme.colorScheme
-        Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
             Row(Modifier.padding(start = FarmSpace.Large, end = FarmSpace.Medium, top = FarmSpace.Medium, bottom = FarmSpace.Medium),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 Text(draft.customer.trim().take(1).uppercase(), Modifier.size(44.dp).background(colors.primary, RoundedCornerShape(22.dp)).wrapContentSize(),

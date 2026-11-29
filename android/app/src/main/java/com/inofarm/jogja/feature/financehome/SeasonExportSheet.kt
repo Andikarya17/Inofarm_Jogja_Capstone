@@ -161,7 +161,7 @@ internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(Z
                 SeasonOption("Semua musim", "Satu baris per musim", choice == "all", "season-export-opt-all") { choice = "all" }
             }
             Text("Isi file, satu sheet per pilihan", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
                 Column(Modifier.padding(horizontal = FarmSpace.Medium)) {
                     EXPORT_PARTS.forEachIndexed { index, part ->
                         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

@@ -158,7 +158,8 @@ internal val ForestScheme = darkColorScheme(
             secondaryContainer = FarmColors.Soft, onSecondaryContainer = FarmColors.Ink,
             tertiary = FarmColors.Info, onTertiary = Color.White,
             tertiaryContainer = FarmColors.InfoSurface, onTertiaryContainer = Color(0xFF173E48),
-            background = FarmColors.Background, onBackground = FarmColors.Ink,
+            // The page is the navigation tint so shadowed cards lift off it (mockup 29 Nov 2026).
+            background = FarmColors.Navigation, onBackground = FarmColors.Ink,
             surface = FarmColors.Surface, onSurface = FarmColors.Ink,
             surfaceVariant = FarmColors.Soft, onSurfaceVariant = FarmColors.Muted,
             surfaceContainerLowest = FarmColors.Surface, surfaceContainerLow = Color(0xFFF9F8EE),

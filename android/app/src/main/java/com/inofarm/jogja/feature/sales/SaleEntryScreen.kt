@@ -188,8 +188,8 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
         val groupCounts = cards.groupingBy { it.groupId }.eachCount()
         cards.forEach { card -> key(card.groupId, card.gradeId) {
             val option = byKey[card.groupId to card.gradeId]
-            Surface(Modifier.fillMaxWidth().testTag("sale-stock-${card.groupId}-${card.gradeId}"), shape = FarmShape.Card, color = colors.surface,
-                border = BorderStroke(1.dp, colors.outlineVariant)) {
+            Surface(Modifier.farmCardShadow().fillMaxWidth().testTag("sale-stock-${card.groupId}-${card.gradeId}"), shape = FarmShape.Card, color = colors.surface,
+                border = farmCardEdge()) {
                 Column(Modifier.padding(start = FarmSpace.Large, end = FarmSpace.Large, top = 6.dp, bottom = FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                         Text(card.varietyName.ifBlank { "Buah" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -329,7 +329,7 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
             }
         }
         Text("Data transaksi", Modifier.padding(horizontal = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
             Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 6.dp)) {
                 val rows = buildList {
                     add(Triple("Pembeli", draft.customer.ifBlank { "Tidak dicatat" }, listOfNotNull(BuyerTypes.label(draft.buyerType),
@@ -353,7 +353,7 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
             }
         }
         Text("Buah yang dijual", Modifier.padding(horizontal = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
             Column {
                 draft.items.forEachIndexed { index, line ->
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Large), color = colors.outlineVariant)
@@ -374,7 +374,7 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
         }
         if (cards.isNotEmpty()) {
             Text("Stok panen sesudah disimpan", Modifier.padding(horizontal = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+            Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
                 Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     cards.forEach { card ->
                         val name = listOf(card.varietyName.ifBlank { "Buah" }, SaleFormModel.qualityLabel(card.quality)).filter { it.isNotBlank() }.joinToString(" ")
