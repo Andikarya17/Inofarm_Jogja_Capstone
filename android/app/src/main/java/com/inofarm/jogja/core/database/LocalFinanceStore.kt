@@ -124,6 +124,9 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             db.delete("running_period_requests", "scope=? AND greenhouse_id=?", arrayOf(scope, gh))
         }
     }
+    /** The row waits to be sent and what waits is a cancel: for the manager it is already gone. */
+    fun cancelQueued(scope:String,row:LocalRecord):Boolean = row.syncState==SyncState.QUEUED && row.latestOperationId?.let {id ->
+        db.rawQuery("SELECT envelope FROM outbox WHERE scope=? AND operation_id=?",arrayOf(scope,id)).use {c -> c.moveToFirst() && decode(scope,c.getString(0))?.optString("action")=="cancel"}}==true
     fun record(scope: String, id: String): LocalRecord? = db.rawQuery("SELECT * FROM local_records WHERE scope=? AND entity_id=?",arrayOf(scope,id)).use { if(it.moveToFirst()) it.record(scope).also {row -> requireKind(scope,row.kind)} else null }
     /** Scan indexed candidates in bounded batches, independent of loaded history pages or the 1000-row UI cap. */
     /** [season]: one tank per greenhouse, so the group's season's greenhouse-level readings count too (17 Nov 2026). */
@@ -138,8 +141,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
                 AND sync_state IN ('ACCEPTED','QUEUED') ${if (queuedOnly) "AND sync_state='QUEUED'" else ""} AND record_state='active' AND occurred_date<=?
                 ORDER BY occurred_millis DESC,entity_id DESC LIMIT 100 OFFSET ?""",arrayOf(scope,gh,group,season.orEmpty(),scope,today.toString(),offset.toString())).use {cursor -> buildList {while(cursor.moveToNext()) add(cursor.record(scope))}}
             for(row in rows) {
-                val cancel=row.syncState==SyncState.QUEUED && row.latestOperationId?.let {id -> db.rawQuery("SELECT envelope FROM outbox WHERE scope=? AND operation_id=?",arrayOf(scope,id)).use {c -> c.moveToFirst() && decode(scope,c.getString(0))?.optString("action")=="cancel"}}==true
-                if (cancel) continue
+                if (cancelQueued(scope,row)) continue
                 val pair = com.inofarm.jogja.feature.activities.domain.ManualMeasurement.from(row,today) ?: continue
                 if (tied.isNotEmpty() && pair.at != tied[0].at) return@transaction com.inofarm.jogja.feature.activities.domain.ManualMeasurement.latestOf(tied)
                 val decision = if (pair.queued) null else measurementDecision(scope, gh, row.id, row.serverVersion)

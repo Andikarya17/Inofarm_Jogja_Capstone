@@ -99,7 +99,7 @@ internal fun MeasurementTrendScreen(
     var days by rememberSaveable { mutableIntStateOf(7) }
     var metric by rememberSaveable { mutableStateOf(TrendMetric.EC.name) }
     val today = Instant.now().atZone(Wib).toLocalDate()
-    val ids = shown.map { it.optString("id") }
+    val ids = (shown.map { it.optString("id") } + listOfNotNull(focused?.optString("id"))).distinct()
     LaunchedEffect(ids, syncRevision, ticket) {
         try {
             data = ids.associateWith { repository.readings(session, ticket, it, today, LoadDays) }
@@ -111,19 +111,36 @@ internal fun MeasurementTrendScreen(
         }
     }
     val chosen = if (focus == null) TrendMetric.EC else TrendMetric.valueOf(metric)
-    fun seriesFor(card: JSONObject, m: TrendMetric): Triple<TrendSeries, Pair<BigDecimal, BigDecimal>?, GreenhouseReadings>? {
-        val readings = data?.get(card.optString("id")) ?: return null
-        val group = card.optJSONObject("period")?.text("group_id")
-        val range = group?.let { MeasurementTrend.range(applicableTarget(targets, it, m.parameter, Instant.now())) }
-        return Triple(MeasurementTrend.build(readings.readings, readings.invalid, today, days, m), range, readings)
+    // Built once per load, window and metric, not on every recomposition.
+    val built = remember(data, days, chosen, cards, targets) {
+        val now = Instant.now()
+        (shown + listOfNotNull(focused)).associate { card ->
+            val readings = data?.get(card.optString("id"))
+            card.optString("id") to readings?.let {
+                val group = card.optJSONObject("period")?.text("group_id")
+                val range = group?.let { g -> MeasurementTrend.range(applicableTarget(targets, g, chosen.parameter, now)) }
+                Triple(MeasurementTrend.build(it.readings, it.invalid, today, days, chosen), range, it)
+            }
+        }
     }
+    fun seriesFor(card: JSONObject, @Suppress("UNUSED_PARAMETER") m: TrendMetric) = built[card.optString("id")]
     FarmMenuList(Modifier.testTag(if (focus == null) "measurement-trend" else "measurement-trend-gh")) {
         item("controls") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                if (focus != null) FarmSegmentedTabs(TrendMetric.entries.map { it.name to it.label }, metric, { metric = it },
-                    Modifier.weight(1f), tagPrefix = "measurement-trend-metric-", equalWidth = true, lifted = true)
+            // Side by side normally; stacked at large font, where "14 hari" would break inside a half-width pill.
+            val metricTabs: @Composable (Modifier) -> Unit = { m ->
+                FarmSegmentedTabs(TrendMetric.entries.map { it.name to it.label }, metric, { metric = it },
+                    m, tagPrefix = "measurement-trend-metric-", equalWidth = true, lifted = true)
+            }
+            val dayTabs: @Composable (Modifier) -> Unit = { m ->
                 FarmSegmentedTabs(listOf("7" to "7 hari", "14" to "14 hari"), days.toString(), { days = it.toInt() },
-                    Modifier.weight(1f), tagPrefix = "measurement-trend-days-", equalWidth = true, lifted = true)
+                    m, tagPrefix = "measurement-trend-days-", equalWidth = true, lifted = true)
+            }
+            if (largeFont()) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                if (focus != null) metricTabs(Modifier.fillMaxWidth())
+                dayTabs(Modifier.fillMaxWidth())
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                if (focus != null) metricTabs(Modifier.weight(1f))
+                dayTabs(Modifier.weight(1f))
             }
         }
         if (failed) item("failed") { FarmInfoNote("Pengukuran di perangkat belum bisa dibaca. Coba buka lagi.", tone = FarmTone.Amber) }
@@ -210,15 +227,17 @@ private fun GreenhouseTrendCard(card: JSONObject, series: TrendSeries, range: Pa
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 FarmIconTile(FarmIcon.Droplet, tone = FarmTone.Info)
+                // No reading: the line under the header says so, a chip would repeat it.
+                val status = MeasurementTrend.status(series, range, today)
+                val large = largeFont()
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(card.optString("name"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
                     Text(listOfNotNull(period?.text("variety") ?: "Belum ada tanam saat ini",
                         latest?.let { "terakhir ${whenText(it, today)}" }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                    if (large && status != TrendStatus.Empty) statusChip(status).let { (text, tone) -> FarmStatusChip(text, Modifier.padding(top = 4.dp), tone = tone) }
                 }
-                // No reading: the line under the header says so, a chip would repeat it.
-                val status = MeasurementTrend.status(series, range, today)
-                if (status != TrendStatus.Empty) statusChip(status).let { (text, tone) -> FarmStatusChip(text, tone = tone) }
+                if (!large && status != TrendStatus.Empty) statusChip(status).let { (text, tone) -> FarmStatusChip(text, tone = tone) }
             }
             if (series.lastDate == null) {
                 Text("Belum ada pengukuran ${series.days.size} hari terakhir.", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
@@ -272,12 +291,12 @@ private fun FocusChartCard(series: TrendSeries, range: Pair<BigDecimal, BigDecim
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${series.metric.label} ${series.days.size} hari terakhir", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold)
-                val (text, tone) = statusChip(MeasurementTrend.status(series, range, today))
-                FarmStatusChip(text, tone = tone)
+            val (chipText, chipTone) = statusChip(MeasurementTrend.status(series, range, today))
+            val title: @Composable (Modifier) -> Unit = { m ->
+                Text("${series.metric.label} ${series.days.size} hari terakhir", m, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
+            if (largeFont()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { title(Modifier); FarmStatusChip(chipText, tone = chipTone) }
+            else Row(verticalAlignment = Alignment.CenterVertically) { title(Modifier.weight(1f)); FarmStatusChip(chipText, tone = chipTone) }
             TrendChart(series, range, Modifier.fillMaxWidth().height(190.dp), dayLabels = true)
             Legend(range, series.metric)
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
@@ -383,10 +402,13 @@ private fun TrendChart(series: TrendSeries, range: Pair<BigDecimal, BigDecimal>?
             drawRoundRect(band, Offset(left, y1 - (if (y2 - y1 < 2f) 1.5f else 0f)), Size(size.width - left, maxOf(y2 - y1, 3f)), CornerRadius(4.dp.toPx()))
         }
         (1..3).forEach { k ->
-            val v = lo + (hi - lo) * BigDecimal(k) / BigDecimal(4)
+            // The line sits on a round value (EC to 0,1, PPM to 10), so its label is exactly where it is drawn.
+            val raw = lo + (hi - lo).multiply(BigDecimal(k)).divide(BigDecimal(4), 6, java.math.RoundingMode.HALF_UP)
+            val v = if (metric == TrendMetric.EC) raw.setScale(1, java.math.RoundingMode.HALF_UP)
+                else raw.divide(BigDecimal.TEN, 0, java.math.RoundingMode.HALF_UP).multiply(BigDecimal.TEN)
             val gy = y(v)
             drawLine(grid, Offset(left, gy), Offset(size.width, gy), 1.dp.toPx())
-            val label = trendNumber(if (metric == TrendMetric.EC) v.setScale(2, java.math.RoundingMode.HALF_UP) else v, metric)
+            val label = trendNumber(v, metric)
             val layout = measurer.measure(label, labelStyle)
             drawText(layout, topLeft = Offset(0f, gy - layout.size.height / 2f))
         }
@@ -434,3 +456,6 @@ internal fun trendCards(context: com.inofarm.jogja.feature.context.CultivationUi
                 .put("variety", com.inofarm.jogja.feature.harvest.varietyName(context, group) ?: JSONObject.NULL))
     }
 }
+
+/** Font scale above 1,3: rows that put a chip beside a title stack instead (U8 rule). */
+@Composable private fun largeFont() = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f

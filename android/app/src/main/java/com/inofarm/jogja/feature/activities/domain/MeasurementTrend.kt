@@ -35,7 +35,21 @@ sealed interface TrendStatus {
     data object Below : TrendStatus
 }
 
+/** A device row before parsing: whether it waits to be sent, whether that wait is a cancel, and its server revision. */
+data class TrendCandidate(val id: String, val queued: Boolean, val cancelQueued: Boolean, val serverVersion: Long?)
+
+/** [dropped]: cancels not sent yet (gone for the manager already); [invalid]: the sent revision marked "Perlu diperbaiki". */
+data class TrendScreen(val dropped: Set<String>, val invalid: Set<String>)
+
 object MeasurementTrend {
+    /**
+     * As Beranda's latest reading does: a queued cancel hides the reading, and a queued revision has no decision yet
+     * (a correction of a reading marked "Perlu diperbaiki" shows as "Belum terkirim", not as still invalid).
+     */
+    fun screen(rows: List<TrendCandidate>, decisions: Map<String, String>): TrendScreen = TrendScreen(
+        rows.filter { it.cancelQueued }.map { it.id }.toSet(),
+        rows.filter { !it.queued && it.serverVersion != null && decisions["${it.id}#${it.serverVersion}"] == "invalid" }.map { it.id }.toSet())
+
     private fun value(m: ManualMeasurement, metric: TrendMetric) =
         (if (metric == TrendMetric.EC) m.ec else m.ppm)?.toBigDecimalOrNull()
 

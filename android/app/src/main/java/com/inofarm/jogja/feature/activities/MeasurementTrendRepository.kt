@@ -6,6 +6,9 @@ import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.core.session.FinanceSessionVault
 import com.inofarm.jogja.feature.activities.domain.ActivityType
 import com.inofarm.jogja.feature.activities.domain.ManualMeasurement
+import com.inofarm.jogja.feature.activities.domain.MeasurementTrend
+import com.inofarm.jogja.feature.activities.domain.TrendCandidate
+import com.inofarm.jogja.core.contracts.SyncState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -25,7 +28,9 @@ class MeasurementTrendRepository(private val vault: FinanceSessionVault, private
             // The latest decision per revision, as the history list reads it; only the revision now on the device counts.
             val decisions = store.cachedAll(scope, "activity_review", greenhouse)
                 .associate { "${it.optString("activity_id")}#${it.optLong("activity_version")}" to it.optString("decision") }
-            val invalid = rows.filter { row -> row.serverVersion?.let { decisions["${row.id}#$it"] } == "invalid" }.map { it.id }.toSet()
-            GreenhouseReadings(rows.mapNotNull { ManualMeasurement.from(it, today) }, invalid)
+            val screen = MeasurementTrend.screen(rows.map { row ->
+                TrendCandidate(row.id, row.syncState == SyncState.QUEUED, store.cancelQueued(scope, row), row.serverVersion)
+            }, decisions)
+            GreenhouseReadings(rows.filter { it.id !in screen.dropped }.mapNotNull { ManualMeasurement.from(it, today) }, screen.invalid)
         }
 }

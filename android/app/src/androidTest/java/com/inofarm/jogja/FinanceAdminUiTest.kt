@@ -299,7 +299,7 @@ class FinanceAdminUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithTag("customers-type-retail").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("customers-type-retail").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Toko Sayur Segar").fetchSemanticsNodes().isNotEmpty()}
-        assertTrue("retail" in queries);rule.onNodeWithText("2 kali").assertExists();shot("customers-retail")
+        assertTrue("retail" in queries);rule.onNodeWithText("2 transaksi",substring=true).assertExists();shot("customers-retail")
     }
     @Test fun consumerPriceConflictReloadsTheListAndTheRetryUsesTheFreshVersion() {
         val server=PriceServer();server.conflictOnce=true

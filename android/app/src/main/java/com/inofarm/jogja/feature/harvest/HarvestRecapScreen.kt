@@ -81,6 +81,9 @@ internal fun HarvestRecapScreen(
     val selectedTab = RecapTab.valueOf(tab)
     val shown = HarvestRecap.filter(all, selectedTab, greenhouse)
     val today = Instant.now().atZone(ActivityDraft.WIB).toLocalDate()
+    val houses = context.greenhouses.filter { gh -> all.any { it.greenhouseId == gh.optString("id") } }
+    // A saved filter whose greenhouse dropped out of the list would leave no chip to clear it.
+    LaunchedEffect(houses, loading) { if (greenhouse != null && !loading && rows != null && houses.none { it.optString("id") == greenhouse }) greenhouse = null }
     FarmMenuList(Modifier.testTag("harvest-recap")) {
         if (rows == null && loading) item("loading") {
             Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
@@ -92,14 +95,17 @@ internal fun HarvestRecapScreen(
             item("tabs") {
                 RecapPad {
                     val scoped = HarvestRecap.filter(all, RecapTab.ALL, greenhouse)
+                    // At large font the counts would split "Berjalan" mid-word; the hero still says how many.
+                    val counts = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f
+                    fun label(name: String, n: Int) = if (counts) "$name · $n" else name
                     FarmSegmentedTabs(listOf(
-                        RecapTab.RUNNING.name to "Berjalan · ${scoped.count { !it.completed }}",
-                        RecapTab.DONE.name to "Selesai · ${scoped.count { it.completed }}",
-                        RecapTab.ALL.name to "Semua · ${scoped.size}"), tab, { tab = it }, tagPrefix = "harvest-recap-tab-",
+                        RecapTab.RUNNING.name to label("Berjalan", scoped.count { !it.completed }),
+                        RecapTab.DONE.name to label("Selesai", scoped.count { it.completed }),
+                        RecapTab.ALL.name to label("Semua", scoped.size)), tab, { tab = it }, tagPrefix = "harvest-recap-tab-",
                         equalWidth = true, lifted = true)
                 }
             }
-            val houses = context.greenhouses.filter { gh -> all.any { it.greenhouseId == gh.optString("id") } }
+
             if (houses.size > 1) item("greenhouses") {
                 RecapPad {
                     FarmChoiceChips("Greenhouse", greenhouse ?: "all",

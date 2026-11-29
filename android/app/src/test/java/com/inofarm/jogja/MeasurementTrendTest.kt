@@ -2,6 +2,7 @@ package com.inofarm.jogja
 
 import com.inofarm.jogja.feature.activities.domain.ManualMeasurement
 import com.inofarm.jogja.feature.activities.domain.MeasurementTrend
+import com.inofarm.jogja.feature.activities.domain.TrendCandidate
 import com.inofarm.jogja.feature.activities.domain.TrendMetric
 import com.inofarm.jogja.feature.activities.domain.TrendStatus
 import org.json.JSONObject
@@ -39,6 +40,17 @@ class MeasurementTrendTest {
             m("2", "2026-11-21T01:00:00Z", "2.1", "before_injection")), emptySet(), today, 14, TrendMetric.EC)
         assertEquals("2", t.lastReading?.id)
         assertEquals(LocalDate.parse("2026-11-21"), t.lastDate)
+    }
+
+    @Test fun queuedCancelIsDroppedAndQueuedCorrectionWaitsForANewDecision() {
+        val decisions = mapOf("a#2" to "invalid", "b#3" to "invalid", "c#1" to "valid")
+        val screen = MeasurementTrend.screen(listOf(
+            TrendCandidate("a", queued = false, cancelQueued = false, serverVersion = 2), // accepted and marked invalid
+            TrendCandidate("b", queued = true, cancelQueued = false, serverVersion = 3),  // correction of an invalid revision, not sent yet
+            TrendCandidate("c", queued = false, cancelQueued = false, serverVersion = 1),
+            TrendCandidate("d", queued = true, cancelQueued = true, serverVersion = 4)), decisions)
+        assertEquals(setOf("a"), screen.invalid)
+        assertEquals(setOf("d"), screen.dropped)
     }
 
     @Test fun invalidReadingsAndOlderDaysAreLeftOut() {

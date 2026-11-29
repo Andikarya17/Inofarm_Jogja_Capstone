@@ -768,6 +768,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             onReview = { op ->
                 queueReviewError = null
                 queueReviewOperation = op.id
+                // Leaving the dashboard and the rekap list first, or they would cover where the item opens.
+                measurementOpen = false; measurementFocus = null; harvestRecapList = false
                 val kind = op.envelope.optString("entity_type")
                 val destination = queueHistory[kind]
                 if (manager) showOutbox = false
@@ -1159,6 +1161,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     harvestProgressGreenhouse, harvestProgressGroup, syncUpdates,
                     { if (harvestRecapList) harvestProgressGroup = null else harvestProgressOpen = false }, onSync, {
                         harvestProgressOpen = false
+                        harvestRecapList = false
                         showOutbox = true
                         tab = 1
                     }, backLabel = if (harvestRecapList) "Kembali ke Rekap panen" else if (tab == 0) "Kembali ke Beranda" else "Kembali ke Panen")

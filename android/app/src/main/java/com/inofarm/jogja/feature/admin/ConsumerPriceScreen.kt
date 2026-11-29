@@ -2,6 +2,7 @@ package com.inofarm.jogja.feature.admin
 
 import com.inofarm.jogja.core.design.*
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -221,12 +222,14 @@ private fun ConsumerPriceSheet(session: FinanceSession, ticket: Long, repository
             Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
             hint?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant) }
         }
-        if (price != null) Row(verticalAlignment = Alignment.Bottom) {
-            Text(com.inofarm.jogja.feature.financehome.rupiah(java.math.BigDecimal(price.pricePerKg)),
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold,
-                color = farmToneColors(FarmTone.Sales).second)
-            Text("/kg", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = colors.onSurfaceVariant)
-        } else Text("Atur", Modifier.background(colors.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        // One text, so "Rp34.000/kg" is read as one amount; the unit is smaller and muted.
+        if (price != null) Text(androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.ExtraBold, color = farmToneColors(FarmTone.Sales).second)) {
+                append(com.inofarm.jogja.feature.financehome.rupiah(java.math.BigDecimal(price.pricePerKg)))
+            }
+            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = 12.sp, color = colors.onSurfaceVariant)) { append("/kg") }
+        }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"))
+        else Text("Atur", Modifier.background(colors.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
