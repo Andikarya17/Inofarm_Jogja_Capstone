@@ -1,5 +1,12 @@
 package com.inofarm.jogja.feature.harvest
 
+import com.inofarm.jogja.core.design.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +57,8 @@ import java.math.BigDecimal
                 else FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", cancel, !state.busy, showDraftStatus = false, closeLabel = "Batal", step = 1) },
             bar = { if (cancel == null) FarmFormBar("harvest-save-draft", vm::saveAndClose, "harvest-review", "Periksa", vm::review, enabled = !state.busy, busy = state.busy,
                     saveLabel = "Simpan sebagai draf")
-                else FarmFormBar("harvest-cancel", cancel, "harvest-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }
+                else FarmFormBar("harvest-cancel", cancel, "harvest-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal",
+                    total = { BarTotal(harvestWeight(draft)) }) }
         ) {
             FarmContextStrip(context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan",
                 group?.optString("name"), typedAge?.substringBefore(" · "))
@@ -74,7 +82,8 @@ import java.math.BigDecimal
             if (draft.referencePolicy == "preserve") FarmInfoCard { Text("Waktu panen tidak berubah, acuan lama dipakai otomatis.") }
         }
     }
-    HarvestFormGroup(canopy, "Waktu") {
+    FarmFormSection(if (worker) "Waktu" else "Tanggal panen", com.inofarm.jogja.feature.sectionStatus(listOf("occurred_at"), state.errors, draft.date.isNotBlank()),
+        FarmIcon.Calendar, FarmTone.Neutral, "Wajib") {
         if (worker) {
             WorkerEventTime(context, draft.greenhouseId, draft.groupId, draft.date, draft.time,
                 { value -> vm.edit { it.copy(date = value) } }, { value -> vm.edit { it.copy(time = value) } },
@@ -89,22 +98,21 @@ import java.math.BigDecimal
     }
     // One editor for each variety: the second variety of a greenhouse edits its own lines through the companion (17 Nov 2026).
     val second = draft.companion
-    if (second == null) HarvestLines(state, context, draft, grades, vm::edit, "", "harvest-")
-    else {
-        FarmFormSection(plantingLabel(context, draft.groupId) ?: "Varietas pertama") {
-            Text("Kosongkan bila varietas ini tidak dipanen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    // Mockup Form panen: each variety is one card (sage tile, name, its kilograms on the right) holding its Layak and
+    // Cacat panels.
+    VarietySection(plantingLabel(context, draft.groupId) ?: if (second == null) "Varietas" else "Varietas pertama", draft, state.errors, "",
+        if (second != null) "Kosongkan bila varietas ini tidak dipanen." else null) {
         HarvestLines(state, context, draft, grades, vm::edit, "", "harvest-")
-        FarmFormSection(plantingLabel(context, second.groupId) ?: "Varietas kedua") {
-            Text("Dicatat sebagai panen tersendiri untuk varietas ini.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    }
+    if (second != null) VarietySection(plantingLabel(context, second.groupId) ?: "Varietas kedua", second, state.errors, "companion.",
+        "Dicatat sebagai panen tersendiri untuk varietas ini. Kosongkan bila tidak dipanen.") {
         HarvestLines(state, context, second, grades, { change -> vm.edit { it.copy(companion = change(it.companion ?: second)) } }, "companion.", "harvest-v2-")
     }
-    if (canopy) HarvestTotalCard(draft)
+    if (worker) HarvestTotalCard(draft)
     val notes: @Composable () -> Unit = {
         FinanceField("Keterangan panen",draft.notes,{value -> vm.edit {it.copy(notes=value)}},"harvest-notes",state.errors["notes"],singleLine=false)
     }
-    if (canopy) FarmFormSection("Keterangan") { notes() } else notes()
+    if (canopy) FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("notes"), state.errors, draft.notes.isNotBlank()), FarmIcon.Edit, FarmTone.Neutral, "Opsional") { notes() } else notes()
     if(draft.baseVersion!=null) {
         if (!worker) FinanceField(vm.reasonLabel,draft.reason,{value -> vm.edit {it.copy(reason=value)}},"harvest-reason",state.errors["reason"],singleLine=false)
         if(!worker) Choice("Acuan koreksi",draft.referencePolicy,listOf(org.json.JSONObject().put("id","preserve").put("name","Pertahankan tanggal/grade historis"),org.json.JSONObject().put("id","refresh").put("name","Nilai ulang dengan acuan terkini")),"harvest-reference-policy") {value -> vm.edit {it.copy(referencePolicy=value)}}
@@ -162,20 +170,52 @@ import java.math.BigDecimal
     }}
 }
 
-/** Layak and Cacat of one variety: weight and an optional fruit count each (Inofarm, 20 Nov 2026). */
+/** Layak and Cacat of one variety as tinted panels (mockup Form panen): weight and an optional fruit count each. */
 @Composable private fun ColumnScope.QualityLines(state:HarvestUiState,part:HarvestDraft,edit:((HarvestDraft)->HarvestDraft)->Unit,errorPrefix:String,tagPrefix:String) {
     part.items.forEachIndexed { index, line -> key(line.id) {
         fun change(updated: HarvestLine) = edit { it.copy(items = it.items.mapIndexed { i, row -> if (i == index) updated else row }) }
-        FarmFormSection(line.quality?.label ?: "Rincian ${index + 1}") {
+        val (panel, ink) = farmToneColors(if (line.quality == HarvestQuality.DEFECTIVE) FarmTone.Amber else FarmTone.Good)
+        Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(16.dp)).padding(FarmSpace.Medium),
+            verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            Text(line.quality?.label ?: "Rincian ${index + 1}", Modifier.background(MaterialTheme.colorScheme.surface, FarmShape.Chip)
+                .padding(horizontal = 10.dp, vertical = 4.dp).semantics { heading() },
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ink)
             FarmFieldPair({
-                FinanceField("Bobot (kg)", line.weightKg, { change(line.copy(weightKg = it)) }, "${tagPrefix}weight-$index",
-                    state.errors["${errorPrefix}items.$index.weight"], KeyboardType.Decimal, "Contoh 15,25", suffix = "kg", prominent = true)
+                FinanceField("Bobot", line.weightKg, { change(line.copy(weightKg = it)) }, "${tagPrefix}weight-$index",
+                    state.errors["${errorPrefix}items.$index.weight"], KeyboardType.Decimal, "Contoh 15,25", suffix = "kg")
             }, {
-                FinanceField("Jumlah buah (opsional)", line.fruitCount, { change(line.copy(fruitCount = it)) }, "${tagPrefix}count-$index",
-                    state.errors["${errorPrefix}items.$index.count"], KeyboardType.Number, "Boleh kosong", suffix = "buah", prominent = true)
+                FinanceField("Buah", line.fruitCount, { change(line.copy(fruitCount = it)) }, "${tagPrefix}count-$index",
+                    state.errors["${errorPrefix}items.$index.count"], KeyboardType.Number, "Opsional", suffix = "buah")
             })
         }
     }}
+}
+
+/** One variety of a harvest: its card with the typed kilograms on the right; complete once a weight is typed. */
+@Composable private fun VarietySection(title: String, part: HarvestDraft, errors: Map<String, String>, errorPrefix: String, note: String?,
+                                       content: @Composable ColumnScope.() -> Unit) {
+    val weight = harvestWeight(part.copy(companion = null))
+    val typed = part.items.any { it.weightKg.isNotBlank() }
+    FarmFormSection(title, com.inofarm.jogja.feature.sectionStatus(listOf("${errorPrefix}items"), errors.filterKeys { errorPrefix.isNotEmpty() || !it.startsWith("companion.") }, typed),
+        FarmIcon.Basket, FarmTone.Good, "Belum diisi",
+        trailing = if (typed) ({ Text("${weight.stripTrailingZeros().toPlainString().replace('.', ',')} kg", style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold) }) else null) {
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        content()
+    }
+}
+
+/** Typed kilograms of a harvest and its second variety; blank or invalid lines count as zero until review. */
+private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draft.companion?.items.orEmpty())
+    .fold(BigDecimal.ZERO) { total, line -> total + (runCatching { HarvestDraft.number(line.weightKg) }.getOrNull() ?: BigDecimal.ZERO) }
+
+/** The running total at the left of the form bar (mockup `.bar` with Total). */
+@Composable internal fun BarTotal(weight: BigDecimal) {
+    Column {
+        Text("Total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${weight.stripTrailingZeros().toPlainString().replace('.', ',')} kg", style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+            fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 /** Preview only: the sums of what is typed so far. Blank or invalid lines count as zero until the review validates them. */

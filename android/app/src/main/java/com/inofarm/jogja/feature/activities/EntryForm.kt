@@ -17,6 +17,7 @@ import com.inofarm.jogja.core.design.FarmCheckbox
 import com.inofarm.jogja.core.design.FarmChoiceChips
 import com.inofarm.jogja.core.design.FarmFact
 import com.inofarm.jogja.core.design.FarmIcon
+import com.inofarm.jogja.core.design.FarmTone
 import com.inofarm.jogja.core.design.FarmShape
 import com.inofarm.jogja.core.design.FarmSpace
 import com.inofarm.jogja.core.design.measureText
@@ -139,7 +140,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
 private fun ColumnScope.EntryFields(state: ActivityUiState, context: CultivationUiState, vm: ActivityViewModel, entry: EntryDraft,
                                     varieties: List<JSONObject>, worker: Boolean) {
     val errors = state.errors
-    FarmFormSection("Waktu") {
+    FarmFormSection("Waktu", com.inofarm.jogja.feature.sectionStatus(listOf("occurred_at"), errors, entry.date.isNotBlank() && entry.time.isNotBlank()), FarmIcon.Schedule, FarmTone.Neutral, "Wajib") {
         val fields: @Composable ColumnScope.() -> Unit = {
             FarmFieldPair({
                 FinanceDateField("Tanggal", entry.date, { value -> vm.editEntry { it.copy(date = value) } }, "entry-date", errors["occurred_at"])
@@ -150,7 +151,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         // A manager mostly records "now": one readable line with Ubah, instead of two tall fields (UI audit 28 Nov 2026, U5).
         if (worker) fields() else com.inofarm.jogja.feature.FarmWhenCard(entry.date, entry.time, "entry-when-edit", errors["occurred_at"] != null, fields)
     }
-    FarmFormSection("Umur tanaman") {
+    FarmFormSection("Umur tanaman", com.inofarm.jogja.feature.sectionStatus(listOf("age"), errors, entry.ageBasis in setOf("hss", "hst") && entry.ageDay.isNotBlank()), FarmIcon.Leaf, FarmTone.Good, "Wajib") {
         Text("Diisi sesuai fase dari Inofarm, bukan dihitung aplikasi.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         lastTypedAge(state.records, entry.greenhouseId)?.let {
@@ -165,7 +166,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         FinanceField("Hari ke", entry.ageDay, { value -> vm.editEntry { it.copy(ageDay = value.filter(Char::isDigit).take(4)) } },
             "entry-age-day", errors["age"]?.takeUnless { basisMissing }, KeyboardType.Number, suffix = entry.ageBasis.uppercase().ifBlank { null })
     }
-    FarmFormSection("Pengukuran") {
+    FarmFormSection("Pengukuran", com.inofarm.jogja.feature.sectionStatus(listOf("measurements", "ec"), errors, entry.measurements.isNotEmpty() && entry.measurements.all { it.ec.isNotBlank() }), FarmIcon.Droplet, FarmTone.Info, "Wajib") {
         // Before and after injection may both be measured (Inofarm, 20 Nov 2026): each chosen moment gets its own block.
         var dropping by remember { mutableStateOf<Set<String>?>(null) }
         val chosen = entry.measurements.map { it.moment }.filter { it.isNotBlank() }.toSet()
@@ -205,7 +206,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
     }
     val units = context.units.filter { it.optString("greenhouse_id") == entry.greenhouseId && it.optBoolean("active", true) }
     val ghMaterials = context.materials.filter { it.optString("greenhouse_id") == entry.greenhouseId && it.optBoolean("active", true) }
-    FarmFormSection("Nutrisi AB Mix") {
+    FarmFormSection("Nutrisi AB Mix", com.inofarm.jogja.feature.sectionStatus(listOf("nutrition"), errors, entry.abMixQuantity.isNotBlank() && entry.abMixUnit.isNotBlank()), FarmIcon.Flask, FarmTone.Good, "Opsional") {
         // Inofarm 20 Nov 2026: AB Mix is the primary nutrient; extras mixed into it are typed by hand.
         val unitChoices = NutritionUnits.map { option(it, it) }
         FarmFieldPair({
@@ -251,7 +252,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
             Text("Tambah nutrisi tambahan")
         }
     }
-    FarmFormSection("Penyemprotan") {
+    FarmFormSection("Penyemprotan", com.inofarm.jogja.feature.sectionStatus(listOf("spray"), errors, entry.sprayOpen && entry.spray.any { it.materialId.isNotBlank() || it.name.isNotBlank() }), FarmIcon.Spray, FarmTone.Info, "Opsional") {
         if (!entry.sprayOpen) {
             Text("Opsional. Buka bila hari ini ada penyemprotan.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -307,11 +308,11 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
                 modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("entry-spray-close")) { Text("Hapus penyemprotan") }
         }
     }
-    FarmFormSection("Stadia/Fase") {
+    FarmFormSection("Stadia/Fase", com.inofarm.jogja.feature.sectionStatus(listOf("actual_stage"), errors, entry.stage.isNotBlank()), FarmIcon.Leaf, FarmTone.Good, "Opsional") {
         FinanceField("Yang teramati (opsional)", entry.stage, { value -> vm.editEntry { it.copy(stage = value.take(100)) } }, "entry-stage",
             errors["actual_stage"], hint = "Tulis sesuai pengamatan, misalnya pembesaran buah")
     }
-    FarmFormSection("Catatan") {
+    FarmFormSection("Catatan", com.inofarm.jogja.feature.sectionStatus(listOf("notes"), errors, entry.notes.isNotBlank()), FarmIcon.Edit, FarmTone.Neutral, "Opsional") {
         FinanceField("Tulis bila perlu (opsional)", entry.notes, { value -> vm.editEntry { it.copy(notes = value) } }, "entry-notes", errors["notes"], singleLine = false)
     }
     errors["entry"]?.let { Notice(it, true) }

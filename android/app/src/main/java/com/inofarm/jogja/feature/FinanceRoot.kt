@@ -1283,7 +1283,7 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
             contentPadding = PaddingValues(horizontal = 10.dp),
             modifier = Modifier.heightIn(min = FarmSpace.Touch).padding(vertical = 6.dp).testTag("finance-unsent")
                 .semantics { liveRegion = LiveRegionMode.Polite }) {
-            Box(Modifier.size(15.dp)) { FarmControlIcon(FarmIcon.Sync, null) }
+            Box(Modifier.size(15.dp)) { FarmControlIcon(FarmIcon.Upload, null) }
             Spacer(Modifier.width(4.dp))
             // The count changes by crossfade, never by counting up or down.
             androidx.compose.animation.AnimatedContent(unsent, transitionSpec = {
