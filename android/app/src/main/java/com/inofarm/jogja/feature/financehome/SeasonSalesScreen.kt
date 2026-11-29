@@ -186,8 +186,9 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
             horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             val (icon, badge, tint) = when (row.type) {
                 "partner" -> Triple(FarmIcon.Truck, if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, if (dark) FarmColors.Sage else FinanceChart.SalesInk)
-                "retail" -> Triple(FarmIcon.Store, if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, if (dark) FarmColors.Sage else FinanceChart.SalesInk)
-                "consumer" -> Triple(FarmIcon.Account, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary)
+                // Mockup Penjualan musim: Mitra amber, Retail teal (as in the chart), Perorangan the warm warning tint.
+                "retail" -> farmToneColors(FarmTone.Info).let { (bg, ink) -> Triple(FarmIcon.Store, bg, ink) }
+                "consumer" -> farmToneColors(FarmTone.Amber).let { (bg, ink) -> Triple(FarmIcon.Account, bg, ink) }
                 else -> Triple(FarmIcon.Basket, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(Modifier.size(40.dp).background(badge, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -201,7 +202,8 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
                 color = if (dark) FarmColors.Sage else FinanceChart.SalesInk)
         }
     }
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    // Stacked rows read as one card on the page tint (mockup Penjualan musim); the forest page keeps the edge.
+    val border = com.inofarm.jogja.core.design.farmCardEdge()
     val tagged = modifier.fillMaxWidth().testTag("season-sale-${row.id}")
     if (onOpen != null) Surface({ onOpen(row.id) }, tagged, shape = shape, color = MaterialTheme.colorScheme.surface, border = border, content = content)
     else Surface(tagged, shape = shape, color = MaterialTheme.colorScheme.surface, border = border, content = content)

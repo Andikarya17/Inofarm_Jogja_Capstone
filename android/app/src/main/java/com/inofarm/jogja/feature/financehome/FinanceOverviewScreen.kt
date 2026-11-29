@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.financehome
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -140,9 +141,11 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             Text("Biaya standar dan penjualan per musim", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Surface({ showReal = !showReal; preference.setShowRealCosts(session.scope.key, showReal) }, Modifier.size(FarmSpace.Touch).testTag("finance-eye"),
-                shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            // Mockup Keuangan: a 48 px square eye, brand-filled while the real costs show, cream and lifted while hidden.
+            Surface({ showReal = !showReal; preference.setShowRealCosts(session.scope.key, showReal) },
+                Modifier.then(if (showReal) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp))).size(FarmSpace.Touch).testTag("finance-eye"),
+                shape = RoundedCornerShape(16.dp), color = if (showReal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                contentColor = if (showReal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) {
                 Box(contentAlignment = Alignment.Center) {
                     FarmControlIcon(if (showReal) FarmIcon.Eye else FarmIcon.EyeOff, if (showReal) "Sembunyikan biaya nyata" else "Tampilkan biaya nyata")
                 }
@@ -177,12 +180,20 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                 if (overview.sequences.isNotEmpty()) CompareSection(overview.compareBars(), excel = onExcel != null)
             }
         }
-        if (showReal) FinanceCard {
-            Text("Biaya nyata", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            Text("Pembayaran, alokasi, aset dan penyusutan tetap bisa dicatat. Angka musim di atas memakai biaya standar.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton({ open(FinancePage.LEDGER) }, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-open-ledger")) {
-                Text("Buka pencatatan biaya nyata")
+        // Mockup Biaya nyata: a reference card with a dashed edge, a neutral tile and a "Rujukan" chip.
+        if (showReal) Surface(Modifier.fillMaxWidth().dashedEdge(MaterialTheme.colorScheme.outline), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FarmIconTile(FarmIcon.Wallet, tone = FarmTone.Neutral, size = 36.dp, shape = RoundedCornerShape(12.dp))
+                    Text("Biaya nyata", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    FarmStatusChip("Rujukan")
+                }
+                Text("Pembayaran, alokasi, aset dan penyusutan tetap bisa dicatat. Angka musim di atas memakai biaya standar.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton({ open(FinancePage.LEDGER) }, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("finance-open-ledger")) {
+                    Text("Buka pencatatan biaya nyata", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -203,11 +214,12 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
         ordered.forEach { season ->
             val on = season.sequence == selected
+            // Mockup Keuangan: cream lifted buttons for the seasons, the chosen one brand.
             Surface({ if (!on) onSelect(season.sequence) }, (if (scroll) Modifier.width(112.dp) else Modifier.weight(1f))
+                .then(if (on) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp)))
                 .heightIn(min = 56.dp).semantics { this.selected = on }.testTag("finance-season-${season.sequence}"),
                 shape = RoundedCornerShape(16.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Musim ${season.sequence}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(if (on && loading) "Memuat…" else if (season.running) "Berjalan" else "Selesai", style = MaterialTheme.typography.labelMedium,
@@ -511,4 +523,11 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
 
 @Composable internal fun Line(label: String, value: String) {
     Row { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")) }
+}
+
+/** A 1.5 dp dashed edge in the card shape, for reference-only cards (mockup Biaya nyata). */
+private fun Modifier.dashedEdge(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(),
+        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+    drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = stroke)
 }
