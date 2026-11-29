@@ -2,6 +2,7 @@
 
 package com.inofarm.jogja.feature.history
 
+import com.inofarm.jogja.core.design.farmCardShadow
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -304,7 +305,10 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         gh=filter.greenhouseId.orEmpty();season=filterSeason.orEmpty();group=filter.groupId.orEmpty()
         type=filter.type.orEmpty();status=filter.recordState.orEmpty()
         from=filter.from.orEmpty();until=filter.until.orEmpty();error=null;expanded=true
-    },shape=FarmShape.Control,modifier=Modifier.heightIn(min=FarmSpace.Touch).testTag("finance-history-filters")
+    // Mockup Riwayat: a cream button lifted by a soft shadow, not an outline.
+    },shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),border=null,
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface),
+        modifier=Modifier.farmCardShadow(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).heightIn(min=FarmSpace.Touch).testTag("finance-history-filters")
         .semantics { if (badge != null && badge > 0) contentDescription = "Filter riwayat, $badge aktif" }) {
         Text(if (badge != null) (if (badge > 0) "Filter · $badge" else "Filter") else if (filter == LocalHistoryFilter()) "Filter riwayat" else "Ubah filter")
     }

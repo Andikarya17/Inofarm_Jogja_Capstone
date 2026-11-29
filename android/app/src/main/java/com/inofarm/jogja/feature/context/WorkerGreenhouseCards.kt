@@ -241,8 +241,8 @@ private fun WorkerGreenhousePlaceholder() {
     val line = with(LocalDensity.current) { 20.sp.toDp() }
     @Composable fun block(width: Float, height: androidx.compose.ui.unit.Dp = line, modifier: Modifier = Modifier) =
         Box(modifier.fillMaxWidth(width).height(height).background(colors.surfaceVariant, FarmShape.Chip))
-    Surface(Modifier.fillMaxWidth().clearAndSetSemantics {}, shape = FarmShape.Card, color = colors.surface,
-        border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(Modifier.farmCardShadow().fillMaxWidth().clearAndSetSemantics {}, shape = FarmShape.Card, color = colors.surface,
+        border = farmCardEdge()) {
         Column(Modifier.fillMaxWidth().padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
                 block(0.5f)
@@ -326,9 +326,9 @@ private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> U
         }
     }
     val modifier = Modifier.fillMaxWidth().testTag("worker-greenhouse-${day.id}").farmStaggerEntrance(index.coerceAtMost(6), "worker-gh-${day.id}")
-    if (day.active) Surface(onClick = onOpen, modifier = modifier.farmPressable(interaction), shape = FarmShape.Card, color = colors.surface,
-        border = BorderStroke(1.dp, colors.outlineVariant), interactionSource = interaction, content = body)
-    else Surface(modifier = modifier, shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant), content = body)
+    if (day.active) Surface(onClick = onOpen, modifier = modifier.farmCardShadow().farmPressable(interaction), shape = FarmShape.Card, color = colors.surface,
+        border = farmCardEdge(), interactionSource = interaction, content = body)
+    else Surface(modifier = modifier.farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge(), content = body)
 }
 
 /** Own records the manager sent back, across every greenhouse and group, read from the device cache. */
@@ -396,7 +396,7 @@ internal fun WorkerCorrectionsScreen(rows: List<WorkerCorrection>, data: Cultiva
                 val greenhouse = data.greenhouses.find { it.optString("id") == row.greenhouseId }?.optString("name")
                 val group = data.groups.find { it.optString("id") == body.optString("planting_group_id") }?.optString("name")
                 val day = dateWib(body.optString("occurred_at"))?.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID")))
-                Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+                Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
                     Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
                             Text(correctionSummary(row), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

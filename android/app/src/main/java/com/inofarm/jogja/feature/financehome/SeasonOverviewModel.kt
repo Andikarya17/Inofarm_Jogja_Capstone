@@ -81,8 +81,11 @@ data class SeasonDetail(val sequence: Int, val from: LocalDate?, val until: Loca
 }
 
 /** Stacked weekly bar, bottom to top: mitra, retail, perorangan, tanpa tipe. */
-data class WeekBar(val key: String, val label: String, val partner: BigDecimal, val retail: BigDecimal, val consumer: BigDecimal, val unspecified: BigDecimal) {
+data class WeekBar(val key: String, val label: String, val partner: BigDecimal, val retail: BigDecimal, val consumer: BigDecimal, val unspecified: BigDecimal,
+                   /** Kg sold per buyer type in the same order (mitra, retail, perorangan, tanpa tipe); empty when not known. */
+                   val kg: List<BigDecimal> = emptyList()) {
     fun total(): BigDecimal = partner + retail + consumer + unspecified
+    fun totalKg(): BigDecimal = kg.fold(BigDecimal.ZERO, BigDecimal::add)
 }
 
 /** One season in "Antar musim": heights as a fraction of the largest FC+VC or sales value on the chart. */
@@ -91,7 +94,8 @@ data class CompareBar(val name: String, val fc: Float, val vc: Float, val sales:
 
 data class SeasonOverview(val sequences: List<SeasonTotals>, val selected: SeasonDetail?) {
     fun weeklyBars(): List<WeekBar> = selected?.weekly.orEmpty().map {
-        WeekBar(it.key, it.label, it.sales.partner.amount, it.sales.retail.amount, it.sales.consumer.amount, it.sales.unspecified.amount)
+        WeekBar(it.key, it.label, it.sales.partner.amount, it.sales.retail.amount, it.sales.consumer.amount, it.sales.unspecified.amount,
+            listOf(it.sales.partner.kg, it.sales.retail.kg, it.sales.consumer.kg, it.sales.unspecified.kg))
     }
 
     /** Oldest season on the left. A blank FC or VC draws no bar for that part. */

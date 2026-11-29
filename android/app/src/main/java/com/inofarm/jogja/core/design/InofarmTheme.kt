@@ -32,6 +32,9 @@ internal object FarmColors {
     val Info = Color(0xFF365B66)
     val InfoSurface = Color(0xFFE7F0F2)
     val Navigation = Color(0xFFE9EEDF)
+    /** Sales, prices and buyers: the Keuangan chart amber, dark enough for 4.5:1 on the cream surface. */
+    val SalesInk = Color(0xFF8A5414)
+    val SalesSurface = Color(0xFFF6EEDD)
     /** Forest surfaces in dark mode and the dock: card, raised container, selected pill, and the amber chip surface. */
     val ForestSurface = Color(0xFF203B30)
     val ForestContainer = Color(0xFF263F34)
@@ -109,8 +112,9 @@ internal val FarmFamily = FontFamily(listOf(400, 500, 600, 700, 800).map { weigh
 internal object FarmType {
     val HeroAmount = TextStyle(fontFamily = FarmFamily, fontSize = 22.sp, lineHeight = 28.sp,
         fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    val HeroNumber = TextStyle(fontFamily = FarmFamily, fontSize = 26.sp, lineHeight = 30.sp,
-        fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+    /** The hero's main figure: 30/800, tracking -0.6 (mockup `.hero .v`). */
+    val HeroNumber = TextStyle(fontFamily = FarmFamily, fontSize = 30.sp, lineHeight = 36.sp,
+        fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp, fontFeatureSettings = "tnum")
     val Wordmark = TextStyle(fontFamily = FarmFamily, fontSize = 44.sp, lineHeight = 48.sp,
         fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp)
 }
@@ -155,7 +159,8 @@ internal val ForestScheme = darkColorScheme(
             secondaryContainer = FarmColors.Soft, onSecondaryContainer = FarmColors.Ink,
             tertiary = FarmColors.Info, onTertiary = Color.White,
             tertiaryContainer = FarmColors.InfoSurface, onTertiaryContainer = Color(0xFF173E48),
-            background = FarmColors.Background, onBackground = FarmColors.Ink,
+            // The page is the navigation tint so shadowed cards lift off it (mockup 29 Nov 2026).
+            background = FarmColors.Navigation, onBackground = FarmColors.Ink,
             surface = FarmColors.Surface, onSurface = FarmColors.Ink,
             surfaceVariant = FarmColors.Soft, onSurfaceVariant = FarmColors.Muted,
             surfaceContainerLowest = FarmColors.Surface, surfaceContainerLow = Color(0xFFF9F8EE),

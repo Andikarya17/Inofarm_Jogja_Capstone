@@ -2,6 +2,14 @@
 
 package com.inofarm.jogja.feature.verification
 
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -163,15 +171,40 @@ internal fun ActivityVerificationScreen(
         FarmMenuList(Modifier.testTag("${kind.wire}-verification-list")) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    FarmChoiceChips("Jenis catatan", kind.wire, listOf(option("activity", "Kegiatan"), option("harvest", "Panen")),
-                        "verification-kind") { wire -> onKind(ReviewKind.entries.first { it.wire == wire }) }
+                    // Mockup Cek catatan: the two kinds as one cream segmented control, each with its colour dot.
+                    val colors = MaterialTheme.colorScheme
+                    androidx.compose.foundation.layout.Box(Modifier.size(1.dp).testTag("verification-kind"))
+                    Row(Modifier.fillMaxWidth().farmCardShadow(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .background(colors.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(4.dp)
+                        .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(Triple("activity", "Kegiatan", FarmTone.Info), Triple("harvest", "Panen", FarmTone.Good)).forEach { (wire, label, tone) ->
+                            val on = kind.wire == wire
+                            Row(Modifier.weight(1f).heightIn(min = FarmSpace.Touch).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(if (on) colors.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onKind(ReviewKind.entries.first { it.wire == wire }) }
+                                .testTag("verification-kind-option-$wire"), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center) {
+                                androidx.compose.foundation.layout.Box(Modifier.size(8.dp).background(if (on) FarmColors.Sage else farmToneColors(tone).second,
+                                    androidx.compose.foundation.shape.CircleShape))
+                                Spacer(Modifier.width(6.dp))
+                                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                                    color = if (on) colors.onPrimary else colors.onSurface)
+                            }
+                        }
+                    }
                     FarmChoiceChips("Status", status, listOf(
                         option("pending", "Belum dicek"), option("decided", "Sudah dicek"),
                         option("valid", "Sesuai"), option("invalid", "Perlu diperbaiki"),
                         option("legacy", "Catatan lama")
-                    ), "verification-status", scroll = true) { status = it }
-                    TextButton(onClick = { filters = !filters }, modifier = Modifier.heightIn(min = FarmSpace.Touch)) {
-                        Text(if (filters) "Tutup filter" else if (kind == ReviewKind.HARVEST) "Filter greenhouse" else "Filter greenhouse, pencatat dan tanggal")
+                    ), "verification-status", scroll = true, showLabel = false) { status = it }
+                    // Mockup Cek catatan: the filter is one more cream pill with its icon.
+                    Surface({ filters = !filters }, Modifier.heightIn(min = FarmSpace.Touch).semantics {
+                        contentDescription = if (kind == ReviewKind.HARVEST) "Filter greenhouse" else "Filter greenhouse, pencatat dan tanggal" },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surface) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(18.dp)) { com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.Search, null) }
+                            Text(if (filters) "Tutup filter" else "Filter", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -200,13 +233,12 @@ internal fun ActivityVerificationScreen(
                     val entry = batch.first()
                     val activity = entry.getJSONObject(kind.wire)
                     val id = activity.getString("id")
-                    VerificationCard(kind, entry, activity, "verification-${kind.wire}-$id") {
+                    // Mockup: one entry's parts show as chips inside its card.
+                    VerificationCard(kind, entry, activity, "verification-${kind.wire}-$id",
+                        parts = if (batch.size > 1) batch.map { recordLabel(kind, it.getJSONObject(kind.wire)) } else emptyList()) {
                         siblings = batch.filter { it.optString("status") == "pending" }
                         onSelect(id)
                     }
-                    if (batch.size > 1) Text("Satu isian: ${batch.joinToString(", ") { recordLabel(kind, it.getJSONObject(kind.wire)).lowercase() }}",
-                        Modifier.testTag("verification-batch-$id"), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (cursor != null && !loading && failure == null) item {
@@ -306,8 +338,8 @@ private fun VerificationDetail(
     }
     FarmMenuList(Modifier.testTag("${kind.wire}-verification-detail")) {
         item {
-            // The shell bar already carries "Kembali ke daftar" as its back arrow (UI audit 28 Nov 2026, U1).
-            FarmPageTitle("Cek ${kind.label}")
+            // The shell bar already carries "Kembali ke daftar" as its back arrow (UI audit 28 Nov 2026, U1); the header
+            // below names the record, so the page title is not repeated (mockup CekDetail).
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let {
                 FarmAttention(if (detail != null) "Belum bisa memperbarui. Data yang tampil adalah data tersimpan. $it" else it)
@@ -323,10 +355,28 @@ private fun VerificationDetail(
             val record = LocalRecord(id, kind.wire, names.getString("greenhouse_id"), 0, version, version,
                 activity, activity, null, SyncState.ACCEPTED, null)
             item {
-                FarmPanel(title = recordLabel(kind, activity)) {
-                    Text(listOfNotNull(names.text("greenhouse"), names.text("season"), names.text("group"), names.text("variety")).joinToString(" · "))
-                    Text("Revisi $version")
-                    Text(verificationLabel(entry.getString("status")), style = MaterialTheme.typography.titleMedium)
+                // Mockup CekDetail: the kind's large tile, the record's title and where/when, then revision and status.
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val measured = kind == ReviewKind.ACTIVITY && activity.text("activity_type") == ActivityType.MEASUREMENT.wire
+                    FarmIconTile(if (kind == ReviewKind.HARVEST) FarmIcon.Basket else if (measured) FarmIcon.Droplet else FarmIcon.Schedule,
+                        tone = if (kind == ReviewKind.HARVEST) FarmTone.Good else FarmTone.Info, size = 56.dp,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(recordLabel(kind, activity), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                            fontWeight = FontWeight.Bold)
+                        Text(listOfNotNull(names.text("greenhouse"), activity.text("occurred_at")?.let(::timeLabel)).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item {
+                FarmPanel {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Revisi $version · ${listOfNotNull(names.text("season"), names.text("group"), names.text("variety")).joinToString(" · ")}",
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val label = verificationLabel(entry.getString("status"))
+                        FarmStatusChip(label, tone = if (entry.getString("status") == "pending") FarmTone.Amber else com.inofarm.jogja.feature.verificationTone(label))
+                    }
                     if (!current) TextButton(onClick = { detail = null; reviewedVersion = null }) { Text("Buka revisi terbaru") }
                     entry.optJSONObject("decision")?.let { DecisionFacts(it) }
                     if (kind == ReviewKind.HARVEST && entry.optBoolean("used_in_sales")) {
@@ -334,14 +384,18 @@ private fun VerificationDetail(
                     }
                 }
             }
-            item { FarmPanel(title = "Catatan aktual") {
-                if (kind == ReviewKind.HARVEST) HarvestFacts(record, session, context)
-                else ActivityFacts(record, session, context, showComparison = false)
-            } }
+            // Mockup CekDetail: the activity's readings and parts as the same tiled rows as its detail page.
+            item {
+                if (kind == ReviewKind.HARVEST) FarmPanel(title = "Catatan aktual") { HarvestFacts(record, session, context) }
+                else com.inofarm.jogja.feature.ManagerActivityFacts(record, session, context)
+            }
             if (kind == ReviewKind.ACTIVITY) item { ReferenceFacts(activity) }
             if (attachments != null && current) item {
-                OutlinedButton(onClick = { attachments(record) }, modifier = Modifier.heightIn(min = FarmSpace.Touch)) {
-                    Text("Lampiran dan bukti catatan")
+                FilledTonalButton(onClick = { attachments(record) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.Attach, null) }
+                    Spacer(Modifier.width(8.dp)); Text("Lampiran dan bukti catatan", fontWeight = FontWeight.SemiBold)
                 }
             }
             if (current && entry.getString("status") == "pending" && activity.optString("record_state") == "active") item {
@@ -384,6 +438,16 @@ private fun VerificationDetail(
 @Composable
 private fun ReferenceFacts(activity: JSONObject) {
     val snapshot = activity.optJSONObject("reference_snapshot")
+    // Mockup CekDetail: with no target at all, one teal note says so instead of three "belum tersedia" blocks.
+    val checks = snapshot?.optJSONObject("checks")
+    val anyTarget = listOf("manual_ec", "manual_ppm", "manual_ph").any { checks?.optJSONObject(it)?.optJSONObject("target") != null }
+    if (!anyTarget) {
+        val schedule = snapshot?.optJSONObject("schedule")
+        com.inofarm.jogja.feature.FarmInfoNote(listOfNotNull("Target EC, PPM dan pH belum diatur saat catatan dibuat, jadi nilai belum bisa dibandingkan.",
+            schedule?.let { "Jadwal versi ${it.optInt("version")}: ${timeLabel(it.optString("planned_at"))}" + (it.text("notes")?.let { n -> " · $n" } ?: "") })
+            .joinToString(" "), tone = FarmTone.Info)
+        return
+    }
     FarmPanel(title = "Acuan saat pencatatan") {
         if (snapshot == null) {
             Text("Acuan belum tersedia.")
@@ -454,7 +518,11 @@ private fun DecisionEditor(
             busy = false
         }
     }
-    FarmPanel(title = if (siblings.isEmpty()) "Keputusan untuk revisi $version" else "Keputusan untuk seluruh isian (${siblings.size + 1} bagian)") {
+    // Mockup CekDetail: the decision as a section edged in red once "Perlu diperbaiki" is chosen, brand for "Sesuai".
+    com.inofarm.jogja.feature.FarmFormSection(if (siblings.isEmpty()) "Keputusan untuk revisi $version" else "Keputusan untuk seluruh isian",
+        when (decision) { "invalid" -> com.inofarm.jogja.feature.FormSectionStatus.Problem; "valid" -> com.inofarm.jogja.feature.FormSectionStatus.Complete
+            else -> com.inofarm.jogja.feature.FormSectionStatus.Idle },
+        FarmIcon.CheckList, FarmTone.Neutral, if (siblings.isEmpty()) "Wajib" else "${siblings.size + 1} bagian") {
         val submitted = draft?.syncState?.takeUnless { it == SyncState.LOCAL }
         // Felt once, when a "Sesuai" decision is accepted by the server in front of the manager, not when an old one is reopened.
         val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
@@ -472,8 +540,8 @@ private fun DecisionEditor(
             draft?.error?.text("message")?.let { Text(it) }
             OutlinedButton(onClick = onOutbox) { Text("Lihat belum terkirim") }
         } else {
-            Choice("Keputusan", decision, listOf(option("valid", "Sesuai"), option("invalid", "Perlu diperbaiki")),
-                "verification-decision") { decision = it }
+            com.inofarm.jogja.feature.FarmRadioCards("Keputusan", decision, listOf(Triple("valid", "Sesuai", "Catatan benar"),
+                Triple("invalid", "Perlu diperbaiki", "Pekerja diminta koreksi")), "verification-decision") { decision = it }
             // The reason field opens under the choice; "Perlu diperbaiki" needs a reason, so it is scrolled into view.
             val reasonView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
             LaunchedEffect(decision) {
@@ -487,11 +555,11 @@ private fun DecisionEditor(
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(motion.Press))) {
             Column(Modifier.bringIntoViewRequester(reasonView), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 FinanceField(if (decision == "invalid") "Alasan (wajib)" else "Catatan (opsional)",
-                    reason, { reason = it.take(1000) }, "verification-reason", singleLine = false)
+                    reason, { reason = it.take(1000) }, "verification-reason", singleLine = false, hint = "Pekerja melihat isian ini di catatannya.")
                 error?.let { FarmAttention(it) }
                 Button(onClick = { confirmation = true }, enabled = !busy && reason.length <= 1000 &&
-                    (decision != "invalid" || reason.isNotBlank()), modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch)
-                    .testTag("verification-review")) { Text("Simpan keputusan") }
+                    (decision != "invalid" || reason.isNotBlank()), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("verification-review")) { Text("Lanjut ke ringkasan keputusan", fontWeight = FontWeight.Bold) }
             } }
         }
     }
@@ -559,9 +627,10 @@ internal fun ActivityVerificationFeedback(session: FinanceSession, record: Local
         com.inofarm.jogja.core.design.FarmPanel(Modifier.testTag("verification-feedback")) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 com.inofarm.jogja.core.design.FarmIconTile(com.inofarm.jogja.core.design.FarmIcon.CheckList,
-                    tone = com.inofarm.jogja.feature.verificationTone(label), size = 40.dp)
+                    tone = com.inofarm.jogja.feature.verificationTone(label), size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Cek pengelola", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+                    Text("Cek pengelola", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     if (lastKnown) Text("Berdasarkan data tersimpan di perangkat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 com.inofarm.jogja.core.design.FarmStatusChip(label, tone = com.inofarm.jogja.feature.verificationTone(label))
@@ -587,7 +656,7 @@ internal fun ActivityVerificationFeedback(session: FinanceSession, record: Local
 }
 
 @Composable
-private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSONObject, tag: String, onOpen: () -> Unit) {
+private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSONObject, tag: String, parts: List<String> = emptyList(), onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val names = entry.getJSONObject("context")
     val type = activity.text("activity_type")
@@ -597,7 +666,8 @@ private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSON
     val chip = if (cancelled) "Dibatalkan" else verificationLabel(statusCode)
     val tone = when {
         cancelled -> FarmTone.Neutral
-        statusCode == "pending" -> FarmTone.Info
+        // Mockup Cek catatan: waiting for a check reads amber, like the other "needs you" chips.
+        statusCode == "pending" -> FarmTone.Amber
         statusCode == "valid" -> FarmTone.Good
         statusCode == "invalid" -> FarmTone.Error
         else -> FarmTone.Neutral
@@ -609,38 +679,38 @@ private fun VerificationCard(kind: ReviewKind, entry: JSONObject, activity: JSON
     val ppm = activity.text("manual_ppm")?.let(::measureText)
     val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Surface(
-        Modifier.fillMaxWidth().testTag(tag).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+        Modifier.farmCardShadow().fillMaxWidth().testTag(tag).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
             .semantics(mergeDescendants = true) {
                 contentDescription = listOfNotNull(title, who.ifBlank { null }, chip, ec?.let { "EC $it mS/cm" }, ppm?.let { "PPM $it ppm" }, context.ifBlank { null }).joinToString(", ")
             },
-        shape = FarmShape.Card, color = colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)
+        shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()
     ) {
-        Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
+        // Mockup Cek catatan: tile, title and who; the parts (or the readings) as chips; where on the left, the status on the right.
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 FarmIconTile(if (kind == ReviewKind.HARVEST) FarmIcon.Basket else if (measurement) FarmIcon.Droplet else FarmIcon.Schedule,
-                    tone = if (measurement) FarmTone.Info else FarmTone.Neutral, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Text(who, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    tone = if (kind == ReviewKind.HARVEST) FarmTone.Good else FarmTone.Info)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(who, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
                 }
-                if (!large) FarmStatusChip(chip, tone = tone)
             }
-            if (large) FarmStatusChip(chip, tone = tone)
-            if (ec != null || ppm != null) Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                MeasureBox("EC", ec?.let { "$it mS/cm" } ?: "belum ada", Modifier.weight(1f))
-                MeasureBox("PPM", ppm?.let { "$it ppm" } ?: "belum ada", Modifier.weight(1f))
+            val chips = parts.ifEmpty { listOfNotNull(ec?.let { "EC $it mS/cm" }, ppm?.let { "PPM $it ppm" }) }
+            if (chips.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+                if (parts.isNotEmpty()) Modifier.testTag("verification-batch-${activity.getString("id")}") else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                chips.forEach { FarmStatusChip(it, tone = FarmTone.Neutral) }
             } else activity.text("notes")?.let {
                 Text(it, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
-            if (context.isNotBlank()) Text(context, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            if (large) {
+                if (context.isNotBlank()) Text(context, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                FarmStatusChip(chip, tone = tone)
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(context, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                FarmStatusChip(chip, tone = tone)
+            }
         }
-    }
-}
-
-@Composable
-private fun MeasureBox(label: String, value: String, modifier: Modifier) {
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant, FarmShape.Tile).padding(FarmSpace.Medium)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
     }
 }

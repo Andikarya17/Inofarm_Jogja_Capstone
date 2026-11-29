@@ -1,5 +1,13 @@
 package com.inofarm.jogja.feature.financehome
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -87,9 +95,9 @@ class SeasonExportRepository(private val context: Context, private val vault: Fi
 internal data class ExportPart(val wire: String, val title: String, val sub: String)
 
 internal val EXPORT_PARTS = listOf(
-    ExportPart("summary", "Ringkasan per GH", "FC, VC, TC, penjualan (Rp) dan kg terjual tiap GH"),
+    ExportPart("summary", "Ringkasan per GH", "FC, VC, TC, penjualan dan kg terjual"),
     ExportPart("costs", "Rincian biaya standar", "Semua baris FC dan VC per GH"),
-    ExportPart("sales", "Daftar penjualan", "Satu baris per transaksi: tanggal, GH, pembeli, tipe, kg, harga"),
+    ExportPart("sales", "Daftar penjualan", "Satu baris per transaksi"),
 )
 
 /** "inofarm-keuangan-musim-3-20261125.xlsx", the name the server will also send (shown before downloading). */
@@ -148,34 +156,46 @@ internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(Z
         contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large).testTag("season-export-sheet"),
             verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Text("Unduh Excel keuangan", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Berisi angka biaya dan penjualan apa adanya, untuk dihitung sendiri di Excel.", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Musim", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                options.forEach { season ->
-                    SeasonOption("Musim ${season.sequence}", if (season.running) "Berjalan" else "Selesai", choice == season.sequence.toString(), "season-export-opt-${season.sequence}") {
-                        choice = season.sequence.toString()
-                    }
-                }
-                SeasonOption("Semua musim", "Satu baris per musim", choice == "all", "season-export-opt-all") { choice = "all" }
-            }
-            Text("Isi file, satu sheet per pilihan", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Column(Modifier.padding(horizontal = FarmSpace.Medium)) {
-                    EXPORT_PARTS.forEachIndexed { index, part ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        PartRow(part, part.wire in chosen) { on -> chosen = if (on) chosen + part.wire else chosen - part.wire }
-                    }
+            // Mockup Unduh Excel: sage tile, title 19/700 and one line under it.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FarmIconTile(FarmIcon.Report, tone = FarmTone.Good)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Unduh Excel keuangan", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold)
+                    Text("Angka biaya dan penjualan apa adanya", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Nama file: ${exportFileName(choice)}", Modifier.testTag("season-export-file"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SheetLabel("Musim")
+            // Two season cards per row; the chosen one is sage with a brand edge.
+            val cards = options.map { Triple(it.sequence.toString(), "Musim ${it.sequence}", if (it.running) "Berjalan" else "Selesai") } +
+                Triple("all", "Semua musim", "Satu baris per musim")
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                cards.chunked(2).forEach { pair ->
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { (id, title, sub) ->
+                            SeasonOption(title, sub, choice == id, "season-export-opt-$id", Modifier.weight(1f).fillMaxHeight()) { choice = id }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            SheetLabel("Isi file, satu sheet per pilihan")
+            val well = if (LocalFarmTheme.current.dark) MaterialTheme.colorScheme.surfaceVariant else FarmColors.Background
+            Column(Modifier.fillMaxWidth().background(well, RoundedCornerShape(18.dp))) {
+                EXPORT_PARTS.forEachIndexed { index, part ->
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    PartRow(part, part.wire in chosen) { on -> chosen = if (on) chosen + part.wire else chosen - part.wire }
+                }
+            }
+            Text(exportFileName(choice), Modifier.testTag("season-export-file").semantics { contentDescription = "Nama file ${exportFileName(choice)}" },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (chosen.isEmpty()) Text("Pilih minimal satu isi file.", Modifier.testTag("season-export-empty"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             failure?.let { Notice("Excel belum bisa diunduh. $it", true) }
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                OutlinedButton(onDismiss, enabled = !busy, shape = FarmShape.Control, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("season-export-cancel")) { Text("Batal") }
-                Button({ onDownload(choice, chosen.toSet()) }, enabled = !busy && chosen.isNotEmpty(), shape = FarmShape.Control,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("season-export-download")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onDismiss, enabled = !busy, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("season-export-cancel")) { Text("Batal", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
+                Button({ onDownload(choice, chosen.toSet()) }, enabled = !busy && chosen.isNotEmpty(), shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("season-export-download")) {
+                    if (!busy) { FarmControlIcon(FarmIcon.Download, null); Spacer(Modifier.width(8.dp)) }
                     Text(if (busy) "Menyiapkan…" else "Unduh .xlsx", fontWeight = FontWeight.Bold)
                 }
             }
@@ -183,29 +203,38 @@ internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(Z
     }
 }
 
-@Composable private fun SeasonOption(title: String, sub: String, on: Boolean, tag: String, onPick: () -> Unit) {
-    Surface(onPick, Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).semantics { selected = on }.testTag(tag), shape = RoundedCornerShape(16.dp),
-        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.padding(horizontal = FarmSpace.Medium, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(on, onClick = null)
-            Spacer(Modifier.width(FarmSpace.Small))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+@Composable private fun SheetLabel(text: String) =
+    Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Mockup season card: sage with a 1.5 brand edge when chosen, soft fill otherwise. */
+@Composable private fun SeasonOption(title: String, sub: String, on: Boolean, tag: String, modifier: Modifier, onPick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Column(modifier.heightIn(min = FarmSpace.Touch).clip(shape).background(if (on) colors.primaryContainer else colors.surfaceVariant, shape)
+        .then(if (on) Modifier.border(1.5.dp, colors.primary, shape) else Modifier)
+        .selectable(on, role = Role.RadioButton, onClick = onPick).testTag(tag).padding(12.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold)
+        Text(sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.Medium,
+            color = if (on) colors.primary else colors.onSurfaceVariant)
     }
 }
 
+/** Mockup check row: a 24 px brand square with a tick, title 14.5/700 and one muted line. */
 @Composable private fun PartRow(part: ExportPart, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).padding(vertical = 6.dp)
-        .toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange).testTag("season-export-part-${part.wire}"), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(on, onCheckedChange = null)
-        Spacer(Modifier.width(FarmSpace.Small))
-        Column(Modifier.weight(1f)) {
-            Text(part.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-            Text(part.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val colors = MaterialTheme.colorScheme
+    val box = RoundedCornerShape(7.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch)
+        .toggleable(on, role = Role.Checkbox, onValueChange = onChange).testTag("season-export-part-${part.wire}")
+        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(24.dp).background(if (on) colors.primary else colors.surface, box)
+            .then(if (on) Modifier else Modifier.border(1.5.dp, colors.outline, box)), contentAlignment = Alignment.Center) {
+            if (on) androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
+                Box(Modifier.size(15.dp)) { FarmControlIcon(FarmIcon.Check, null) }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(part.title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+            Text(part.sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
         }
     }
 }

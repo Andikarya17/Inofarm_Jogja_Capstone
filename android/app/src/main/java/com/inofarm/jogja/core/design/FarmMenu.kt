@@ -71,7 +71,7 @@ internal fun FarmRecordCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val border = BorderStroke(1.dp, colors.outlineVariant)
+    val border = farmCardEdge()
     val body: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Medium),
@@ -80,8 +80,8 @@ internal fun FarmRecordCard(
         )
     }
     if (onOpen == null) {
-        Surface(modifier.fillMaxWidth(), FarmShape.Card, colors.surface, border = border, content = body)
+        Surface(modifier.farmCardShadow().fillMaxWidth(), FarmShape.Card, colors.surface, border = border, content = body)
     } else {
-        Surface(onOpen, modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = border, content = body)
+        Surface(onOpen, modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = border, content = body)
     }
 }

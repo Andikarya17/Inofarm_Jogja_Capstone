@@ -193,8 +193,8 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
                 style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         }
         if (rows.isEmpty()) Text("Belum ada jadwal hari ini. Kegiatan spontan tetap dapat dicatat.", style = MaterialTheme.typography.bodyMedium)
-        else Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+        else Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface,
+            border = farmCardEdge()) {
             Column {
                 rows.forEachIndexed { index, row ->
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Large), color = colors.outlineVariant)

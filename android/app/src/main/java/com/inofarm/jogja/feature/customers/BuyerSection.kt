@@ -29,14 +29,14 @@ import java.util.UUID
 @Composable internal fun BuyerSection(draft: SaleDraft, error: String?, whatsappError: String? = null, search: (suspend (String, String) -> List<Customer>)?, edit: ((SaleDraft) -> SaleDraft) -> Unit) {
     if (!draft.hasBuyer()) {
         // A sale saved before buyer types existed keeps its typed name; it stays editable until a type is chosen.
-        if (draft.customer.isNotBlank() || error != null) com.inofarm.jogja.feature.FarmFormSection("Pembeli") {
+        // Inside the sale form's "Pembeli" card (mockup 29 Nov 2026), so no card of its own.
+        if (draft.customer.isNotBlank() || error != null)
             FinanceField("Nama pembeli (boleh kosong)", draft.customer, { value -> edit { it.copy(customer = value) } }, "sale-customer", error)
-        }
         return
     }
     if (draft.buyerExisting) {
         val colors = MaterialTheme.colorScheme
-        Surface(Modifier.fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant) {
             Row(Modifier.padding(start = FarmSpace.Large, end = FarmSpace.Medium, top = FarmSpace.Medium, bottom = FarmSpace.Medium),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 Text(draft.customer.trim().take(1).uppercase(), Modifier.size(44.dp).background(colors.primary, RoundedCornerShape(22.dp)).wrapContentSize(),
@@ -52,7 +52,7 @@ import java.util.UUID
         }
         return
     }
-    com.inofarm.jogja.feature.FarmFormSection(if (draft.buyerType == "consumer") "Pembeli (boleh kosong)" else "Pembeli") {
+    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         BuyerPicker(draft, error, whatsappError, search, edit)
     }
 }

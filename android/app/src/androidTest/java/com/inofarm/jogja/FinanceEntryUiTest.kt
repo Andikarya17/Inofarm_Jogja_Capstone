@@ -2068,7 +2068,7 @@ class FinanceEntryUiTest {
         val inthanon=addSaleLine(inthanonGroup,gradeLayak,"20","16","26000")
         rule.onNodeWithTag("sale-price-hint-$inthanon").performScrollTo().assertTextEquals("Harga ditawar. Belum ada penjualan sebelumnya ke pembeli ini.")
         rule.onNodeWithTag("sale-after-$goldenGroup-$gradeLayak").performScrollTo().assertTextEquals("Sesudah dijual sisa 290 kg")
-        rule.onNodeWithTag("sale-total").performScrollTo().assertTextEquals("Rp1.920.000")
+        rule.onNodeWithTag("sale-total").assertTextEquals("Rp1.920.000")
         captureSecondary("sale-form-retail")
         rule.onNodeWithTag("sale-paid").performScrollTo().performClick()
         rule.onNodeWithTag("sale-review").performClick()
@@ -2105,7 +2105,7 @@ class FinanceEntryUiTest {
         val b=saleLines().single {it.buyerGrade=="B"}.id
         fillSaleLine(b,"40","31","22000")
         rule.onNodeWithTag("sale-after-$goldenGroup-$gradeLayak").performScrollTo().assertTextEquals("Sesudah dijual sisa 230 kg")
-        rule.onNodeWithTag("sale-total").performScrollTo().assertTextEquals("Rp2.700.000")
+        rule.onNodeWithTag("sale-total").assertTextEquals("Rp2.700.000")
         captureSecondary("sale-form-partner")
         rule.onNodeWithTag("sale-paid").performScrollTo().performClick()
         rule.onNodeWithTag("sale-review").performClick();readyNode("sale-queue").performClick()
@@ -2143,10 +2143,10 @@ class FinanceEntryUiTest {
         val id=saleLines().single().id
         rule.onNodeWithTag("sale-price-hint-$id").performScrollTo().assertTextEquals("Harga perorangan Golden Layak, diisi dari Kelola. Masih bisa diubah.")
         fillSaleLine(id,"3","2",null)
-        rule.onNodeWithTag("sale-total").performScrollTo().assertTextEquals("Rp102.000")
+        rule.onNodeWithTag("sale-total").assertTextEquals("Rp102.000")
         captureSecondary("sale-form-consumer")
         // Still editable: a typed price replaces the list price.
-        fillSaleLine(id,"3",null,"30000");rule.onNodeWithTag("sale-total").performScrollTo().assertTextEquals("Rp90.000")
+        fillSaleLine(id,"3",null,"30000");rule.onNodeWithTag("sale-total").assertTextEquals("Rp90.000")
         rule.onNodeWithTag("sale-price-hint-$id").performScrollTo().assertTextEquals("Harga perorangan bisa diubah.")
     }
     @Test fun saleOfflineDraftRecreationExactTotalAndAuditUseDedicatedFlow() {

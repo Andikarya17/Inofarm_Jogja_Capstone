@@ -169,7 +169,7 @@ class FinanceOverviewUiTest {
         rule.onNodeWithTag("season-export-sheet").assertExists()
         rule.onNodeWithTag("season-export-opt-3").assertIsSelected()
         rule.onNodeWithTag("season-export-opt-2").assertExists();rule.onNodeWithTag("season-export-opt-1").assertExists();rule.onNodeWithTag("season-export-opt-all").assertExists()
-        rule.onNodeWithText("Berisi angka biaya dan penjualan apa adanya, untuk dihitung sendiri di Excel.").assertExists()
+        rule.onNodeWithText("Angka biaya dan penjualan apa adanya").assertExists()
         for(part in listOf("summary","costs","sales")) rule.onNodeWithTag("season-export-part-$part").assertIsOn()
         rule.onNodeWithTag("season-export-file").assertTextContains("inofarm-keuangan-musim-3-",substring=true)
         shot("finance-export-sheet")

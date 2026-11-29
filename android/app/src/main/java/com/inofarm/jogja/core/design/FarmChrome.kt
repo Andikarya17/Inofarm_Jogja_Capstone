@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.dp
 internal enum class FarmIcon {
     Account, Sync, Eye, EyeOff, Close, ChevronRight, ChevronDown,
     Allocate, Payment, Asset, Depreciation, Report, Investment, Backup, Logout, Greenhouse, Schedule, Add,
-    Mail, Lock, AlertTriangle, Droplet, Basket, BarChart, CheckList, GreenhouseAdd, Check, Calendar, Trash, Wallet, TrendUp, Store, Truck, ChevronLeft, Download, Search, Edit, Attach
+    Mail, Lock, AlertTriangle, Droplet, Basket, BarChart, CheckList, GreenhouseAdd, Check, Calendar, Trash, Wallet, TrendUp, Store, Truck, ChevronLeft, Download, Search, Edit, Attach,
+    /** Mockup 29 Nov 2026 marks: plant age and stage, nutrition, spraying, waiting to send. */
+    Leaf, Flask, Spray, Upload
 }
 
 @Composable internal fun FarmControlIcon(icon: FarmIcon, description: String?) {
@@ -276,6 +278,11 @@ internal enum class FarmIcon {
                 path.moveTo(9 * u, 12 * u); path.lineTo(21 * u, 12 * u)
                 path.moveTo(16 * u, 7 * u); path.lineTo(21 * u, 12 * u); path.lineTo(16 * u, 17 * u)
             }
+            // The four marks the mockup draws, taken from its 24 px SVG paths.
+            FarmIcon.Leaf -> path.addPath(svgPath("M12 21V11M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2.5-5-6-5 0 3 2.5 5 6 5z", u))
+            FarmIcon.Flask -> path.addPath(svgPath("M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3", u))
+            FarmIcon.Spray -> path.addPath(svgPath("M4 10h8v10H4zM8 10V6h4M15 6h3M18 4v4", u))
+            FarmIcon.Upload -> path.addPath(svgPath("M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9M12 12v7M9 15l3-3 3 3", u))
         }
         drawPath(path, color, style = stroke)
     }
@@ -337,8 +344,8 @@ internal enum class FarmIcon {
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(modifier.fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface,
+        border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             title?.let { Text(it, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
             content()
@@ -482,3 +489,9 @@ internal val rupiahGroupSeparator = Regex("(?<=\\d)\\.(?=\\d{3}(?:[.,]|$))")
         description?.let {Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
+
+/** An SVG path in the 24-unit icon grid, scaled to the canvas unit [u]. */
+private fun svgPath(d: String, u: Float): androidx.compose.ui.graphics.Path =
+    androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath().apply {
+        transform(androidx.compose.ui.graphics.Matrix().apply { scale(u, u) })
+    }

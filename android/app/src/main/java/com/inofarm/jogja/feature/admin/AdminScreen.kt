@@ -110,7 +110,8 @@ import org.json.JSONObject
     fun nameOf(id: String?) = greenhouseNames.find { it.optString("id") == id }?.optString("name").orEmpty()
     FarmFullScreenDialog(onDismissRequest = close) {
         BackHandler { if (state.editing) vm.requestCancel() else back() }
-        val statusStrip = MaterialTheme.colorScheme.surface
+        // The Kelola pages' top bars sit on the page tint (mockup inner pages); the status bar strip continues it.
+        val statusStrip = MaterialTheme.colorScheme.background
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             CompositionLocalProvider(LocalFarmDialogPicker provides true) {

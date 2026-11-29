@@ -1,5 +1,6 @@
 package com.inofarm.jogja.core.design
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import com.inofarm.jogja.feature.farmErrorAnchor
@@ -57,25 +59,31 @@ import kotlin.math.roundToInt
 
 /** Colour roles for tiles and chips. Meaning is always written out; the colour only marks it. */
 /** [Muted] is for a state that needs nothing from the reader (sent, cancelled): it recedes so the states that do stand out. */
-internal enum class FarmTone { Neutral, Good, Info, Amber, Error, Forest, Brand, Muted }
+/**
+ * One colour per kind of record (mockup 29 Nov 2026): [Info] activities, measurements and checks; [Good] harvest,
+ * greenhouses and cultivation; [Sales] sales, prices and buyers; [Neutral] costs, assets and reports; [Amber] the
+ * Cacat condition and warnings; [Error] only errors and Batalkan.
+ */
+internal enum class FarmTone { Neutral, Good, Info, Amber, Error, Forest, Brand, Muted, Sales }
 
 private val ForestTile = FarmColors.ForestSurface
 
-@Composable internal fun farmToneColors(tone: FarmTone): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    val dark = LocalFarmTheme.current.dark
-    return when (tone) {
-        FarmTone.Neutral -> c.secondaryContainer to (if (dark) c.primary else FarmColors.Brand)
-        // Sage, not Soft: "Sesuai" must read differently from the neutral chips around it (UI audit 28 Nov 2026).
-        FarmTone.Good -> (if (dark) c.primaryContainer else FarmColors.Sage) to (if (dark) c.primary else FarmColors.Brand)
-        FarmTone.Info -> c.tertiaryContainer to c.onTertiaryContainer
-        FarmTone.Amber -> (if (dark) FarmColors.WarningSurfaceDark else FarmColors.WarningSurface) to (if (dark) ForestScheme.secondary else FarmColors.Warning)
-        FarmTone.Error -> c.errorContainer to c.onErrorContainer
-        FarmTone.Forest -> ForestTile to FarmColors.Sage
-        FarmTone.Brand -> c.primary to c.onPrimary
-        FarmTone.Muted -> c.surfaceVariant to c.onSurfaceVariant
-    }
+/** Container to content for [tone]; pure so the mapping is tested without a composition. */
+internal fun farmTonePair(tone: FarmTone, dark: Boolean): Pair<Color, Color> = when (tone) {
+    FarmTone.Neutral -> if (dark) ForestScheme.secondaryContainer to ForestScheme.primary else FarmColors.Soft to FarmColors.Ink
+    // Sage, not Soft: "Sesuai" must read differently from the neutral chips around it (UI audit 28 Nov 2026).
+    FarmTone.Good -> if (dark) ForestScheme.primaryContainer to ForestScheme.primary else FarmColors.Sage to FarmColors.Brand
+    FarmTone.Info -> if (dark) ForestScheme.tertiaryContainer to ForestScheme.onTertiaryContainer else FarmColors.InfoSurface to FarmColors.Info
+    FarmTone.Amber -> if (dark) FarmColors.WarningSurfaceDark to ForestScheme.secondary else FarmColors.WarningSurface to FarmColors.Warning
+    // The same pair the Keuangan sales panel already uses in both themes.
+    FarmTone.Sales -> if (dark) FarmColors.WarningSurfaceDark to ForestScheme.secondary else FarmColors.SalesSurface to FarmColors.SalesInk
+    FarmTone.Error -> if (dark) ForestScheme.errorContainer to ForestScheme.onErrorContainer else FarmColors.ErrorSurface to FarmColors.Error
+    FarmTone.Forest -> ForestTile to FarmColors.Sage
+    FarmTone.Brand -> if (dark) ForestScheme.primary to ForestScheme.onPrimary else FarmColors.Brand to Color.White
+    FarmTone.Muted -> if (dark) ForestScheme.surfaceVariant to ForestScheme.onSurfaceVariant else FarmColors.Soft to FarmColors.Muted
 }
+
+@Composable internal fun farmToneColors(tone: FarmTone): Pair<Color, Color> = farmTonePair(tone, LocalFarmTheme.current.dark)
 
 /** Press scales the element with a spring; hover lifts it 2 dp. Both stop on their own when the pointer leaves. */
 @Composable internal fun Modifier.farmPressable(
@@ -194,8 +202,11 @@ internal fun Modifier.farmListItem(scope: androidx.compose.foundation.lazy.LazyI
 ) {
     val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
-        Surface(modifier.fillMaxWidth(), shape = FarmShape.Hero,
-            color = if (dark) ForestTile else ForestScheme.background, contentColor = ForestScheme.onBackground,
+        // Light: brand into forest at 150° with a soft drop shadow (mockup `.hero`). Dark: the raised forest tile with an edge.
+        val surface = if (dark) modifier.fillMaxWidth()
+            else modifier.fillMaxWidth().farmShadow(FarmShape.Hero, FarmHeroShadow, ForestScheme.background).background(FarmHeroBrush, FarmShape.Hero)
+        Surface(surface, shape = FarmShape.Hero,
+            color = if (dark) ForestTile else Color.Transparent, contentColor = ForestScheme.onBackground,
             border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
             Box {
                 // The leaves keep to the outer corner, so their strokes never run through figures or buttons (UI audit 28 Nov 2026).
@@ -210,7 +221,7 @@ internal fun Modifier.farmListItem(scope: androidx.compose.foundation.lazy.LazyI
 
 @Composable internal fun FarmQuickAction(
     icon: FarmIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    badge: Int? = null, badgeNote: String = "", enabled: Boolean = true
+    badge: Int? = null, badgeNote: String = "", enabled: Boolean = true, tone: FarmTone = FarmTone.Neutral
 ) {
     val interaction = remember { MutableInteractionSource() }
     val described = if (badge != null && badge > 0) "$label, ${badgeText(badge)} $badgeNote".trim() else label
@@ -219,22 +230,23 @@ internal fun Modifier.farmListItem(scope: androidx.compose.foundation.lazy.LazyI
             .clip(FarmShape.Card).clickable(interaction, androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = described }
             .heightIn(min = FarmSpace.Touch).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box {
-            FarmIconTile(icon, tone = FarmTone.Neutral, size = 56.dp, shape = RoundedCornerShapeLarge)
+            FarmIconTile(icon, tone = tone, size = 56.dp, shape = RoundedCornerShapeLarge)
             if (badge != null && badge > 0) {
                 Text(badgeText(badge), Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp)
                     .background(FarmColors.Warning, FarmShape.Chip).padding(horizontal = 6.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
-        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2,
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp, lineHeight = 16.sp), textAlign = TextAlign.Center, maxLines = 2,
             overflow = TextOverflow.Ellipsis, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+/** Shortcut tiles: 56 px with an 18 px corner (mockup Beranda). */
+private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
 
 /** Scrollable tab row; the selected pill slides between tabs. Tags are "$tagPrefix$id". */
 /**
@@ -243,7 +255,11 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
  */
 @Composable internal fun FarmSegmentedTabs(
     tabs: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier, tagPrefix: String = "hub-section-", equalWidth: Boolean = false
+    modifier: Modifier = Modifier, tagPrefix: String = "hub-section-", equalWidth: Boolean = false,
+    /** Separate pills on the page instead of one tonal track: cream when idle, brand when chosen (mockup greenhouse sections). */
+    separate: Boolean = false,
+    /** One cream track lifted off the page (mockup `.seg`), instead of the tonal track. */
+    lifted: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val positions = remember { mutableStateMapOf<String, Triple<Int, Int, Int>>() }
@@ -255,9 +271,12 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
     val scroll = rememberScrollState()
     val margin = with(LocalDensity.current) { 16.dp.roundToPx() }
     LaunchedEffect(selected, target) { if (!equalWidth && target != null) scroll.animateScrollTo((target.first - margin).coerceAtLeast(0)) }
-    val track = colors.secondaryContainer
+    val track = if (separate) Color.Transparent else if (lifted) colors.surface else colors.secondaryContainer
     val density = LocalDensity.current
-    Box(modifier.fillMaxWidth().background(track, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+    val pill = androidx.compose.foundation.shape.RoundedCornerShape(if (separate) 13.dp else 14.dp)
+    Box(modifier.fillMaxWidth().then(if (lifted) Modifier.farmShadow(androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            listOf(FarmShadowLayer(1.dp, 2.dp, 0.06f)), colors.surface) else Modifier)
+        .background(track, androidx.compose.foundation.shape.RoundedCornerShape(if (lifted) 16.dp else 18.dp))
         .drawWithContent {
             drawContent()
             if (!equalWidth && scroll.canScrollForward) {
@@ -265,22 +284,24 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
                 drawRect(Brush.horizontalGradient(listOf(Color.Transparent, track), startX = size.width - edge, endX = size.width),
                     topLeft = Offset(size.width - edge, 0f), size = androidx.compose.ui.geometry.Size(edge, size.height))
             }
-        }.then(if (equalWidth) Modifier else Modifier.horizontalScroll(scroll)).padding(4.dp)) {
+        }.then(if (equalWidth) Modifier else Modifier.horizontalScroll(scroll)).padding(if (separate) 0.dp else 4.dp)) {
         if (target != null) Box(Modifier.offset { IntOffset(x, 0) }.width(with(density) { w.toDp() })
             .height(if (equalWidth) with(density) { target.third.toDp() } else FarmSpace.Touch)
-            .background(colors.primary, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)))
+            .background(colors.primary, pill))
         Row(Modifier.then(if (equalWidth) Modifier.fillMaxWidth().height(IntrinsicSize.Min) else Modifier).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(if (separate) 8.dp else 2.dp)) {
             tabs.forEach { (id, label) ->
                 val on = id == selected
-                val text by animateColorAsState(if (on) colors.onPrimary else colors.onSecondaryContainer, tween(FarmMotion.State), label = "Teks tab")
-                Box(Modifier.then(if (equalWidth) Modifier.weight(1f).fillMaxHeight() else Modifier).heightIn(min = FarmSpace.Touch)
+                val text by animateColorAsState(if (on) colors.onPrimary else if (separate || lifted) colors.onSurface else colors.onSecondaryContainer, tween(FarmMotion.State), label = "Teks tab")
+                Box(Modifier.then(if (equalWidth) Modifier.weight(1f).fillMaxHeight() else Modifier)
+                    .then(if (separate && !on) Modifier.background(colors.surface, pill) else Modifier).heightIn(min = FarmSpace.Touch)
                     .onGloballyPositioned {
                         positions[id] = Triple(it.positionInParent().x.roundToInt(), it.size.width, it.size.height)
                     }.selectable(on, onClick = { onSelect(id) }, role = Role.Tab)
-                    .padding(horizontal = if (equalWidth) 8.dp else 14.dp, vertical = if (equalWidth) 4.dp else 0.dp)
+                    .padding(horizontal = if (lifted) 4.dp else if (equalWidth) 8.dp else 14.dp, vertical = if (equalWidth) 4.dp else 0.dp)
                     .testTag("$tagPrefix$id"), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    Text(label, style = if (separate || lifted) MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp) else MaterialTheme.typography.labelLarge,
+                        fontWeight = if (on || separate) FontWeight.SemiBold else FontWeight.Medium,
                         color = text, maxLines = if (equalWidth) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
@@ -292,16 +313,19 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
  * Same signature as the dropdown `Choice`. [tag] marks a 1 dp inert node so tests that tap the container first
  * do nothing; each chip is tagged "$tag-option-$id".
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable internal fun FarmChoiceChips(
     label: String, selected: String?, options: List<JSONObject>, tag: String,
     loading: Boolean = false, scroll: Boolean = false, warningId: String? = null,
     /** Shown under the chips; unselected chips get an error outline so the group itself reads as the problem. */
-    error: String? = null, onSelect: (String) -> Unit
+    error: String? = null,
+    /** False when the chips explain themselves (mockup Cek catatan status pills): the label is then read by TalkBack only. */
+    showLabel: Boolean = true, onSelect: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val canopyForm = com.inofarm.jogja.feature.LocalCanopyForm.current
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (canopyForm) colors.onSurface else colors.onSurfaceVariant,
+        if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge, color = if (canopyForm) colors.onSurface else colors.onSurfaceVariant,
             fontWeight = if (canopyForm) FontWeight.SemiBold else null)
         Box(Modifier.size(1.dp).testTag(tag))
         val chips: @Composable () -> Unit = {
@@ -309,21 +333,26 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
                 val id = option.getString("id")
                 val on = id == selected
                 val name = option.optString("choice_label").ifBlank { option.getString("name") }
-                val container by animateColorAsState(if (on) (if (id == warningId) FarmColors.Warning else colors.primary) else colors.surface,
+                // Mockup `.pill`: soft fill when idle, brand with a check when chosen; an outline only to mark an error.
+                val container by animateColorAsState(if (on) (if (id == warningId) FarmColors.Warning else colors.primary) else colors.surfaceVariant,
                     tween(FarmMotion.State), label = "Chip")
                 val content by animateColorAsState(if (on) (if (id == warningId) Color.White else colors.onPrimary) else colors.onSurface,
                     tween(FarmMotion.State), label = "Teks chip")
-                val edge by animateColorAsState(if (on) container else if (error != null) colors.error else colors.outline, tween(FarmMotion.State), label = "Tepi chip")
+                // A sideways row brings the chosen chip into view, e.g. when a page opens on a kind past the edge.
+                val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                if (scroll) LaunchedEffect(on) { if (on) runCatching { reveal.bringIntoView() } }
                 Surface(
-                    Modifier.heightIn(min = FarmSpace.Touch).testTag("$tag-option-$id")
+                    Modifier.bringIntoViewRequester(reveal).heightIn(min = FarmSpace.Touch).testTag("$tag-option-$id")
                         .selectable(on, enabled = !loading, role = Role.RadioButton, onClick = { onSelect(id) }),
-                    shape = FarmShape.Control,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
                     color = container,
                     contentColor = content,
-                    border = BorderStroke(1.dp, edge)
+                    border = if (error != null && !on) BorderStroke(1.dp, colors.error) else null
                 ) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                    Row(Modifier.padding(horizontal = if (on) 14.dp else 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (on) Box(Modifier.size(16.dp)) { FarmControlIcon(FarmIcon.Check, null) }
+                        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -447,27 +476,24 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
     icon: FarmIcon, title: String, body: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral,
     action: Pair<String, () -> Unit>? = null, secondary: Pair<String, () -> Unit>? = null, actionTag: String? = null
 ) {
-    Surface(modifier.fillMaxWidth().semantics(mergeDescendants = false) {}, shape = FarmShape.Card,
-        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            // A finished inbox earns one small settle of its tick; other empty states stay still.
-            val settle = remember { Animatable(if (tone == FarmTone.Good) 0.8f else 1f) }
-            LaunchedEffect(tone) { if (tone == FarmTone.Good) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
-            FarmIconTile(icon, Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value }, tone = tone, size = 52.dp)
-            Text(title, Modifier.padding(top = FarmSpace.Tiny), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (action != null || secondary != null) Row(Modifier.padding(top = FarmSpace.Small),
-                horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small, Alignment.CenterHorizontally)) {
-                secondary?.let { (label, onClick) ->
-                    OutlinedButton(onClick, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text(label) }
-                }
-                action?.let { (label, onClick) ->
-                    Button(onClick, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)
-                        .then(if (actionTag != null) Modifier.testTag(actionTag) else Modifier)) { Text(label) }
-                }
-            }
+    // Mockup Keadaan: no card, a large tile (88, radius 28) in the kind's tone, title 18/700, the main action as a small
+    // button and the secondary one as a link under it.
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = false) {}.padding(horizontal = 16.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // A finished inbox earns one small settle of its tick; other empty states stay still.
+        val settle = remember { Animatable(if (tone == FarmTone.Good) 0.8f else 1f) }
+        LaunchedEffect(tone) { if (tone == FarmTone.Good) settle.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)) }
+        FarmIconTile(icon, Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value }, tone = if (tone == FarmTone.Neutral) FarmTone.Good else tone,
+            size = 88.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center)
+        action?.let { (label, onClick) ->
+            Button(onClick, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), modifier = Modifier.padding(top = 6.dp).heightIn(min = FarmSpace.Touch)
+                .then(if (actionTag != null) Modifier.testTag(actionTag) else Modifier)) { Text(label, fontWeight = FontWeight.Bold) }
+        }
+        secondary?.let { (label, onClick) ->
+            TextButton(onClick, Modifier.heightIn(min = FarmSpace.Touch)) { Text(label, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

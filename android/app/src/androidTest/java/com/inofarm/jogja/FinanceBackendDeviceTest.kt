@@ -250,7 +250,7 @@ class FinanceBackendDeviceTest {
         rule.onNodeWithTag("manager-period-reason").performTextReplacement("Penetapan sintetis dari Android")
         androidx.test.espresso.Espresso.pressBack()
         rule.captureBotanicalWindow("real-period-review")
-        rule.onNodeWithTag("manager-period-list").performScrollToNode(hasTestTag("manager-period-confirm"))
+        // Simpan sits in the sheet's bottom bar (mockup Tanam saat ini), outside the list.
         rule.onNodeWithTag("manager-period-confirm").performClick()
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag("measurement-card-ec")) }.isSuccess }
         rule.onNodeWithText("1.25").assertExists()

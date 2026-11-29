@@ -17,6 +17,7 @@ import com.inofarm.jogja.core.design.FarmCheckbox
 import com.inofarm.jogja.core.design.FarmChoiceChips
 import com.inofarm.jogja.core.design.FarmFact
 import com.inofarm.jogja.core.design.FarmIcon
+import com.inofarm.jogja.core.design.FarmTone
 import com.inofarm.jogja.core.design.FarmShape
 import com.inofarm.jogja.core.design.FarmSpace
 import com.inofarm.jogja.core.design.measureText
@@ -31,6 +32,9 @@ import com.inofarm.jogja.feature.FarmFormHeader
 import com.inofarm.jogja.feature.FarmFormSection
 import com.inofarm.jogja.feature.FarmInfoCard
 import com.inofarm.jogja.feature.FarmReviewFrame
+import com.inofarm.jogja.feature.SummaryPart
+import com.inofarm.jogja.feature.FarmSummaryCard
+import com.inofarm.jogja.feature.FarmInfoNote
 import com.inofarm.jogja.feature.FinanceDateField
 import com.inofarm.jogja.feature.FinanceField
 import com.inofarm.jogja.feature.FinanceTimeField
@@ -139,7 +143,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
 private fun ColumnScope.EntryFields(state: ActivityUiState, context: CultivationUiState, vm: ActivityViewModel, entry: EntryDraft,
                                     varieties: List<JSONObject>, worker: Boolean) {
     val errors = state.errors
-    FarmFormSection("Waktu") {
+    FarmFormSection("Waktu", com.inofarm.jogja.feature.sectionStatus(listOf("occurred_at"), errors, entry.date.isNotBlank() && entry.time.isNotBlank()), FarmIcon.Schedule, FarmTone.Neutral, "Wajib") {
         val fields: @Composable ColumnScope.() -> Unit = {
             FarmFieldPair({
                 FinanceDateField("Tanggal", entry.date, { value -> vm.editEntry { it.copy(date = value) } }, "entry-date", errors["occurred_at"])
@@ -150,7 +154,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         // A manager mostly records "now": one readable line with Ubah, instead of two tall fields (UI audit 28 Nov 2026, U5).
         if (worker) fields() else com.inofarm.jogja.feature.FarmWhenCard(entry.date, entry.time, "entry-when-edit", errors["occurred_at"] != null, fields)
     }
-    FarmFormSection("Umur tanaman") {
+    FarmFormSection("Umur tanaman", com.inofarm.jogja.feature.sectionStatus(listOf("age"), errors, entry.ageBasis in setOf("hss", "hst") && entry.ageDay.isNotBlank()), FarmIcon.Leaf, FarmTone.Good, "Wajib") {
         Text("Diisi sesuai fase dari Inofarm, bukan dihitung aplikasi.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         lastTypedAge(state.records, entry.greenhouseId)?.let {
@@ -165,7 +169,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         FinanceField("Hari ke", entry.ageDay, { value -> vm.editEntry { it.copy(ageDay = value.filter(Char::isDigit).take(4)) } },
             "entry-age-day", errors["age"]?.takeUnless { basisMissing }, KeyboardType.Number, suffix = entry.ageBasis.uppercase().ifBlank { null })
     }
-    FarmFormSection("Pengukuran") {
+    FarmFormSection("Pengukuran", com.inofarm.jogja.feature.sectionStatus(listOf("measurements", "ec"), errors, entry.measurements.isNotEmpty() && entry.measurements.all { it.ec.isNotBlank() }), FarmIcon.Droplet, FarmTone.Info, "Wajib") {
         // Before and after injection may both be measured (Inofarm, 20 Nov 2026): each chosen moment gets its own block.
         var dropping by remember { mutableStateOf<Set<String>?>(null) }
         val chosen = entry.measurements.map { it.moment }.filter { it.isNotBlank() }.toSet()
@@ -205,7 +209,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
     }
     val units = context.units.filter { it.optString("greenhouse_id") == entry.greenhouseId && it.optBoolean("active", true) }
     val ghMaterials = context.materials.filter { it.optString("greenhouse_id") == entry.greenhouseId && it.optBoolean("active", true) }
-    FarmFormSection("Nutrisi AB Mix") {
+    FarmFormSection("Nutrisi AB Mix", com.inofarm.jogja.feature.sectionStatus(listOf("nutrition"), errors, entry.abMixQuantity.isNotBlank() && entry.abMixUnit.isNotBlank()), FarmIcon.Flask, FarmTone.Good, "Opsional") {
         // Inofarm 20 Nov 2026: AB Mix is the primary nutrient; extras mixed into it are typed by hand.
         val unitChoices = NutritionUnits.map { option(it, it) }
         FarmFieldPair({
@@ -251,7 +255,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
             Text("Tambah nutrisi tambahan")
         }
     }
-    FarmFormSection("Penyemprotan") {
+    FarmFormSection("Penyemprotan", com.inofarm.jogja.feature.sectionStatus(listOf("spray"), errors, entry.sprayOpen && entry.spray.any { it.materialId.isNotBlank() || it.name.isNotBlank() }), FarmIcon.Spray, FarmTone.Info, "Opsional") {
         if (!entry.sprayOpen) {
             Text("Opsional. Buka bila hari ini ada penyemprotan.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -307,11 +311,11 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
                 modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("entry-spray-close")) { Text("Hapus penyemprotan") }
         }
     }
-    FarmFormSection("Stadia/Fase") {
+    FarmFormSection("Stadia/Fase", com.inofarm.jogja.feature.sectionStatus(listOf("actual_stage"), errors, entry.stage.isNotBlank()), FarmIcon.Leaf, FarmTone.Good, "Opsional") {
         FinanceField("Yang teramati (opsional)", entry.stage, { value -> vm.editEntry { it.copy(stage = value.take(100)) } }, "entry-stage",
             errors["actual_stage"], hint = "Tulis sesuai pengamatan, misalnya pembesaran buah")
     }
-    FarmFormSection("Catatan") {
+    FarmFormSection("Catatan", com.inofarm.jogja.feature.sectionStatus(listOf("notes"), errors, entry.notes.isNotBlank()), FarmIcon.Edit, FarmTone.Neutral, "Opsional") {
         FinanceField("Tulis bila perlu (opsional)", entry.notes, { value -> vm.editEntry { it.copy(notes = value) } }, "entry-notes", errors["notes"], singleLine = false)
     }
     errors["entry"]?.let { Notice(it, true) }
@@ -330,16 +334,36 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         val unit = context.units.firstOrNull { it.optString("id") == row.unitId }?.optString("name") ?: row.unitName.ifBlank { null }
         return if (row.quantity.isBlank()) name else "$name ${row.quantity}${unit?.let { " $it" }.orEmpty()}"
     }
+    // Manager summary (mockup RingkasanForm): one card, one row per part with "Ubah"; the worker keeps the sections.
+    val parts: List<SummaryPart> = if (worker) emptyList() else buildList {
+        add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Umur tanaman", listOf("${entry.ageBasis.uppercase()} ${entry.ageDay} · seluruh greenhouse"), "summary-age"))
+        if (entry.hasMeasurement) add(SummaryPart(FarmIcon.Droplet, FarmTone.Info, "Pengukuran", entry.measurements.filter { it.filled }.map { block ->
+            listOfNotNull(MeasureMoments[block.moment]?.let { "$it:" }, "EC ${measureText(block.ec)}", block.ppm.takeIf { it.isNotBlank() }?.let { "· PPM ${measureText(it)}" },
+                block.ph.takeIf { it.isNotBlank() }?.let { "· pH ${measureText(it)}" }, block.waterTemperature.takeIf { it.isNotBlank() }?.let { "· suhu air $it °C" }).joinToString(" ")
+        }, "summary-measurement"))
+        if (entry.nutritionMaterials.isNotEmpty()) add(SummaryPart(FarmIcon.Flask, FarmTone.Good, "Nutrisi AB Mix", entry.nutritionMaterials.map(::material), "summary-nutrition"))
+        if (entry.hasSpray) add(SummaryPart(FarmIcon.Spray, FarmTone.Info, "Penyemprotan",
+            listOf("${com.inofarm.jogja.feature.dayText(entry.sprayDate)} · ${SprayPeriods[entry.sprayPeriod].orEmpty()}",
+                entry.sprayGroups.sorted().joinToString(", ") { names[it] ?: "Varietas" } + ": " + entry.spray.joinToString(", ", transform = ::material)), "summary-spray"))
+        if (entry.stage.isNotBlank()) add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Stadia/Fase", listOf(entry.stage), "summary-stage"))
+        if (entry.notes.isNotBlank()) add(SummaryPart(FarmIcon.Edit, FarmTone.Neutral, "Catatan", listOf(entry.notes), "summary-notes"))
+    }
     FarmReviewFrame("kegiatan", "$greenhouse · ${whenLabel(entry.date, entry.time)}", FarmIcon.CheckList, state.busy, "finance-queue", "finance-back",
         vm::backToForm, vm::queueEntry, mainLabel = if (worker) "Kirim" else "Simpan", summary = !worker,
-        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
+        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.",
+        strip = if (worker) null else "$greenhouse · ${whenLabel(entry.date, entry.time)}" to "Satu isian, ${parts.size} bagian") {
         state.message?.let { Notice(it, true) }
-        FarmFormSection("Umum") {
+        if (!worker) {
+            FarmSummaryCard(parts, vm::backToForm)
+            FarmInfoNote("Disimpan langsung ke server. Bila sinyal putus, catatan menunggu di \"Belum terkirim\".", tone = FarmTone.Info)
+            return@FarmReviewFrame
+        }
+        FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {
             FarmFact("Umur tanaman", "${entry.ageBasis.uppercase()} ${entry.ageDay}")
             FarmFact("Berlaku untuk", "Seluruh greenhouse")
             if (entry.notes.isNotBlank()) FarmFact("Catatan", entry.notes)
         }
-        if (entry.hasMeasurement) FarmFormSection("Pengukuran") {
+        if (entry.hasMeasurement) FarmFormSection("Pengukuran", icon = FarmIcon.Droplet, tone = FarmTone.Info) {
             entry.measurements.filter { it.filled }.forEach { block ->
                 MeasureMoments[block.moment]?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 FarmFact("EC", "${measureText(block.ec)} mS/cm")
@@ -348,13 +372,13 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
                 if (block.waterTemperature.isNotBlank()) FarmFact("Suhu air", "${block.waterTemperature} °C")
             }
         }
-        if (entry.nutritionMaterials.isNotEmpty()) FarmFormSection("Nutrisi AB Mix") { entry.nutritionMaterials.forEach { Text(material(it)) } }
-        if (entry.hasSpray) FarmFormSection("Penyemprotan") {
+        if (entry.nutritionMaterials.isNotEmpty()) FarmFormSection("Nutrisi AB Mix", icon = FarmIcon.Flask, tone = FarmTone.Good) { entry.nutritionMaterials.forEach { Text(material(it)) } }
+        if (entry.hasSpray) FarmFormSection("Penyemprotan", icon = FarmIcon.Spray, tone = FarmTone.Info) {
             FarmFact("Waktu", "${com.inofarm.jogja.feature.dayText(entry.sprayDate)} · ${SprayPeriods[entry.sprayPeriod].orEmpty()}")
             FarmFact("Varietas", entry.sprayGroups.sorted().joinToString(", ") { names[it] ?: "Varietas" })
             entry.spray.forEach { Text(material(it)) }
         }
-        if (entry.stage.isNotBlank()) FarmFormSection("Stadia/Fase") { Text(entry.stage) }
+        if (entry.stage.isNotBlank()) FarmFormSection("Stadia/Fase", icon = FarmIcon.Leaf, tone = FarmTone.Good) { Text(entry.stage) }
         if (worker) FarmInfoCard { Text("Muncul di Riwayat dengan label Belum terkirim sampai diterima, lalu menunggu cek pengelola.") }
     }
 }

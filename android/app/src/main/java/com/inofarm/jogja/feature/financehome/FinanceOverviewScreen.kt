@@ -1,5 +1,7 @@
 package com.inofarm.jogja.feature.financehome
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -49,9 +51,8 @@ internal object FinanceChart {
     val Retail = Color(0xFF365B66)
     val Consumer = Color(0xFFE8C48A)
     val Untyped = Color(0xFFC9D1C2)
-    /** Amount text on light cards; amber dark enough for 4.5:1 on the cream surface. */
-    val SalesInk = Color(0xFF8A5414)
-    val SalesPanel = Color(0xFFF6EEDD)
+    val SalesInk = FarmColors.SalesInk
+    val SalesPanel = FarmColors.SalesSurface
     val SalesPanelLabel = Color(0xFF6B4A1C)
     val SalesTrack = Color(0xFFF2EADB)
     val SelectedColumn = Color(0xFFF1F3E8)
@@ -78,6 +79,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     onFullScreen: (Boolean) -> Unit = {},
     /** Grows when the Keuangan tab is tapped again; the overview then returns to its first page. */
     rootRequest: Int = 0,
+    /** Picks the record kind the real-cost ledger opens on (the four buttons on the Biaya nyata card). */
+    onLedgerKind: (String) -> Unit = {},
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
@@ -124,7 +127,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             filter = salesFilter, onFilter = { salesFilter = it }, refresh = refresh,
             seasonLoading = overview == null && error == null, seasonError = error.takeIf { overview == null }, onRetry = { reload++ })
         FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSequence = { sequence = it }, onRetry = { reload++ },
-            onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it })
+            onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it },
+            openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER })
     }
     if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.sequences.orEmpty(), overview?.selected?.sequence) { exportOpen = false }
 }
@@ -132,6 +136,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
 @Composable private fun Overview(
     session: FinanceSession, preference: FinanceVisibilityPreference, overview: SeasonOverview?, error: String?, loading: Boolean,
     onSequence: (Int) -> Unit, onRetry: () -> Unit, onRecordSale: () -> Unit, onExcel: ((Int?) -> Unit)?, open: (FinancePage) -> Unit,
+    openLedger: (String) -> Unit = { open(FinancePage.LEDGER) },
 ) {
     var showReal by remember(session.scope.key) { mutableStateOf(preference.showRealCosts(session.scope.key)) }
     val selected = overview?.selected
@@ -141,9 +146,11 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             Text("Biaya standar dan penjualan per musim", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Surface({ showReal = !showReal; preference.setShowRealCosts(session.scope.key, showReal) }, Modifier.size(FarmSpace.Touch).testTag("finance-eye"),
-                shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            // Mockup Keuangan: a 48 px square eye, brand-filled while the real costs show, cream and lifted while hidden.
+            Surface({ showReal = !showReal; preference.setShowRealCosts(session.scope.key, showReal) },
+                Modifier.then(if (showReal) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp))).size(FarmSpace.Touch).testTag("finance-eye"),
+                shape = RoundedCornerShape(16.dp), color = if (showReal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                contentColor = if (showReal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) {
                 Box(contentAlignment = Alignment.Center) {
                     FarmControlIcon(if (showReal) FarmIcon.Eye else FarmIcon.EyeOff, if (showReal) "Sembunyikan biaya nyata" else "Tampilkan biaya nyata")
                 }
@@ -178,20 +185,52 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                 if (overview.sequences.isNotEmpty()) CompareSection(overview.compareBars(), excel = onExcel != null)
             }
         }
-        if (showReal) FinanceCard {
-            Text("Biaya nyata", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            Text("Pembayaran, alokasi, aset dan penyusutan tetap bisa dicatat. Angka musim di atas memakai biaya standar.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton({ open(FinancePage.LEDGER) }, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-open-ledger")) {
-                Text("Buka pencatatan biaya nyata")
+        // Mockup Biaya nyata: a reference card with a dashed edge, a neutral tile and a "Rujukan" chip.
+        if (showReal) Surface(Modifier.fillMaxWidth().dashedEdge(MaterialTheme.colorScheme.outline), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FarmIconTile(FarmIcon.Report, tone = FarmTone.Neutral, size = 36.dp, shape = RoundedCornerShape(12.dp))
+                    Text("Biaya nyata", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
+                    FarmStatusChip("Rujukan")
+                }
+                Text("Pembayaran, alokasi, aset dan penyusutan tetap bisa dicatat. Angka musim di atas tidak memakainya; musim memakai biaya standar.",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Mockup Biaya nyata: the four kinds as soft buttons, two per row; each opens the ledger on that kind.
+                val kinds = listOf(
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE.wire, "Pembayaran", FarmIcon.Payment),
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.COST_ALLOCATION.wire, "Alokasi", FarmIcon.Allocate),
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.ASSET.wire, "Aset", FarmIcon.Asset),
+                    Triple(com.inofarm.jogja.core.contracts.RecordKind.DEPRECIATION.wire, "Penyusutan", FarmIcon.Depreciation))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    kinds.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { (wire, label, icon) ->
+                                FilledTonalButton({ openLedger(wire) }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("finance-ledger-$wire"),
+                                    shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 14.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurface)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.size(18.dp)) { FarmControlIcon(icon, null) }
+                                        Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                OutlinedButton({ open(FinancePage.LEDGER) }, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("finance-open-ledger")) {
+                    Text("Buka riwayat biaya nyata", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(6.dp)); Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+                }
             }
         }
     }
 }
 
 @Composable internal fun FinanceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface,
+        border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = content)
     }
 }
@@ -204,11 +243,12 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
         ordered.forEach { season ->
             val on = season.sequence == selected
+            // Mockup Keuangan: cream lifted buttons for the seasons, the chosen one brand.
             Surface({ if (!on) onSelect(season.sequence) }, (if (scroll) Modifier.width(112.dp) else Modifier.weight(1f))
+                .then(if (on) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp)))
                 .heightIn(min = 56.dp).semantics { this.selected = on }.testTag("finance-season-${season.sequence}"),
                 shape = RoundedCornerShape(16.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Musim ${season.sequence}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(if (on && loading) "Memuat…" else if (season.running) "Berjalan" else "Selesai", style = MaterialTheme.typography.labelMedium,
@@ -333,7 +373,9 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
             TextButton(onBuyers, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-customers")) { Text("Daftar pembeli", fontWeight = FontWeight.SemiBold) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(rupiah(sales.total.amount), style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold,
+            // Mockup Keuangan: the season's sales in the sales amber, 28/800.
+            Text(rupiah(sales.total.amount), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp,
+                fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = farmToneColors(FarmTone.Sales).second,
                 modifier = Modifier.testTag("finance-sales-total"))
             Text("${kgLabel(sales.total.kg)} terjual · ${sales.total.count} transaksi lunas", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -344,16 +386,20 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
             OutlinedButton(onRecordSale, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-record-sale")) { Text("Catat penjualan") }
         } else {
             val untyped = bars.any { it.unspecified.signum() > 0 }
-            Legend(listOfNotNull(PartnerSeries, RetailSeries, ConsumerSeries, UntypedSeries.takeIf { untyped }), "Per minggu · ketuk batang")
+            // Mockup: no legend over the chart; the panel under it names each buyer type with its colour.
+            Text("Per minggu · ketuk batang", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             var picked by rememberSaveable(detail.sequence) { mutableIntStateOf(-1) }
             // The latest week with a sale opens selected, not an empty current week (UI audit 28 Nov 2026, U7).
             val index = if (picked in bars.indices) picked else bars.indexOfLast { it.total().signum() > 0 }.takeIf { it >= 0 } ?: bars.lastIndex
             WeeklyChart(bars, index) { picked = it }
             WeekPanel(bars[index], untyped, dark)
         }
+    }
+    // Mockup KeuGrafik: the greenhouse split is a card of its own, with the link to every sale of the season.
+    FinanceCard(Modifier.testTag("finance-sales-gh")) {
+        Text("Penjualan Musim ${detail.sequence} per GH", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+            fontWeight = FontWeight.Bold)
         if (detail.byGreenhouse.isNotEmpty()) {
-            Text("Per greenhouse", Modifier.padding(top = FarmSpace.Small).semantics { heading() }, style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val largest = detail.byGreenhouse.maxOf { it.sales.amount }
             // Greenhouses without a sale this season share one line instead of a column of empty bars (U7).
             val (selling, idle) = detail.byGreenhouse.partition { it.sales.amount.signum() > 0 || it.sales.count > 0 }
@@ -432,25 +478,37 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     Box(Modifier.fillMaxWidth().height(height).background(color, RoundedCornerShape(3.dp)))
 }
 
-/** The tapped week split by buyer type. Rows of two so full rupiah amounts fit at 360 dp. */
+/**
+ * The tapped week split by buyer type (mockup KeuGrafik): one row per type with its colour dot and kg, then the week's
+ * total kg and average price per kg.
+ */
 @Composable private fun WeekPanel(bar: WeekBar, untyped: Boolean, dark: Boolean) {
     val label = if (dark) FarmColors.Sage else FinanceChart.SalesPanelLabel
-    Column(Modifier.fillMaxWidth().background(if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, RoundedCornerShape(16.dp))
-        .padding(horizontal = 14.dp, vertical = FarmSpace.Medium).testTag("finance-week-detail").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        val cells = listOfNotNull("Minggu ${bar.label}" to bar.total(), "Mitra" to bar.partner, "Retail" to bar.retail, "Perorangan" to bar.consumer,
-            ("Tanpa tipe" to bar.unspecified).takeIf { untyped })
-        cells.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                row.forEach { (name, value) ->
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(name, style = MaterialTheme.typography.labelMedium, color = label)
-                        Text(rupiah(value), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold,
-                            color = if (dark) MaterialTheme.colorScheme.onSurface else FarmColors.Ink)
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
+    val ink = if (dark) MaterialTheme.colorScheme.onSurface else FarmColors.Ink
+    val kgOf = { i: Int -> bar.kg.getOrNull(i) }
+    Column(Modifier.fillMaxWidth().background(if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, RoundedCornerShape(14.dp))
+        .padding(12.dp).testTag("finance-week-detail").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PanelRow("Minggu ${bar.label}", rupiah(bar.total()), label, ink, bold = true)
+        val types = listOfNotNull(Triple("Mitra", bar.partner, 0), Triple("Retail", bar.retail, 1), Triple("Perorangan", bar.consumer, 2),
+            Triple("Tanpa tipe", bar.unspecified, 3).takeIf { untyped })
+        val colorsOf = listOf(FinanceChart.Partner, FinanceChart.Retail, FinanceChart.Consumer, FinanceChart.Untyped)
+        types.filter { it.second.signum() > 0 }.ifEmpty { types.take(1) }.forEach { (name, amount, i) ->
+            PanelRow(name + (kgOf(i)?.takeIf { it.signum() > 0 }?.let { " · ${kgLabel(it)}" } ?: ""), rupiah(amount), label, ink, dot = colorsOf[i])
         }
+        val kg = bar.totalKg()
+        if (kg.signum() > 0 && bar.total().signum() > 0) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(if (dark) FarmColors.ForestPill else Color(0xFFE8DCC4)))
+            PanelRow("Total ${kgLabel(kg)}", "rata-rata ${rupiah(bar.total().divide(kg, 0, java.math.RoundingMode.HALF_UP))}/kg", label, ink)
+        }
+    }
+}
+
+@Composable private fun PanelRow(name: String, value: String, label: Color, ink: Color, dot: Color? = null, bold: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        dot?.let { Box(Modifier.size(8.dp).background(it, CircleShape)) }
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"),
+            color = if (bold) ink else label, fontWeight = if (bold) FontWeight.Bold else null)
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = ink)
     }
 }
 
@@ -512,4 +570,11 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
 
 @Composable internal fun Line(label: String, value: String) {
     Row { Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")) }
+}
+
+/** A 1.5 dp dashed edge in the card shape, for reference-only cards (mockup Biaya nyata). */
+private fun Modifier.dashedEdge(color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(),
+        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+    drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = stroke)
 }

@@ -1,5 +1,8 @@
 package com.inofarm.jogja.feature
 
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -38,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.design.*
 
 /** True inside a Canopy form: [FinanceField] then draws its label above and uses the larger field shape. */
@@ -178,7 +182,7 @@ internal fun FarmFormHeader(title: String, saved: Boolean, statusTag: String, cl
                 FarmControlIcon(FarmIcon.Close, closeLabel)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp), fontWeight = FontWeight.Bold)
                 if (showDraftStatus) FarmDraftStatus(saved, Modifier.testTag(statusTag))
             }
         }
@@ -190,8 +194,11 @@ internal fun FarmFormHeader(title: String, saved: Boolean, statusTag: String, cl
 @Composable
 internal fun FarmEntrySteps(step: Int) {
     val names = listOf("Isi data", "Ringkasan")
-    Box(Modifier.fillMaxWidth().semantics { contentDescription = "Langkah $step dari 2, ${names[step - 1].lowercase()}" }) {
-        FarmStepIndicator(step, names)
+    // Mockup `.steps`: 20 px from the screen edge (the page already pads 16) and 38 px from the labels to the next card,
+    // 12 of which the form column already adds (user edit on the canvas, 29 Nov 2026).
+    Box(Modifier.fillMaxWidth().padding(start = FarmSpace.Tiny, end = FarmSpace.Tiny, top = FarmSpace.Tiny, bottom = 26.dp)
+        .semantics { contentDescription = "Langkah $step dari 2, ${names[step - 1].lowercase()}" }) {
+        FarmStepIndicator(step, names.mapIndexed { index, name -> "${index + 1} · $name" })
     }
 }
 
@@ -211,12 +218,29 @@ internal fun rememberEntryCancel(busy: Boolean, hasChanges: () -> Boolean, onCan
 /** Asked before a manager entry with changes is thrown away. */
 @Composable
 internal fun FarmDiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
-    AlertDialog(onDismissRequest = onKeep, containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Buang isian ini?") },
-        text = { Text("Isian ini belum disimpan dan akan dibuang. Catatan yang sudah tersimpan tidak berubah.") },
-        confirmButton = { TextButton(onClick = onDiscard, modifier = Modifier.testTag("entry-discard-confirm"),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Buang") } },
-        dismissButton = { TextButton(onClick = onKeep, modifier = Modifier.testTag("entry-discard-keep")) { Text("Lanjut mengisi") } })
+    // Mockup Umpan: an amber tile, the question 20/700, the consequence, then "Lanjut mengisi" and a soft red "Buang" side by side.
+    // The words stay as decided by the user (29 Nov 2026).
+    androidx.compose.ui.window.Dialog(onDismissRequest = onKeep) {
+        Surface(Modifier.fillMaxWidth().semantics { paneTitle = "Buang isian ini?" }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                FarmIconTile(FarmIcon.AlertTriangle, tone = FarmTone.Amber)
+                Text("Buang isian ini?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
+                Text("Isian ini belum disimpan dan akan dibuang. Catatan yang sudah tersimpan tidak berubah.",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onKeep, Modifier.weight(1f).heightIn(min = 48.dp).testTag("entry-discard-keep"), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text("Lanjut mengisi", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                    }
+                    Button(onDiscard, Modifier.weight(1f).heightIn(min = 48.dp).testTag("entry-discard-confirm"), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.error)) {
+                        Text("Buang", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Forest strip with the greenhouse and planting the form is for; [age] sits on the right when known, or an [action] such as "Ganti GH". */
@@ -226,17 +250,24 @@ internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String
     // In dark mode the page itself is forest, so the strip lifts one step and gains an edge to stay a canopy (U8, P1-9).
     val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
-        Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            color = if (dark) FarmColors.ForestContainer else ForestScheme.background, contentColor = ForestScheme.onBackground,
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+        Surface(if (dark) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().background(FarmStripBrush, shape), shape = shape,
+            color = if (dark) FarmColors.ForestContainer else androidx.compose.ui.graphics.Color.Transparent, contentColor = ForestScheme.onBackground,
             border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
             // At large fonts the action moves under the text, which otherwise shrank to a word per line (U8).
             val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-            Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-                    FarmIconTile(icon, tone = FarmTone.Forest, size = 40.dp)
+                    // Sage at 16% on the gradient, the mockup `.ctx .tile`.
+                    Box(Modifier.size(36.dp).background(FarmColors.Sage.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalContentColor provides FarmColors.Sage) { Box(Modifier.size(18.dp)) { FarmControlIcon(icon, null) } }
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text(greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        planting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant) }
+                        Text(greenhouse, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp), fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        planting?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = ForestScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                     }
                     age?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                     if (!large) action?.invoke()
@@ -247,16 +278,75 @@ internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String
     }
 }
 
-/** A form group as a card with a title. Replaces the divider-and-heading section in manager forms. */
+/** The strip's own action, such as "Ganti GH": a quiet sage pill on the gradient (mockup `.ctx a`). */
 @Composable
-internal fun FarmFormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun FarmStripAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Surface(onClick, modifier.heightIn(min = 44.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp),
+        color = FarmColors.Sage.copy(alpha = 0.14f), contentColor = FarmColors.Sage) {
+        Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/**
+ * A form group as a card (mockup `.sec`). The edge is the section's [status]: brand when complete, error when something
+ * needs fixing, none while untouched; the header says the same in words, after an optional [icon] tile in [tone].
+ * [idleLabel] ("Wajib", "Opsional", "Belum diisi") shows while untouched; without it an untouched header shows no word.
+ */
+@Composable
+internal fun FarmFormSection(
+    title: String,
+    status: FormSectionStatus = FormSectionStatus.Idle,
+    icon: FarmIcon? = null,
+    tone: FarmTone = FarmTone.Neutral,
+    idleLabel: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
+    val edge = when (status) {
+        FormSectionStatus.Complete -> BorderStroke(1.5.dp, colors.primary)
+        FormSectionStatus.Problem -> BorderStroke(1.5.dp, colors.error)
+        FormSectionStatus.Idle -> farmCardEdge()
+    }
     // Opening an optional part (penyemprotan, nutrisi tambahan, a second line) grows the card instead of jumping (U6 M7).
-    Surface(Modifier.fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Surface(Modifier.farmCardShadow().fillMaxWidth().animateContentSize(tween(FarmMotion.State, easing = FarmMotion.EmphasizedDecelerate)), shape = FarmShape.Card, color = colors.surface, border = edge) {
+        Column(Modifier.padding(start = FarmSpace.Large, end = FarmSpace.Large, top = 14.dp, bottom = FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            FarmFormSectionHeader(title, status, icon, tone, idleLabel, trailing)
             content()
         }
+    }
+}
+
+@Composable
+private fun FarmFormSectionHeader(title: String, status: FormSectionStatus, icon: FarmIcon?, tone: FarmTone, idleLabel: String?,
+                                  trailing: (@Composable () -> Unit)?) {
+    val colors = MaterialTheme.colorScheme
+    val label = if (status == FormSectionStatus.Idle) idleLabel else sectionStatusLabel(status, idleLabel.orEmpty())
+    val word: (@Composable () -> Unit)? = label?.let { text -> {
+        val color = when (status) {
+            FormSectionStatus.Complete -> colors.primary
+            FormSectionStatus.Problem -> colors.error
+            FormSectionStatus.Idle -> colors.onSurfaceVariant
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (status == FormSectionStatus.Complete) Box(Modifier.size(15.dp)) {
+                CompositionLocalProvider(LocalContentColor provides color) { FarmControlIcon(FarmIcon.Check, null) }
+            }
+            Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = color)
+        }
+    } }
+    // TalkBack reads the title and its state as one heading, for example "Pengukuran, Lengkap".
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    Column(Modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            icon?.let { FarmIconTile(it, tone = tone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.5.sp, lineHeight = 21.sp), fontWeight = FontWeight.Bold)
+            if (!large) word?.invoke()
+            trailing?.invoke()
+        }
+        if (large) word?.invoke()
     }
 }
 
@@ -270,8 +360,11 @@ internal fun FarmFormBar(
     enabled: Boolean = true, mainIcon: Boolean = false, saveLabel: String = "Simpan draf",
     mainEnabled: Boolean = enabled, showSave: Boolean = true,
     busy: Boolean = false, busyLabel: String = "Menyimpan…",
+    /** A running total shown at the left of the bar, as in the harvest and sale forms (mockup `.bar`). */
+    total: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
     // A local save usually ends within a frame or two; the status only appears when it does not.
     var showBusy by remember { mutableStateOf(false) }
     // At large font sizes the status word needs the whole button, so the indicator and some padding give way to it.
@@ -279,16 +372,24 @@ internal fun FarmFormBar(
     LaunchedEffect(busy) {
         if (busy) { delay(FarmMotion.BusyReveal); showBusy = true } else showBusy = false
     }
-    Surface(Modifier.fullBleed(FarmSpace.Page), color = colors.surface, shadowElevation = 4.dp) {
+    // Light: a soft upward shadow and no rule (mockup `0 -6px 18px rgba(20,43,35,.08)`); dark keeps the rule, where a shadow does not read.
+    val lift = if (dark) Modifier else Modifier.farmShadow(androidx.compose.ui.graphics.RectangleShape,
+        listOf(com.inofarm.jogja.core.design.FarmShadowLayer((-6).dp, 18.dp, 0.08f)), colors.surface)
+    Surface(Modifier.fullBleed(FarmSpace.Page).then(lift), color = colors.surface) {
         Column {
-        HorizontalDivider(color = colors.outlineVariant)
+        if (dark) HorizontalDivider(color = colors.outlineVariant)
         // Both buttons take the taller one's height, so a label that wraps at large font sizes does not leave them uneven.
-        Row(Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        Row(Modifier.padding(start = FarmSpace.Page, end = FarmSpace.Page, top = FarmSpace.Medium, bottom = 18.dp).height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            total?.let { Box(Modifier.weight(1f)) { it() } }
             if (showSave) OutlinedButton(onClick = onSave, enabled = enabled && !busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, colors.outline),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 // At large font sizes "Simpan sebagai draf" needs three lines and the narrower padding, or a word breaks mid-way.
                 contentPadding = if (largeFont) PaddingValues(horizontal = FarmSpace.Small, vertical = FarmSpace.Small) else ButtonDefaults.ContentPadding,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).testTag(saveTag)) {
-                Text(saveLabel, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(saveLabel, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
             }
             Button(onClick = onMain, enabled = mainEnabled && !busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 // The working button keeps its filled colour, so it reads as in progress, not as unavailable.
@@ -302,7 +403,7 @@ internal fun FarmFormBar(
                         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                         if (working && !largeFont) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                         else if (!working && mainIcon) FarmControlIcon(FarmIcon.Check, null)
-                        Text(if (working) busyLabel else mainLabel, maxLines = 2)
+                        Text(if (working) busyLabel else mainLabel, maxLines = 2, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -312,7 +413,7 @@ internal fun FarmFormBar(
 }
 
 /** The shell and the wizard pad the page horizontally; the sticky bar cancels that padding so it meets the screen edges. */
-private fun Modifier.fullBleed(inset: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.fullBleed(inset: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
     val extra = inset.roundToPx() * 2
     val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
@@ -339,6 +440,8 @@ internal fun FarmReviewFrame(
     hint: String = "Pastikan isinya benar. Setelah disimpan, catatan dikirim saat ada koneksi.",
     summary: Boolean = false,
     summaryHint: String = "Periksa sekali lagi. Setelah disimpan, catatan terkirim otomatis saat ada internet.",
+    /** The context strip's two lines when they differ from title and subtitle (mockup RingkasanForm: "GH1 · date" / "Satu isian, 4 bagian"). */
+    strip: Pair<String, String>? = null,
     rawContent: @Composable ColumnScope.() -> Unit,
 ) {
     // The manager's summary reads like a receipt: label left, value right; the main figure stays large (U5).
@@ -348,10 +451,11 @@ internal fun FarmReviewFrame(
     FarmFormFrame(
         header = {
             if (summary) {
-                FarmPageTitle("Ringkasan $title", summaryHint)
+                FarmPageTitle("Ringkasan $title", summaryHint.takeIf { strip == null })
                 FarmEntrySteps(2)
             } else FarmPageTitle("Periksa $title", hint)
-            FarmContextStrip(title.replaceFirstChar { it.uppercase() }, subtitle, null, icon)
+            if (strip != null) FarmContextStrip(strip.first, strip.second, null, icon)
+            else FarmContextStrip(title.replaceFirstChar { it.uppercase() }, subtitle, null, icon)
         },
         bar = { FarmFormBar(backTag, onBack, queueTag, mainLabel, onQueue, enabled = !busy, mainIcon = true, saveLabel = if (summary) "Ubah" else "Ubah isian",
             busy = busy, busyLabel = if (mainLabel.startsWith("Kirim")) "Mengirim…" else "Menyimpan…") },
@@ -422,7 +526,10 @@ internal fun FarmInfoCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Three segments for the wizard: steps before [step] are done (check), [step] is the current one. */
+/**
+ * One bar per step with its label centred under it (mockup `.steps`): bars up to [step] fill in brand, the rest stay
+ * divider; the current label is bold ink, the others muted.
+ */
 @Composable
 internal fun FarmStepIndicator(step: Int, labels: List<String>) {
     val colors = MaterialTheme.colorScheme
@@ -432,15 +539,15 @@ internal fun FarmStepIndicator(step: Int, labels: List<String>) {
             // The bar fills from the start when a step is reached and empties toward it on Kembali.
             val fill by androidx.compose.animation.core.animateFloatAsState(if (number <= step) 1f else 0f,
                 tween(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate), label = "Batang langkah")
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.fillMaxWidth().height(6.dp).background(colors.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth(fill).height(6.dp).background(colors.primary, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val bar = androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
+                Box(Modifier.fillMaxWidth().height(5.dp).background(colors.outlineVariant, bar)) {
+                    Box(Modifier.fillMaxWidth(fill).height(5.dp).background(colors.primary, bar))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (number < step) Box(Modifier.size(16.dp)) { androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides colors.primary) { FarmControlIcon(FarmIcon.Check, null) } }
-                    Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (number == step) FontWeight.Bold else FontWeight.Medium,
-                        color = if (number <= step) colors.onSurface else colors.onSurfaceVariant)
-                }
+                Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                    fontWeight = if (number == step) FontWeight.Bold else FontWeight.Medium,
+                    color = if (number == step) colors.onSurface else colors.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
@@ -473,5 +580,78 @@ internal fun FarmRoleCards(selected: String, roles: Map<String, String>, tag: St
         }
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.fillMaxWidth()) }
         else Row(Modifier.selectableGroup().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.weight(1f).fillMaxHeight()) }
+    }
+}
+
+/**
+ * Two (or more) choices as cards side by side (mockup FormBiaya `role=radiogroup`): the chosen one soft with a brand edge,
+ * the others on cream; each card has a title and a muted line. Tags follow [com.inofarm.jogja.core.design.FarmChoiceChips]:
+ * the group is [tag], each card "$tag-option-$id".
+ */
+@Composable internal fun FarmRadioCards(label: String, selected: String?, options: List<Triple<String, String, String>>, tag: String,
+                                        error: String? = null, onSelect: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(1.dp).testTag(tag))
+        options.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup().semantics { contentDescription = label },
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (id, title, sub) ->
+                    val on = id == selected
+                    Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = FarmSpace.Touch).clip(shape)
+                        .background(if (on) colors.surfaceVariant else if (dark) colors.background else com.inofarm.jogja.core.design.FarmColors.Background, shape)
+                        .then(if (on) Modifier.border(1.5.dp, colors.primary, shape) else if (error != null) Modifier.border(1.dp, colors.error, shape) else Modifier)
+                        .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onSelect(id) }
+                        .testTag("$tag-option-$id").padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold)
+                        Text(sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        error?.let { Text(it, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.error) }
+    }
+}
+
+/** A soft note with an info mark (mockup `.note.neu`, `.note.teal` with [tone] Info). */
+@Composable internal fun FarmInfoNote(text: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral) {
+    val (surface, ink) = if (tone == FarmTone.Neutral) MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurface else farmToneColors(tone)
+    Row(modifier.fillMaxWidth().background(surface, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+        .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides ink) {
+            Box(Modifier.size(18.dp)) { com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.AlertTriangle, null) }
+            Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp), color = ink)
+        }
+    }
+}
+
+/** One part of an entry in the summary card: what it is, what was filled, and "Ubah" back to the form. */
+internal data class SummaryPart(val icon: FarmIcon, val tone: FarmTone, val title: String, val lines: List<String>, val tag: String)
+
+/** Mockup RingkasanForm: every part of the entry as one row in a single card, each with its own "Ubah". */
+@Composable internal fun FarmSummaryCard(parts: List<SummaryPart>, onEdit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Column {
+            parts.forEachIndexed { index, part ->
+                if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
+                Row(Modifier.fillMaxWidth().testTag(part.tag).padding(start = 16.dp, end = 8.dp, top = 13.dp, bottom = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FarmIconTile(part.icon, tone = part.tone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(part.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                        part.lines.filter { it.isNotBlank() }.forEach {
+                            Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                        }
+                    }
+                    TextButton(onEdit, Modifier.heightIn(min = FarmSpace.Touch).semantics { contentDescription = "Ubah ${part.title}" }) {
+                        Text("Ubah", style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp), fontWeight = FontWeight.SemiBold, color = colors.primary)
+                    }
+                }
+            }
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.financehome
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -51,8 +52,8 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
                 detail?.let { Text(it.dateLabel() + (greenhouseCount?.let { n -> " · $n GH" } ?: ""), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (onExcel != null && detail != null) Surface({ onExcel(detail.sequence) }, Modifier.size(FarmSpace.Touch).testTag("season-sales-excel"), shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            if (onExcel != null && detail != null) Surface({ onExcel(detail.sequence) }, Modifier.size(FarmSpace.Touch).farmShadow(CircleShape, listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)), MaterialTheme.colorScheme.surface)
+                .testTag("season-sales-excel"), shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                 Box(contentAlignment = Alignment.Center) { FarmControlIcon(FarmIcon.Download, "Unduh Excel") }
             }
         }
@@ -78,12 +79,16 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
         val query = filter.query; val type = filter.type; val greenhouse = filter.greenhouse
         Column(Modifier.padding(vertical = FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                OutlinedTextField(query, { onFilter(filter.copy(query = it)) }, Modifier.weight(1f).testTag("season-sales-search"), singleLine = true,
-                    placeholder = { Text("Cari pembeli") }, leadingIcon = { FarmControlIcon(FarmIcon.Search, null) }, shape = RoundedCornerShape(14.dp),
+                // Mockup Penjualan Musim: search and greenhouse filter on cream, lifted, without an outline.
+                OutlinedTextField(query, { onFilter(filter.copy(query = it)) }, Modifier.weight(1f).farmShadow(RoundedCornerShape(13.dp),
+                    listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)), MaterialTheme.colorScheme.surface).testTag("season-sales-search"), singleLine = true,
+                    placeholder = { Text("Cari pembeli") }, leadingIcon = { FarmControlIcon(FarmIcon.Search, null) }, shape = RoundedCornerShape(13.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = MaterialTheme.colorScheme.primary),
                     label = null)
                 GreenhouseFilter(detail.byGreenhouse, greenhouse) { onFilter(filter.copy(greenhouse = it)) }
             }
-            FarmSegmentedTabs(SaleTypes, type, { onFilter(filter.copy(type = it)) }, tagPrefix = "season-sales-type-")
+            FarmSegmentedTabs(SaleTypes, type, { onFilter(filter.copy(type = it)) }, tagPrefix = "season-sales-type-", equalWidth = true, lifted = true)
         }
         val filterType = type.takeUnless { it == "all" }
         val all = rows
@@ -109,8 +114,10 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
 @Composable private fun GreenhouseFilter(options: List<GreenhouseSales>, selected: String?, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton({ open = true }, Modifier.heightIn(min = 56.dp).testTag("season-sales-gh"), shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(start = 12.dp, end = 8.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        OutlinedButton({ open = true }, Modifier.heightIn(min = 56.dp).farmShadow(RoundedCornerShape(13.dp), listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)),
+            MaterialTheme.colorScheme.surface).testTag("season-sales-gh"), shape = RoundedCornerShape(13.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+            contentPadding = PaddingValues(start = 12.dp, end = 8.dp), border = null) {
             Text(options.find { it.id == selected }?.name ?: "Semua GH", Modifier.widthIn(max = 104.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             FarmControlIcon(FarmIcon.ChevronDown, "Pilih greenhouse")
@@ -164,7 +171,7 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
         days.forEach { day ->
             item("day-${day.date}") {
                 Row(Modifier.padding(start = 4.dp, end = 4.dp, top = FarmSpace.Large, bottom = FarmSpace.Small).semantics(mergeDescendants = true) { heading() }) {
-                    Text(dayLabel(day.date), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    Text(dayLabel(day.date), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(rupiah(day.total), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -186,8 +193,9 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
             horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             val (icon, badge, tint) = when (row.type) {
                 "partner" -> Triple(FarmIcon.Truck, if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, if (dark) FarmColors.Sage else FinanceChart.SalesInk)
-                "retail" -> Triple(FarmIcon.Store, if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, if (dark) FarmColors.Sage else FinanceChart.SalesInk)
-                "consumer" -> Triple(FarmIcon.Account, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary)
+                // Mockup Penjualan musim: Mitra amber, Retail teal (as in the chart), Perorangan the warm warning tint.
+                "retail" -> farmToneColors(FarmTone.Info).let { (bg, ink) -> Triple(FarmIcon.Store, bg, ink) }
+                "consumer" -> farmToneColors(FarmTone.Amber).let { (bg, ink) -> Triple(FarmIcon.Account, bg, ink) }
                 else -> Triple(FarmIcon.Basket, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(Modifier.size(40.dp).background(badge, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -201,7 +209,8 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
                 color = if (dark) FarmColors.Sage else FinanceChart.SalesInk)
         }
     }
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    // Stacked rows read as one card on the page tint (mockup Penjualan musim); the forest page keeps the edge.
+    val border = com.inofarm.jogja.core.design.farmCardEdge()
     val tagged = modifier.fillMaxWidth().testTag("season-sale-${row.id}")
     if (onOpen != null) Surface({ onOpen(row.id) }, tagged, shape = shape, color = MaterialTheme.colorScheme.surface, border = border, content = content)
     else Surface(tagged, shape = shape, color = MaterialTheme.colorScheme.surface, border = border, content = content)

@@ -1,5 +1,11 @@
 package com.inofarm.jogja.feature.expenses
 
+import com.inofarm.jogja.core.design.farmCardEdge
+import com.inofarm.jogja.core.design.farmCardShadow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -88,26 +94,44 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                 }
             }) {
             item("finance-workspace") {
-                // Picking a greenhouse adds the month's cash; the hero grows to it instead of jumping.
-                FarmHeroCard(Modifier.animateContentSize(androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State))) {
-                    Choice("Greenhouse pencatatan",gh,greenhouses,"expense-gh",loading=context.loading) {gh=it}
-                    if (cashSnapshot != null) {
-                        val cash = cashSnapshot.cash
-                        val month = java.time.LocalDate.parse(cash.getString("from"))
-                            .format(java.time.format.DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("id-ID")))
-                        Text("Kas $month Â· WIB${if (home?.cached == true) " Â· data tersimpan" else ""}", style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (cash.getJSONObject("receipts").getLong("records") + cash.getJSONObject("payments").getLong("records") == 0L)
-                            Text("Belum ada transaksi tercatat bulan ini.", style = MaterialTheme.typography.bodyMedium)
-                        else com.inofarm.jogja.feature.managerhome.CashColumns(cash.getJSONObject("receipts"), cash.getJSONObject("payments"))
-                    } else Text(if (canRecord) "Kas bulan ini ada di Beranda." else "Pilih greenhouse untuk mencatat pengeluaran.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement=Arrangement.spacedBy(FarmSpace.Small),
-                        verticalArrangement=Arrangement.spacedBy(FarmSpace.Small)) {
-                        Button(onClick={entry.new(RecordKind.EXPENSE,gh)},enabled=canRecord,shape=FarmShape.Control,
-                            modifier=Modifier.heightIn(min=FarmSpace.Touch).testTag("expense-new")) {Text("Catat pengeluaran")}
-                        OutlinedButton(onClick={showTools=true},shape=FarmShape.Control,
-                            modifier=Modifier.heightIn(min=FarmSpace.Touch).testTag("finance-tools")) {Text("Alat keuangan")}
+                // Mockup Biaya nyata (riwayat): a light card with this month's payments and a count chip, not a forest hero:
+                // these are reference costs, the season figures do not use them. The greenhouse picker stays because a new
+                // payment needs one.
+                val colors = MaterialTheme.colorScheme
+                androidx.compose.material3.Surface(Modifier.fillMaxWidth().farmCardShadow().animateContentSize(androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State)),
+                    shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (cashSnapshot != null) {
+                            val cash = cashSnapshot.cash
+                            val payments = cash.getJSONObject("payments")
+                            val month = java.time.LocalDate.parse(cash.getString("from"))
+                                .format(java.time.format.DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("id-ID")))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Pembayaran $month${if (home?.cached == true) " Â· data tersimpan" else ""}", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                        color = colors.onSurfaceVariant)
+                                    Text(moneyLabel(payments.getString("amount")), Modifier.testTag("expense-month-total"),
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
+                                }
+                                com.inofarm.jogja.core.design.FarmStatusChip("${payments.getLong("records")} catatan")
+                            }
+                            HorizontalDivider(color = colors.surfaceVariant)
+                        }
+                        Choice("Greenhouse pencatatan",gh,greenhouses,"expense-gh",loading=context.loading) {gh=it}
+                        if (cashSnapshot == null) Text(if (canRecord) "Pembayaran bulan ini ada di Beranda." else "Pilih greenhouse untuk mencatat pembayaran.",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Mockup `.btn.sm`: 14 px labels, so both fit on one line at normal font size.
+                            val pad = PaddingValues(horizontal = 12.dp)
+                            OutlinedButton(onClick={showTools=true},shape=RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outline), contentPadding = pad,
+                                modifier=Modifier.weight(1f).heightIn(min=FarmSpace.Touch).testTag("finance-tools")) {
+                                Text("Alat keuangan", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                            }
+                            Button(onClick={entry.new(RecordKind.EXPENSE,gh)},enabled=canRecord,shape=RoundedCornerShape(14.dp), contentPadding = pad,
+                                modifier=Modifier.weight(1.25f).heightIn(min=FarmSpace.Touch).testTag("expense-new")) {
+                                Text("Catat pembayaran", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
@@ -201,25 +225,26 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
     // A refused Simpan brings the first marked field into view (farmErrorAnchor); Ubah returns to where the form was left.
     FarmFormFrame(errors = state.errors, scrollKey = "finance-${draft.id}",
-        header = { FarmFormHeader("${if(draft.baseVersion==null) "Catat" else "Koreksi"} ${draft.kind.label}", state.saved, "expense-draft-status", "expense-close", cancel, !state.busy,
+        header = { FarmFormHeader("${if(draft.baseVersion==null) "Catat" else "Koreksi"} ${if (draft.kind == RecordKind.EXPENSE) "pembayaran" else draft.kind.label}", state.saved, "expense-draft-status", "expense-close", cancel, !state.busy,
             showDraftStatus = false, closeLabel = "Batal", step = 1) },
         bar = { FarmFormBar("expense-cancel", cancel, "expense-review", "Simpan", { vm.review(FinanceLimits.allocation(draft, context)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }
     ) {
-        FarmContextStrip(greenhouse, null, null)
-        FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Nominal pembayaran" else "Nominal alokasi") {
+        // Mockup FormBiaya: the strip names the greenhouse's open season under it.
+        val season = context.seasons.filter { it.optString("greenhouse_id") == draft.greenhouseId && it.optString("status") == "open" }
+            .maxByOrNull { it.optString("start_date") }?.optString("name")?.takeIf { it.isNotBlank() }?.let { "$it Â· berjalan" }
+        FarmContextStrip(greenhouse, season, null)
+        if (draft.kind == RecordKind.EXPENSE) ExpenseSections(draft, state, context, vm, greenhouse)
+        else {
+        FarmFormSection("Nominal alokasi", com.inofarm.jogja.feature.sectionStatus(listOf("amount"), state.errors, draft.amount.isNotBlank()),
+            com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             FinanceField("Jumlah", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
                 "expense-amount", state.errors["amount"], KeyboardType.Decimal,
                 hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
         }
-        FarmFormSection(if (draft.kind == RecordKind.EXPENSE) "Pembayaran" else "Sumber dan musim tujuan") {
-        if(draft.kind==RecordKind.EXPENSE) {
-            Choice("Kategori pengeluaran",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"],master=com.inofarm.jogja.feature.MasterGap(com.inofarm.jogja.feature.admin.AdminResource.CATEGORY,draft.greenhouseId)) {v -> vm.edit {it.copy(categoryId=v)}}
-            if(draft.lockedParents) Text(if(draft.paymentKind=="asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
-            else FarmChoiceChips("Jenis pembayaran",draft.paymentKind,listOf(option("operating","Pembayaran operasi"),option("asset_acquisition","Pembelian aset")),"expense-payment-kind") {v -> vm.edit {it.copy(paymentKind=v)}}
-            state.errors["payment_kind"]?.let { FieldError(it) }
-            FinanceDateField("Tanggal pembayaran",draft.date,{v -> vm.edit {it.copy(date=v)}},"expense-date",state.errors["paid_at"])
-            FinanceTimeField("Jam pembayaran (WIB)",draft.time,{v -> vm.edit {it.copy(time=v)}},"expense-time")
-        } else {
+        FarmFormSection("Sumber dan musim tujuan",
+            com.inofarm.jogja.feature.sectionStatus(listOf("category", "payment_kind", "paid_at", "expense", "season", "cost_class"), state.errors, draft.date.isNotBlank()),
+            com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
+        run {
             val source=context.expenses.find {it.optString("id")==draft.expenseId}
             if(draft.lockedParents) {
                 Text(source?.let(::sourceName) ?: "Pembayaran sumber terakhir tersimpan")
@@ -235,8 +260,6 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
             FinanceField("Dasar alokasi",draft.basis,{v -> vm.edit {it.copy(basis=v)}},"allocation-basis",state.errors["basis"],singleLine=false,hint="Jelaskan dasar nominal untuk musim ini. Tidak dihitung otomatis.")
         }
         }
-        if(draft.kind==RecordKind.EXPENSE) FarmFormSection("Keterangan") {
-            FinanceField("Keterangan pembayaran",draft.notes,{v -> vm.edit {it.copy(notes=v)}},"expense-notes",state.errors["notes"],singleLine=false)
         }
         if(draft.baseVersion!=null) FinanceField(vm.reasonLabel,draft.reason,{v -> vm.edit {it.copy(reason=v)}},"expense-reason",state.errors["reason"],singleLine=false)
         // Each error sits under its own field; only those without a field (the greenhouse) are listed here.
@@ -309,4 +332,30 @@ internal object LastFinanceGreenhouse {
     private val picked=java.util.concurrent.ConcurrentHashMap<String,String>()
     fun of(scope:String)=picked[scope].orEmpty()
     fun remember(scope:String,gh:String) {if(gh.isBlank()) picked.remove(scope) else picked[scope]=gh}
+}
+
+/**
+ * Mockup FormBiaya: the kind of payment first as two cards, then one "Keterangan" section with category, amount, date and
+ * an optional note, and a hint that a receipt is attached after saving.
+ */
+@Composable private fun ExpenseSections(draft: FinancialDraft, state: FinancialEntryState, context: CultivationUiState, vm: FinancialEntryViewModel,
+                                        @Suppress("UNUSED_PARAMETER") greenhouse: String) {
+    FarmFormSection("Jenis pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("payment_kind"), state.errors, draft.paymentKind.isNotBlank()),
+        com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
+        if (draft.lockedParents) Text(if (draft.paymentKind == "asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
+        else FarmRadioCards("Jenis pembayaran", draft.paymentKind, listOf(Triple("operating", "Pembayaran operasi", "Masuk biaya musim"),
+            Triple("asset_acquisition", "Pembelian aset", "Beban lewat penyusutan")), "expense-payment-kind", state.errors["payment_kind"]) { v -> vm.edit { it.copy(paymentKind = v) } }
+    }
+    FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("category", "amount", "paid_at", "notes"), state.errors,
+        draft.categoryId.isNotBlank() && draft.amount.isNotBlank() && draft.date.isNotBlank()),
+        com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
+        Choice("Kategori biaya",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"],master=com.inofarm.jogja.feature.MasterGap(com.inofarm.jogja.feature.admin.AdminResource.CATEGORY,draft.greenhouseId)) {v -> vm.edit {it.copy(categoryId=v)}}
+        FinanceField("Nominal", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
+            "expense-amount", state.errors["amount"], KeyboardType.Decimal,
+            hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
+        FinanceDateField("Tanggal bayar",draft.date,{v -> vm.edit {it.copy(date=v)}},"expense-date",state.errors["paid_at"])
+        FinanceTimeField("Jam bayar (WIB)",draft.time,{v -> vm.edit {it.copy(time=v)}},"expense-time")
+        FinanceField("Catatan (opsional)",draft.notes,{v -> vm.edit {it.copy(notes=v)}},"expense-notes",state.errors["notes"],singleLine=false,hint="Misalnya nama toko")
+    }
+    FarmInfoNote("Bukti bayar bisa dilampirkan sesudah tersimpan.")
 }

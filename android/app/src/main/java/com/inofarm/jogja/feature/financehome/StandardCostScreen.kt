@@ -1,5 +1,18 @@
 package com.inofarm.jogja.feature.financehome
 
+import org.json.JSONObject
+import com.inofarm.jogja.feature.farmErrorAnchor
+import com.inofarm.jogja.feature.CanopyFieldShape
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.feature.FarmFormBar
-import com.inofarm.jogja.feature.FarmFormSection
 import com.inofarm.jogja.feature.FinanceField
 import com.inofarm.jogja.feature.Notice
 import com.inofarm.jogja.feature.auth.userMessage
@@ -71,14 +83,16 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = FarmSpace.Medium),
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Medium),
             verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("cost-close")) { FarmControlIcon(FarmIcon.Close, "Batal") }
-                Column(Modifier.weight(1f)) {
-                    Text(if (summary) "Ringkasan biaya standar" else "Biaya standar", style = MaterialTheme.typography.titleLarge,
+            // Mockup Biaya standar: back chevron, title, the season on the second line.
+            Row(Modifier.padding(top = FarmSpace.Small).offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("cost-close")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali") }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(if (summary) "Ringkasan biaya standar" else "Biaya standar", style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, letterSpacing = (-0.2).sp),
                         fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    Text(if (summary) "Langkah 2 dari 2" else "Satu lembar untuk semua greenhouse · langkah 1 dari 2", style = MaterialTheme.typography.bodySmall,
+                    val season = draft?.let { "Musim ${it.sequence} · " }.orEmpty()
+                    Text(if (summary) "${season}langkah 2 dari 2" else "${season}sama untuk setiap GH", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -89,43 +103,45 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
             if (list != null && list.isEmpty()) Text("Belum ada musim. Mulai semai di satu greenhouse dulu; lembar Musim 1 dibuat otomatis.")
             if (list != null && sheet != null) {
                 if (list.size > 1 && !summary) FarmSegmentedTabs(list.map { it.sequence.toString() to "Musim ${it.sequence}" }, sheet.sequence.toString(),
-                    { id -> list.single { it.sequence.toString() == id }.let(::pick) }, tagPrefix = "cost-season-")
+                    { id -> list.single { it.sequence.toString() == id }.let(::pick) }, tagPrefix = "cost-season-", separate = true)
                 val preview = applied().first ?: sheet
                 FarmHeroCard(motif = false) {
-                    Text("Biaya total satu GH · Musim ${sheet.sequence}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(preview.tc()?.let(::rupiah) ?: "Belum lengkap", style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.testTag("cost-tc"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
-                        Column(Modifier.weight(1f)) { Text("Biaya tetap", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")); Text(preview.total("FC")?.let(::rupiah) ?: "Belum lengkap", fontWeight = FontWeight.Bold) }
-                        Column(Modifier.weight(1f)) { Text("Biaya variabel", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")); Text(preview.total("VC")?.let(::rupiah) ?: "Belum lengkap", fontWeight = FontWeight.Bold) }
+                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Biaya total satu GH", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
+                        Text(preview.tc()?.let(::rupiah) ?: "Belum lengkap", style = FarmType.HeroNumber.copy(fontFeatureSettings = "tnum"), modifier = Modifier.testTag("cost-tc"))
                     }
-                    HorizontalDivider(color = FarmColors.ForestPill)
-                    Text("Berlaku sama untuk ${sheet.greenhouseCount} GH" + (preview.farmTotal()?.let { " · ${rupiah(it)} per musim" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
-                }
-                if (sheet.locked) Notice("Musim ${sheet.sequence} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah biaya standar.", true)
-                if (summary) {
-                    FarmFormSection("Rincian") {
-                        preview.lines.forEach { Line(it.name + if (it.required) "" else " (tambahan)", it.amount?.let(::rupiah) ?: "Belum diisi") }
-                    }
-                    if (preview.tc() == null) Notice("Masih ada baris yang kosong. Biaya total (TC) tampil sebagai Belum diisi sampai semua baris terisi.")
-                } else {
-                    listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").forEach { (costClass, title) ->
-                        FarmFormSection(title) {
-                            sheet.lines.filter { it.costClass == costClass }.forEach { line ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) {
-                                        FinanceField(if (line.required) "${line.name} · wajib" else line.name, amounts[line.id].orEmpty(), { amounts[line.id] = it },
-                                            "cost-line-${line.id}", errors[line.id], KeyboardType.Decimal, visual = IdrGrouping, suffix = "IDR")
-                                    }
-                                    if (!line.required) IconButton({ draft = sheet.withoutLine(line.id); amounts.remove(line.id) },
-                                        Modifier.size(FarmSpace.Touch).testTag("cost-remove-${line.id}")) { FarmControlIcon(FarmIcon.Trash, "Hapus ${line.name}") }
-                                }
-                            }
-                            OutlinedButton({ adding = costClass }, shape = FarmShape.Control, modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("cost-add-$costClass")) {
-                                Text(if (costClass == "FC") "Tambah biaya tetap" else "Tambah biaya variabel")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").forEach { (costClass, label) ->
+                            Column(Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = muted)
+                                Text(preview.total(costClass)?.let(::rupiah) ?: "Belum lengkap", style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold)
                             }
                         }
+                    }
+                    HorizontalDivider(color = FarmColors.ForestPill)
+                    Text("${sheet.greenhouseCount} GH" + (preview.farmTotal()?.let { " · ${rupiah(it)} per musim" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"), color = muted)
+                }
+                if (sheet.locked) Notice("Musim ${sheet.sequence} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah biaya standar.", true)
+                listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").forEach { (costClass, title) ->
+                    CostCard(title, costClass, preview.total(costClass)) {
+                        val lines = (if (summary) preview else sheet).lines.filter { it.costClass == costClass }
+                        lines.forEachIndexed { index, line ->
+                            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                            CostRow(line, summary, amounts[line.id].orEmpty(), { amounts[line.id] = it }, errors[line.id],
+                                onRemove = if (line.required || summary) null else ({ draft = sheet.withoutLine(line.id); amounts.remove(line.id) }))
+                        }
+                    }
+                }
+                if (summary) {
+                    if (preview.tc() == null) Notice("Masih ada baris yang kosong. Biaya total (TC) tampil sebagai Belum diisi sampai semua baris terisi.")
+                } else {
+                    // Mockup: one secondary "Tambah baris biaya" under both cards; the sheet asks FC or VC.
+                    FilledTonalButton({ adding = "FC" }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cost-add"), shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
+                        FarmControlIcon(FarmIcon.Add, null); Spacer(Modifier.width(8.dp)); Text("Tambah baris biaya", fontWeight = FontWeight.SemiBold)
                     }
                     Text("Baris wajib dari Inofarm tidak bisa dihapus atau diganti namanya. Perubahan berlaku untuk semua GH yang menjalani Musim ${sheet.sequence}; laporan yang sudah terbit tidak berubah.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -152,7 +168,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                 }
             })
     }
-    adding?.let { costClass -> AddCostSheet(costClass, { adding = null }) { name, amount ->
+    adding?.let { first -> AddCostSheet(first, { adding = null }) { costClass, name, amount ->
         val base = draft ?: return@AddCostSheet "Lembar belum dimuat."
         if (base.lines.any { it.name.trim().equals(name.trim(), ignoreCase = true) }) return@AddCostSheet "Nama biaya sudah ada di lembar ini."
         val value = runCatching { FinanceHomeRepository.amount(amount) }.getOrElse { return@AddCostSheet "Isi nominal IDR tidak negatif; kosong berarti belum diisi." }
@@ -163,22 +179,82 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddCostSheet(costClass: String, onDismiss: () -> Unit, onAdd: (String, String) -> String?) {
+@Composable private fun AddCostSheet(initialClass: String, onDismiss: () -> Unit, onAdd: (String, String, String) -> String?) {
+    var costClass by rememberSaveable { mutableStateOf(initialClass) }
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Section), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            FarmSheetHeading(if (costClass == "FC") "Tambah biaya tetap" else "Tambah biaya variabel", onDismiss)
+            FarmSheetHeading("Tambah baris biaya", onDismiss)
+            FarmChoiceChips("Jenis biaya", costClass, listOf(JSONObject().put("id", "FC").put("name", "Biaya tetap (FC)"),
+                JSONObject().put("id", "VC").put("name", "Biaya variabel (VC)")), "cost-new-class") { costClass = it }
             FinanceField("Nama pengeluaran", name, { name = it; error = null }, "cost-new-name", error?.takeIf { name.isBlank() || it.contains("Nama") }, hint = "Contoh: listrik pompa")
             FinanceField("Jumlah per GH per musim", amount, { amount = it }, "cost-new-amount", null, KeyboardType.Decimal, visual = IdrGrouping, suffix = "IDR",
                 hint = "Masuk ke setiap GH. Kosong berarti belum diisi.")
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 OutlinedButton(onDismiss, Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text("Batal") }
-                Button({ error = if (name.isBlank()) "Isi nama pengeluaran." else onAdd(name, amount) }, Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("cost-new-add"),
+                Button({ error = if (name.isBlank()) "Isi nama pengeluaran." else onAdd(costClass, name, amount) }, Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("cost-new-add"),
                     shape = RoundedCornerShape(16.dp)) { Text("Tambah") }
             }
+        }
+    }
+}
+
+/** One cost class as a card (mockup Biaya standar): colour key, title and the class total, then one row per line. */
+@Composable private fun CostCard(title: String, costClass: String, total: BigDecimal?, rows: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val dark = LocalFarmTheme.current.dark
+    val key = when { costClass == "FC" && dark -> FinanceChart.FcOnDark; costClass == "FC" -> FinanceChart.Fc; dark -> FinanceChart.VcOnDark; else -> FinanceChart.Vc }
+    Column(Modifier.fillMaxWidth().farmCardShadow().background(colors.surface, FarmShape.Card)
+        .then(farmCardEdge()?.let { Modifier.border(it, FarmShape.Card) } ?: Modifier).testTag("cost-card-$costClass")) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(8.dp).background(key, RoundedCornerShape(2.dp)))
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
+            Text(total?.let(::rupiah) ?: "Belum lengkap", style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
+        }
+        rows()
+    }
+}
+
+/** Name on the left, a compact right-aligned amount on the right; the summary step shows the amount as text. */
+@Composable private fun CostRow(line: CostLine, summary: Boolean, value: String, onChange: (String) -> Unit, error: String?, onRemove: (() -> Unit)?) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().farmErrorAnchor(error).padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(line.name, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp), fontWeight = FontWeight.SemiBold)
+                if (!line.required) Text("Tambahan", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+            }
+            if (summary) Text(line.amount?.let(::rupiah) ?: "Belum diisi", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold, color = if (line.amount == null) colors.onSurfaceVariant else colors.onSurface)
+            else {
+                onRemove?.let { IconButton(it, Modifier.size(FarmSpace.Touch).testTag("cost-remove-${line.id}")) { FarmControlIcon(FarmIcon.Trash, "Hapus ${line.name}") } }
+                CostAmountField(line.name, value, onChange, "cost-line-${line.id}", error != null)
+            }
+        }
+        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error) }
+    }
+}
+
+/** Mockup `.in` at 150 x 44: grouped IDR, right-aligned; a typed dot becomes the decimal comma like [FinanceField]. */
+@Composable private fun CostAmountField(label: String, value: String, onChange: (String) -> Unit, tag: String, error: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val edge = when { error -> BorderStroke(1.5.dp, colors.error); focused -> BorderStroke(1.5.dp, colors.primary); else -> BorderStroke(1.dp, colors.outlineVariant) }
+    BasicTextField(value, { onChange(it.replace('.', ',')) },
+        Modifier.width(150.dp).heightIn(min = 44.dp).testTag(tag).semantics { contentDescription = label; if (error) error("Nominal belum benar") },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End,
+            color = colors.onSurface, fontFeatureSettings = "tnum"),
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), visualTransformation = IdrGrouping,
+        interactionSource = interaction, cursorBrush = SolidColor(colors.primary)) { inner ->
+        Box(Modifier.background(colors.surface, CanopyFieldShape).border(edge, CanopyFieldShape).padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterEnd) {
+            if (value.isEmpty()) Text("Belum diisi", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            inner()
         }
     }
 }

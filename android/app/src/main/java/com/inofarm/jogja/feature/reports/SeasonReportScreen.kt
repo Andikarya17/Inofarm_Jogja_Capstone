@@ -1,5 +1,13 @@
 package com.inofarm.jogja.feature.reports
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import com.inofarm.jogja.core.design.farmShadow
+import com.inofarm.jogja.core.design.farmCardEdge
+import com.inofarm.jogja.core.design.farmCardShadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import com.inofarm.jogja.core.design.FarmAmount
 import com.inofarm.jogja.core.design.FarmDraftStatus
@@ -41,9 +49,14 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
     val data=runCatching {draft?.preview() ?: if(accepted) selected?.serverBody ?: selected?.body else selected?.body?.optJSONObject("_local_form")?.optJSONObject("preview")}.getOrNull()
     if(state.confirmDiscard) com.inofarm.jogja.feature.FarmDiscardDialog(onDiscard=vm::discard,onKeep=vm::keepEditing)
     // The shell bar names the page and carries the back arrow (UI audit 28 Nov 2026, U1); it keeps the old tag.
-    val inBar=rememberShellBar(when {draft!=null -> "Evaluasi baru";selected!=null -> "Laporan evaluasi";else -> "Evaluasi musim"},null,
+    val listing=draft==null && selected==null
+    val inBar=rememberShellBar(when {draft!=null -> "Evaluasi baru";selected!=null -> "Laporan evaluasi";else -> "Evaluasi musim"},
+        if(listing) "Laporan terbit tidak bisa diubah" else null,
         if(draft!=null) "Batal" else if(returnToQueue) "Kembali ke belum terkirim" else "Kembali","report-back") {if(!state.busy) vm.back(returnToQueue)}
-    LazyColumn(Modifier.fillMaxSize().testTag("report-list"),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=16.dp)) {
+    // Mockup Evaluasi: the list keeps "Buat evaluasi musim" in a bar at the bottom.
+    var askedGreenhouse by remember {mutableStateOf(false)}
+    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("report-list"),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=16.dp)) {
         item {
             if(!inBar) {
                 FarmPageTitle("Evaluasi musim")
@@ -91,26 +104,121 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
             } else item {Notice("Laporan belum bisa ditampilkan. Catatan Anda tetap tersimpan.")}
             if(accepted) item {com.inofarm.jogja.feature.exports.ReportExportActions(selected)}
         } else {
-            item {Choice("Greenhouse laporan",state.greenhouse,listOf(option("","Semua greenhouse"))+context.greenhouses,"report-gh") {vm.filter(it,"")}}
-            item {Choice("Musim",state.season,listOf(option("","Semua musim"))+context.seasons.filter {state.greenhouse.isBlank() || it.optString("greenhouse_id")==state.greenhouse},"report-filter-season") {vm.filter(state.greenhouse,it)}}
             item {
-                // The main action keeps its colour; without a greenhouse it says what is missing instead of greying out.
-                val chosen=context.greenhouses.any {it.optString("id")==state.greenhouse}
-                var asked by remember {mutableStateOf(false)}
-                Button(onClick={if(chosen) vm.new() else asked=true},shape=FarmShape.Control,modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("report-new")) {Text("Buat evaluasi musim")}
-                if(!chosen) Text("Pilih satu greenhouse laporan dulu untuk membuat evaluasi.",Modifier.padding(top=FarmSpace.Tiny),style=MaterialTheme.typography.bodySmall,
-                    color=if(asked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                // Mockup: the two filters side by side.
+                Row(horizontalArrangement=Arrangement.spacedBy(FarmSpace.Small)) {
+                    Box(Modifier.weight(1f)) {Choice("Greenhouse laporan",state.greenhouse,listOf(option("","Semua greenhouse"))+context.greenhouses,"report-gh",compact=true) {vm.filter(it,"")}}
+                    Box(Modifier.weight(1f)) {Choice("Musim",state.season,listOf(option("","Semua musim"))+context.seasons.filter {state.greenhouse.isBlank() || it.optString("greenhouse_id")==state.greenhouse},"report-filter-season",compact=true) {vm.filter(state.greenhouse,it)}}
+                }
             }
-            if(state.records.isNotEmpty()) item {com.inofarm.jogja.core.design.FarmSectionHeading("Laporan tersimpan",Modifier.padding(top=FarmSpace.Small))}
+            // The newest published report leads as the hero, with its downloads (mockup Evaluasi).
+            state.records.firstOrNull {it.syncState==SyncState.ACCEPTED && it.serverBody!=null}?.let {latest ->
+                runCatching {latest.serverBody!!.getJSONObject("metrics")}.getOrNull()?.let {metrics -> item("report-latest") {LatestReport(latest,metrics,context)}}
+            }
+            // Mockup `.sl`: a small muted section label.
+            if(state.records.isNotEmpty()) item {Text("Laporan tersimpan",Modifier.padding(start=4.dp,top=4.dp).semantics {heading()},
+                style=MaterialTheme.typography.labelLarge.copy(fontSize=13.sp),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             if(state.records.isEmpty()) item {com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Report,"Belum ada laporan evaluasi",
                 "Pilih greenhouse, lalu Buat evaluasi musim. Laporan yang diterbitkan muncul di sini.")}
-            items(state.records,key={it.id}) {row -> ReportRow(row,context) {vm.select(row.id)}}
+            else item("report-rows") {
+                Surface(Modifier.fillMaxWidth().farmCardShadow(),shape=FarmShape.Card,color=MaterialTheme.colorScheme.surface,border=farmCardEdge()) {
+                    Column {
+                        state.records.forEachIndexed {index,row ->
+                            if(index>0) HorizontalDivider(color=MaterialTheme.colorScheme.surfaceVariant)
+                            ReportRow(row,context) {vm.select(row.id)}
+                        }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant,androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal=14.dp,vertical=12.dp),
+                    horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(18.dp)) {com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.AlertTriangle,null)}
+                    Text("Laporan akhir hanya bisa terbit bila semua baris biaya standar terisi dan tidak ada catatan belum terkirim.",
+                        style=MaterialTheme.typography.bodyMedium.copy(fontSize=13.sp,lineHeight=19.sp))
+                }
+            }
             if(state.more) item {OutlinedButton(onClick={vm.reload(true)},modifier=Modifier.testTag("report-more")) {Text("Riwayat berikutnya")}}
         }
         if(!state.accessDenied && !state.busy) state.sources?.let {page ->
             item {Text("Sumber data",style=MaterialTheme.typography.titleLarge);Text("${page.rows.length()} dari ${page.body.getInt("source_count")} sumber · ${if(page.cached) "salinan di perangkat" else "data terbaru"}");Text("Diperbarui: ${timeLabel(Instant.ofEpochMilli(page.body.getLong("fetched_at")).toString())}",style=MaterialTheme.typography.bodySmall)}
             items((0 until page.rows.length()).toList(),key={"source-$it"}) {SourceCard(page.rows.getJSONObject(it))}
             if(page.cursor!=null) item {OutlinedButton(onClick=vm::sources,modifier=Modifier.fillMaxWidth().testTag("report-more-sources")) {Text("Sumber berikutnya")}}
+        }
+    }
+    if(listing && !state.accessDenied && !state.busy) {
+        val chosen=context.greenhouses.any {it.optString("id")==state.greenhouse}
+        // The main action keeps its colour; without a greenhouse it says what is missing instead of greying out.
+        // Same bar as the forms (mockup `.bar`): full width past the page gutter, a soft upward shadow; dark keeps a rule.
+        val dark=com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
+        Surface(Modifier.fullBleed(FarmSpace.Page).then(if(dark) Modifier else Modifier.farmShadow(androidx.compose.ui.graphics.RectangleShape,
+            listOf(com.inofarm.jogja.core.design.FarmShadowLayer((-6).dp,18.dp,0.08f)),MaterialTheme.colorScheme.surface)),
+            color=MaterialTheme.colorScheme.surface) {
+            if(dark) HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.padding(start=16.dp,end=16.dp,top=12.dp,bottom=18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                if(!chosen) Text("Pilih satu greenhouse laporan dulu untuk membuat evaluasi.",style=MaterialTheme.typography.bodySmall,
+                    color=if(askedGreenhouse) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick={if(chosen) vm.new() else askedGreenhouse=true},shape=androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("report-new")) {
+                    Box(Modifier.size(18.dp)) {com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.Add,null)}
+                    Spacer(Modifier.width(8.dp));Text("Buat evaluasi musim",fontWeight=FontWeight.Bold)
+                }
+            }
+        }
+    }
+    }
+}
+
+/** Mockup Evaluasi hero: the newest published report with FC, VC, TC and paid sales, and its PDF / CSV downloads. */
+@Composable private fun LatestReport(row:com.inofarm.jogja.core.database.LocalRecord,metrics:JSONObject,context:CultivationUiState) {
+    val body=row.serverBody ?: return
+    val scope=body.optJSONObject("scope")
+    val season=scope?.optJSONObject("season")
+    val title=listOfNotNull(scope?.optJSONObject("greenhouse")?.optString("name")?.takeIf {it.isNotBlank()},season?.optString("name")?.takeIf {it.isNotBlank()}).joinToString(" · ")
+        .ifBlank {"Laporan terakhir"}
+    val final=body.optString("report_state")=="reviewed_final"
+    com.inofarm.jogja.core.design.FarmHeroCard(Modifier.testTag("report-latest"),motif=false) {
+        val muted=MaterialTheme.colorScheme.onSurfaceVariant
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                Text(title,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium.copy(fontSize=13.sp),color=muted)
+                Text(if(final) "Terbit · akhir" else "Terbit · sementara",Modifier.background(com.inofarm.jogja.core.design.FarmColors.Sage.copy(alpha=0.16f),
+                    androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal=10.dp,vertical=4.dp),
+                    style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,color=com.inofarm.jogja.core.design.FarmColors.Sage)
+            }
+            val start=season?.takeUnless {it.isNull("start_date")}?.let {com.inofarm.jogja.feature.dayText(it.getString("start_date"))}
+            val end=season?.takeUnless {it.isNull("end_date")}?.let {com.inofarm.jogja.feature.dayText(it.getString("end_date"))} ?: "sekarang"
+            Text(listOfNotNull(start?.let {"$it sampai $end"},"dasar: biaya standar".takeIf {body.optString("formula_version")==SeasonReportContract.VERSION}).joinToString(" · "),
+                style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=muted)
+        }
+        val cells=listOf("FC","VC","TC","TR")
+        cells.chunked(2).forEach {pair ->
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                pair.forEach {key ->
+                    val metric=metrics.optJSONObject(key)
+                    val value=if(metric==null || metric.isNull("value")) "Belum dapat dihitung"
+                        else reportValue(metric.getString("value"),metric.getString("unit"),metric.getInt("display_scale"))
+                    Column(Modifier.weight(1f).testTag("report-latest-$key")) {
+                        Text(SeasonReportContract.labels.getValue(key),style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=muted)
+                        Text(value,style=MaterialTheme.typography.titleMedium.copy(fontSize=17.sp,fontFeatureSettings="tnum"),fontWeight=FontWeight.Bold,
+                            color=if(key=="TR") MaterialTheme.colorScheme.secondary else androidx.compose.ui.graphics.Color.Unspecified)
+                    }
+                }
+            }
+        }
+        com.inofarm.jogja.feature.exports.LocalReportExport.current?.let {download ->
+            Row(Modifier.padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                listOf("pdf" to "PDF","csv" to "CSV").forEach {(format,label) ->
+                    val primary=format=="pdf"
+                    Button({download(row,format)},Modifier.weight(1f).heightIn(min=44.dp).testTag("report-latest-$format"),
+                        shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        colors=ButtonDefaults.buttonColors(containerColor=if(primary) com.inofarm.jogja.core.design.FarmColors.Sage else com.inofarm.jogja.core.design.FarmColors.Sage.copy(alpha=0.14f),
+                            contentColor=if(primary) com.inofarm.jogja.core.design.FarmColors.Ink else com.inofarm.jogja.core.design.FarmColors.Sage)) {
+                        Box(Modifier.size(18.dp)) {com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.Download,null)}
+                        Spacer(Modifier.width(8.dp));Text(label,fontWeight=FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
@@ -126,21 +234,22 @@ private fun option(id:String,name:String)=JSONObject().put("id",id).put("name",n
         ?: context.greenhouses.find {it.optString("id")==row.greenhouseId}?.optString("name")
     val published=row.serverBody?.optString("generated_at")?.takeIf {it.isNotBlank()}?.let {timeLabel(it)}
     val final=(row.serverBody ?: row.body).optString("report_state")=="reviewed_final"
-    com.inofarm.jogja.core.design.FarmPanel(Modifier.testTag("report-record-${row.id}").clip(com.inofarm.jogja.core.design.FarmShape.Card)
-        .clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onOpen)) {
-        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(FarmSpace.Medium)) {
+    // Mockup Evaluasi: a plain row inside the shared card; the status chip sits at the end.
+    Column(Modifier.fillMaxWidth().testTag("report-record-${row.id}").clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onOpen)
+        .padding(horizontal=16.dp,vertical=13.dp),verticalArrangement=Arrangement.spacedBy(FarmSpace.Small)) {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             com.inofarm.jogja.core.design.FarmIconTile(com.inofarm.jogja.core.design.FarmIcon.Report)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(FarmSpace.Tiny)) {
-                Text(season,style=MaterialTheme.typography.titleMedium)
-                Text(listOfNotNull(greenhouse,published).joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                val (label,tone)=when {
-                    row.syncState==SyncState.ACCEPTED -> (if(final) "Terbit · akhir" else "Terbit · sementara") to com.inofarm.jogja.core.design.FarmTone.Good
-                    row.syncState.needsReview -> row.syncState.label() to com.inofarm.jogja.core.design.FarmTone.Error
-                    else -> row.syncState.label() to com.inofarm.jogja.core.design.FarmTone.Amber
-                }
-                com.inofarm.jogja.core.design.FarmStatusChip(label,tone=tone)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text(listOfNotNull(greenhouse,season).joinToString(" · "),style=MaterialTheme.typography.titleSmall.copy(fontSize=15.sp),fontWeight=FontWeight.Bold)
+                Text(listOfNotNull(published?.let {"Terbit $it"},if(final) "akhir" else "sementara").joinToString(" · "),
+                    style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.ChevronRight,null)
+            val (label,tone)=when {
+                row.syncState==SyncState.ACCEPTED -> (if(final) "Akhir" else "Sementara") to (if(final) com.inofarm.jogja.core.design.FarmTone.Good else com.inofarm.jogja.core.design.FarmTone.Amber)
+                row.syncState.needsReview -> row.syncState.label() to com.inofarm.jogja.core.design.FarmTone.Error
+                else -> row.syncState.label() to com.inofarm.jogja.core.design.FarmTone.Amber
+            }
+            com.inofarm.jogja.core.design.FarmStatusChip(label,tone=tone)
         }
         row.error?.let {ErrorReasons(it)}
     }
