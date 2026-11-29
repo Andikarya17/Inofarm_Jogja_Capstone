@@ -386,16 +386,20 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
             OutlinedButton(onRecordSale, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-record-sale")) { Text("Catat penjualan") }
         } else {
             val untyped = bars.any { it.unspecified.signum() > 0 }
-            Legend(listOfNotNull(PartnerSeries, RetailSeries, ConsumerSeries, UntypedSeries.takeIf { untyped }), "Per minggu · ketuk batang")
+            // Mockup: no legend over the chart; the panel under it names each buyer type with its colour.
+            Text("Per minggu · ketuk batang", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             var picked by rememberSaveable(detail.sequence) { mutableIntStateOf(-1) }
             // The latest week with a sale opens selected, not an empty current week (UI audit 28 Nov 2026, U7).
             val index = if (picked in bars.indices) picked else bars.indexOfLast { it.total().signum() > 0 }.takeIf { it >= 0 } ?: bars.lastIndex
             WeeklyChart(bars, index) { picked = it }
             WeekPanel(bars[index], untyped, dark)
         }
+    }
+    // Mockup KeuGrafik: the greenhouse split is a card of its own, with the link to every sale of the season.
+    FinanceCard(Modifier.testTag("finance-sales-gh")) {
+        Text("Penjualan Musim ${detail.sequence} per GH", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+            fontWeight = FontWeight.Bold)
         if (detail.byGreenhouse.isNotEmpty()) {
-            Text("Per greenhouse", Modifier.padding(top = FarmSpace.Small).semantics { heading() }, style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val largest = detail.byGreenhouse.maxOf { it.sales.amount }
             // Greenhouses without a sale this season share one line instead of a column of empty bars (U7).
             val (selling, idle) = detail.byGreenhouse.partition { it.sales.amount.signum() > 0 || it.sales.count > 0 }
@@ -474,25 +478,37 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     Box(Modifier.fillMaxWidth().height(height).background(color, RoundedCornerShape(3.dp)))
 }
 
-/** The tapped week split by buyer type. Rows of two so full rupiah amounts fit at 360 dp. */
+/**
+ * The tapped week split by buyer type (mockup KeuGrafik): one row per type with its colour dot and kg, then the week's
+ * total kg and average price per kg.
+ */
 @Composable private fun WeekPanel(bar: WeekBar, untyped: Boolean, dark: Boolean) {
     val label = if (dark) FarmColors.Sage else FinanceChart.SalesPanelLabel
-    Column(Modifier.fillMaxWidth().background(if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, RoundedCornerShape(16.dp))
-        .padding(horizontal = 14.dp, vertical = FarmSpace.Medium).testTag("finance-week-detail").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        val cells = listOfNotNull("Minggu ${bar.label}" to bar.total(), "Mitra" to bar.partner, "Retail" to bar.retail, "Perorangan" to bar.consumer,
-            ("Tanpa tipe" to bar.unspecified).takeIf { untyped })
-        cells.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                row.forEach { (name, value) ->
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(name, style = MaterialTheme.typography.labelMedium, color = label)
-                        Text(rupiah(value), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold,
-                            color = if (dark) MaterialTheme.colorScheme.onSurface else FarmColors.Ink)
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
+    val ink = if (dark) MaterialTheme.colorScheme.onSurface else FarmColors.Ink
+    val kgOf = { i: Int -> bar.kg.getOrNull(i) }
+    Column(Modifier.fillMaxWidth().background(if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, RoundedCornerShape(14.dp))
+        .padding(12.dp).testTag("finance-week-detail").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PanelRow("Minggu ${bar.label}", rupiah(bar.total()), label, ink, bold = true)
+        val types = listOfNotNull(Triple("Mitra", bar.partner, 0), Triple("Retail", bar.retail, 1), Triple("Perorangan", bar.consumer, 2),
+            Triple("Tanpa tipe", bar.unspecified, 3).takeIf { untyped })
+        val colorsOf = listOf(FinanceChart.Partner, FinanceChart.Retail, FinanceChart.Consumer, FinanceChart.Untyped)
+        types.filter { it.second.signum() > 0 }.ifEmpty { types.take(1) }.forEach { (name, amount, i) ->
+            PanelRow(name + (kgOf(i)?.takeIf { it.signum() > 0 }?.let { " · ${kgLabel(it)}" } ?: ""), rupiah(amount), label, ink, dot = colorsOf[i])
         }
+        val kg = bar.totalKg()
+        if (kg.signum() > 0 && bar.total().signum() > 0) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(if (dark) FarmColors.ForestPill else Color(0xFFE8DCC4)))
+            PanelRow("Total ${kgLabel(kg)}", "rata-rata ${rupiah(bar.total().divide(kg, 0, java.math.RoundingMode.HALF_UP))}/kg", label, ink)
+        }
+    }
+}
+
+@Composable private fun PanelRow(name: String, value: String, label: Color, ink: Color, dot: Color? = null, bold: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        dot?.let { Box(Modifier.size(8.dp).background(it, CircleShape)) }
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"),
+            color = if (bold) ink else label, fontWeight = if (bold) FontWeight.Bold else null)
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = ink)
     }
 }
 
