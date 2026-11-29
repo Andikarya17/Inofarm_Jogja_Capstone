@@ -1,5 +1,7 @@
 package com.inofarm.jogja.feature
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -61,65 +63,114 @@ internal fun ManagerActivityFacts(record: LocalRecord, session: FinanceSession, 
             FarmPanel { Text(record.body.optString("notes").ifBlank { "Isi catatan belum dapat dibaca lengkap. Data tetap tersimpan." }) }
             return@Column
         }
-        // When, where and what state: the line a manager reads first.
-        Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                FarmControlIcon(FarmIcon.Calendar, null)
-                Text(whenLabel(draft.date, draft.time), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                FarmStatusChip(if (draft.greenhouseLevel) "Seluruh greenhouse" else com.inofarm.jogja.feature.harvest.varietyName(context,
-                    context.groups.find { it.optString("id") == draft.groupId }) ?: "Satu varietas", tone = FarmTone.Neutral)
-                if (draft.ageBasis.isNotBlank()) FarmStatusChip("${draft.ageBasis.uppercase()} ${draft.ageDay}", tone = FarmTone.Forest)
-                com.inofarm.jogja.feature.activities.MeasureMoments[draft.measurementMoment]?.let { FarmStatusChip(it, tone = FarmTone.Info) }
-                if (draft.skipped) FarmStatusChip("Dilewati", tone = FarmTone.Amber) else FarmStatusChip("Selesai", tone = FarmTone.Good)
-            }
-        }
-        // Readings: the numbers this record exists for, each with how it compares to the target of its time.
+        // Mockup DetailKegiatan: the readings as the page's one dark block, the first reading large and the rest beside.
+        val moment = com.inofarm.jogja.feature.activities.MeasureMoments[draft.measurementMoment]
         val readings = listOfNotNull(
             draft.ec.takeIf { it.isNotBlank() }?.let { Triple("EC", measureText(it) to "mS/cm", verdictOf(checks?.optJSONObject("manual_ec"))) },
             draft.ppm.takeIf { it.isNotBlank() }?.let { Triple("PPM", measureText(it) to "ppm", verdictOf(checks?.optJSONObject("manual_ppm"))) },
             draft.ph.takeIf { it.isNotBlank() }?.let { Triple("pH", measureText(it) to "", verdictOf(checks?.optJSONObject("manual_ph"))) },
         )
         if (readings.isNotEmpty()) {
-            val stack = LocalDensity.current.fontScale > 1.3f || readings.size > 3
-            val tile: @Composable (Triple<String, Pair<String, String>, Verdict>, Modifier) -> Unit = { (name, value, verdict), m -> ReadingTile(name, value.first, value.second, verdict, m) }
-            if (stack) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { readings.forEach { tile(it, Modifier.fillMaxWidth()) } }
-            else Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                readings.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-            }
+            ReadingHero(readings, moment)
             // The same "no target yet" reason under every reading said one thing three times; it is said once.
             // Only the readings on screen: a pH that was never typed explained "Nilai aktual belum diisi" under EC and PPM.
             val shownKeys = buildSet { if (draft.ec.isNotBlank()) add("manual_ec"); if (draft.ppm.isNotBlank()) add("manual_ppm"); if (draft.ph.isNotBlank()) add("manual_ph") }
             val reasons = checks?.let { c -> c.keys().asSequence().filter { it in shownKeys }.mapNotNull { c.optJSONObject(it)?.optJSONArray("reasons") }
                 .flatMap { a -> (0 until a.length()).map { a.getString(it) } }.distinct().toList() }.orEmpty()
-            if (reasons.isNotEmpty()) Text(reasons.joinToString(" "), style = MaterialTheme.typography.bodySmall,
+            if (reasons.isNotEmpty()) Text(reasons.joinToString(" "), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val rows = buildList<Pair<String, String>> {
-            if (draft.skipped && draft.skippedReason.isNotBlank()) add("Alasan dilewati" to draft.skippedReason)
-            if (draft.sprayDate.isNotBlank()) add("Disemprot" to "${dayText(draft.sprayDate)} · ${com.inofarm.jogja.feature.activities.SprayPeriods[draft.sprayPeriod].orEmpty()}".trimEnd(' ', '·'))
+        // Everything else as rows with a tile: label small above, value bold (mockup `.rt` with span then b).
+        val rows = buildList<DetailRow> {
+            if (draft.ageBasis.isNotBlank()) add(DetailRow(FarmIcon.Leaf, FarmTone.Good, "Umur tanaman", "${draft.ageBasis.uppercase()} ${draft.ageDay}"))
+            add(DetailRow(FarmIcon.Greenhouse, FarmTone.Neutral, "Berlaku untuk", if (draft.greenhouseLevel) "Seluruh greenhouse" else com.inofarm.jogja.feature.harvest.varietyName(context,
+                context.groups.find { it.optString("id") == draft.groupId }) ?: "Satu varietas"))
+            if (readings.isEmpty() && moment != null) add(DetailRow(FarmIcon.Droplet, FarmTone.Info, "Momen ukur", moment))
+            if (draft.skipped) add(DetailRow(FarmIcon.AlertTriangle, FarmTone.Amber, "Dilewati", draft.skippedReason.ifBlank { "Tanpa alasan tercatat" }))
+            if (draft.sprayDate.isNotBlank()) add(DetailRow(FarmIcon.Spray, FarmTone.Info, "Disemprot",
+                "${dayText(draft.sprayDate)} · ${com.inofarm.jogja.feature.activities.SprayPeriods[draft.sprayPeriod].orEmpty()}".trimEnd(' ', '·')))
             draft.materials.forEach { m ->
                 val name = context.materials.find { it.optString("id") == m.materialId }?.optString("name") ?: m.name.trim().ifBlank { "Bahan" }
-                add(name to if (m.quantity.isBlank()) "Dosis tidak dicatat" else "${measureText(m.quantity)} ${context.units.find { it.optString("id") == m.unitId }?.optString("name") ?: m.unitName}".trim())
+                add(DetailRow(FarmIcon.Flask, FarmTone.Good, name, if (m.quantity.isBlank()) "Dosis tidak dicatat"
+                    else "${measureText(m.quantity)} ${context.units.find { it.optString("id") == m.unitId }?.optString("name") ?: m.unitName}".trim()))
             }
-            draft.observations.filterValues { it.isNotBlank() }.forEach { (field, value) -> add(field.label to "$value ${field.unit}".trim()) }
-            if (draft.stage.isNotBlank()) add("Stadia/Fase" to draft.stage)
+            draft.observations.filterValues { it.isNotBlank() }.forEach { (field, value) -> add(DetailRow(FarmIcon.BarChart, FarmTone.Info, field.label, "$value ${field.unit}".trim())) }
+            if (draft.stage.isNotBlank()) add(DetailRow(FarmIcon.Leaf, FarmTone.Good, "Stadia/Fase", draft.stage))
+            if (draft.notes.isNotBlank()) add(DetailRow(FarmIcon.Edit, FarmTone.Neutral, "Catatan", draft.notes, note = true))
         }
-        if (rows.isNotEmpty() || draft.notes.isNotBlank()) FarmPanel(title = "Rincian") {
-            androidx.compose.runtime.CompositionLocalProvider(LocalFarmFactsInline provides true) {
-                rows.forEachIndexed { i, (label, value) ->
-                    if (i > 0) FarmRowDivider(0.dp)
-                    FarmFact(label, value)
+        DetailRows(rows)
+        RecorderFooter(record, session)
+    }
+}
+
+private data class DetailRow(val icon: FarmIcon, val tone: FarmTone, val label: String, val value: String, val note: Boolean = false)
+
+@Composable
+private fun DetailRows(rows: List<DetailRow>) {
+    if (rows.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().farmCardShadow().testTag("activity-detail-rows"), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Column {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(color = colors.surfaceVariant)
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FarmIconTile(row.icon, tone = row.tone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(row.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                        Text(row.value, style = if (row.note) MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
+                            else MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = if (row.note) FontWeight.Medium else FontWeight.Bold)
+                    }
                 }
             }
-            if (draft.notes.isNotBlank()) {
-                if (rows.isNotEmpty()) FarmRowDivider(0.dp)
-                Text("Catatan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(draft.notes, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** Mockup DetailKegiatan hero: the first reading large with its moment, the others in a row under a rule, each with its verdict. */
+@Composable
+private fun ReadingHero(readings: List<Triple<String, Pair<String, String>, Verdict>>, moment: String?) {
+    FarmHeroCard(Modifier.testTag("activity-detail-readings"), motif = false) {
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        val (name, value, verdict) = readings.first()
+        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "$name ${value.first} ${value.second}, ${verdict.text}".replace("  ", " ") },
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(listOfNotNull(name, moment?.lowercase()).joinToString(" · "), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(value.first, style = FarmType.HeroNumber)
+                if (value.second.isNotBlank()) Text(value.second, Modifier.padding(bottom = 5.dp), style = MaterialTheme.typography.labelMedium, color = muted)
+            }
+            VerdictLine(verdict)
+        }
+        if (readings.size > 1) {
+            HorizontalDivider(color = FarmColors.ForestPill)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                readings.drop(1).forEach { (other, reading, check) ->
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$other ${reading.first} ${reading.second}, ${check.text}".replace("  ", " ") },
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(other, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = muted)
+                        Text("${reading.first} ${reading.second}".trim(), style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold)
+                        VerdictLine(check)
+                    }
+                }
+                if (readings.size == 2) Spacer(Modifier.weight(1f))
             }
         }
-        RecorderFooter(record, session)
+    }
+}
+
+@Composable
+private fun VerdictLine(verdict: Verdict) {
+    // On the forest hero a verdict reads in the light tones: sage for within range, amber-light for outside.
+    val ink = when (verdict.tone) {
+        FarmTone.Good -> FarmColors.Sage
+        FarmTone.Error -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(8.dp).background(ink, androidx.compose.foundation.shape.CircleShape))
+        Text(verdict.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = ink)
     }
 }
 
@@ -129,12 +180,15 @@ internal fun RecorderFooter(record: LocalRecord, session: FinanceSession) {
     val recorder = record.body.optString("recorded_by_name").ifBlank { record.serverBody?.optString("recorded_by_name").orEmpty() }
         .ifBlank { if (record.serverVersion == null || record.recorderId() == session.scope.accountId) session.name else "Nama pencatat belum tersedia" }
     val revisions = record.serverVersion?.let { if (it > 1) "Sudah diubah ${it - 1} kali" else "Belum pernah diubah" } ?: "Belum diterima server"
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Pencatat: $recorder. $revisions" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        FarmIconTile(FarmIcon.Account, size = 36.dp)
-        Column(Modifier.weight(1f)) {
-            Text(recorder, style = MaterialTheme.typography.titleSmall)
-            Text(revisions, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Mockup DetailKegiatan: the recorder as a row in a card, like the facts above it.
+    Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
+        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Pencatat: $recorder. $revisions" }.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FarmIconTile(FarmIcon.Account, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(recorder, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                Text(revisions, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

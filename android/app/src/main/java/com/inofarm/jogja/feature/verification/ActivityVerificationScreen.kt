@@ -2,6 +2,7 @@
 
 package com.inofarm.jogja.feature.verification
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -583,9 +584,10 @@ internal fun ActivityVerificationFeedback(session: FinanceSession, record: Local
         com.inofarm.jogja.core.design.FarmPanel(Modifier.testTag("verification-feedback")) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 com.inofarm.jogja.core.design.FarmIconTile(com.inofarm.jogja.core.design.FarmIcon.CheckList,
-                    tone = com.inofarm.jogja.feature.verificationTone(label), size = 40.dp)
+                    tone = com.inofarm.jogja.feature.verificationTone(label), size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Cek pengelola", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+                    Text("Cek pengelola", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     if (lastKnown) Text("Berdasarkan data tersimpan di perangkat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 com.inofarm.jogja.core.design.FarmStatusChip(label, tone = com.inofarm.jogja.feature.verificationTone(label))

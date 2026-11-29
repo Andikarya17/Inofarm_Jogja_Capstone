@@ -32,6 +32,9 @@ import com.inofarm.jogja.feature.FarmFormHeader
 import com.inofarm.jogja.feature.FarmFormSection
 import com.inofarm.jogja.feature.FarmInfoCard
 import com.inofarm.jogja.feature.FarmReviewFrame
+import com.inofarm.jogja.feature.SummaryPart
+import com.inofarm.jogja.feature.FarmSummaryCard
+import com.inofarm.jogja.feature.FarmInfoNote
 import com.inofarm.jogja.feature.FinanceDateField
 import com.inofarm.jogja.feature.FinanceField
 import com.inofarm.jogja.feature.FinanceTimeField
@@ -331,10 +334,30 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         val unit = context.units.firstOrNull { it.optString("id") == row.unitId }?.optString("name") ?: row.unitName.ifBlank { null }
         return if (row.quantity.isBlank()) name else "$name ${row.quantity}${unit?.let { " $it" }.orEmpty()}"
     }
+    // Manager summary (mockup RingkasanForm): one card, one row per part with "Ubah"; the worker keeps the sections.
+    val parts: List<SummaryPart> = if (worker) emptyList() else buildList {
+        add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Umur tanaman", listOf("${entry.ageBasis.uppercase()} ${entry.ageDay} · seluruh greenhouse"), "summary-age"))
+        if (entry.hasMeasurement) add(SummaryPart(FarmIcon.Droplet, FarmTone.Info, "Pengukuran", entry.measurements.filter { it.filled }.map { block ->
+            listOfNotNull(MeasureMoments[block.moment]?.let { "$it:" }, "EC ${measureText(block.ec)}", block.ppm.takeIf { it.isNotBlank() }?.let { "· PPM ${measureText(it)}" },
+                block.ph.takeIf { it.isNotBlank() }?.let { "· pH ${measureText(it)}" }, block.waterTemperature.takeIf { it.isNotBlank() }?.let { "· suhu air $it °C" }).joinToString(" ")
+        }, "summary-measurement"))
+        if (entry.nutritionMaterials.isNotEmpty()) add(SummaryPart(FarmIcon.Flask, FarmTone.Good, "Nutrisi AB Mix", entry.nutritionMaterials.map(::material), "summary-nutrition"))
+        if (entry.hasSpray) add(SummaryPart(FarmIcon.Spray, FarmTone.Info, "Penyemprotan",
+            listOf("${com.inofarm.jogja.feature.dayText(entry.sprayDate)} · ${SprayPeriods[entry.sprayPeriod].orEmpty()}",
+                entry.sprayGroups.sorted().joinToString(", ") { names[it] ?: "Varietas" } + ": " + entry.spray.joinToString(", ", transform = ::material)), "summary-spray"))
+        if (entry.stage.isNotBlank()) add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Stadia/Fase", listOf(entry.stage), "summary-stage"))
+        if (entry.notes.isNotBlank()) add(SummaryPart(FarmIcon.Edit, FarmTone.Neutral, "Catatan", listOf(entry.notes), "summary-notes"))
+    }
     FarmReviewFrame("kegiatan", "$greenhouse · ${whenLabel(entry.date, entry.time)}", FarmIcon.CheckList, state.busy, "finance-queue", "finance-back",
         vm::backToForm, vm::queueEntry, mainLabel = if (worker) "Kirim" else "Simpan", summary = !worker,
-        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
+        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.",
+        strip = if (worker) null else "$greenhouse · ${whenLabel(entry.date, entry.time)}" to "Satu isian, ${parts.size} bagian") {
         state.message?.let { Notice(it, true) }
+        if (!worker) {
+            FarmSummaryCard(parts, vm::backToForm)
+            FarmInfoNote("Disimpan langsung ke server. Bila sinyal putus, catatan menunggu di \"Belum terkirim\".", tone = FarmTone.Info)
+            return@FarmReviewFrame
+        }
         FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {
             FarmFact("Umur tanaman", "${entry.ageBasis.uppercase()} ${entry.ageDay}")
             FarmFact("Berlaku untuk", "Seluruh greenhouse")

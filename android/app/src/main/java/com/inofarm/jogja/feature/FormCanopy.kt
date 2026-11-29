@@ -1,5 +1,7 @@
 package com.inofarm.jogja.feature
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -420,6 +422,8 @@ internal fun FarmReviewFrame(
     hint: String = "Pastikan isinya benar. Setelah disimpan, catatan dikirim saat ada koneksi.",
     summary: Boolean = false,
     summaryHint: String = "Periksa sekali lagi. Setelah disimpan, catatan terkirim otomatis saat ada internet.",
+    /** The context strip's two lines when they differ from title and subtitle (mockup RingkasanForm: "GH1 · date" / "Satu isian, 4 bagian"). */
+    strip: Pair<String, String>? = null,
     rawContent: @Composable ColumnScope.() -> Unit,
 ) {
     // The manager's summary reads like a receipt: label left, value right; the main figure stays large (U5).
@@ -429,10 +433,11 @@ internal fun FarmReviewFrame(
     FarmFormFrame(
         header = {
             if (summary) {
-                FarmPageTitle("Ringkasan $title", summaryHint)
+                FarmPageTitle("Ringkasan $title", summaryHint.takeIf { strip == null })
                 FarmEntrySteps(2)
             } else FarmPageTitle("Periksa $title", hint)
-            FarmContextStrip(title.replaceFirstChar { it.uppercase() }, subtitle, null, icon)
+            if (strip != null) FarmContextStrip(strip.first, strip.second, null, icon)
+            else FarmContextStrip(title.replaceFirstChar { it.uppercase() }, subtitle, null, icon)
         },
         bar = { FarmFormBar(backTag, onBack, queueTag, mainLabel, onQueue, enabled = !busy, mainIcon = true, saveLabel = if (summary) "Ubah" else "Ubah isian",
             busy = busy, busyLabel = if (mainLabel.startsWith("Kirim")) "Mengirim…" else "Menyimpan…") },
@@ -557,5 +562,78 @@ internal fun FarmRoleCards(selected: String, roles: Map<String, String>, tag: St
         }
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.fillMaxWidth()) }
         else Row(Modifier.selectableGroup().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.weight(1f).fillMaxHeight()) }
+    }
+}
+
+/**
+ * Two (or more) choices as cards side by side (mockup FormBiaya `role=radiogroup`): the chosen one soft with a brand edge,
+ * the others on cream; each card has a title and a muted line. Tags follow [com.inofarm.jogja.core.design.FarmChoiceChips]:
+ * the group is [tag], each card "$tag-option-$id".
+ */
+@Composable internal fun FarmRadioCards(label: String, selected: String?, options: List<Triple<String, String, String>>, tag: String,
+                                        error: String? = null, onSelect: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(1.dp).testTag(tag))
+        options.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup().semantics { contentDescription = label },
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (id, title, sub) ->
+                    val on = id == selected
+                    Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = FarmSpace.Touch).clip(shape)
+                        .background(if (on) colors.surfaceVariant else if (dark) colors.background else com.inofarm.jogja.core.design.FarmColors.Background, shape)
+                        .then(if (on) Modifier.border(1.5.dp, colors.primary, shape) else if (error != null) Modifier.border(1.dp, colors.error, shape) else Modifier)
+                        .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onSelect(id) }
+                        .testTag("$tag-option-$id").padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold)
+                        Text(sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        error?.let { Text(it, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.error) }
+    }
+}
+
+/** A soft note with an info mark (mockup `.note.neu`, `.note.teal` with [tone] Info). */
+@Composable internal fun FarmInfoNote(text: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral) {
+    val (surface, ink) = if (tone == FarmTone.Neutral) MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurface else farmToneColors(tone)
+    Row(modifier.fillMaxWidth().background(surface, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+        .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides ink) {
+            Box(Modifier.size(18.dp)) { com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.AlertTriangle, null) }
+            Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp), color = ink)
+        }
+    }
+}
+
+/** One part of an entry in the summary card: what it is, what was filled, and "Ubah" back to the form. */
+internal data class SummaryPart(val icon: FarmIcon, val tone: FarmTone, val title: String, val lines: List<String>, val tag: String)
+
+/** Mockup RingkasanForm: every part of the entry as one row in a single card, each with its own "Ubah". */
+@Composable internal fun FarmSummaryCard(parts: List<SummaryPart>, onEdit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
+        Column {
+            parts.forEachIndexed { index, part ->
+                if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
+                Row(Modifier.fillMaxWidth().testTag(part.tag).padding(start = 16.dp, end = 8.dp, top = 13.dp, bottom = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FarmIconTile(part.icon, tone = part.tone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(part.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                        part.lines.filter { it.isNotBlank() }.forEach {
+                            Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                        }
+                    }
+                    TextButton(onEdit, Modifier.heightIn(min = FarmSpace.Touch).semantics { contentDescription = "Ubah ${part.title}" }) {
+                        Text("Ubah", style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp), fontWeight = FontWeight.SemiBold, color = colors.primary)
+                    }
+                }
+            }
+        }
     }
 }

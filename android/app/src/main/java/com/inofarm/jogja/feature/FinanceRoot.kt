@@ -1660,11 +1660,16 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
             }
             FarmIconTile(typed?.second ?: kind.icon(), tone = kindTone, size = 56.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(listOfNotNull(typed?.first ?: kind.label.replaceFirstChar { it.uppercase() }, greenhouse?.takeIf { it.isNotBlank() }).joinToString(" · "),
-                    Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                // Mockup: title 19/700 alone, "GH1 · 18 Nov 2026, 21.44 WIB" under it.
+                Text(typed?.first ?: kind.label.replaceFirstChar { it.uppercase() },
+                    Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 24.sp), fontWeight = FontWeight.Bold)
                 val day = listOf("occurred_at", "paid_at", "created_at").firstNotNullOfOrNull { key ->
                     record.body.optString(key).takeUnless { record.body.isNull(key) || it.isBlank() }
-                }?.let { runCatching { com.inofarm.jogja.core.design.dateLabel(java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.of("Asia/Jakarta")).toLocalDate()) }.getOrNull() }
+                }?.let { runCatching {
+                    val at = java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.of("Asia/Jakarta"))
+                    val clock = if (kind == OperationalKind.HARVEST) "" else ", %02d.%02d WIB".format(at.hour, at.minute)
+                    listOfNotNull(greenhouse?.takeIf { g -> g.isNotBlank() }, com.inofarm.jogja.core.design.dateLabel(at.toLocalDate()) + clock).joinToString(" · ")
+                }.getOrNull() }
                 day?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             FarmStatusChip(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = tone)
