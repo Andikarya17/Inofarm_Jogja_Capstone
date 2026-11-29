@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.design.*
 
 /** True inside a Canopy form: [FinanceField] then draws its label above and uses the larger field shape. */
@@ -226,23 +227,41 @@ internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String
     // In dark mode the page itself is forest, so the strip lifts one step and gains an edge to stay a canopy (U8, P1-9).
     val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
-        Surface(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            color = if (dark) FarmColors.ForestContainer else ForestScheme.background, contentColor = ForestScheme.onBackground,
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+        Surface(if (dark) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().background(FarmStripBrush, shape), shape = shape,
+            color = if (dark) FarmColors.ForestContainer else androidx.compose.ui.graphics.Color.Transparent, contentColor = ForestScheme.onBackground,
             border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
             // At large fonts the action moves under the text, which otherwise shrank to a word per line (U8).
             val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-            Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-                    FarmIconTile(icon, tone = FarmTone.Forest, size = 40.dp)
+                    // Sage at 16% on the gradient, the mockup `.ctx .tile`.
+                    Box(Modifier.size(36.dp).background(FarmColors.Sage.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalContentColor provides FarmColors.Sage) { Box(Modifier.size(18.dp)) { FarmControlIcon(icon, null) } }
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text(greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        planting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant) }
+                        Text(greenhouse, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp), fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        planting?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = ForestScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                     }
                     age?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                     if (!large) action?.invoke()
                 }
                 if (large) action?.invoke()
             }
+        }
+    }
+}
+
+/** The strip's own action, such as "Ganti GH": a quiet sage pill on the gradient (mockup `.ctx a`). */
+@Composable
+internal fun FarmStripAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Surface(onClick, modifier.heightIn(min = 44.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp),
+        color = FarmColors.Sage.copy(alpha = 0.14f), contentColor = FarmColors.Sage) {
+        Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), fontWeight = FontWeight.SemiBold)
         }
     }
 }

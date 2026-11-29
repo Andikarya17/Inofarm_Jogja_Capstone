@@ -79,10 +79,7 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
         FarmContextStrip(listOfNotNull(greenhouseName(context, draft.greenhouseId), season).joinToString(" · "),
             if (correcting) "Musim penjualan ini tetap" else if (season != null) "Musim berjalan, dipilih otomatis" else "Belum ada musim berjalan", null,
             action = if (correcting) null else ({
-                OutlinedButton({ pickGreenhouse = true }, enabled = !state.busy, shape = FarmShape.Control,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
-                    contentPadding = PaddingValues(horizontal = FarmSpace.Medium), modifier = Modifier.heightIn(min = 44.dp).testTag("sale-gh-change")) { Text("Ganti GH") }
+                FarmStripAction("Ganti GH", { pickGreenhouse = true }, Modifier.testTag("sale-gh-change"), enabled = !state.busy)
             }))
         if (!correcting && openSeason == null) Notice("Greenhouse ini belum punya musim berjalan. Mulai semai dulu atau pilih greenhouse lain.", true)
         state.errors["season"]?.let { FieldError(it) }

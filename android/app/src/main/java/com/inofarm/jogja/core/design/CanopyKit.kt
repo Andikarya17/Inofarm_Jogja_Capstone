@@ -200,8 +200,11 @@ internal fun Modifier.farmListItem(scope: androidx.compose.foundation.lazy.LazyI
 ) {
     val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
-        Surface(modifier.fillMaxWidth(), shape = FarmShape.Hero,
-            color = if (dark) ForestTile else ForestScheme.background, contentColor = ForestScheme.onBackground,
+        // Light: brand into forest at 150° with a soft drop shadow (mockup `.hero`). Dark: the raised forest tile with an edge.
+        val surface = if (dark) modifier.fillMaxWidth()
+            else modifier.fillMaxWidth().farmShadow(FarmShape.Hero, FarmHeroShadow, ForestScheme.background).background(FarmHeroBrush, FarmShape.Hero)
+        Surface(surface, shape = FarmShape.Hero,
+            color = if (dark) ForestTile else Color.Transparent, contentColor = ForestScheme.onBackground,
             border = if (dark) BorderStroke(1.dp, ForestScheme.outlineVariant) else null) {
             Box {
                 // The leaves keep to the outer corner, so their strokes never run through figures or buttons (UI audit 28 Nov 2026).

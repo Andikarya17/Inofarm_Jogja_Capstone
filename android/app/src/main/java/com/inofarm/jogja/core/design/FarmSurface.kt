@@ -56,3 +56,32 @@ internal fun Modifier.farmShadow(shape: Shape, layers: List<FarmShadowLayer>, fi
 /** The card edge: none on the light page, the thin outline on the forest page. */
 @Composable internal fun farmCardEdge(): BorderStroke? =
     if (farmCardBorder(LocalFarmTheme.current.dark)) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+
+/**
+ * Start and end of a CSS `linear-gradient(<angle>deg, …)` across a box of [size]: 0° points up, 90° right, and the
+ * line is long enough that the first and last colour stops touch the box's far corners, as in a browser.
+ */
+internal fun cssGradientLine(angleDegrees: Float, size: androidx.compose.ui.geometry.Size): Pair<androidx.compose.ui.geometry.Offset, androidx.compose.ui.geometry.Offset> {
+    val radians = Math.toRadians(angleDegrees.toDouble())
+    val dx = kotlin.math.sin(radians).toFloat()
+    val dy = -kotlin.math.cos(radians).toFloat()
+    val half = (kotlin.math.abs(size.width * dx) + kotlin.math.abs(size.height * dy)) / 2f
+    val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+    val reach = androidx.compose.ui.geometry.Offset(dx * half, dy * half)
+    return (center - reach) to (center + reach)
+}
+
+/** A CSS-angled linear gradient as a Compose brush. */
+internal fun cssLinearGradient(angleDegrees: Float, vararg stops: Pair<Float, Color>): androidx.compose.ui.graphics.Brush =
+    object : androidx.compose.ui.graphics.ShaderBrush() {
+        override fun createShader(size: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.Shader {
+            val (start, end) = cssGradientLine(angleDegrees, size)
+            return androidx.compose.ui.graphics.LinearGradientShader(start, end, stops.map { it.second }, stops.map { it.first })
+        }
+    }
+
+/** The one dark block per screen: brand into forest at 150° (mockup `.hero`). */
+internal val FarmHeroBrush = cssLinearGradient(150f, 0f to FarmColors.Brand, 0.48f to Color(0xFF1F3D30), 1f to Color(0xFF132820))
+
+/** The form context strip: the hero gradient with its middle stop at 55% (mockup `.ctx`). */
+internal val FarmStripBrush = cssLinearGradient(150f, 0f to FarmColors.Brand, 0.55f to Color(0xFF1F3D30), 1f to Color(0xFF132820))

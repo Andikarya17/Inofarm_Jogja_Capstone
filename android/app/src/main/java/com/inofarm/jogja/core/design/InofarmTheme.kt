@@ -112,8 +112,9 @@ internal val FarmFamily = FontFamily(listOf(400, 500, 600, 700, 800).map { weigh
 internal object FarmType {
     val HeroAmount = TextStyle(fontFamily = FarmFamily, fontSize = 22.sp, lineHeight = 28.sp,
         fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    val HeroNumber = TextStyle(fontFamily = FarmFamily, fontSize = 26.sp, lineHeight = 30.sp,
-        fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+    /** The hero's main figure: 30/800, tracking -0.6 (mockup `.hero .v`). */
+    val HeroNumber = TextStyle(fontFamily = FarmFamily, fontSize = 30.sp, lineHeight = 36.sp,
+        fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp, fontFeatureSettings = "tnum")
     val Wordmark = TextStyle(fontFamily = FarmFamily, fontSize = 44.sp, lineHeight = 48.sp,
         fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp)
 }
