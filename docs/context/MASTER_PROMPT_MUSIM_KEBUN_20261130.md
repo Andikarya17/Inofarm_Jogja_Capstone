@@ -27,7 +27,7 @@ Keputusan di spec dan rencana sudah dikonfirmasi pemilik. Jangan membukanya ulan
 1. `git status` dan `git branch --show-current`. Catat perubahan yang belum di-commit (saat ini `AGENTS.md`, `CLAUDE.md` dan beberapa berkas `docs/context/` milik pemilik). **Jangan disentuh, jangan di-stage, jangan dibuang.**
 2. `git fetch github` (remote bernama `github`). `main` lokal tertinggal; jangan dipakai sebagai dasar.
 3. Tentukan dasar branch:
-   - Fase 1: dari `github/musim-kebun-rencana` (branch ini memuat spec, rencana dan mockup).
+   - Fase 1: dari `github/main` (sudah memuat spec, rencana dan mockup sejak PR `musim-kebun-rencana` di-merge).
    - Fase berikutnya: dari `github/main` bila fase sebelumnya sudah di-merge, atau dari branch fase sebelumnya bila belum. Tanyakan pemilik bila ragu.
    - Nama branch kebab-case tanpa prefix `codex/`: `musim-kebun-backend`, `musim-kebun-backend-keuangan`, `musim-kebun-android-musim`, `musim-kebun-android-catat`, `musim-kebun-penerapan`.
    - Pindah branch hanya bila tidak ada konflik dengan perubahan pemilik yang belum di-commit. Bila `git switch` menolak, berhenti dan tanyakan.
@@ -37,7 +37,12 @@ Keputusan di spec dan rencana sudah dikonfirmasi pemilik. Jangan membukanya ulan
    - Android: `./scripts/build-android.ps1 -JavaHome "C:/Program Files/Eclipse Adoptium/jdk-25.0.4.101-hotspot"`.
    - Kontrak: `./.tools/finance-contracts-venv/Scripts/python.exe scripts/check-finance-contracts.py` dan `python scripts/check-finance-context.py`.
 6. Jalankan tes yang relevan sekali sebelum mengubah apa pun, dan catat hasilnya sebagai baseline (misalnya `FinanceEntryUiTest` tercatat 47 gagal lama pada 29 November). Jangan menganggap kegagalan baseline sebagai kesalahanmu, tapi jangan menambah kegagalan baru.
-7. Untuk fase Android: emulator **hanya** `Inofarm_Botanical_API30`, mode terang bawaan. Untuk UI pakai skill `impeccable` dan `antislop` (mode antislop `during`, preferensi global pemilik).
+7. Untuk fase Android: emulator **hanya** `Inofarm_Botanical_API30`, mode terang bawaan.
+8. **Cek skill yang tersedia** di sesimu (daftar skill di awal sesi, atau `/` di kotak pesan). Kamu diizinkan memakai skill berikut tanpa bertanya lagi:
+   - **Proses (semua fase):** `superpowers:subagent-driven-development` atau `superpowers:executing-plans`, `superpowers:test-driven-development`, `superpowers:systematic-debugging` bila tes gagal tanpa sebab jelas, `superpowers:verification-before-completion` sebelum menyatakan selesai, `superpowers:requesting-code-review` di akhir fase.
+   - **Frontend/UI (Fase 3–4, semua berkas Compose):** `impeccable` dan `antislop` beserta cabangnya (`antislop-ui`, `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile`, `antislop-code`). Berkas antislop dibaca dari `.claude/skills/antislop*/SKILL.md` (lihat CLAUDE.md); mode antislop `during` dari preferensi global pemilik. **Jangan pakai `ponytail` untuk UI.**
+   - **Backend (Fase 1, 2 dan 5, berkas PHP/migration/tes):** `ponytail` (level `full`) untuk menjaga perubahan tetap kecil, dan `ponytail-review` untuk meninjau diff backend. Ponytail tidak boleh mengurangi isi rencana: setiap task, tes dan aturan di rencana tetap dikerjakan.
+   - Bila sebuah skill di atas tidak ada di akunmu, katakan di laporan awal dan lanjutkan dengan aturan yang sama secara manual. Jangan memasang plugin atau skill baru tanpa izin pemilik.
 
 ## Cara bekerja
 
