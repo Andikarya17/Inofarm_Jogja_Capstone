@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Keuangan per musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 2240px">
+  <header class="top tab" style="justify-content: space-between; padding-bottom: 4px">
+    <div class="tt"><h1>Keuangan</h1><span class="sub" style="font-size: 13.5px">Biaya standar dan penjualan per musim</span></div>
+    <button class="av" aria-label="Akun Pengelola 1">P1</button>
+  </header>
+
+  <div style="display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px">
+    <div class="pills" role="radiogroup" aria-label="Musim" style="flex: 1; min-width: 0; flex-wrap: nowrap; overflow: hidden">
+      <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Uji varietas GH4</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Pertengahan 2026 · selesai</button>
+    </div>
+  </div>
+  <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 10px">
+    <button aria-label="Tampilkan biaya nyata" class="ib" style="background: #FFFDF4; border-radius: 16px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.8M6.6 7.6C4.3 9.2 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/></svg></button>
+    <a href="UnduhExcel.dc.html" class="btn sm s" style="background: #D4E4B7; color: #2B503D; font-weight: 700"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Excel</a>
+  </div>
+  <p class="mut sm-t" style="padding: 0 20px 10px">Berubah dari sekarang: chip memakai nama musim (dulu "Musim 1", "Musim 2"), urut tanggal mulai terbaru. Musim tertutup diberi "selesai".</p>
+
+  <main class="pad stack" style="padding-bottom: 120px">
+    <section class="hero">
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+      <p class="l">Biaya total (TC) · Musim Akhir 2026 · 3 GH</p>
+      <p class="v" style="font-size: 32px">Rp24.000.000</p>
+      <p class="m">20 Okt 2026 sampai sekarang</p>
+      <div style="display: flex; gap: 3px; margin-top: 16px; height: 8px"><div style="flex: 3 1 0; border-radius: 4px; background: #D4E4B7"></div><div style="flex: 5 1 0; border-radius: 4px; background: #9BAC9C"></div></div>
+      <div class="grid2" style="margin-top: 14px">
+        <div style="display: flex; flex-direction: column; gap: 3px"><span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7; border-radius: 2px"></i>Biaya tetap (FC)</span><b style="font-size: 17px">Rp9.000.000</b></div>
+        <div style="display: flex; flex-direction: column; gap: 3px"><span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #9BAC9C; border-radius: 2px"></i>Biaya variabel (VC)</span><b style="font-size: 17px">Rp15.000.000</b></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(196,206,195,0.22)"><span class="m">Per GH, sama untuk 3 GH</span><b style="font-size: 15px">Rp8.000.000</b></div>
+    </section>
+    <p class="mut sm-t" style="padding: 0 4px; margin-top: -4px">Jumlah GH = greenhouse yang ikut musim ini (dulu: GH yang punya nomor musim sama).</p>
+
+    <section class="card cp">
+      <div class="ch"><h2 class="ct">Rincian biaya per GH</h2><a href="BiayaStandar.dc.html" class="lnk">Ubah</a></div>
+      <div class="kv" style="margin: 6px 0 4px; font-size: 13px; font-weight: 700; color: #52665B"><span>Biaya tetap</span><span>Rp3.000.000</span></div>
+      <div class="row" style="padding: 10px 0"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 17V10M10 17V10M14 17V10M18 17V10M3 10l9-6 9 6"/></svg></span><span class="rt"><span class="kv" style="font-size: 14.5px"><span style="font-weight: 600; color: #142B23">Biaya penyusutan</span><b>Rp1.000.000</b></span><span class="track"><span style="display: block; width: 33%; height: 100%; background: #2B503D; border-radius: 3px"></span></span></span></div>
+      <div class="row" style="padding: 10px 0"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 9 7l4 6 3-4 5 9z"/></svg></span><span class="rt"><span class="kv" style="font-size: 14.5px"><span style="font-weight: 600; color: #142B23">Sewa tanah</span><b>Rp500.000</b></span><span class="track"><span style="display: block; width: 17%; height: 100%; background: #2B503D; border-radius: 3px"></span></span></span></div>
+      <div class="row" style="padding: 10px 0"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="rt"><span class="kv" style="font-size: 14.5px"><span style="font-weight: 600; color: #142B23">Tenaga kerja</span><b>Rp1.500.000</b></span><span class="track"><span style="display: block; width: 50%; height: 100%; background: #2B503D; border-radius: 3px"></span></span></span></div>
+      <div class="kv" style="margin: 10px 0 4px; font-size: 13px; font-weight: 700; color: #52665B"><span>Biaya variabel</span><span>Rp5.000.000</span></div>
+      <p class="mut sm-t">Baris VC (cocopeat, AB Mix, nutrisi tambahan dan pestisida, benih) tetap seperti layar sekarang.</p>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 12px">
+      <div class="ch"><h2 class="ct">Penjualan Musim Akhir 2026</h2><a href="#" class="lnk">Daftar pembeli</a></div>
+      <b style="font-size: 26px; letter-spacing: -0.4px">Rp2.430.000</b>
+      <span class="mut sm-t" style="margin-top: -8px">38,5 kg terjual · 6 transaksi lunas</span>
+      <span class="mut" style="font-size: 12.5px">Per minggu · ketuk batang</span>
+      <div role="img" aria-label="Penjualan per minggu bertumpuk per tipe pembeli" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: end; height: 150px; padding: 0 4px; border-bottom: 1px solid #D3DBCB">
+        <div style="display: flex; flex-direction: column"><div style="height: 30px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 20px; background: #8A5414"></div></div>
+        <div style="display: flex; flex-direction: column"><div style="height: 60px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 35px; background: #8A5414"></div></div>
+        <div style="display: flex; flex-direction: column"><div style="height: 70px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 30px; background: #8A5414"></div><div style="height: 14px; background: #9BAC9C"></div></div>
+        <div style="display: flex; flex-direction: column"><div style="height: 40px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 22px; background: #8A5414"></div></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; font-size: 12px; text-align: center" class="mut" aria-hidden="true"><span>14 Des</span><span>21 Des</span><span>28 Des</span><span>4 Jan</span></div>
+      <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px" class="mut"><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #2B503D"></i>Mitra</span><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #8A5414"></i>Retail</span><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #9BAC9C"></i>Perorangan</span></div>
+      <p class="mut sm-t">Grafik ini tidak berubah dari layar sekarang.</p>
+    </section>
+
+    <section class="card" style="padding-top: 6px">
+      <h2 class="ct" style="padding: 12px 16px 4px">Penjualan Musim Akhir 2026 per GH</h2>
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
+        <div class="kv"><span style="display: flex; align-items: center; gap: 10px"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span><span class="mut sm-t">15,0 kg terjual · 3 transaksi</span></span><b>Rp945.000</b></div>
+        <div class="track" style="height: 8px; border-radius: 4px"><div style="width: 64%"></div></div>
+      </div>
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #E6EBD9">
+        <div class="kv"><span style="display: flex; align-items: center; gap: 10px"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span><span class="mut sm-t">23,5 kg terjual · 4 transaksi</span></span><b>Rp1.485.000</b></div>
+        <div class="track" style="height: 8px; border-radius: 4px"><div style="width: 100%"></div></div>
+      </div>
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #E6EBD9">
+        <div class="kv"><span style="display: flex; align-items: center; gap: 10px"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span><span class="mut sm-t">Belum panen</span></span><b class="mut">Rp0</b></div>
+      </div>
+      <p class="mut sm-t" style="padding: 4px 16px 0">Berubah dari sekarang: angka per GH dihitung dari baris penjualan, jadi satu transaksi lintas GH terbagi tepat. Jumlah transaksi per GH bisa lebih besar dari total karena satu transaksi bisa memuat dua GH.</p>
+      <a href="PenjualanMusim.dc.html" class="row" style="border-top: 1px solid #E6EBD9; margin-top: 8px"><span class="rt"><b style="font-size: 14px">Lihat semua penjualan Musim Akhir 2026</b></span><svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="ct">Antar musim · seluruh kebun</h2>
+      <div role="img" aria-label="Perbandingan biaya dan penjualan antar musim" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: end; height: 120px; border-bottom: 1px solid #D3DBCB">
+        <div style="display: flex; gap: 3px; align-items: flex-end; justify-content: center"><div style="width: 14px; height: 90px; background: #9BAC9C; border-radius: 3px"></div><div style="width: 14px; height: 10px; background: #2B503D; border-radius: 3px"></div></div>
+        <div style="display: flex; gap: 3px; align-items: flex-end; justify-content: center"><div style="width: 14px; height: 30px; background: #9BAC9C; border-radius: 3px"></div><div style="width: 14px; height: 3px; background: #2B503D; border-radius: 3px"></div></div>
+        <div style="display: flex; gap: 3px; align-items: flex-end; justify-content: center"><div style="width: 14px; height: 90px; background: #9BAC9C; border-radius: 3px"></div><div style="width: 14px; height: 9px; background: #2B503D; border-radius: 3px"></div></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; font-size: 11.5px; text-align: center" class="mut" aria-hidden="true"><span>Pertengahan 2026</span><span>Uji varietas GH4</span><span>Akhir 2026</span></div>
+      <p class="mut sm-t">Bagian ini tetap ada; labelnya memakai nama musim.</p>
+    </section>
+
+    <p class="mut sm-t" style="padding: 0 4px">Bagian "Biaya nyata" (pembayaran, alokasi, aset, penyusutan) tetap muncul di bawah saat ikon mata dibuka, sama seperti sekarang.</p>
+  </main>
+
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="Main.dc.html"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="RiwayatMusim.dc.html"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+    <a href="CatatSheet.dc.html" class="fab"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Catat</a>
+    <a href="KeuanganMusim.dc.html" class="on" aria-current="page"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3"/></svg>Keuangan</a>
+    <a href="#"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Kelola</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet Catat pekerja, GH belum masuk musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 844px">
+  <div aria-hidden="true" style="padding: 28px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="height: 30px; width: 150px; border-radius: 8px; background: #D3DBCB"></div>
+    <div style="height: 180px; border-radius: 24px; background: #D3DBCB"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <section class="sheet" role="dialog" aria-label="Catat" style="height: 600px">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="ch">
+      <h1 style="font-size: 22px; font-weight: 700">Catat</h1>
+      <button class="ib" aria-label="Tutup" style="width: 44px; height: 44px; background: #E6EBD9"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="fl">
+      <span style="font-size: 13px; color: #52665B">Greenhouse</span>
+      <div class="pills" role="radiogroup" aria-label="Greenhouse">
+        <button type="button" class="pill" role="radio" aria-checked="false">GH1</button>
+        <button type="button" class="pill on" role="radio" aria-checked="true"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>GH5</button>
+      </div>
+    </div>
+    <div class="note warn">Greenhouse ini belum masuk musim. Hubungi pengelola.</div>
+    <p class="mut sm-t" style="margin-top: -6px">Berubah hanya kalimat ini (dulu: "Belum mulai semai. Minta pengelola memulai semai di greenhouse ini."). Pekerja tetap memilih GH saja; tidak ada pilihan musim.</p>
+    <div class="grid2" style="opacity: .5">
+      <span style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #E7F0F2; min-height: 130px"><b style="font-size: 16px">Kegiatan</b><span style="font-size: 13px; color: #365B66">Ukur, nutrisi, semprot</span></span>
+      <span style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #D4E4B7; min-height: 130px"><b style="font-size: 16px">Panen</b><span style="font-size: 13px; color: #2B503D">Layak dan cacat per varietas</span></span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

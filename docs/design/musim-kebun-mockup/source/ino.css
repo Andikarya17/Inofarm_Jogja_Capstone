@@ -1,0 +1,107 @@
+/* Inofarm mockup primitives. Colours are existing app tokens only. */
+.ph{width:390px;box-sizing:border-box;position:relative;overflow:hidden;background:#E9EEDF;font-family:'Plus Jakarta Sans',sans-serif;color:#142B23}
+.ph *{box-sizing:border-box}
+.ph h1,.ph h2,.ph h3,.ph p,.ph ul,.ph ol{margin:0;padding:0}
+.ph ul,.ph ol{list-style:none}
+.ph a{color:inherit;text-decoration:none}
+.top{display:flex;align-items:center;gap:4px;padding:20px 16px 8px 8px}
+.top.tab{padding:28px 20px 12px}
+.top .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.top h1{font-size:20px;font-weight:700;letter-spacing:-.2px}
+.top.tab h1{font-size:25px;letter-spacing:-.3px}
+.top .sub{font-size:13px;color:#52665B}
+.ib{width:48px;height:48px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:#142B23;border-radius:24px;flex:none}
+.av{width:44px;height:44px;border-radius:22px;border:0;background:#D4E4B7;color:#142B23;font:700 14px 'Plus Jakarta Sans',sans-serif;flex:none}
+.pad{padding:0 16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.hero{border-radius:24px;padding:20px;position:relative;overflow:hidden;background:linear-gradient(150deg,#2B503D 0%,#1F3D30 48%,#132820 100%);color:#FFFDF4;box-shadow:0 10px 24px rgba(19,40,32,.22)}
+.hero .l{font-size:13px;color:#C4CEC3}
+.hero .v{font-size:30px;font-weight:800;letter-spacing:-.6px;margin-top:4px}
+.hero .m{font-size:12.5px;color:#C4CEC3}
+.leaf{position:absolute;right:-22px;bottom:-26px;width:150px;height:170px;fill:none;stroke:rgba(212,228,183,.14);stroke-width:1.6}
+.card{border-radius:20px;background:#FFFDF4;box-shadow:0 1px 2px rgba(20,43,35,.06),0 6px 18px rgba(20,43,35,.07)}
+.cp{padding:16px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ct{font-size:16px;font-weight:700}
+.lnk{font-size:14px;font-weight:600;color:#2B503D;padding:8px 4px}
+.sl{font-size:13px;font-weight:700;color:#52665B;padding:16px 20px 8px}
+.row{display:flex;align-items:center;gap:12px;padding:13px 16px;color:#142B23}
+.row+.row{border-top:1px solid #E6EBD9}
+.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rt b{font-size:15px;font-weight:700}
+.rt span{font-size:12.5px;color:#52665B}
+.re{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.amt{font-size:15px;font-weight:800;white-space:nowrap}
+.tile{width:44px;height:44px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.tile.s{width:36px;height:36px;border-radius:12px}
+.tile.l{width:56px;height:56px;border-radius:18px}
+.teal{background:#E7F0F2;color:#365B66}
+.sage{background:#D4E4B7;color:#2B503D}
+.amb{background:#F6EEDD;color:#8A5414}
+.neu{background:#E6EBD9;color:#142B23}
+.red{background:#FCEBE7;color:#9A3029}
+.warn{background:#FFF0D9;color:#805016}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.sm{width:18px;height:18px}
+.ico.xs{width:15px;height:15px}
+.seg{display:grid;gap:4px;padding:4px;border-radius:16px;background:#FFFDF4;box-shadow:0 1px 2px rgba(20,43,35,.06)}
+.seg button{height:42px;border:0;border-radius:12px;background:transparent;color:#142B23;font:600 13.5px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg .on{background:#2B503D;color:#FFFDF4}
+.btn{height:52px;border:0;border-radius:16px;background:#2B503D;color:#FFFDF4;font:700 15px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.o{background:transparent;border:1px solid #687970;color:#142B23;font-weight:600}
+.btn.s{background:#E6EBD9;color:#142B23;font-weight:600}
+.btn.r{background:#FCEBE7;color:#9A3029}
+.btn.off{background:#E6EBD9;color:#687970}
+.btn.sm{height:44px;border-radius:14px;font-size:14px;padding:0 14px}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#FFFDF4;box-shadow:0 -6px 18px rgba(20,43,35,.08);display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.fl{display:flex;flex-direction:column;gap:6px}
+.fl>span{font-size:12.5px;font-weight:600}
+.fl>small{font-size:12px;color:#52665B}
+.in{height:50px;padding:0 14px;border:1px solid #D3DBCB;border-radius:13px;background:#FFFDF4;font:500 15px 'Plus Jakarta Sans',sans-serif;color:#142B23;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.in i{font-style:normal;color:#52665B}
+.in.big{font-size:22px;font-weight:700}
+.in.foc{border:1.5px solid #2B503D}
+.sec{padding:14px 16px 16px;border-radius:20px;background:#FFFDF4;box-shadow:0 1px 2px rgba(20,43,35,.06),0 6px 18px rgba(20,43,35,.07);display:flex;flex-direction:column;gap:12px}
+.sec.ok{border:1.5px solid #2B503D}
+.sec.bad{border:1.5px solid #9A3029}
+.sh{display:flex;align-items:center;gap:10px}
+.sh h2{flex:1;font-size:15.5px;font-weight:700}
+.st{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;color:#52665B}
+.mut{color:#52665B}
+.sm-t{font-size:12.5px}
+.track{height:6px;border-radius:3px;background:#E6EBD9;overflow:hidden}
+.track>div{height:100%;border-radius:3px;background:#2B503D}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{height:44px;padding:0 14px;border:0;border-radius:13px;font:600 13.5px 'Plus Jakarta Sans',sans-serif;display:inline-flex;align-items:center;gap:6px;flex:none;background:#E6EBD9;color:#142B23}
+.pill.on{background:#2B503D;color:#FFFDF4}
+.scrim{position:absolute;inset:0;background:rgba(19,40,32,.42)}
+.sheet{position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;background:#FFFDF4;padding:10px 20px 22px;display:flex;flex-direction:column;gap:14px}
+.grab{align-self:center;width:40px;height:4px;border-radius:2px;background:#9BAC9C}
+.ghost{padding:28px 20px;display:flex;flex-direction:column;gap:14px}
+.ghost div{border-radius:20px;background:#D3DBCB}
+.dock{position:absolute;left:12px;right:12px;bottom:14px;height:72px;border-radius:26px;background:#263F34;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 6px;box-shadow:0 10px 28px rgba(19,40,32,.28)}
+.dock a{display:flex;flex-direction:column;align-items:center;gap:3px;color:#C4CEC3;font-size:11.5px}
+.dock a.on{padding:8px 0;margin:0 2px;border-radius:18px;background:#385442;color:#FFFDF4;font-weight:600}
+.dock a.fab{transform:translateY(-14px);color:#D4E4B7;font-weight:600;gap:4px}
+.dock a.fab span{width:58px;height:58px;border-radius:29px;background:#D4E4B7;border:5px solid #263F34;display:flex;align-items:center;justify-content:center;color:#142B23}
+.note{padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.45}
+.dot{width:8px;height:8px;border-radius:4px;flex:none;display:inline-block}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}
+.kv b{font-weight:700;white-space:nowrap}
+.dv{height:1px;background:#E6EBD9}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px;padding:4px 20px 18px;list-style:none}
+.steps li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;color:#52665B;text-align:center}
+.steps li i{align-self:stretch;height:5px;border-radius:3px;background:#D3DBCB}
+.steps li.on{color:#142B23;font-weight:700}
+.steps li.on i{background:#2B503D}
+.ctx{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:linear-gradient(150deg,#2B503D 0%,#1F3D30 55%,#132820 100%);color:#FFFDF4}
+.ctx .tile{background:rgba(212,228,183,.16);color:#D4E4B7}
+.ctx b{font-size:15px}
+.ctx span{font-size:12.5px;color:#C4CEC3}
+.ctx a{padding:8px 10px;border-radius:11px;background:rgba(212,228,183,.14);color:#D4E4B7;font-size:12.5px;font-weight:600}
+.tog{width:52px;height:30px;border-radius:15px;background:#2B503D;position:relative;flex:none}
+.tog::after{content:'';position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:11px;background:#FFFDF4}
+.tog.offt{background:#D3DBCB}
+.tog.offt::after{right:auto;left:4px}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Buat musim, langkah 1</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="BerandaKosong.dc.html" class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <div class="tt"><h1>Buat musim</h1><span class="sub">Langkah 1 dari 2</span></div>
+  </header>
+  <ol class="steps" aria-label="Langkah">
+    <li class="on" aria-current="step"><i></i>Musim</li>
+    <li><i></i>Greenhouse</li>
+  </ol>
+
+  <form class="pad stack" style="gap: 14px">
+    <section class="sec">
+      <div class="sh"><h2>Nama dan tanggal</h2></div>
+      <label class="fl">
+        <span>Nama musim</span>
+        <input class="in foc" type="text" value="Musim Akhir 2026" aria-describedby="nama-help">
+        <small id="nama-help">Bebas diketik dan bisa diubah nanti. Nama tidak boleh sama dengan musim lain.</small>
+      </label>
+      <label class="fl">
+        <span>Tanggal mulai</span>
+        <span class="in" style="cursor: pointer"><span>Selasa, 20 Okt 2026</span><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="color: #52665B"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+        <small>Musim diurutkan menurut tanggal ini di Keuangan, grafik dan Excel.</small>
+      </label>
+    </section>
+
+    <section class="sec">
+      <div class="sh"><h2>Catatan</h2><span class="st">Opsional</span></div>
+      <label class="fl">
+        <span>Catatan musim</span>
+        <textarea class="in" rows="3" style="height: 92px; padding: 12px 14px; resize: none" placeholder="Misalnya rencana varietas atau target musim ini"></textarea>
+      </label>
+    </section>
+
+    <div class="note neu" style="display: flex; gap: 10px; align-items: flex-start">
+      <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
+      <span>Tanggal semai tiap greenhouse boleh berbeda. Tanggal itu diisi lewat Mulai semai sesudah musim dibuat, dan HSS/HST dihitung dari situ.</span>
+    </div>
+  </form>
+
+  <div class="bar">
+    <a href="BerandaKosong.dc.html" class="btn o">Batal</a>
+    <a href="BuatMusim2.dc.html" class="btn">Lanjut</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

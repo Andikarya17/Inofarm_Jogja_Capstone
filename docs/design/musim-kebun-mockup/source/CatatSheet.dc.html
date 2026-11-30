@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet Catat pengelola</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 900px">
+  <div aria-hidden="true" style="padding: 28px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="height: 30px; width: 150px; border-radius: 8px; background: #D3DBCB"></div>
+    <div style="height: 180px; border-radius: 24px; background: #2B503D"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <section class="sheet" role="dialog" aria-label="Catat" style="height: 760px; padding-bottom: 24px">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="ch">
+      <h1 style="font-size: 22px; font-weight: 700">Catat</h1>
+      <a href="Main.dc.html" class="ib" aria-label="Tutup" style="width: 44px; height: 44px; background: #E6EBD9"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    </div>
+
+    <div class="fl">
+      <span style="font-size: 13px; color: #52665B">Musim</span>
+      <div class="pills" role="radiogroup" aria-label="Musim" style="flex-wrap: nowrap; overflow: hidden">
+        <button type="button" class="pill on" role="radio" aria-checked="true"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Musim Akhir 2026</button>
+        <button type="button" class="pill" role="radio" aria-checked="false">Uji varietas GH4</button>
+      </div>
+    </div>
+
+    <div class="fl">
+      <span style="font-size: 13px; color: #52665B">Greenhouse</span>
+      <div class="pills" role="radiogroup" aria-label="Greenhouse" style="flex-wrap: nowrap; overflow: hidden">
+        <button type="button" class="pill on" role="radio" aria-checked="true"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>GH1</button>
+        <button type="button" class="pill" role="radio" aria-checked="false">GH2</button>
+        <button type="button" class="pill" role="radio" aria-checked="false">GH3</button>
+      </div>
+      <small>Musim Akhir 2026 · Golden dan Inthanon</small>
+    </div>
+
+    <div class="fl" style="gap: 10px">
+      <span style="font-size: 13px; color: #52665B">Budidaya</span>
+      <div class="grid2">
+        <a href="#" style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #E7F0F2; min-height: 150px">
+          <span class="tile" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFDF4; color: #365B66"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></span>
+          <span style="display: flex; flex-direction: column; gap: 3px"><b style="font-size: 16px">Kegiatan</b><span style="font-size: 13px; color: #365B66">Ukur, nutrisi, semprot</span></span>
+        </a>
+        <a href="CatatPanen.dc.html" style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #D4E4B7; min-height: 150px">
+          <span class="tile" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFDF4; color: #2B503D"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6M9 14v3M15 14v3M12 14v3"/></svg></span>
+          <span style="display: flex; flex-direction: column; gap: 3px"><b style="font-size: 16px">Panen</b><span style="font-size: 13px; color: #2B503D">Layak dan cacat per varietas</span></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="fl" style="gap: 10px">
+      <span style="font-size: 13px; color: #52665B">Uang</span>
+      <a href="CatatPenjualan.dc.html" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: #F6EEDD">
+        <span class="tile" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFDF4; color: #8A5414"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>
+        <span class="rt"><b style="font-size: 16px">Penjualan</b><span style="color: #8A5414">Sudah lunas · musim ini</span></span>
+        <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="color: #8A5414"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
