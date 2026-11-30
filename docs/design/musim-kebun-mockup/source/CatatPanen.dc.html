@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Catat panen per musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="CatatSheet.dc.html" class="ib" aria-label="Tutup form"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <div class="tt"><h1>Catat panen</h1></div>
+  </header>
+  <ol class="steps" aria-label="Langkah"><li class="on" style="padding-bottom: 10px"><i></i>1 · Isi data</li><li style="padding-bottom: 10px"><i></i>2 · Ringkasan</li></ol>
+  <div class="pad"><div class="ctx"><span class="tile s"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>Musim Akhir 2026 · GH1</b><span>Golden dan Inthanon</span></span><a href="CatatSheet.dc.html">Ganti</a></div></div>
+  <p class="mut sm-t" style="padding: 6px 20px 0">Berubah dari sekarang: strip ini menyebut musim, dan "Ganti" membuka sheet Catat untuk memilih musim lalu GH.</p>
+
+  <div class="pad stack" style="margin-top: 12px">
+    <section class="sec ok">
+      <div class="sh"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><h2>Tanggal panen</h2><span class="st" style="color: #2B503D"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Lengkap</span></div>
+      <div class="ch"><b style="font-size: 15px">Senin, 4 Jan 2027</b><a href="#" class="lnk">Ubah</a></div>
+    </section>
+
+    <section class="sec ok">
+      <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><h2>Golden</h2><span class="amt" style="font-size: 14px">6,9 kg</span></div>
+      <div style="padding: 12px; border-radius: 16px; background: #D4E4B7; display: flex; flex-direction: column; gap: 8px">
+        <span class="chip" style="align-self: flex-start; background: #FFFDF4; color: #2B503D">Layak</span>
+        <div class="grid2"><label class="fl"><span>Bobot</span><span class="in foc">6,4 <i>kg</i></span></label><label class="fl"><span>Buah</span><span class="in"><i>Opsional</i><i>buah</i></span></label></div>
+      </div>
+      <div style="padding: 12px; border-radius: 16px; background: #FFF0D9; display: flex; flex-direction: column; gap: 8px">
+        <span class="chip" style="align-self: flex-start; background: #FFFDF4; color: #805016">Cacat</span>
+        <div class="grid2"><label class="fl"><span>Bobot</span><span class="in">0,5 <i>kg</i></span></label><label class="fl"><span>Buah</span><span class="in"><i>Opsional</i><i>buah</i></span></label></div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><h2>Inthanon</h2><span class="st">Belum diisi</span></div>
+      <p class="mut sm-t">Dicatat sebagai panen tersendiri untuk varietas ini. Kosongkan bila tidak dipanen.</p>
+      <div class="grid2"><button class="btn s sm">Isi Layak</button><button class="btn s sm">Isi Cacat</button></div>
+    </section>
+  </div>
+
+  <div class="bar" style="grid-template-columns: 1fr 1fr 1.4fr; align-items: center">
+    <div style="display: flex; flex-direction: column"><span class="mut" style="font-size: 12px">Total</span><b style="font-size: 18px">6,9 kg</b></div>
+    <a href="CatatSheet.dc.html" class="btn o">Batal</a><a href="RingkasanPanen.dc.html" class="btn">Simpan</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup musim kebun Inofarm</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F3E8;font-family:'Plus Jakarta Sans',sans-serif;color:#142B23}
+header.page{padding:24px 24px 8px;max-width:1100px}
+header.page h1{margin:0 0 8px;font-size:28px}
+header.page p{margin:4px 0;color:#52665B;line-height:1.5}
+.notes{display:flex;flex-wrap:wrap;gap:12px;padding:8px 24px}
+.note-card{background:#FFFDF4;border:1px solid #D3DBCB;border-radius:14px;padding:12px 14px;max-width:360px;font-size:13.5px;line-height:1.5}
+nav.toc ol{columns:2;max-width:900px;padding:8px 24px 8px 48px;line-height:1.8}
+nav.toc a{color:#2B503D}
+.board{padding:24px}
+.board h2{font-size:18px;margin:0 0 12px}
+.board h2 code{font-size:12px;color:#52665B;font-weight:500}
+.frame{box-shadow:0 6px 24px rgba(20,43,35,.12);border-radius:24px;overflow-x:auto;overflow-y:hidden;max-width:100%}
+/* Inofarm mockup primitives. Colours are existing app tokens only. */
+.ph{width:390px;box-sizing:border-box;position:relative;overflow:hidden;background:#E9EEDF;font-family:'Plus Jakarta Sans',sans-serif;color:#142B23}
+.ph *{box-sizing:border-box}
+.ph h1,.ph h2,.ph h3,.ph p,.ph ul,.ph ol{margin:0;padding:0}
+.ph ul,.ph ol{list-style:none}
+.ph a{color:inherit;text-decoration:none}
+.top{display:flex;align-items:center;gap:4px;padding:20px 16px 8px 8px}
+.top.tab{padding:28px 20px 12px}
+.top .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.top h1{font-size:20px;font-weight:700;letter-spacing:-.2px}
+.top.tab h1{font-size:25px;letter-spacing:-.3px}
+.top .sub{font-size:13px;color:#52665B}
+.ib{width:48px;height:48px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:#142B23;border-radius:24px;flex:none}
+.av{width:44px;height:44px;border-radius:22px;border:0;background:#D4E4B7;color:#142B23;font:700 14px 'Plus Jakarta Sans',sans-serif;flex:none}
+.pad{padding:0 16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.hero{border-radius:24px;padding:20px;position:relative;overflow:hidden;background:linear-gradient(150deg,#2B503D 0%,#1F3D30 48%,#132820 100%);color:#FFFDF4;box-shadow:0 10px 24px rgba(19,40,32,.22)}
+.hero .l{font-size:13px;color:#C4CEC3}
+.hero .v{font-size:30px;font-weight:800;letter-spacing:-.6px;margin-top:4px}
+.hero .m{font-size:12.5px;color:#C4CEC3}
+.leaf{position:absolute;right:-22px;bottom:-26px;width:150px;height:170px;fill:none;stroke:rgba(212,228,183,.14);stroke-width:1.6}
+.card{border-radius:20px;background:#FFFDF4;box-shadow:0 1px 2px rgba(20,43,35,.06),0 6px 18px rgba(20,43,35,.07)}
+.cp{padding:16px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ct{font-size:16px;font-weight:700}
+.lnk{font-size:14px;font-weight:600;color:#2B503D;padding:8px 4px}
+.sl{font-size:13px;font-weight:700;color:#52665B;padding:16px 20px 8px}
+.row{display:flex;align-items:center;gap:12px;padding:13px 16px;color:#142B23}
+.row+.row{border-top:1px solid #E6EBD9}
+.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rt b{font-size:15px;font-weight:700}
+.rt span{font-size:12.5px;color:#52665B}
+.re{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.amt{font-size:15px;font-weight:800;white-space:nowrap}
+.tile{width:44px;height:44px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.tile.s{width:36px;height:36px;border-radius:12px}
+.tile.l{width:56px;height:56px;border-radius:18px}
+.teal{background:#E7F0F2;color:#365B66}
+.sage{background:#D4E4B7;color:#2B503D}
+.amb{background:#F6EEDD;color:#8A5414}
+.neu{background:#E6EBD9;color:#142B23}
+.red{background:#FCEBE7;color:#9A3029}
+.warn{background:#FFF0D9;color:#805016}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.sm{width:18px;height:18px}
+.ico.xs{width:15px;height:15px}
+.seg{display:grid;gap:4px;padding:4px;border-radius:16px;background:#FFFDF4;box-shadow:0 1px 2px rgba(20,43,35,.06)}
+.seg button{height:42px;border:0;border-radius:12px;background:transparent;color:#142B23;font:600 13.5px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg .on{background:#2B503D;color:#FFFDF4}
+.btn{height:52px;border:0;border-radius:16px;background:#2B503D;color:#FFFDF4;font:700 15px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.o{background:transparent;border:1px solid #687970;color:#142B23;font-weight:600}
+.btn.s{background:#E6EBD9;color:#142B23;font-weight:600}
+.btn.r{background:#FCEBE7;color:#9A3029}
+.btn.off{background:#E6EBD9;color:#687970}
+.btn.sm{height:44px;border-radius:14px;font-size:14px;padding:0 14px}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#FFFDF4;box-shadow:0 -6px 18px rgba(20,43,35,.08);display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.fl{display:flex;flex-direction:column;gap:6px}
+.fl>span{font-size:12.5px;font-weight:600}
+.fl>small{font-size:12px;color:#52665B}
+.in{height:50px;padding:0 14px;border:1px solid #D3DBCB;border-radius:13px;background:#FFFDF4;font:500 15px 'Plus Jakarta Sans',sans-serif;color:#142B23;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.in i{font-style:normal;color:#52665B}
+.in.big{font-size:22px;font-weight:700}
+.in.foc{border:1.5px solid #2B503D}
+.sec{padding:14px 16px 16px;border-radius:20px;background:#FFFDF4;box-shadow:0 1px 2px rgba(20,43,35,.06),0 6px 18px rgba(20,43,35,.07);display:flex;flex-direction:column;gap:12px}
+.sec.ok{border:1.5px solid #2B503D}
+.sec.bad{border:1.5px solid #9A3029}
+.sh{display:flex;align-items:center;gap:10px}
+.sh h2{flex:1;font-size:15.5px;font-weight:700}
+.st{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;color:#52665B}
+.mut{color:#52665B}
+.sm-t{font-size:12.5px}
+.track{height:6px;border-radius:3px;background:#E6EBD9;overflow:hidden}
+.track>div{height:100%;border-radius:3px;background:#2B503D}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{height:44px;padding:0 14px;border:0;border-radius:13px;font:600 13.5px 'Plus Jakarta Sans',sans-serif;display:inline-flex;align-items:center;gap:6px;flex:none;background:#E6EBD9;color:#142B23}
+.pill.on{background:#2B503D;color:#FFFDF4}
+.scrim{position:absolute;inset:0;background:rgba(19,40,32,.42)}
+.sheet{position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;background:#FFFDF4;padding:10px 20px 22px;display:flex;flex-direction:column;gap:14px}
+.grab{align-self:center;width:40px;height:4px;border-radius:2px;background:#9BAC9C}
+.ghost{padding:28px 20px;display:flex;flex-direction:column;gap:14px}
+.ghost div{border-radius:20px;background:#D3DBCB}
+.dock{position:absolute;left:12px;right:12px;bottom:14px;height:72px;border-radius:26px;background:#263F34;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 6px;box-shadow:0 10px 28px rgba(19,40,32,.28)}
+.dock a{display:flex;flex-direction:column;align-items:center;gap:3px;color:#C4CEC3;font-size:11.5px}
+.dock a.on{padding:8px 0;margin:0 2px;border-radius:18px;background:#385442;color:#FFFDF4;font-weight:600}
+.dock a.fab{transform:translateY(-14px);color:#D4E4B7;font-weight:600;gap:4px}
+.dock a.fab span{width:58px;height:58px;border-radius:29px;background:#D4E4B7;border:5px solid #263F34;display:flex;align-items:center;justify-content:center;color:#142B23}
+.note{padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.45}
+.dot{width:8px;height:8px;border-radius:4px;flex:none;display:inline-block}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}
+.kv b{font-weight:700;white-space:nowrap}
+.dv{height:1px;background:#E6EBD9}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px;padding:4px 20px 18px;list-style:none}
+.steps li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;color:#52665B;text-align:center}
+.steps li i{align-self:stretch;height:5px;border-radius:3px;background:#D3DBCB}
+.steps li.on{color:#142B23;font-weight:700}
+.steps li.on i{background:#2B503D}
+.ctx{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:linear-gradient(150deg,#2B503D 0%,#1F3D30 55%,#132820 100%);color:#FFFDF4}
+.ctx .tile{background:rgba(212,228,183,.16);color:#D4E4B7}
+.ctx b{font-size:15px}
+.ctx span{font-size:12.5px;color:#C4CEC3}
+.ctx a{padding:8px 10px;border-radius:11px;background:rgba(212,228,183,.14);color:#D4E4B7;font-size:12.5px;font-weight:600}
+.tog{width:52px;height:30px;border-radius:15px;background:#2B503D;position:relative;flex:none}
+.tog::after{content:'';position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:11px;background:#FFFDF4}
+.tog.offt{background:#D3DBCB}
+.tog.offt::after{right:auto;left:4px}
+
+</style>
+</head>
+<body>
+<header class="page">
+<h1>Mockup musim kebun Inofarm</h1>
+<p>Salinan statis kanvas "Inofarm alur musim kebun" (30 November 2026). Spec: docs/superpowers/specs/2026-11-30-musim-kebun-design.md. Rencana: docs/superpowers/plans/2026-11-30-musim-kebun-fase-1 sampai fase-5.</p>
+<p><b>Aturan:</b> bagian layar tanpa keterangan "Berubah" atau "Baru" harus sama dengan aplikasi sekarang. Layar yang tidak ada di sini tidak berubah. Semua angka adalah contoh.</p>
+</header>
+<div class="notes"><div class="note-card">Keputusan (spec 30 Nov 2026)<br><br>• Musim adalah wadah tingkat kebun, dibuat dulu (nama bebas + tanggal mulai), lalu GH dipilih: satu atau semuanya.<br>• Boleh dua musim berjalan bersamaan; satu GH hanya di satu musim berjalan.<br>• Tanggal semai tetap per GH, lewat Mulai semai di halaman musim.<br>• Penjualan per musim, tiap baris menyebut GH, disimpan sebagai satu catatan.<br>• Tutup musim kapan saja dengan konfirmasi; menyimpan salinan beku; bisa dibuka kembali.<br>• Data lama digabung otomatis per nomor menjadi Musim n.<br>• GH bisa dikeluarkan hanya bila belum ada catatan.</div><div class="note-card">Aturan untuk yang mengimplementasikan<br><br>• Bagian layar yang tidak diberi keterangan &quot;Berubah&quot; atau &quot;Baru&quot; harus tetap sama dengan aplikasi sekarang.<br>• Kalimat abu-abu kecil yang dimulai &quot;Berubah&quot;, &quot;Baru&quot; atau &quot;tidak berubah&quot; adalah catatan mockup, bukan teks aplikasi.<br>• Salinan mockup ini ada di repo: docs/design/musim-kebun-mockup/</div><div class="note-card">Semua angka, tanggal dan nama pembeli di kanvas ini adalah contoh untuk gambaran alur, bukan data Inofarm.</div><div class="note-card">Layar yang tidak ada di kanvas ini (halaman GH, Kelola, Cek catatan, Investasi, form kegiatan, dan lain-lain) tidak berubah.</div></div>
+<nav class="toc" aria-label="Daftar layar"><ol><li><a href="#Main">1 · Beranda dengan musim berjalan</a></li><li><a href="#BerandaKosong">1b · Beranda, belum ada musim</a></li><li><a href="#BuatMusim1">2 · Buat musim, langkah 1</a></li><li><a href="#BuatMusim2">3 · Buat musim, langkah 2</a></li><li><a href="#DetailMusim">4 · Halaman musim</a></li><li><a href="#CatatSheet">5 · Sheet Catat: musim lalu GH</a></li><li><a href="#CatatPanen">6 · Catat panen</a></li><li><a href="#CatatPenjualan">7 · Catat penjualan, baris per GH</a></li><li><a href="#KeuanganMusim">8 · Keuangan per musim</a></li><li><a href="#RingkasanPanen">9 · Ringkasan panen per musim</a></li><li><a href="#RiwayatMusim">10 · Riwayat disaring per musim</a></li><li><a href="#TutupMusim">11 · Konfirmasi tutup musim</a></li><li><a href="#MusimTertutup">12 · Musim yang sudah ditutup</a></li><li><a href="#SalinanBeku">13 · Salinan saat ditutup</a></li><li><a href="#WizardGH">14 · Tambah greenhouse, langkah 1 dan 2</a></li><li><a href="#MulaiSemai">15 · Mulai semai: GH di musim / belum di musim</a></li><li><a href="#BiayaStandar">16 · Biaya standar per musim</a></li><li><a href="#PenjualanMusim">17 · Daftar penjualan per musim</a></li><li><a href="#UnduhExcel">18 · Unduh Excel per musim</a></li><li><a href="#PekerjaCatat">19 · Pekerja: GH belum masuk musim</a></li></ol></nav>
+<main><section class="board" id="Main" aria-labelledby="t-Main"><h2 id="t-Main">1 · Beranda dengan musim berjalan <code>Main</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1500px">
+  <header class="top tab" style="justify-content: space-between; padding-bottom: 14px">
+    <div class="tt"><h1>Selamat pagi</h1><span class="sub" style="font-size: 14px">Senin, 4 Jan 2027</span></div>
+    <button class="av" aria-label="Akun Pengelola 1">P1</button>
+  </header>
+
+  <main class="stack" style="padding-bottom: 120px">
+    <section class="hero" style="margin: 0 16px">
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true" style="top: 18px; bottom: auto"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+      <p class="l">Kas Januari · WIB</p>
+      <p style="margin: 4px 0 16px; font-size: 17px; font-weight: 600">Semua greenhouse</p>
+      <div class="grid2" style="gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7"></i>Penerimaan</span>
+          <span style="font-size: 24px; font-weight: 800; letter-spacing: -0.4px">Rp470.000</span>
+          <span class="m" style="font-size: 12px">Penjualan lunas · 1</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Pengeluaran</span>
+          <span style="font-size: 24px; font-weight: 800; letter-spacing: -0.4px">Rp0</span>
+          <span class="m" style="font-size: 12px">Pembayaran aktual · 0</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 3px; margin-top: 16px; height: 8px"><div style="flex: 1 1 0; border-radius: 4px; background: #D4E4B7"></div></div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 16px">
+        <span class="m" style="font-size: 12px">Diperbarui 07.10 WIB</span>
+        <a href="#KeuanganMusim" style="padding: 8px 12px; border-radius: 12px; background: rgba(212,228,183,0.14); color: #D4E4B7; font-size: 13px; font-weight: 600">Lihat keuangan</a>
+      </div>
+    </section>
+
+    <nav aria-label="Pintasan" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 6px 16px 0">
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Cek catatan</span></a>
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l neu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 11v6M9 14h6"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Tambah greenhouse</span></a>
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l sage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Rekap panen</span></a>
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l neu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Evaluasi musim</span></a>
+    </nav>
+
+    <div class="pad stack">
+      <div class="ch" style="padding: 8px 4px 0">
+        <h2 style="font-size: 18px; font-weight: 700">Musim berjalan · 2</h2>
+        <a href="#BuatMusim1" class="lnk" style="display: flex; align-items: center; gap: 4px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Buat musim</a>
+      </div>
+
+      <article class="card">
+        <a href="#DetailMusim" class="cp" style="display: flex; align-items: center; gap: 12px; padding-bottom: 12px">
+          <span class="rt"><b style="font-size: 17px">Musim Akhir 2026</b><span>Mulai 20 Okt 2026 · 3 greenhouse</span></span>
+          <span class="chip sage">Berjalan</span>
+          <svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </a>
+        <div style="display: flex; gap: 16px; padding: 0 16px 12px; font-size: 13px">
+          <span><b>46,9 kg</b> <span class="mut">dipanen</span></span>
+          <span><b>Rp2.430.000</b> <span class="mut">terjual</span></span>
+        </div>
+        <div class="dv" style="margin: 0 16px"></div>
+        <ul>
+          <li class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span><span class="rt"><b>Golden · Inthanon</b><span>Semai 20 Okt · HSS 77</span></span><span class="amt">18,4 kg</span></li>
+          <li class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span><span class="rt"><b>Golden · Inthanon</b><span>Semai 22 Okt · HSS 75</span></span><span class="amt">28,5 kg</span></li>
+          <li class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span><span class="rt"><b>Golden</b><span>Semai 27 Okt · HSS 70</span></span><span class="mut sm-t">Belum panen</span></li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <a href="#DetailMusim" class="cp" style="display: flex; align-items: center; gap: 12px; padding-bottom: 12px">
+          <span class="rt"><b style="font-size: 17px">Uji varietas GH4</b><span>Mulai 28 Des 2026 · 1 greenhouse</span></span>
+          <span class="chip sage">Berjalan</span>
+          <svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </a>
+        <div class="dv" style="margin: 0 16px"></div>
+        <ul>
+          <li class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH4</span><span class="rt"><b>Belum mulai semai</b><span>Ikut musim sejak 28 Des</span></span><a href="#DetailMusim" class="btn sm s">Mulai semai</a></li>
+        </ul>
+      </article>
+
+      <h2 style="font-size: 15px; font-weight: 700; padding: 8px 4px 0">Belum ikut musim</h2>
+      <section class="card">
+        <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH5</span><span class="rt"><b>GH5</b><span>Tidak bisa dicatat sebelum masuk musim</span></span><a href="#BuatMusim2" class="btn sm o">Masukkan</a></div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="#Main" class="on" aria-current="page"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="#RiwayatMusim"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+    <a href="#CatatSheet" class="fab"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Catat</a>
+    <a href="#KeuanganMusim"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3"/></svg>Keuangan</a>
+    <a href="#"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Kelola</a>
+  </nav>
+</div>
+</div></section><section class="board" id="BerandaKosong" aria-labelledby="t-BerandaKosong"><h2 id="t-BerandaKosong">1b · Beranda, belum ada musim <code>BerandaKosong</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1500px">
+  <header class="top tab" style="justify-content: space-between; padding-bottom: 14px">
+    <div class="tt"><h1>Selamat pagi</h1><span class="sub" style="font-size: 14px">Selasa, 20 Okt 2026</span></div>
+    <button class="av" aria-label="Akun Pengelola 1">P1</button>
+  </header>
+
+  <main class="stack" style="padding-bottom: 120px">
+    <section class="hero" style="margin: 0 16px">
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true" style="top: 18px; bottom: auto"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+      <p class="l">Kas Oktober · WIB</p>
+      <p style="margin: 4px 0 16px; font-size: 17px; font-weight: 600">Semua greenhouse</p>
+      <div class="grid2" style="gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7"></i>Penerimaan</span>
+          <span style="font-size: 24px; font-weight: 800; letter-spacing: -0.4px">Rp0</span>
+          <span class="m" style="font-size: 12px">Penjualan lunas · 0</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Pengeluaran</span>
+          <span style="font-size: 24px; font-weight: 800; letter-spacing: -0.4px">Rp0</span>
+          <span class="m" style="font-size: 12px">Pembayaran aktual · 0</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 16px">
+        <span class="m" style="font-size: 12px">Diperbarui 07.10 WIB</span>
+        <a href="#KeuanganMusim" style="padding: 8px 12px; border-radius: 12px; background: rgba(212,228,183,0.14); color: #D4E4B7; font-size: 13px; font-weight: 600">Lihat keuangan</a>
+      </div>
+    </section>
+
+    <nav aria-label="Pintasan" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 6px 16px 0">
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Cek catatan</span></a>
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l neu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 11v6M9 14h6"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Tambah greenhouse</span></a>
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l sage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Rekap panen</span></a>
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span class="tile l neu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span style="font-size: 12.5px; font-weight: 500; text-align: center">Evaluasi musim</span></a>
+    </nav>
+
+    <div class="pad stack">
+      <section class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; margin-top: 8px">
+        <span class="tile l sage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+        <h2 style="font-size: 20px; font-weight: 700; letter-spacing: -.2px">Belum ada musim berjalan</h2>
+        <p class="mut" style="font-size: 14px; line-height: 1.5">Buat musim dulu, pilih greenhouse yang ikut, lalu mulai semai di tiap greenhouse. Panen, penjualan dan biaya akan dikelompokkan per musim.</p>
+        <a href="#BuatMusim1" class="btn" style="margin-top: 4px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Buat musim</a>
+      </section>
+
+      <div class="ch" style="padding: 8px 4px 0"><h2 style="font-size: 18px; font-weight: 700">Belum ikut musim</h2><span class="mut" style="font-size: 13px">5 greenhouse</span></div>
+      <section class="card">
+        <div class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>GH1</b><span>Belum ikut musim</span></span></div>
+        <div class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>GH2</b><span>Belum ikut musim</span></span></div>
+        <div class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>GH3</b><span>Belum ikut musim</span></span></div>
+        <div class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>GH4</b><span>Belum ikut musim</span></span></div>
+        <div class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>GH5</b><span>Belum ikut musim</span></span></div>
+      </section>
+      <p class="mut sm-t" style="padding: 0 4px">Pekerja hanya bisa mencatat di greenhouse yang sudah masuk musim.</p>
+    </div>
+  </main>
+
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="#BerandaKosong" class="on" aria-current="page"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="#RiwayatMusim"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+    <a href="#CatatSheet" class="fab"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Catat</a>
+    <a href="#KeuanganMusim"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3"/></svg>Keuangan</a>
+    <a href="#"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Kelola</a>
+  </nav>
+</div>
+</div></section><section class="board" id="BuatMusim1" aria-labelledby="t-BuatMusim1"><h2 id="t-BuatMusim1">2 · Buat musim, langkah 1 <code>BuatMusim1</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="#BerandaKosong" class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <div class="tt"><h1>Buat musim</h1><span class="sub">Langkah 1 dari 2</span></div>
+  </header>
+  <ol class="steps" aria-label="Langkah">
+    <li class="on" aria-current="step"><i></i>Musim</li>
+    <li><i></i>Greenhouse</li>
+  </ol>
+
+  <form class="pad stack" style="gap: 14px">
+    <section class="sec">
+      <div class="sh"><h2>Nama dan tanggal</h2></div>
+      <label class="fl">
+        <span>Nama musim</span>
+        <input class="in foc" type="text" value="Musim Akhir 2026" aria-describedby="nama-help">
+        <small id="nama-help">Bebas diketik dan bisa diubah nanti. Nama tidak boleh sama dengan musim lain.</small>
+      </label>
+      <label class="fl">
+        <span>Tanggal mulai</span>
+        <span class="in" style="cursor: pointer"><span>Selasa, 20 Okt 2026</span><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="color: #52665B"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+        <small>Musim diurutkan menurut tanggal ini di Keuangan, grafik dan Excel.</small>
+      </label>
+    </section>
+
+    <section class="sec">
+      <div class="sh"><h2>Catatan</h2><span class="st">Opsional</span></div>
+      <label class="fl">
+        <span>Catatan musim</span>
+        <textarea class="in" rows="3" style="height: 92px; padding: 12px 14px; resize: none" placeholder="Misalnya rencana varietas atau target musim ini"></textarea>
+      </label>
+    </section>
+
+    <div class="note neu" style="display: flex; gap: 10px; align-items: flex-start">
+      <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
+      <span>Tanggal semai tiap greenhouse boleh berbeda. Tanggal itu diisi lewat Mulai semai sesudah musim dibuat, dan HSS/HST dihitung dari situ.</span>
+    </div>
+  </form>
+
+  <div class="bar">
+    <a href="#BerandaKosong" class="btn o">Batal</a>
+    <a href="#BuatMusim2" class="btn">Lanjut</a>
+  </div>
+</div>
+</div></section><section class="board" id="BuatMusim2" aria-labelledby="t-BuatMusim2"><h2 id="t-BuatMusim2">3 · Buat musim, langkah 2 <code>BuatMusim2</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="#BerandaKosong" class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <div class="tt"><h1>Buat musim</h1><span class="sub">Langkah 2 dari 2</span></div>
+  </header>
+  <ol class="steps" aria-label="Langkah">
+    <li><i style="background: #2B503D"></i>Musim</li>
+    <li class="on" aria-current="step"><i></i>Greenhouse</li>
+  </ol>
+
+  <form class="pad stack" style="gap: 14px">
+    <div class="ctx">
+      <span class="tile s"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+      <span class="rt"><b>Musim Akhir 2026</b><span>Mulai Selasa, 20 Okt 2026</span></span>
+      <a href="#BuatMusim1">Ubah</a>
+    </div>
+
+    <fieldset class="sec" style="border: 0; margin: 0">
+      <legend style="display: contents"></legend>
+      <div class="sh"><h2>Greenhouse yang ikut</h2><span class="st" style="color: #2B503D">3 dipilih</span></div>
+      <p class="mut sm-t" style="margin-top: -4px">Pilih satu atau semuanya. Satu greenhouse hanya bisa ikut satu musim yang sedang berjalan.</p>
+      <div style="border-radius: 14px; border: 1px solid #D3DBCB; overflow: hidden">
+        <label class="row" style="cursor: pointer; background: #F1F5E8"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B503D; margin: 0"><span class="rt"><b>GH1 · Greenhouse 1</b><span>Belum ikut musim</span></span></label>
+        <label class="row" style="cursor: pointer; background: #F1F5E8"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B503D; margin: 0"><span class="rt"><b>GH2 · Greenhouse 2</b><span>Belum ikut musim</span></span></label>
+        <label class="row" style="cursor: pointer; background: #F1F5E8"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B503D; margin: 0"><span class="rt"><b>GH3 · Greenhouse 3</b><span>Belum ikut musim</span></span></label>
+        <label class="row" style="cursor: not-allowed"><input type="checkbox" disabled style="width: 22px; height: 22px; margin: 0"><span class="rt"><b style="color: #52665B">GH4 · Greenhouse 4</b><span>Masih ikut Musim Pertengahan 2026. Tutup musim itu dulu atau pilih nanti.</span></span></label>
+        <label class="row" style="cursor: pointer"><input type="checkbox" style="width: 22px; height: 22px; accent-color: #2B503D; margin: 0"><span class="rt"><b>GH5 · Greenhouse 5</b><span>Belum ikut musim</span></span></label>
+      </div>
+      <button type="button" class="lnk" style="align-self: flex-start; border: 0; background: transparent; font-family: inherit">Pilih semua yang tersedia</button>
+    </fieldset>
+
+    <div class="note neu" style="display: flex; gap: 10px; align-items: flex-start">
+      <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
+      <span>Greenhouse lain bisa ditambahkan ke musim ini nanti, misalnya bila semainya terlambat beberapa hari.</span>
+    </div>
+  </form>
+
+  <div class="bar">
+    <a href="#BuatMusim1" class="btn o">Kembali</a>
+    <a href="#DetailMusim" class="btn">Simpan musim</a>
+  </div>
+</div>
+</div></section><section class="board" id="DetailMusim" aria-labelledby="t-DetailMusim"><h2 id="t-DetailMusim">4 · Halaman musim <code>DetailMusim</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="#Main" class="ib" aria-label="Kembali ke Beranda"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Musim Akhir 2026</h1><span class="sub">Berjalan · mulai 20 Okt 2026</span></div>
+    <button class="ib" aria-label="Ubah nama atau tanggal musim"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>
+  </header>
+
+  <main class="pad stack" style="margin-top: 4px">
+    <section class="hero" style="padding: 18px 20px">
+      <p class="l">Panen musim ini</p>
+      <p class="v">46,9 kg</p>
+      <div style="display: flex; gap: 16px; margin-top: 10px; font-size: 12.5px; color: #C4CEC3">
+        <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7"></i>Layak 43,1 kg</span>
+        <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Cacat 3,8 kg</span>
+      </div>
+      <p class="m" style="margin-top: 8px">Terjual Rp 2.430.000 · 38,5 kg</p>
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+    </section>
+
+    <div class="grid2">
+      <a href="#RingkasanPanen" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span>
+        <b style="font-size: 14.5px">Ringkasan panen</b>
+      </a>
+      <a href="#KeuanganMusim" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s teal"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+        <b style="font-size: 14.5px">Keuangan musim</b>
+      </a>
+    </div>
+
+    <div class="ch" style="padding: 8px 4px 0">
+      <h2 style="font-size: 16px; font-weight: 700">Greenhouse · 3</h2>
+      <a href="#BuatMusim2" class="lnk" style="display: flex; align-items: center; gap: 4px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah greenhouse</a>
+    </div>
+    <section class="card">
+      <a href="#" class="row">
+        <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span>
+        <span class="rt"><b>Golden · Inthanon</b><span>Semai 20 Okt · HSS 77 · panen berjalan</span></span>
+        <span class="re"><span class="amt">18,4 kg</span></span>
+      </a>
+      <a href="#" class="row">
+        <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span>
+        <span class="rt"><b>Golden · Inthanon</b><span>Semai 22 Okt · HSS 75 · panen berjalan</span></span>
+        <span class="re"><span class="amt">28,5 kg</span></span>
+      </a>
+      <a href="#" class="row">
+        <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span>
+        <span class="rt"><b>Golden</b><span>Semai 27 Okt · HSS 70</span></span>
+        <span class="re"><span class="mut sm-t">Belum panen</span></span>
+      </a>
+    </section>
+    <p class="mut sm-t" style="padding: 0 4px">Ketuk greenhouse untuk Mulai semai, catatan kegiatan dan Tandai panen selesai. Greenhouse yang belum punya catatan bisa dikeluarkan dari musim lewat halaman greenhouse itu.</p>
+
+    <section class="sec" style="margin-top: 8px">
+      <div class="sh"><h2>Tutup musim</h2></div>
+      <p class="mut" style="font-size: 13.5px; line-height: 1.45">Bisa ditutup kapan saja. Sebelum ditutup, aplikasi menunjukkan greenhouse yang panennya belum selesai dan buah yang belum terjual. Saat ditutup, salinan ringkasan musim disimpan.</p>
+      <a href="#TutupMusim" class="btn o">Tutup musim</a>
+    </section>
+  </main>
+</div>
+</div></section><section class="board" id="CatatSheet" aria-labelledby="t-CatatSheet"><h2 id="t-CatatSheet">5 · Sheet Catat: musim lalu GH <code>CatatSheet</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 900px">
+  <div aria-hidden="true" style="padding: 28px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="height: 30px; width: 150px; border-radius: 8px; background: #D3DBCB"></div>
+    <div style="height: 180px; border-radius: 24px; background: #2B503D"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <section class="sheet" role="dialog" aria-label="Catat" style="height: 760px; padding-bottom: 24px">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="ch">
+      <h1 style="font-size: 22px; font-weight: 700">Catat</h1>
+      <a href="#Main" class="ib" aria-label="Tutup" style="width: 44px; height: 44px; background: #E6EBD9"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    </div>
+
+    <div class="fl">
+      <span style="font-size: 13px; color: #52665B">Musim</span>
+      <div class="pills" role="radiogroup" aria-label="Musim" style="flex-wrap: nowrap; overflow: hidden">
+        <button type="button" class="pill on" role="radio" aria-checked="true"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Musim Akhir 2026</button>
+        <button type="button" class="pill" role="radio" aria-checked="false">Uji varietas GH4</button>
+      </div>
+    </div>
+
+    <div class="fl">
+      <span style="font-size: 13px; color: #52665B">Greenhouse</span>
+      <div class="pills" role="radiogroup" aria-label="Greenhouse" style="flex-wrap: nowrap; overflow: hidden">
+        <button type="button" class="pill on" role="radio" aria-checked="true"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>GH1</button>
+        <button type="button" class="pill" role="radio" aria-checked="false">GH2</button>
+        <button type="button" class="pill" role="radio" aria-checked="false">GH3</button>
+      </div>
+      <small>Musim Akhir 2026 · Golden dan Inthanon</small>
+    </div>
+
+    <div class="fl" style="gap: 10px">
+      <span style="font-size: 13px; color: #52665B">Budidaya</span>
+      <div class="grid2">
+        <a href="#" style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #E7F0F2; min-height: 150px">
+          <span class="tile" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFDF4; color: #365B66"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></span>
+          <span style="display: flex; flex-direction: column; gap: 3px"><b style="font-size: 16px">Kegiatan</b><span style="font-size: 13px; color: #365B66">Ukur, nutrisi, semprot</span></span>
+        </a>
+        <a href="#CatatPanen" style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #D4E4B7; min-height: 150px">
+          <span class="tile" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFDF4; color: #2B503D"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6M9 14v3M15 14v3M12 14v3"/></svg></span>
+          <span style="display: flex; flex-direction: column; gap: 3px"><b style="font-size: 16px">Panen</b><span style="font-size: 13px; color: #2B503D">Layak dan cacat per varietas</span></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="fl" style="gap: 10px">
+      <span style="font-size: 13px; color: #52665B">Uang</span>
+      <a href="#CatatPenjualan" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: #F6EEDD">
+        <span class="tile" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFDF4; color: #8A5414"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>
+        <span class="rt"><b style="font-size: 16px">Penjualan</b><span style="color: #8A5414">Sudah lunas · musim ini</span></span>
+        <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="color: #8A5414"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+</div>
+</div></section><section class="board" id="CatatPanen" aria-labelledby="t-CatatPanen"><h2 id="t-CatatPanen">6 · Catat panen <code>CatatPanen</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="#CatatSheet" class="ib" aria-label="Tutup form"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <div class="tt"><h1>Catat panen</h1></div>
+  </header>
+  <ol class="steps" aria-label="Langkah"><li class="on" style="padding-bottom: 10px"><i></i>1 · Isi data</li><li style="padding-bottom: 10px"><i></i>2 · Ringkasan</li></ol>
+  <div class="pad"><div class="ctx"><span class="tile s"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="rt"><b>Musim Akhir 2026 · GH1</b><span>Golden dan Inthanon</span></span><a href="#CatatSheet">Ganti</a></div></div>
+  <p class="mut sm-t" style="padding: 6px 20px 0">Berubah dari sekarang: strip ini menyebut musim, dan "Ganti" membuka sheet Catat untuk memilih musim lalu GH.</p>
+
+  <div class="pad stack" style="margin-top: 12px">
+    <section class="sec ok">
+      <div class="sh"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><h2>Tanggal panen</h2><span class="st" style="color: #2B503D"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Lengkap</span></div>
+      <div class="ch"><b style="font-size: 15px">Senin, 4 Jan 2027</b><a href="#" class="lnk">Ubah</a></div>
+    </section>
+
+    <section class="sec ok">
+      <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><h2>Golden</h2><span class="amt" style="font-size: 14px">6,9 kg</span></div>
+      <div style="padding: 12px; border-radius: 16px; background: #D4E4B7; display: flex; flex-direction: column; gap: 8px">
+        <span class="chip" style="align-self: flex-start; background: #FFFDF4; color: #2B503D">Layak</span>
+        <div class="grid2"><label class="fl"><span>Bobot</span><span class="in foc">6,4 <i>kg</i></span></label><label class="fl"><span>Buah</span><span class="in"><i>Opsional</i><i>buah</i></span></label></div>
+      </div>
+      <div style="padding: 12px; border-radius: 16px; background: #FFF0D9; display: flex; flex-direction: column; gap: 8px">
+        <span class="chip" style="align-self: flex-start; background: #FFFDF4; color: #805016">Cacat</span>
+        <div class="grid2"><label class="fl"><span>Bobot</span><span class="in">0,5 <i>kg</i></span></label><label class="fl"><span>Buah</span><span class="in"><i>Opsional</i><i>buah</i></span></label></div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><h2>Inthanon</h2><span class="st">Belum diisi</span></div>
+      <p class="mut sm-t">Dicatat sebagai panen tersendiri untuk varietas ini. Kosongkan bila tidak dipanen.</p>
+      <div class="grid2"><button class="btn s sm">Isi Layak</button><button class="btn s sm">Isi Cacat</button></div>
+    </section>
+  </div>
+
+  <div class="bar" style="grid-template-columns: 1fr 1fr 1.4fr; align-items: center">
+    <div style="display: flex; flex-direction: column"><span class="mut" style="font-size: 12px">Total</span><b style="font-size: 18px">6,9 kg</b></div>
+    <a href="#CatatSheet" class="btn o">Batal</a><a href="#RingkasanPanen" class="btn">Simpan</a>
+  </div>
+</div>
+</div></section><section class="board" id="CatatPenjualan" aria-labelledby="t-CatatPenjualan"><h2 id="t-CatatPenjualan">7 · Catat penjualan, baris per GH <code>CatatPenjualan</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1720px">
+  <header class="top">
+    <a href="#CatatSheet" class="ib" aria-label="Tutup form"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <div class="tt"><h1>Catat penjualan</h1></div>
+  </header>
+  <ol class="steps" aria-label="Langkah"><li class="on" style="padding-bottom: 10px"><i></i>1 · Isi data</li><li style="padding-bottom: 10px"><i></i>2 · Ringkasan</li></ol>
+
+  <div class="pad stack" style="padding-bottom: 110px">
+    <div class="ctx"><span class="tile s"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="rt"><b>Musim Akhir 2026</b><span>Musim dipilih di sheet Catat · GH1, GH2, GH3</span></span><a href="#CatatSheet">Ganti musim</a></div>
+    <p class="mut sm-t" style="padding: 0 4px; margin-top: -4px">Berubah dari sekarang: strip ini dulu berisi "GH · Musim" dengan "Ganti GH". Sekarang berisi musim, dan GH dipilih per baris buah.</p>
+
+    <section class="sec ok">
+      <div class="sh"><span class="tile s amb"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><h2>Pembeli</h2><span class="st" style="color: #2B503D"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Lengkap</span></div>
+      <div role="radiogroup" aria-label="Tipe pembeli" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button role="radio" aria-checked="false" style="padding: 12px 8px; border-radius: 16px; border: 0; background: #E6EBD9; color: #142B23; font: 600 13.5px 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 6px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perorangan</button>
+        <button role="radio" aria-checked="true" style="padding: 12px 8px; border-radius: 16px; border: 1.5px solid #8A5414; background: #F6EEDD; color: #8A5414; font: 700 13.5px 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 6px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1-4H5zM5 9v11h14V9M9 20v-6h6v6"/></svg>Retail</button>
+        <button role="radio" aria-checked="false" style="padding: 12px 8px; border-radius: 16px; border: 0; background: #E6EBD9; color: #142B23; font: 600 13.5px 'Plus Jakarta Sans', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 6px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Mitra</button>
+      </div>
+      <label class="fl"><span>Nama toko</span><span class="in">Toko buah contoh</span></label>
+    </section>
+
+    <div class="ch" style="padding: 4px 4px 0"><b style="font-size: 15px">Buah yang dijual</b><span class="mut" style="font-size: 12px">Stok Musim Akhir 2026</span></div>
+
+    <section class="sec">
+      <div class="ch"><span style="display: flex; align-items: center; gap: 8px"><span class="chip neu">GH1</span><b style="font-size: 15px">Golden</b><span class="chip sage">Layak</span></span><button class="ib" aria-label="Hapus baris" style="width: 40px; height: 40px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="mut sm-t" style="margin-top: -8px">Sisa GH1 9,5 kg</p>
+      <div class="grid2"><label class="fl"><span>Bobot</span><span class="in foc big">8 <i style="font-size: 15px; font-weight: 500">kg</i></span></label><label class="fl"><span>Buah (opsional)</span><span class="in big"><i style="font-size: 15px; font-weight: 500">-</i><i style="font-size: 15px; font-weight: 500">buah</i></span></label></div>
+      <label class="fl"><span>Harga per kg</span><span class="in big"><span><i style="font-size: 15px; font-weight: 500; margin-right: 10px">Rp</i>25.000</span><i style="font-size: 15px; font-weight: 500">/kg</i></span><small>Harga terakhir ke pembeli ini Rp25.000/kg.</small></label>
+      <div style="padding: 12px; border-radius: 14px; background: #F6EEDD; display: flex; flex-direction: column; gap: 6px">
+        <div class="kv" style="color: #6B4A1C"><span>8 kg × Rp25.000</span><b style="font-size: 16px; color: #8A5414">Rp200.000</b></div>
+        <div class="track" style="background: #F2EADB"><div style="width: 84%; background: #8A5414"></div></div>
+        <span style="font-size: 12px; color: #6B4A1C">Sesudah dijual sisa GH1 1,5 kg</span>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="ch"><span style="display: flex; align-items: center; gap: 8px"><span class="chip neu">GH2</span><b style="font-size: 15px">Golden</b><span class="chip sage">Layak</span></span><button class="ib" aria-label="Hapus baris" style="width: 40px; height: 40px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="mut sm-t" style="margin-top: -8px">Sisa GH2 14,2 kg</p>
+      <div class="grid2"><label class="fl"><span>Bobot</span><span class="in big">10 <i style="font-size: 15px; font-weight: 500">kg</i></span></label><label class="fl"><span>Buah (opsional)</span><span class="in big"><i style="font-size: 15px; font-weight: 500">-</i><i style="font-size: 15px; font-weight: 500">buah</i></span></label></div>
+      <label class="fl"><span>Harga per kg</span><span class="in big"><span><i style="font-size: 15px; font-weight: 500; margin-right: 10px">Rp</i>25.000</span><i style="font-size: 15px; font-weight: 500">/kg</i></span></label>
+      <div style="padding: 12px; border-radius: 14px; background: #F6EEDD; display: flex; flex-direction: column; gap: 6px">
+        <div class="kv" style="color: #6B4A1C"><span>10 kg × Rp25.000</span><b style="font-size: 16px; color: #8A5414">Rp250.000</b></div>
+        <div class="track" style="background: #F2EADB"><div style="width: 70%; background: #8A5414"></div></div>
+        <span style="font-size: 12px; color: #6B4A1C">Sesudah dijual sisa GH2 4,2 kg</span>
+      </div>
+    </section>
+
+    <b style="font-size: 15px; padding: 4px 4px 0">Tambah buah lain</b>
+    <p class="mut sm-t" style="margin-top: -6px">Daftar stok sekarang dikelompokkan per greenhouse di musim ini.</p>
+    <button class="btn s sm" style="justify-content: flex-start; height: 48px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>GH1 · Inthanon Layak<span class="mut" style="margin-left: auto; font-weight: 500">sisa 7,5 kg</span></button>
+    <button class="btn s sm" style="justify-content: flex-start; height: 48px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>GH2 · Inthanon Cacat<span class="mut" style="margin-left: auto; font-weight: 500">sisa 1,0 kg</span></button>
+    <button class="btn s sm" style="justify-content: flex-start; height: 48px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>GH2 · Inthanon Layak<span class="mut" style="margin-left: auto; font-weight: 500">sisa 11,9 kg</span></button>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 8px">
+      <div class="kv" style="font-size: 13px"><span class="mut">Dari GH1</span><span>8,0 kg · Rp200.000</span></div>
+      <div class="kv" style="font-size: 13px"><span class="mut">Dari GH2</span><span>10,0 kg · Rp250.000</span></div>
+    </section>
+
+    <section class="sec">
+      <div class="sh"><span class="tile s amb"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg></span><h2>Pembayaran</h2><span class="st">Wajib</span></div>
+      <div class="grid2"><label class="fl"><span>Tanggal lunas</span><span class="in">Senin, 4 Jan 2027</span></label><label class="fl"><span>Jam (WIB)</span><span class="in">10.30</span></label></div>
+      <div class="fl"><span>Cara bayar</span><div class="pills"><button class="pill on">Tunai</button><button class="pill">Transfer</button><button class="pill">QRIS</button></div></div>
+      <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; min-height: 48px"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B503D; margin: 0">Saya memastikan pembayaran ini sudah lunas.</label>
+      <label class="fl"><span>Keterangan (opsional)</span><span class="in" style="height: 76px; align-items: flex-start; padding-top: 12px"><i>Tulis keterangan</i></span></label>
+    </section>
+  </div>
+
+  <div class="bar" style="grid-template-columns: 1.1fr 1fr 1.3fr; align-items: center">
+    <div style="display: flex; flex-direction: column"><span class="mut" style="font-size: 12px">Total</span><b style="font-size: 17px; color: #8A5414">Rp450.000</b></div>
+    <a href="#CatatSheet" class="btn o">Batal</a><a href="#KeuanganMusim" class="btn">Simpan</a>
+  </div>
+</div>
+</div></section><section class="board" id="KeuanganMusim" aria-labelledby="t-KeuanganMusim"><h2 id="t-KeuanganMusim">8 · Keuangan per musim <code>KeuanganMusim</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 2240px">
+  <header class="top tab" style="justify-content: space-between; padding-bottom: 4px">
+    <div class="tt"><h1>Keuangan</h1><span class="sub" style="font-size: 13.5px">Biaya standar dan penjualan per musim</span></div>
+    <button class="av" aria-label="Akun Pengelola 1">P1</button>
+  </header>
+
+  <div style="display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px">
+    <div class="pills" role="radiogroup" aria-label="Musim" style="flex: 1; min-width: 0; flex-wrap: nowrap; overflow: hidden">
+      <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Uji varietas GH4</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Pertengahan 2026 · selesai</button>
+    </div>
+  </div>
+  <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 10px">
+    <button aria-label="Tampilkan biaya nyata" class="ib" style="background: #FFFDF4; border-radius: 16px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.8M6.6 7.6C4.3 9.2 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/></svg></button>
+    <a href="#UnduhExcel" class="btn sm s" style="background: #D4E4B7; color: #2B503D; font-weight: 700"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Excel</a>
+  </div>
+  <p class="mut sm-t" style="padding: 0 20px 10px">Berubah dari sekarang: chip memakai nama musim (dulu "Musim 1", "Musim 2"), urut tanggal mulai terbaru. Musim tertutup diberi "selesai".</p>
+
+  <main class="pad stack" style="padding-bottom: 120px">
+    <section class="hero">
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+      <p class="l">Biaya total (TC) · Musim Akhir 2026 · 3 GH</p>
+      <p class="v" style="font-size: 32px">Rp24.000.000</p>
+      <p class="m">20 Okt 2026 sampai sekarang</p>
+      <div style="display: flex; gap: 3px; margin-top: 16px; height: 8px"><div style="flex: 3 1 0; border-radius: 4px; background: #D4E4B7"></div><div style="flex: 5 1 0; border-radius: 4px; background: #9BAC9C"></div></div>
+      <div class="grid2" style="margin-top: 14px">
+        <div style="display: flex; flex-direction: column; gap: 3px"><span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7; border-radius: 2px"></i>Biaya tetap (FC)</span><b style="font-size: 17px">Rp9.000.000</b></div>
+        <div style="display: flex; flex-direction: column; gap: 3px"><span class="l" style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #9BAC9C; border-radius: 2px"></i>Biaya variabel (VC)</span><b style="font-size: 17px">Rp15.000.000</b></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(196,206,195,0.22)"><span class="m">Per GH, sama untuk 3 GH</span><b style="font-size: 15px">Rp8.000.000</b></div>
+    </section>
+    <p class="mut sm-t" style="padding: 0 4px; margin-top: -4px">Jumlah GH = greenhouse yang ikut musim ini (dulu: GH yang punya nomor musim sama).</p>
+
+    <section class="card cp">
+      <div class="ch"><h2 class="ct">Rincian biaya per GH</h2><a href="#BiayaStandar" class="lnk">Ubah</a></div>
+      <div class="kv" style="margin: 6px 0 4px; font-size: 13px; font-weight: 700; color: #52665B"><span>Biaya tetap</span><span>Rp3.000.000</span></div>
+      <div class="row" style="padding: 10px 0"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 17V10M10 17V10M14 17V10M18 17V10M3 10l9-6 9 6"/></svg></span><span class="rt"><span class="kv" style="font-size: 14.5px"><span style="font-weight: 600; color: #142B23">Biaya penyusutan</span><b>Rp1.000.000</b></span><span class="track"><span style="display: block; width: 33%; height: 100%; background: #2B503D; border-radius: 3px"></span></span></span></div>
+      <div class="row" style="padding: 10px 0"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 9 7l4 6 3-4 5 9z"/></svg></span><span class="rt"><span class="kv" style="font-size: 14.5px"><span style="font-weight: 600; color: #142B23">Sewa tanah</span><b>Rp500.000</b></span><span class="track"><span style="display: block; width: 17%; height: 100%; background: #2B503D; border-radius: 3px"></span></span></span></div>
+      <div class="row" style="padding: 10px 0"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="rt"><span class="kv" style="font-size: 14.5px"><span style="font-weight: 600; color: #142B23">Tenaga kerja</span><b>Rp1.500.000</b></span><span class="track"><span style="display: block; width: 50%; height: 100%; background: #2B503D; border-radius: 3px"></span></span></span></div>
+      <div class="kv" style="margin: 10px 0 4px; font-size: 13px; font-weight: 700; color: #52665B"><span>Biaya variabel</span><span>Rp5.000.000</span></div>
+      <p class="mut sm-t">Baris VC (cocopeat, AB Mix, nutrisi tambahan dan pestisida, benih) tetap seperti layar sekarang.</p>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 12px">
+      <div class="ch"><h2 class="ct">Penjualan Musim Akhir 2026</h2><a href="#" class="lnk">Daftar pembeli</a></div>
+      <b style="font-size: 26px; letter-spacing: -0.4px">Rp2.430.000</b>
+      <span class="mut sm-t" style="margin-top: -8px">38,5 kg terjual · 6 transaksi lunas</span>
+      <span class="mut" style="font-size: 12.5px">Per minggu · ketuk batang</span>
+      <div role="img" aria-label="Penjualan per minggu bertumpuk per tipe pembeli" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: end; height: 150px; padding: 0 4px; border-bottom: 1px solid #D3DBCB">
+        <div style="display: flex; flex-direction: column"><div style="height: 30px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 20px; background: #8A5414"></div></div>
+        <div style="display: flex; flex-direction: column"><div style="height: 60px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 35px; background: #8A5414"></div></div>
+        <div style="display: flex; flex-direction: column"><div style="height: 70px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 30px; background: #8A5414"></div><div style="height: 14px; background: #9BAC9C"></div></div>
+        <div style="display: flex; flex-direction: column"><div style="height: 40px; background: #2B503D; border-radius: 6px 6px 0 0"></div><div style="height: 22px; background: #8A5414"></div></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; font-size: 12px; text-align: center" class="mut" aria-hidden="true"><span>14 Des</span><span>21 Des</span><span>28 Des</span><span>4 Jan</span></div>
+      <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px" class="mut"><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #2B503D"></i>Mitra</span><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #8A5414"></i>Retail</span><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #9BAC9C"></i>Perorangan</span></div>
+      <p class="mut sm-t">Grafik ini tidak berubah dari layar sekarang.</p>
+    </section>
+
+    <section class="card" style="padding-top: 6px">
+      <h2 class="ct" style="padding: 12px 16px 4px">Penjualan Musim Akhir 2026 per GH</h2>
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
+        <div class="kv"><span style="display: flex; align-items: center; gap: 10px"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span><span class="mut sm-t">15,0 kg terjual · 3 transaksi</span></span><b>Rp945.000</b></div>
+        <div class="track" style="height: 8px; border-radius: 4px"><div style="width: 64%"></div></div>
+      </div>
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #E6EBD9">
+        <div class="kv"><span style="display: flex; align-items: center; gap: 10px"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span><span class="mut sm-t">23,5 kg terjual · 4 transaksi</span></span><b>Rp1.485.000</b></div>
+        <div class="track" style="height: 8px; border-radius: 4px"><div style="width: 100%"></div></div>
+      </div>
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #E6EBD9">
+        <div class="kv"><span style="display: flex; align-items: center; gap: 10px"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span><span class="mut sm-t">Belum panen</span></span><b class="mut">Rp0</b></div>
+      </div>
+      <p class="mut sm-t" style="padding: 4px 16px 0">Berubah dari sekarang: angka per GH dihitung dari baris penjualan, jadi satu transaksi lintas GH terbagi tepat. Jumlah transaksi per GH bisa lebih besar dari total karena satu transaksi bisa memuat dua GH.</p>
+      <a href="#PenjualanMusim" class="row" style="border-top: 1px solid #E6EBD9; margin-top: 8px"><span class="rt"><b style="font-size: 14px">Lihat semua penjualan Musim Akhir 2026</b></span><svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="ct">Antar musim · seluruh kebun</h2>
+      <div role="img" aria-label="Perbandingan biaya dan penjualan antar musim" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: end; height: 120px; border-bottom: 1px solid #D3DBCB">
+        <div style="display: flex; gap: 3px; align-items: flex-end; justify-content: center"><div style="width: 14px; height: 90px; background: #9BAC9C; border-radius: 3px"></div><div style="width: 14px; height: 10px; background: #2B503D; border-radius: 3px"></div></div>
+        <div style="display: flex; gap: 3px; align-items: flex-end; justify-content: center"><div style="width: 14px; height: 30px; background: #9BAC9C; border-radius: 3px"></div><div style="width: 14px; height: 3px; background: #2B503D; border-radius: 3px"></div></div>
+        <div style="display: flex; gap: 3px; align-items: flex-end; justify-content: center"><div style="width: 14px; height: 90px; background: #9BAC9C; border-radius: 3px"></div><div style="width: 14px; height: 9px; background: #2B503D; border-radius: 3px"></div></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; font-size: 11.5px; text-align: center" class="mut" aria-hidden="true"><span>Pertengahan 2026</span><span>Uji varietas GH4</span><span>Akhir 2026</span></div>
+      <p class="mut sm-t">Bagian ini tetap ada; labelnya memakai nama musim.</p>
+    </section>
+
+    <p class="mut sm-t" style="padding: 0 4px">Bagian "Biaya nyata" (pembayaran, alokasi, aset, penyusutan) tetap muncul di bawah saat ikon mata dibuka, sama seperti sekarang.</p>
+  </main>
+
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="#Main"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="#RiwayatMusim"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+    <a href="#CatatSheet" class="fab"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Catat</a>
+    <a href="#KeuanganMusim" class="on" aria-current="page"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3"/></svg>Keuangan</a>
+    <a href="#"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Kelola</a>
+  </nav>
+</div>
+</div></section><section class="board" id="RingkasanPanen" aria-labelledby="t-RingkasanPanen"><h2 id="t-RingkasanPanen">9 · Ringkasan panen per musim <code>RingkasanPanen</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1400px">
+  <header class="top">
+    <a href="#DetailMusim" class="ib" aria-label="Kembali ke halaman musim"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Ringkasan panen</h1><span class="sub">Per musim</span></div>
+  </header>
+
+  <main class="stack" style="margin-top: 4px">
+    <div class="pills" style="flex-wrap: nowrap; overflow: hidden; padding: 0 16px" role="radiogroup" aria-label="Musim">
+      <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Uji varietas GH4</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Pertengahan 2026 · selesai</button>
+    </div>
+
+    <div class="pad stack">
+      <section class="hero" style="padding: 18px 20px">
+        <p class="l">Panen Musim Akhir 2026</p>
+        <p class="v">46,9 kg</p>
+        <div style="display: flex; gap: 16px; margin-top: 10px; font-size: 12.5px; color: #C4CEC3">
+          <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7"></i>Layak 43,1 kg</span>
+          <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Cacat 3,8 kg</span>
+        </div>
+        <p class="m" style="margin-top: 8px">3 greenhouse · 2 sudah panen · stok belum terjual 8,4 kg</p>
+        <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+      </section>
+
+      <section class="card cp" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 class="ct">Hasil per greenhouse</h2>
+        <div role="img" aria-label="GH1 18,4 kg, GH2 28,5 kg, GH3 belum panen" style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 13px"><b>GH1</b><div style="display: flex; height: 14px; gap: 2px"><div style="width: 59.6%; background: #2B503D; border-radius: 4px 0 0 4px"></div><div style="width: 4.9%; background: #DCC28C; border-radius: 0 4px 4px 0"></div></div><b style="text-align: right">18,4 kg</b></div>
+          <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 13px"><b>GH2</b><div style="display: flex; height: 14px; gap: 2px"><div style="width: 91.6%; background: #2B503D; border-radius: 4px 0 0 4px"></div><div style="width: 8.4%; background: #DCC28C; border-radius: 0 4px 4px 0"></div></div><b style="text-align: right">28,5 kg</b></div>
+          <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 13px"><b>GH3</b><div style="height: 14px; border-radius: 4px; background: #E6EBD9"></div><span class="mut" style="text-align: right">Belum</span></div>
+        </div>
+        <div style="display: flex; gap: 16px; font-size: 12.5px" class="mut"><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #2B503D"></i>Layak</span><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Cacat</span></div>
+      </section>
+
+      <section class="card">
+        <div class="cp" style="display: flex; align-items: center; gap: 12px; padding-bottom: 8px">
+          <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span>
+          <span class="rt"><b>18,4 kg</b><span>Semai 20 Okt · panen berjalan</span></span>
+        </div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Golden</b><span>Layak 9,5 kg · Cacat 0,7 kg</span></span><span class="amt">10,2 kg</span></div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Inthanon</b><span>Layak 7,5 kg · Cacat 0,7 kg</span></span><span class="amt">8,2 kg</span></div>
+      </section>
+
+      <section class="card">
+        <div class="cp" style="display: flex; align-items: center; gap: 12px; padding-bottom: 8px">
+          <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span>
+          <span class="rt"><b>28,5 kg</b><span>Semai 22 Okt · panen berjalan</span></span>
+        </div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Golden</b><span>Layak 14,2 kg · Cacat 1,4 kg</span></span><span class="amt">15,6 kg</span></div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Inthanon</b><span>Layak 11,9 kg · Cacat 1,0 kg</span></span><span class="amt">12,9 kg</span></div>
+      </section>
+
+      <section class="card">
+        <div class="cp" style="display: flex; align-items: center; gap: 12px">
+          <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span>
+          <span class="rt"><b>Belum ada panen</b><span>Semai 27 Okt · HSS 70</span></span>
+        </div>
+      </section>
+
+      <p class="mut sm-t" style="padding: 0 4px 24px">Pilih musim lain di atas untuk membandingkan hasil antar musim.</p>
+    </div>
+  </main>
+</div>
+</div></section><section class="board" id="RiwayatMusim" aria-labelledby="t-RiwayatMusim"><h2 id="t-RiwayatMusim">10 · Riwayat disaring per musim <code>RiwayatMusim</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1080px">
+  <header class="top tab" style="justify-content: space-between">
+    <div class="tt"><h1>Riwayat</h1></div>
+    <button class="av" aria-label="Akun Pengelola 1">P1</button>
+  </header>
+
+  <main class="stack" style="padding-bottom: 120px">
+    <div class="pills" style="flex-wrap: nowrap; overflow: hidden; padding: 0 16px" role="radiogroup" aria-label="Musim">
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Semua musim</button>
+      <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Uji varietas GH4</button>
+    </div>
+    <p class="mut sm-t" style="padding: 0 20px; margin-top: -4px">Baru: baris chip musim. Semua bagian di bawahnya sama dengan Riwayat sekarang.</p>
+
+    <div class="seg" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 16px" role="tablist" aria-label="Jenis catatan">
+      <button role="tab" aria-selected="false">Kegiatan</button>
+      <button role="tab" aria-selected="false">Pengukuran</button>
+      <button role="tab" aria-selected="true" class="on">Panen</button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 13px">
+      <span class="mut">Di Keuangan</span>
+      <a href="#" class="chip neu" style="padding: 8px 12px">Biaya</a>
+      <a href="#" class="chip neu" style="padding: 8px 12px">Penjualan</a>
+      <a href="#" class="chip neu" style="padding: 8px 12px">Aset</a>
+    </div>
+
+    <div class="ch" style="padding: 0 16px 0 20px">
+      <span class="mut sm-t">Semua greenhouse · diperbarui 07.10 WIB</span>
+      <button class="btn sm o" style="height: 40px">Filter</button>
+    </div>
+
+    <p class="sl" style="padding-top: 4px">Hari ini · Senin, 4 Jan 2027</p>
+    <section class="card" style="margin: 0 16px">
+      <a href="#" class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><span class="rt"><b>Panen · GH1</b><span>Layak 6,4 kg · Cacat 0,5 kg</span><span>Golden · Pengelola 1 · 12.00</span></span><span class="re"><span class="amt">6,9 kg</span><span class="mut" style="font-size: 12px">Terkirim</span></span></a>
+    </section>
+
+    <p class="sl">Senin, 28 Des 2026</p>
+    <section class="card" style="margin: 0 16px">
+      <a href="#" class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><span class="rt"><b>Panen · GH2</b><span>Layak 12,5 kg · 30 buah · Cacat 1,2 kg</span><span>Inthanon · Pekerja 2 · 12.00</span></span><span class="re"><span class="amt">13,7 kg</span><span class="mut" style="font-size: 12px">Terkirim</span></span></a>
+      <a href="#" class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><span class="rt"><b>Panen · GH1</b><span>Layak 4,0 kg · Cacat belum diisi</span><span>Golden · Pengelola 1 · 12.00</span></span><span class="re"><span class="amt">4,0 kg</span><span class="mut" style="font-size: 12px">Dibatalkan</span></span></a>
+    </section>
+    <p class="mut sm-t" style="padding: 0 20px">Saringan musim memuat catatan tingkat greenhouse (pengukuran, nutrisi) dan catatan per varietas (semprot, panen) dari musim itu. Riwayat pekerja tidak berubah.</p>
+  </main>
+
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="#Main"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="#RiwayatMusim" class="on" aria-current="page"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+    <a href="#CatatSheet" class="fab"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Catat</a>
+    <a href="#KeuanganMusim"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3"/></svg>Keuangan</a>
+    <a href="#"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Kelola</a>
+  </nav>
+</div>
+</div></section><section class="board" id="TutupMusim" aria-labelledby="t-TutupMusim"><h2 id="t-TutupMusim">11 · Konfirmasi tutup musim <code>TutupMusim</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1000px">
+  <div class="ghost" aria-hidden="true">
+    <div style="height: 44px; width: 70%"></div>
+    <div style="height: 150px"></div>
+    <div style="height: 90px"></div>
+    <div style="height: 220px"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <section class="sheet" role="dialog" aria-labelledby="tutup-judul" style="gap: 16px">
+    <span class="grab" aria-hidden="true"></span>
+    <h2 id="tutup-judul" style="font-size: 20px; font-weight: 700">Tutup Musim Akhir 2026?</h2>
+    <p class="mut" style="font-size: 14px; line-height: 1.5">Musim tetap bisa ditutup. Periksa dulu hal di bawah ini.</p>
+
+    <div class="note warn" style="display: flex; flex-direction: column; gap: 8px">
+      <b style="font-size: 13.5px">Panen belum ditandai selesai</b>
+      <span>GH1 · 2 kelompok</span>
+      <span>GH2 · 2 kelompok</span>
+      <span>GH3 · 1 kelompok</span>
+    </div>
+
+    <div class="note warn" style="display: flex; flex-direction: column; gap: 8px">
+      <b style="font-size: 13.5px">Buah belum terjual</b>
+      <span>GH1 · 3,4 kg</span>
+      <span>GH2 · 5,0 kg</span>
+    </div>
+
+    <div class="note neu">Periode berjalan GH1, GH2 dan GH3 akan diakhiri. Pekerja tidak bisa mencatat di GH itu sampai ada musim baru atau musim ini dibuka kembali.</div>
+
+    <label class="fl">
+      <span>Catatan penutupan (opsional)</span>
+      <textarea class="in" rows="2" style="height: 76px; padding: 12px 14px; resize: none" placeholder="Misalnya sisa buah dibagikan ke pekerja"></textarea>
+    </label>
+
+    <p class="mut sm-t">Saat ditutup, server menyimpan salinan ringkasan musim ini. Salinan itu tidak berubah walaupun musim dibuka kembali.</p>
+
+    <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px">
+      <a href="#DetailMusim" class="btn o">Batal</a>
+      <a href="#MusimTertutup" class="btn">Tutup musim</a>
+    </div>
+  </section>
+</div>
+</div></section><section class="board" id="MusimTertutup" aria-labelledby="t-MusimTertutup"><h2 id="t-MusimTertutup">12 · Musim yang sudah ditutup <code>MusimTertutup</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="#Main" class="ib" aria-label="Kembali ke Beranda"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Musim Pertengahan 2026</h1><span class="sub">Selesai · 15 Okt 2026</span></div>
+  </header>
+
+  <main class="pad stack" style="margin-top: 4px">
+    <div class="note neu" style="display: flex; gap: 10px; align-items: flex-start">
+      <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 1px"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span>Musim ini sudah ditutup. Data bisa dilihat, tapi catatan baru dan koreksi menunggu musim dibuka kembali.</span>
+    </div>
+
+    <section class="hero" style="padding: 18px 20px">
+      <p class="l">Panen musim ini</p>
+      <p class="v">52,0 kg</p>
+      <p class="m" style="margin-top: 8px">Terjual Rp 2.880.000 · 3 greenhouse · mulai 10 Jun 2026</p>
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+    </section>
+
+    <div class="grid2">
+      <a href="#RingkasanPanen" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span>
+        <b style="font-size: 14.5px">Ringkasan panen</b>
+      </a>
+      <a href="#KeuanganMusim" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s teal"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+        <b style="font-size: 14.5px">Keuangan musim</b>
+      </a>
+    </div>
+
+    <h2 style="font-size: 16px; font-weight: 700; padding: 8px 4px 0">Greenhouse · 3</h2>
+    <section class="card">
+      <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span><span class="rt"><b>Golden</b><span>Semai 10 Jun · panen selesai</span></span><span class="amt">17,5 kg</span></div>
+      <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span><span class="rt"><b>Golden · Inthanon</b><span>Semai 12 Jun · panen selesai</span></span><span class="amt">20,3 kg</span></div>
+      <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH4</span><span class="rt"><b>Inthanon</b><span>Semai 15 Jun · panen selesai</span></span><span class="amt">14,2 kg</span></div>
+    </section>
+
+    <h2 style="font-size: 16px; font-weight: 700; padding: 8px 4px 0">Salinan saat ditutup</h2>
+    <section class="card">
+      <a href="#SalinanBeku" class="row">
+        <span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>
+        <span class="rt"><b>15 Okt 2026, 16.05 WIB</b><span>Ditutup oleh Pengelola · 1 peringatan</span></span>
+        <svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </section>
+
+    <section class="sec" style="margin-top: 8px">
+      <div class="sh"><h2>Buka kembali</h2></div>
+      <p class="mut" style="font-size: 13.5px; line-height: 1.45">Untuk koreksi catatan musim ini. Salinan di atas tidak berubah, dan penutupan berikutnya membuat salinan baru.</p>
+      <button type="button" class="btn o">Buka kembali musim</button>
+    </section>
+  </main>
+</div>
+</div></section><section class="board" id="SalinanBeku" aria-labelledby="t-SalinanBeku"><h2 id="t-SalinanBeku">13 · Salinan saat ditutup <code>SalinanBeku</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1240px">
+  <header class="top">
+    <a href="#MusimTertutup" class="ib" aria-label="Kembali ke halaman musim"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Salinan saat ditutup</h1><span class="sub">Musim Pertengahan 2026 · 15 Okt 2026, 16.05 WIB</span></div>
+  </header>
+
+  <main class="pad stack" style="margin-top: 4px">
+    <div class="note neu">Angka di halaman ini disimpan saat musim ditutup dan tidak berubah, walaupun musim dibuka kembali dan dikoreksi.</div>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 class="ct">Panen</h2>
+      <div class="kv"><span class="mut">GH1 · Golden</span><b>17,5 kg</b></div>
+      <div class="kv"><span class="mut">GH2 · Golden, Inthanon</span><b>20,3 kg</b></div>
+      <div class="kv"><span class="mut">GH4 · Inthanon</span><b>14,2 kg</b></div>
+      <div class="dv"></div>
+      <div class="kv"><span>Total · Layak 48,1 · Cacat 3,9</span><b style="font-size: 17px; font-weight: 800">52,0 kg</b></div>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 class="ct">Penjualan</h2>
+      <div class="kv"><span class="mut">GH1</span><b>Rp 980.000</b></div>
+      <div class="kv"><span class="mut">GH2</span><b>Rp 1.150.000</b></div>
+      <div class="kv"><span class="mut">GH4</span><b>Rp 750.000</b></div>
+      <div class="dv"></div>
+      <div class="kv"><span>Total · 50,8 kg · 7 transaksi</span><b style="font-size: 17px; font-weight: 800">Rp 2.880.000</b></div>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 class="ct">Biaya standar</h2>
+      <div class="kv"><span class="mut">FC per greenhouse</span><b>Rp 3.000.000</b></div>
+      <div class="kv"><span class="mut">VC per greenhouse</span><b>Rp 5.000.000</b></div>
+      <div class="dv"></div>
+      <div class="kv"><span>TC musim · 3 greenhouse</span><b style="font-size: 17px; font-weight: 800">Rp 24.000.000</b></div>
+    </section>
+
+    <section class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 class="ct">Kegiatan tercatat</h2>
+      <div class="kv"><span class="mut">Pengukuran EC/PPM</span><b>96</b></div>
+      <div class="kv"><span class="mut">Nutrisi</span><b>88</b></div>
+      <div class="kv"><span class="mut">Penyemprotan</span><b>21</b></div>
+    </section>
+
+    <div class="note warn"><b>Peringatan saat ditutup</b><br>GH4 · 1,2 kg buah belum terjual. Catatan: dibagikan ke pekerja.</div>
+
+    <button type="button" class="btn o"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Unduh Excel salinan ini</button>
+  </main>
+</div>
+</div></section><section class="board" id="WizardGH" aria-labelledby="t-WizardGH"><h2 id="t-WizardGH">14 · Tambah greenhouse, langkah 1 dan 2 <code>WizardGH</code></h2><div class="frame" style="width:820px">
+
+<div style="width: 820px; height: 900px; display: flex; gap: 40px">
+  <div class="ph" style="height: 900px; border-radius: 28px">
+    <header class="top" style="padding-left: 20px">
+      <div class="tt"><h1>Tambah greenhouse</h1></div>
+      <button class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <ol class="steps" aria-label="Langkah"><li class="on"><i></i>1 · Greenhouse</li><li><i></i>2 · Musim dan semai</li></ol>
+    <div class="pad stack">
+      <section class="sec ok">
+        <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 11v6M9 14h6"/></svg></span><h2>Greenhouse baru</h2><span class="st" style="color: #2B503D"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Lengkap</span></div>
+        <label class="fl"><span>Nama greenhouse</span><span class="in foc">GH6</span><small>Dipakai di semua daftar dan laporan.</small></label>
+        <label class="fl"><span>Catatan (opsional)</span><span class="in" style="height: 72px; align-items: flex-start; padding-top: 14px"><i>Misalnya letak atau ukuran</i></span></label>
+      </section>
+      <div class="note neu" style="display: flex; gap: 10px; align-items: flex-start"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Butuh koneksi. Greenhouse langsung tersimpan di server saat selesai.</span></div>
+      <p class="mut sm-t">Langkah 1 tidak berubah.</p>
+    </div>
+    <div class="bar"><button class="btn o">Batal</button><button class="btn">Lanjut</button></div>
+  </div>
+
+  <div class="ph" style="height: 900px; border-radius: 28px">
+    <header class="top" style="padding-left: 20px">
+      <div class="tt"><h1>Tambah greenhouse</h1></div>
+      <button class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <ol class="steps" aria-label="Langkah"><li class="on"><i></i>1 · Greenhouse</li><li class="on"><i></i>2 · Musim dan semai</li></ol>
+    <div class="pad stack">
+      <section class="sec ok">
+        <div class="sh"><span class="tile s neu"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><h2>Masukkan ke musim</h2><span class="chip sage">Berubah</span></div>
+        <div class="pills" role="radiogroup" aria-label="Musim">
+          <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+          <button class="pill" role="radio" aria-checked="false">Uji varietas GH4</button>
+          <button class="pill" role="radio" aria-checked="false">Nanti saja</button>
+        </div>
+        <small class="mut sm-t">Dulu bagian ini membuat musim baru "GH6 Musim 1". Sekarang GH ikut musim yang sudah ada. "Nanti saja" melewati semai.</small>
+      </section>
+      <section class="sec">
+        <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V11"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/></svg></span><h2>Semai dan varietas</h2><span class="st">1 dari 2 varietas</span></div>
+        <div class="grid2">
+          <label class="fl"><span>Tanggal semai</span><span class="in">4 Jan 2027</span></label>
+          <label class="fl"><span>Pindah tanam</span><span class="in"><i>Opsional</i></span></label>
+        </div>
+        <label class="fl"><span>Varietas 1</span><span class="in">Inthanon</span></label>
+        <button class="btn s sm" style="justify-content: flex-start"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah varietas kedua</button>
+        <p class="mut sm-t">Bagian semai tidak berubah.</p>
+      </section>
+    </div>
+    <div class="bar"><button class="btn o">Kembali</button><button class="btn">Simpan dan selesai</button></div>
+  </div>
+</div>
+</div></section><section class="board" id="MulaiSemai" aria-labelledby="t-MulaiSemai"><h2 id="t-MulaiSemai">15 · Mulai semai: GH di musim / belum di musim <code>MulaiSemai</code></h2><div class="frame" style="width:820px">
+
+<div style="width: 820px; height: 900px; display: flex; gap: 40px">
+  <div class="ph" style="height: 900px; border-radius: 28px">
+    <header class="top" style="padding-left: 20px">
+      <div class="tt"><h1>Mulai semai</h1><span class="sub">GH4</span></div>
+      <a href="#Main" class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    </header>
+    <div class="pad stack">
+      <div class="ctx"><span class="tile s"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="rt"><b>Uji varietas GH4</b><span>Mulai 28 Des 2026 · GH4 ikut musim ini</span></span></div>
+      <p class="mut sm-t" style="margin-top: -4px">Berubah: isian "Nama musim" dan "Tanggal mulai musim" hilang. Semai masuk ke musim tempat GH ini ikut.</p>
+      <section class="sec">
+        <div class="sh"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V11"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/></svg></span><h2>Semai dan varietas</h2><span class="st">1 dari 2 varietas</span></div>
+        <div class="grid2">
+          <label class="fl"><span>Tanggal semai</span><span class="in">4 Jan 2027</span></label>
+          <label class="fl"><span>Pindah tanam</span><span class="in"><i>Opsional</i></span></label>
+        </div>
+        <label class="fl"><span>Varietas 1</span><span class="in foc">Golden</span></label>
+        <label class="fl"><span>Jumlah tanaman</span><span class="in">250</span></label>
+        <button class="btn s sm" style="justify-content: flex-start"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah varietas kedua</button>
+      </section>
+    </div>
+    <div class="bar"><a href="#DetailMusim" class="btn o">Batal</a><a href="#DetailMusim" class="btn">Simpan</a></div>
+  </div>
+
+  <div class="ph" style="height: 900px; border-radius: 28px">
+    <header class="top" style="padding-left: 20px">
+      <div class="tt"><h1>Mulai semai</h1><span class="sub">GH5</span></div>
+      <a href="#Main" class="ib" aria-label="Tutup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    </header>
+    <div class="pad stack">
+      <section class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 14px">
+        <span class="tile l warn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg></span>
+        <h2 style="font-size: 19px; font-weight: 700">Greenhouse ini belum masuk musim</h2>
+        <p class="mut" style="font-size: 14px; line-height: 1.5">Masukkan GH5 ke musim yang sedang berjalan, atau buat musim baru, lalu mulai semai.</p>
+        <a href="#DetailMusim" class="btn">Masukkan ke musim berjalan</a>
+        <a href="#BuatMusim1" class="btn o">Buat musim baru</a>
+      </section>
+      <p class="mut sm-t">Muncul saat "Mulai semai" ditekan dari Kelola atau halaman GH untuk GH yang belum ikut musim mana pun.</p>
+    </div>
+  </div>
+</div>
+</div></section><section class="board" id="BiayaStandar" aria-labelledby="t-BiayaStandar"><h2 id="t-BiayaStandar">16 · Biaya standar per musim <code>BiayaStandar</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 1080px">
+  <header class="top">
+    <a href="#KeuanganMusim" class="ib" aria-label="Kembali"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Biaya standar</h1><span class="sub">Musim Akhir 2026 · sama untuk setiap GH</span></div>
+  </header>
+
+  <div class="pad stack">
+    <section class="hero" style="padding: 18px 20px">
+      <p class="l">Biaya total satu GH</p>
+      <p class="v">Rp8.000.000</p>
+      <div class="grid2" style="margin-top: 12px">
+        <div><p class="m">Biaya tetap (FC)</p><p style="font-size: 16px; font-weight: 700">Rp3.000.000</p></div>
+        <div><p class="m">Biaya variabel (VC)</p><p style="font-size: 16px; font-weight: 700">Rp5.000.000</p></div>
+      </div>
+      <p class="m" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(196,206,195,.22)">3 GH ikut musim ini · Rp24.000.000 per musim</p>
+    </section>
+    <p class="mut sm-t" style="padding: 0 4px; margin-top: -4px">Berubah: satu lembar per musim (dulu per nomor musim). Musim baru menyalin baris musim sebelumnya. Bagian di bawah tidak berubah.</p>
+
+    <section class="card">
+      <div class="ch cp" style="padding-bottom: 6px"><span style="display: flex; align-items: center; gap: 8px"><i class="dot" style="background: #2B503D; border-radius: 2px"></i><b class="ct">Biaya tetap (FC)</b></span><b>Rp3.000.000</b></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Biaya penyusutan</b></span><span class="in" style="width: 150px; height: 44px; justify-content: flex-end">1.000.000</span></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Sewa tanah</b></span><span class="in" style="width: 150px; height: 44px; justify-content: flex-end">500.000</span></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Tenaga kerja</b></span><span class="in foc" style="width: 150px; height: 44px; justify-content: flex-end">1.500.000</span></div>
+    </section>
+
+    <section class="card">
+      <div class="ch cp" style="padding-bottom: 6px"><span style="display: flex; align-items: center; gap: 8px"><i class="dot" style="background: #9DB58A; border-radius: 2px"></i><b class="ct">Biaya variabel (VC)</b></span><b>Rp5.000.000</b></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Cocopeat/rockwool</b></span><span class="in" style="width: 150px; height: 44px; justify-content: flex-end">400.000</span></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Nutrisi AB Mix</b></span><span class="in" style="width: 150px; height: 44px; justify-content: flex-end">2.200.000</span></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Nutrisi tambahan dan pestisida</b></span><span class="in" style="width: 150px; height: 44px; justify-content: flex-end">900.000</span></div>
+      <div class="row"><span class="rt"><b style="font-weight: 600; font-size: 14.5px">Benih</b></span><span class="in" style="width: 150px; height: 44px; justify-content: flex-end">1.500.000</span></div>
+    </section>
+    <button class="btn s sm" style="height: 48px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah baris biaya</button>
+  </div>
+
+  <div class="bar"><a href="#KeuanganMusim" class="btn o">Batal</a><a href="#KeuanganMusim" class="btn">Simpan</a></div>
+</div>
+</div></section><section class="board" id="PenjualanMusim" aria-labelledby="t-PenjualanMusim"><h2 id="t-PenjualanMusim">17 · Daftar penjualan per musim <code>PenjualanMusim</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 940px">
+  <header class="top">
+    <a href="#KeuanganMusim" class="ib" aria-label="Kembali"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Penjualan Musim Akhir 2026</h1><span class="sub">20 Okt 2026 sampai sekarang · 3 GH</span></div>
+    <a href="#UnduhExcel" class="ib" aria-label="Unduh Excel" style="background: #FFFDF4"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+  </header>
+
+  <div class="pad stack" style="gap: 10px">
+    <div style="display: flex; gap: 8px">
+      <span class="in" style="flex: 1; background: #FFFDF4; border: 0; box-shadow: 0 1px 2px rgba(20,43,35,.08); justify-content: flex-start"><svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><i>Cari pembeli</i></span>
+      <button class="in" style="width: auto; background: #FFFDF4; border: 0; box-shadow: 0 1px 2px rgba(20,43,35,.08); font-weight: 600; font-size: 14px">Semua GH<svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="seg" style="grid-template-columns: repeat(4, minmax(0, 1fr))" role="tablist" aria-label="Tipe pembeli">
+      <button role="tab" aria-selected="true" class="on">Semua</button><button role="tab" aria-selected="false">Perorangan</button><button role="tab" aria-selected="false">Retail</button><button role="tab" aria-selected="false">Mitra</button>
+    </div>
+    <section class="hero" style="padding: 16px 20px; display: grid; grid-template-columns: 1.6fr 1fr 0.8fr; gap: 8px">
+      <div><p class="l">Total musim</p><p style="font-size: 19px; font-weight: 800">Rp2.430.000</p></div>
+      <div><p class="l">Terjual</p><p style="font-size: 17px; font-weight: 700">38,5 kg</p></div>
+      <div><p class="l">Transaksi</p><p style="font-size: 17px; font-weight: 700">6</p></div>
+    </section>
+    <p class="mut sm-t">Berubah: judul memakai nama musim, dan transaksi lintas GH menyebut semua GH-nya. Filter "Semua GH" memilih transaksi yang punya baris di GH itu.</p>
+  </div>
+
+  <div class="ch" style="padding: 12px 20px 8px"><b class="mut" style="font-size: 13px">4 Jan 2027</b><b class="mut" style="font-size: 13px">Rp470.000</b></div>
+  <section class="card" style="margin: 0 16px">
+    <a href="#" class="row"><span class="tile teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1-4H5zM5 9v11h14V9M9 20v-6h6v6"/></svg></span><span class="rt"><b>Toko buah contoh</b><span>Retail · GH1, GH2 · Golden 18 kg</span></span><span class="amt" style="color: #8A5414">Rp450.000</span></a>
+    <a href="#" class="row"><span class="tile warn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="rt"><b>Tanpa nama</b><span>Perorangan · GH1 · Golden 1 kg</span></span><span class="amt" style="color: #8A5414">Rp20.000</span></a>
+  </section>
+</div>
+</div></section><section class="board" id="UnduhExcel" aria-labelledby="t-UnduhExcel"><h2 id="t-UnduhExcel">18 · Unduh Excel per musim <code>UnduhExcel</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 880px">
+  <div class="ghost" aria-hidden="true"><div style="height: 40px; width: 200px"></div><div style="height: 50px"></div><div style="height: 50px"></div></div>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="sheet" aria-label="Unduh Excel keuangan" style="height: 780px">
+    <div class="grab"></div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="tile sage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8M12 8v8"/></svg></span>
+      <div class="rt"><b style="font-size: 19px">Unduh Excel keuangan</b><span>Angka biaya dan penjualan apa adanya</span></div>
+    </div>
+
+    <b style="font-size: 13px" class="mut">Musim</b>
+    <div role="radiogroup" aria-label="Musim" class="grid2">
+      <button role="radio" aria-checked="true" style="padding: 12px; border-radius: 16px; border: 1.5px solid #2B503D; background: #D4E4B7; font: 700 14.5px 'Plus Jakarta Sans', sans-serif; color: #142B23; text-align: left">Musim Akhir 2026<span style="display: block; font-size: 12px; font-weight: 500; color: #2B503D">Berjalan</span></button>
+      <button role="radio" aria-checked="false" style="padding: 12px; border-radius: 16px; border: 0; background: #E6EBD9; font: 600 14.5px 'Plus Jakarta Sans', sans-serif; color: #142B23; text-align: left">Semua musim<span style="display: block; font-size: 12px; font-weight: 500; color: #52665B">Satu baris per musim</span></button>
+    </div>
+    <p class="mut sm-t" style="margin-top: -6px">Berubah: musim disebut dengan namanya, mengikuti chip musim yang dipilih di Keuangan.</p>
+
+    <b style="font-size: 13px" class="mut">Isi file, satu sheet per pilihan</b>
+    <div style="border-radius: 18px; background: #F4F3E8">
+      <label class="row" style="padding: 12px 14px"><span style="width: 24px; height: 24px; border-radius: 7px; background: #2B503D; display: flex; align-items: center; justify-content: center; color: #FFFDF4; flex: none"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span class="rt"><b style="font-size: 14.5px">Ringkasan per GH</b><span>FC, VC, TC, penjualan dan kg terjual</span></span></label>
+      <label class="row" style="padding: 12px 14px"><span style="width: 24px; height: 24px; border-radius: 7px; background: #2B503D; display: flex; align-items: center; justify-content: center; color: #FFFDF4; flex: none"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span class="rt"><b style="font-size: 14.5px">Rincian biaya standar</b><span>Semua baris FC dan VC per GH</span></span></label>
+      <label class="row" style="padding: 12px 14px"><span style="width: 24px; height: 24px; border-radius: 7px; background: #2B503D; display: flex; align-items: center; justify-content: center; color: #FFFDF4; flex: none"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span class="rt"><b style="font-size: 14.5px">Daftar penjualan</b><span>Satu baris per baris buah, dengan GH-nya</span></span></label>
+    </div>
+    <p class="mut" style="font-size: 12px">inofarm-keuangan-musim-akhir-2026-20270104.xlsx</p>
+    <div class="grid2" style="grid-template-columns: 1fr 1.4fr; margin-top: auto">
+      <a href="#KeuanganMusim" class="btn o">Batal</a>
+      <button class="btn"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Unduh .xlsx</button>
+    </div>
+  </section>
+</div>
+</div></section><section class="board" id="PekerjaCatat" aria-labelledby="t-PekerjaCatat"><h2 id="t-PekerjaCatat">19 · Pekerja: GH belum masuk musim <code>PekerjaCatat</code></h2><div class="frame" style="width:390px">
+
+<div class="ph" style="height: 844px">
+  <div aria-hidden="true" style="padding: 28px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="height: 30px; width: 150px; border-radius: 8px; background: #D3DBCB"></div>
+    <div style="height: 180px; border-radius: 24px; background: #D3DBCB"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <section class="sheet" role="dialog" aria-label="Catat" style="height: 600px">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="ch">
+      <h1 style="font-size: 22px; font-weight: 700">Catat</h1>
+      <button class="ib" aria-label="Tutup" style="width: 44px; height: 44px; background: #E6EBD9"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="fl">
+      <span style="font-size: 13px; color: #52665B">Greenhouse</span>
+      <div class="pills" role="radiogroup" aria-label="Greenhouse">
+        <button type="button" class="pill" role="radio" aria-checked="false">GH1</button>
+        <button type="button" class="pill on" role="radio" aria-checked="true"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>GH5</button>
+      </div>
+    </div>
+    <div class="note warn">Greenhouse ini belum masuk musim. Hubungi pengelola.</div>
+    <p class="mut sm-t" style="margin-top: -6px">Berubah hanya kalimat ini (dulu: "Belum mulai semai. Minta pengelola memulai semai di greenhouse ini."). Pekerja tetap memilih GH saja; tidak ada pilihan musim.</p>
+    <div class="grid2" style="opacity: .5">
+      <span style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #E7F0F2; min-height: 130px"><b style="font-size: 16px">Kegiatan</b><span style="font-size: 13px; color: #365B66">Ukur, nutrisi, semprot</span></span>
+      <span style="display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 20px; background: #D4E4B7; min-height: 130px"><b style="font-size: 16px">Panen</b><span style="font-size: 13px; color: #2B503D">Layak dan cacat per varietas</span></span>
+    </div>
+  </section>
+</div>
+</div></section></main>
+</body>
+</html>

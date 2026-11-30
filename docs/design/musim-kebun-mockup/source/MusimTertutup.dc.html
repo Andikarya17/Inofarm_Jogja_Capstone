@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Halaman musim yang sudah ditutup</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="Main.dc.html" class="ib" aria-label="Kembali ke Beranda"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Musim Pertengahan 2026</h1><span class="sub">Selesai · 15 Okt 2026</span></div>
+  </header>
+
+  <main class="pad stack" style="margin-top: 4px">
+    <div class="note neu" style="display: flex; gap: 10px; align-items: flex-start">
+      <svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 1px"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span>Musim ini sudah ditutup. Data bisa dilihat, tapi catatan baru dan koreksi menunggu musim dibuka kembali.</span>
+    </div>
+
+    <section class="hero" style="padding: 18px 20px">
+      <p class="l">Panen musim ini</p>
+      <p class="v">52,0 kg</p>
+      <p class="m" style="margin-top: 8px">Terjual Rp 2.880.000 · 3 greenhouse · mulai 10 Jun 2026</p>
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+    </section>
+
+    <div class="grid2">
+      <a href="RingkasanPanen.dc.html" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span>
+        <b style="font-size: 14.5px">Ringkasan panen</b>
+      </a>
+      <a href="KeuanganMusim.dc.html" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s teal"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+        <b style="font-size: 14.5px">Keuangan musim</b>
+      </a>
+    </div>
+
+    <h2 style="font-size: 16px; font-weight: 700; padding: 8px 4px 0">Greenhouse · 3</h2>
+    <section class="card">
+      <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span><span class="rt"><b>Golden</b><span>Semai 10 Jun · panen selesai</span></span><span class="amt">17,5 kg</span></div>
+      <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span><span class="rt"><b>Golden · Inthanon</b><span>Semai 12 Jun · panen selesai</span></span><span class="amt">20,3 kg</span></div>
+      <div class="row"><span class="tile s neu" style="font-size: 12px; font-weight: 800">GH4</span><span class="rt"><b>Inthanon</b><span>Semai 15 Jun · panen selesai</span></span><span class="amt">14,2 kg</span></div>
+    </section>
+
+    <h2 style="font-size: 16px; font-weight: 700; padding: 8px 4px 0">Salinan saat ditutup</h2>
+    <section class="card">
+      <a href="SalinanBeku.dc.html" class="row">
+        <span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>
+        <span class="rt"><b>15 Okt 2026, 16.05 WIB</b><span>Ditutup oleh Pengelola · 1 peringatan</span></span>
+        <svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </section>
+
+    <section class="sec" style="margin-top: 8px">
+      <div class="sh"><h2>Buka kembali</h2></div>
+      <p class="mut" style="font-size: 13.5px; line-height: 1.45">Untuk koreksi catatan musim ini. Salinan di atas tidak berubah, dan penutupan berikutnya membuat salinan baru.</p>
+      <button type="button" class="btn o">Buka kembali musim</button>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -9,7 +9,8 @@
 **Tech Stack:** Kotlin, Compose Material3, komponen Canopy, JUnit, Compose UI test dengan fixture `object : FinanceApi`, emulator `Inofarm_Botanical_API30`, backend nyata `inofarm_test`.
 
 **Spec:** [docs/superpowers/specs/2026-11-30-musim-kebun-design.md](../specs/2026-11-30-musim-kebun-design.md)
-**Mockup:** [Inofarm alur musim kebun](https://claude.ai/artifact/J9hwveuhPaxc6DYnXJDbzD), artboard CatatPanen, CatatPenjualan, KeuanganMusim, RingkasanPanen.
+**Mockup:** salinan lokal [docs/design/musim-kebun-mockup/](../../design/musim-kebun-mockup/README.md) (buka `index.html` di browser). Layar fase ini: 5 Sheet Catat, 6 Catat panen, 7 Catat penjualan, 8 Keuangan, 9 Ringkasan panen, 10 Riwayat, 16 Biaya standar, 17 Daftar penjualan, 18 Unduh Excel. Kanvas aslinya (privat): [Inofarm alur musim kebun](https://claude.ai/artifact/J9hwveuhPaxc6DYnXJDbzD).
+**Aturan mockup:** bagian layar yang tidak diberi keterangan "Berubah" atau "Baru" harus tetap sama dengan aplikasi sekarang, dan layar yang tidak ada di mockup tidak diubah. Kalimat abu-abu kecil "Berubah …"/"Baru …"/"… tidak berubah" adalah catatan mockup, bukan teks aplikasi.
 
 **Prasyarat:** Fase 1–3 sudah di-merge. Dipakai dari Fase 3: `FarmSeason`, `FarmSeasonRepository.list/show`, `FARM_SCOPE_GREENHOUSE` (`__farm__`), `FarmSeasonPage` (callback `onOpenHarvestSummary`, `onOpenFinance`). Dari Fase 2: bentuk respons `season-overview?farm_season_id=`, `harvest-summary`, `season-export?farm_season_id=`, payload penjualan `farm_season_id`.
 
@@ -63,7 +64,7 @@ Perintah JVM dan UI sama dengan Fase 3.
 - Consumes: `FarmSeason` (Fase 3), `CultivationUiState.recordingTarget`.
 - Produces:
   - `object RecordSeasonPick { fun default(running: List<FarmSeason>, lastUsed: String?): FarmSeason?; fun greenhouses(season: FarmSeason?, all: List<JSONObject>): List<JSONObject>; fun keepGreenhouse(season: FarmSeason?, greenhouseId: String?): String? }`. `greenhouses` = GH aktif yang anggota open musim itu, urut nama. `keepGreenhouse` mengembalikan null bila GH bukan anggota.
-  - `WorkerRecordTarget` mendapat parameter opsional `seasons: List<FarmSeason>?` dan `onSeason: (String) -> Unit`. Bila tidak null (pengelola), sheet menampilkan chip "Musim" di atas chip greenhouse (mockup CatatPanen); tanpa musim berjalan, sheet menampilkan "Belum ada musim berjalan" dan tombol "Buat musim".
+  - `WorkerRecordTarget` mendapat parameter opsional `seasons: List<FarmSeason>?` dan `onSeason: (String) -> Unit`. Bila tidak null (pengelola), sheet menampilkan chip "Musim" di atas chip greenhouse (mockup CatatSheet); tanpa musim berjalan, sheet menampilkan "Belum ada musim berjalan" dan tombol "Buat musim". Sisa sheet tidak berubah: judul "Catat" + tombol tutup, kelompok "Budidaya" (Kegiatan "Ukur, nutrisi, semprot"; Panen) dan "Uang" (Penjualan; Biaya hanya saat ikon mata Keuangan terbuka).
   - `startRecord(choice, ghId)` menerima juga `farmSeasonId: String?` dan meneruskannya ke form penjualan (Task 3). Form kegiatan, pengukuran dan panen menerima GH seperti sekarang.
   - Strip konteks form pengelola menampilkan `"<nama musim> · <GH>"` (dari `seasons.farm_season_name`).
   - `lastUsed` disimpan di memori per `session.scope.key` (tidak perlu persisten).
@@ -134,11 +135,10 @@ git commit -m "feat(android-musim): draf penjualan per musim kebun dengan baris 
 **Interfaces:**
 - Consumes: Task 2, `RecordSeasonPick` (Task 1).
 - Produces (tampilan mengikuti artboard CatatPenjualan):
-  - Bagian "Musim" (chip musim berjalan; terkunci "Musim penjualan ini tetap" saat koreksi).
-  - Bagian "Pembeli" tidak berubah.
-  - "Baris penjualan · n": setiap baris berisi pilihan **Greenhouse** (hanya anggota open musim itu yang punya stok), Varietas, Kualitas (Layak/Cacat, atau grade mitra), Berat, Harga per kg, keterangan "Stok GHn · <varietas> <kualitas>: x kg", Subtotal. Baris pertama memakai GH yang dipilih di sheet Catat bila ada.
-  - Mengganti GH sebuah baris mengosongkan varietas/kualitas yang tidak tersedia di GH baru.
-  - Kartu total: "Total", "Berat", lalu "Dari GHn · kg · Rp" per GH.
+  - Strip konteks form (`FarmContextStrip`) berisi nama musim dan "Musim dipilih di sheet Catat · GH1, GH2, GH3", dengan aksi "Ganti musim" (menggantikan "Ganti GH" dan pemilih greenhouse di form). Saat koreksi: "Musim penjualan ini tetap", tanpa aksi.
+  - Bagian "Pembeli" dan "Pembayaran" (tanggal lunas, jam WIB, cara bayar, centang lunas, keterangan) tidak berubah.
+  - Bagian "Buah yang dijual" tetap memakai kartu buah yang ada (varietas + chip kualitas, "Sisa", Bobot, Buah opsional, Harga per kg, kotak subtotal dan "Sesudah dijual sisa …"). Yang baru: chip GH di judul kartu ("GH1 · Golden · Layak"), sisa stok per GH ("Sisa GH1 9,5 kg"), dan daftar "Tambah buah lain" yang menyebut GH ("GH2 · Inthanon Layak · sisa 11,9 kg"; hanya anggota open musim itu yang punya stok). Kartu pertama yang ditawarkan memakai GH yang dipilih di sheet Catat.
+  - Kartu ringkas "Dari GHn · kg · Rp" per GH di atas bagian Pembayaran. Bar bawah tetap Total + Batal + Simpan.
   - Ringkasan (langkah 2 dari 2) mencantumkan baris per GH dan total per GH.
   - Simpan memakai `ManagerDelivery` seperti sekarang; record lokal memakai `recordGreenhouse()`.
   - Penjualan lama: GH dikunci per baris sesuai GH penjualan, pilihan musim tidak tampil, payload lama.

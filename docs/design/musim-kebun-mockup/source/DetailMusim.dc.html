@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Halaman musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1180px">
+  <header class="top">
+    <a href="Main.dc.html" class="ib" aria-label="Kembali ke Beranda"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Musim Akhir 2026</h1><span class="sub">Berjalan · mulai 20 Okt 2026</span></div>
+    <button class="ib" aria-label="Ubah nama atau tanggal musim"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>
+  </header>
+
+  <main class="pad stack" style="margin-top: 4px">
+    <section class="hero" style="padding: 18px 20px">
+      <p class="l">Panen musim ini</p>
+      <p class="v">46,9 kg</p>
+      <div style="display: flex; gap: 16px; margin-top: 10px; font-size: 12.5px; color: #C4CEC3">
+        <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7"></i>Layak 43,1 kg</span>
+        <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Cacat 3,8 kg</span>
+      </div>
+      <p class="m" style="margin-top: 8px">Terjual Rp 2.430.000 · 38,5 kg</p>
+      <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+    </section>
+
+    <div class="grid2">
+      <a href="RingkasanPanen.dc.html" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span>
+        <b style="font-size: 14.5px">Ringkasan panen</b>
+      </a>
+      <a href="KeuanganMusim.dc.html" class="card cp" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="tile s teal"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+        <b style="font-size: 14.5px">Keuangan musim</b>
+      </a>
+    </div>
+
+    <div class="ch" style="padding: 8px 4px 0">
+      <h2 style="font-size: 16px; font-weight: 700">Greenhouse · 3</h2>
+      <a href="BuatMusim2.dc.html" class="lnk" style="display: flex; align-items: center; gap: 4px"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah greenhouse</a>
+    </div>
+    <section class="card">
+      <a href="#" class="row">
+        <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span>
+        <span class="rt"><b>Golden · Inthanon</b><span>Semai 20 Okt · HSS 77 · panen berjalan</span></span>
+        <span class="re"><span class="amt">18,4 kg</span></span>
+      </a>
+      <a href="#" class="row">
+        <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span>
+        <span class="rt"><b>Golden · Inthanon</b><span>Semai 22 Okt · HSS 75 · panen berjalan</span></span>
+        <span class="re"><span class="amt">28,5 kg</span></span>
+      </a>
+      <a href="#" class="row">
+        <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span>
+        <span class="rt"><b>Golden</b><span>Semai 27 Okt · HSS 70</span></span>
+        <span class="re"><span class="mut sm-t">Belum panen</span></span>
+      </a>
+    </section>
+    <p class="mut sm-t" style="padding: 0 4px">Ketuk greenhouse untuk Mulai semai, catatan kegiatan dan Tandai panen selesai. Greenhouse yang belum punya catatan bisa dikeluarkan dari musim lewat halaman greenhouse itu.</p>
+
+    <section class="sec" style="margin-top: 8px">
+      <div class="sh"><h2>Tutup musim</h2></div>
+      <p class="mut" style="font-size: 13.5px; line-height: 1.45">Bisa ditutup kapan saja. Sebelum ditutup, aplikasi menunjukkan greenhouse yang panennya belum selesai dan buah yang belum terjual. Saat ditutup, salinan ringkasan musim disimpan.</p>
+      <a href="TutupMusim.dc.html" class="btn o">Tutup musim</a>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

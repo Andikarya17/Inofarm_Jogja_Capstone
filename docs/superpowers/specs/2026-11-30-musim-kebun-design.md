@@ -1,6 +1,6 @@
 # Musim kebun: musim dibuat dulu, greenhouse dimasukkan ke musim
 
-Tanggal: 30 November 2026. Mockup: [Inofarm alur musim kebun](https://claude.ai/artifact/J9hwveuhPaxc6DYnXJDbzD) (9 layar, angka contoh).
+Tanggal: 30 November 2026. Mockup: salinan lokal [docs/design/musim-kebun-mockup/](../../design/musim-kebun-mockup/README.md) (20 layar, angka contoh; buka `index.html`). Kanvas aslinya privat di akun pemilik: [Inofarm alur musim kebun](https://claude.ai/artifact/J9hwveuhPaxc6DYnXJDbzD). Bagian layar tanpa keterangan "Berubah"/"Baru" harus tetap sama dengan aplikasi sekarang.
 
 ## Maksud
 
@@ -75,7 +75,7 @@ Polanya sama dengan aplikasi manajemen pertanian lain (Figured: lahan, lalu musi
 5. Tutup musim kapan saja dengan konfirmasi.
 6. Saat ditutup: arsip baca-saja + salinan beku.
 7. Data lama digabung otomatis per nomor menjadi "Musim n".
-8. Layar mengikuti mockup 9 layar (Beranda dengan musim, Beranda kosong, Buat musim 2 langkah, Halaman musim, Catat panen, Catat penjualan A+, Keuangan per musim, Ringkasan panen).
+8. Layar mengikuti mockup (awalnya 9 layar, direvisi 30 November menjadi 20 layar yang bagian tak tersentuhnya disamakan dengan aplikasi sekarang). Bagian layar yang tidak disentuh rencana tidak boleh ikut berubah.
 
 ## Desain
 

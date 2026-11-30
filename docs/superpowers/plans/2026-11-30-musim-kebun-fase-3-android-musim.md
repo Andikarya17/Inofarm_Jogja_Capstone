@@ -9,7 +9,8 @@
 **Tech Stack:** Kotlin, Jetpack Compose Material3, komponen Canopy yang ada (`FormCanopy.kt`, `CanopyKit.kt`, `FarmFormFrame`, `FarmFullScreenDialog`, `FarmEmptyState`, `FarmSegmentedTabs`), JUnit (JVM), Compose UI test dengan fixture `object : FinanceApi`.
 
 **Spec:** [docs/superpowers/specs/2026-11-30-musim-kebun-design.md](../specs/2026-11-30-musim-kebun-design.md)
-**Mockup (acuan tampilan, angka contoh):** [Inofarm alur musim kebun](https://claude.ai/artifact/J9hwveuhPaxc6DYnXJDbzD), artboard Main, BerandaKosong, BuatMusim1, BuatMusim2, DetailMusim.
+**Mockup (acuan tampilan, angka contoh):** salinan lokal [docs/design/musim-kebun-mockup/](../../design/musim-kebun-mockup/README.md) (buka `index.html` di browser; sumber artboard di `source/`). Layar fase ini: 1 Beranda, 1b Beranda kosong, 2–3 Buat musim, 4 Halaman musim, 11 Tutup musim, 12 Musim tertutup, 13 Salinan beku, 14 Wizard Tambah GH, 15 Mulai semai, 19 Pekerja belum masuk musim. Kanvas aslinya (privat di akun pemilik): [Inofarm alur musim kebun](https://claude.ai/artifact/J9hwveuhPaxc6DYnXJDbzD).
+**Aturan mockup:** bagian layar yang tidak diberi keterangan "Berubah" atau "Baru" harus tetap sama dengan aplikasi sekarang, dan layar yang tidak ada di mockup tidak diubah. Kalimat abu-abu kecil "Berubah …"/"Baru …"/"… tidak berubah" adalah catatan mockup, bukan teks aplikasi.
 
 **Prasyarat:** Fase 1 dan Fase 2 sudah di-merge. Respons yang dipakai: `GET/POST farm-seasons`, `PATCH farm-seasons/{id}`, `POST farm-seasons/{id}/members`, `POST farm-seasons/{id}/members/{gh}/remove`, `GET farm-seasons/{id}/close-check`, `POST farm-seasons/{id}/close|reopen`, `GET farm-seasons/{id}/archives`, `GET farm-season-archives/{id}`, `GET farm-season-archives/{id}/xlsx`; `seasons` di feed membawa `farm_season_id` dan `farm_season_name`. Kalau bentuk JSON yang sebenarnya berbeda dari rencana Fase 1/2, ikuti kode backend dan kontrak `contracts/v2/openapi.json`.
 
@@ -182,7 +183,7 @@ git commit -m "feat(android-sync): simpan data tingkat kebun untuk pengelola"
 
 **Files:**
 - Create: `.../feature/farmseason/FarmSeasonHome.kt`
-- Modify: `.../feature/managerhome/ManagerHomeScreen.kt` (sisipkan bagian sesudah `CashHero`, ganti daftar `GreenhouseCard` untuk GH yang anggota musim berjalan)
+- Modify: `.../feature/managerhome/ManagerHomeScreen.kt` (sapaan, `CashHero` dan `HomeShortcuts` tetap; bagian musim disisipkan sesudah pintasan, menggantikan daftar `GreenhouseCard` untuk GH yang anggota musim berjalan)
 - Test: `FarmSeasonUiTest.kt`
 
 **Interfaces:**

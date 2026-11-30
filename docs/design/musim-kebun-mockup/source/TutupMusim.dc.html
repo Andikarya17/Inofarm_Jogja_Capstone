@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Konfirmasi tutup musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1000px">
+  <div class="ghost" aria-hidden="true">
+    <div style="height: 44px; width: 70%"></div>
+    <div style="height: 150px"></div>
+    <div style="height: 90px"></div>
+    <div style="height: 220px"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <section class="sheet" role="dialog" aria-labelledby="tutup-judul" style="gap: 16px">
+    <span class="grab" aria-hidden="true"></span>
+    <h2 id="tutup-judul" style="font-size: 20px; font-weight: 700">Tutup Musim Akhir 2026?</h2>
+    <p class="mut" style="font-size: 14px; line-height: 1.5">Musim tetap bisa ditutup. Periksa dulu hal di bawah ini.</p>
+
+    <div class="note warn" style="display: flex; flex-direction: column; gap: 8px">
+      <b style="font-size: 13.5px">Panen belum ditandai selesai</b>
+      <span>GH1 · 2 kelompok</span>
+      <span>GH2 · 2 kelompok</span>
+      <span>GH3 · 1 kelompok</span>
+    </div>
+
+    <div class="note warn" style="display: flex; flex-direction: column; gap: 8px">
+      <b style="font-size: 13.5px">Buah belum terjual</b>
+      <span>GH1 · 3,4 kg</span>
+      <span>GH2 · 5,0 kg</span>
+    </div>
+
+    <div class="note neu">Periode berjalan GH1, GH2 dan GH3 akan diakhiri. Pekerja tidak bisa mencatat di GH itu sampai ada musim baru atau musim ini dibuka kembali.</div>
+
+    <label class="fl">
+      <span>Catatan penutupan (opsional)</span>
+      <textarea class="in" rows="2" style="height: 76px; padding: 12px 14px; resize: none" placeholder="Misalnya sisa buah dibagikan ke pekerja"></textarea>
+    </label>
+
+    <p class="mut sm-t">Saat ditutup, server menyimpan salinan ringkasan musim ini. Salinan itu tidak berubah walaupun musim dibuka kembali.</p>
+
+    <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px">
+      <a href="DetailMusim.dc.html" class="btn o">Batal</a>
+      <a href="MusimTertutup.dc.html" class="btn">Tutup musim</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

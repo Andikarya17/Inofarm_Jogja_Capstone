@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Penjualan per musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 940px">
+  <header class="top">
+    <a href="KeuanganMusim.dc.html" class="ib" aria-label="Kembali"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Penjualan Musim Akhir 2026</h1><span class="sub">20 Okt 2026 sampai sekarang · 3 GH</span></div>
+    <a href="UnduhExcel.dc.html" class="ib" aria-label="Unduh Excel" style="background: #FFFDF4"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a>
+  </header>
+
+  <div class="pad stack" style="gap: 10px">
+    <div style="display: flex; gap: 8px">
+      <span class="in" style="flex: 1; background: #FFFDF4; border: 0; box-shadow: 0 1px 2px rgba(20,43,35,.08); justify-content: flex-start"><svg class="ico sm mut" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><i>Cari pembeli</i></span>
+      <button class="in" style="width: auto; background: #FFFDF4; border: 0; box-shadow: 0 1px 2px rgba(20,43,35,.08); font-weight: 600; font-size: 14px">Semua GH<svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="seg" style="grid-template-columns: repeat(4, minmax(0, 1fr))" role="tablist" aria-label="Tipe pembeli">
+      <button role="tab" aria-selected="true" class="on">Semua</button><button role="tab" aria-selected="false">Perorangan</button><button role="tab" aria-selected="false">Retail</button><button role="tab" aria-selected="false">Mitra</button>
+    </div>
+    <section class="hero" style="padding: 16px 20px; display: grid; grid-template-columns: 1.6fr 1fr 0.8fr; gap: 8px">
+      <div><p class="l">Total musim</p><p style="font-size: 19px; font-weight: 800">Rp2.430.000</p></div>
+      <div><p class="l">Terjual</p><p style="font-size: 17px; font-weight: 700">38,5 kg</p></div>
+      <div><p class="l">Transaksi</p><p style="font-size: 17px; font-weight: 700">6</p></div>
+    </section>
+    <p class="mut sm-t">Berubah: judul memakai nama musim, dan transaksi lintas GH menyebut semua GH-nya. Filter "Semua GH" memilih transaksi yang punya baris di GH itu.</p>
+  </div>
+
+  <div class="ch" style="padding: 12px 20px 8px"><b class="mut" style="font-size: 13px">4 Jan 2027</b><b class="mut" style="font-size: 13px">Rp470.000</b></div>
+  <section class="card" style="margin: 0 16px">
+    <a href="#" class="row"><span class="tile teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1-4H5zM5 9v11h14V9M9 20v-6h6v6"/></svg></span><span class="rt"><b>Toko buah contoh</b><span>Retail · GH1, GH2 · Golden 18 kg</span></span><span class="amt" style="color: #8A5414">Rp450.000</span></a>
+    <a href="#" class="row"><span class="tile warn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="rt"><b>Tanpa nama</b><span>Perorangan · GH1 · Golden 1 kg</span></span><span class="amt" style="color: #8A5414">Rp20.000</span></a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

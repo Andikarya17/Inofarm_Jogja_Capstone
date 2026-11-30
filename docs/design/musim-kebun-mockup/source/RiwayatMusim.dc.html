@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Riwayat disaring per musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1080px">
+  <header class="top tab" style="justify-content: space-between">
+    <div class="tt"><h1>Riwayat</h1></div>
+    <button class="av" aria-label="Akun Pengelola 1">P1</button>
+  </header>
+
+  <main class="stack" style="padding-bottom: 120px">
+    <div class="pills" style="flex-wrap: nowrap; overflow: hidden; padding: 0 16px" role="radiogroup" aria-label="Musim">
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Semua musim</button>
+      <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Uji varietas GH4</button>
+    </div>
+    <p class="mut sm-t" style="padding: 0 20px; margin-top: -4px">Baru: baris chip musim. Semua bagian di bawahnya sama dengan Riwayat sekarang.</p>
+
+    <div class="seg" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 16px" role="tablist" aria-label="Jenis catatan">
+      <button role="tab" aria-selected="false">Kegiatan</button>
+      <button role="tab" aria-selected="false">Pengukuran</button>
+      <button role="tab" aria-selected="true" class="on">Panen</button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 13px">
+      <span class="mut">Di Keuangan</span>
+      <a href="#" class="chip neu" style="padding: 8px 12px">Biaya</a>
+      <a href="#" class="chip neu" style="padding: 8px 12px">Penjualan</a>
+      <a href="#" class="chip neu" style="padding: 8px 12px">Aset</a>
+    </div>
+
+    <div class="ch" style="padding: 0 16px 0 20px">
+      <span class="mut sm-t">Semua greenhouse · diperbarui 07.10 WIB</span>
+      <button class="btn sm o" style="height: 40px">Filter</button>
+    </div>
+
+    <p class="sl" style="padding-top: 4px">Hari ini · Senin, 4 Jan 2027</p>
+    <section class="card" style="margin: 0 16px">
+      <a href="#" class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><span class="rt"><b>Panen · GH1</b><span>Layak 6,4 kg · Cacat 0,5 kg</span><span>Golden · Pengelola 1 · 12.00</span></span><span class="re"><span class="amt">6,9 kg</span><span class="mut" style="font-size: 12px">Terkirim</span></span></a>
+    </section>
+
+    <p class="sl">Senin, 28 Des 2026</p>
+    <section class="card" style="margin: 0 16px">
+      <a href="#" class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><span class="rt"><b>Panen · GH2</b><span>Layak 12,5 kg · 30 buah · Cacat 1,2 kg</span><span>Inthanon · Pekerja 2 · 12.00</span></span><span class="re"><span class="amt">13,7 kg</span><span class="mut" style="font-size: 12px">Terkirim</span></span></a>
+      <a href="#" class="row"><span class="tile s sage"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 9a2 2 0 0 1-2 1.6H7A2 2 0 0 1 5 19z"/><path d="m8 10 4-6 4 6"/></svg></span><span class="rt"><b>Panen · GH1</b><span>Layak 4,0 kg · Cacat belum diisi</span><span>Golden · Pengelola 1 · 12.00</span></span><span class="re"><span class="amt">4,0 kg</span><span class="mut" style="font-size: 12px">Dibatalkan</span></span></a>
+    </section>
+    <p class="mut sm-t" style="padding: 0 20px">Saringan musim memuat catatan tingkat greenhouse (pengukuran, nutrisi) dan catatan per varietas (semprot, panen) dari musim itu. Riwayat pekerja tidak berubah.</p>
+  </main>
+
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="Main.dc.html"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="RiwayatMusim.dc.html" class="on" aria-current="page"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
+    <a href="CatatSheet.dc.html" class="fab"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Catat</a>
+    <a href="KeuanganMusim.dc.html"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3"/></svg>Keuangan</a>
+    <a href="#"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Kelola</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

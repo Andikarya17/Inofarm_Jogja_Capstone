@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Ringkasan panen per musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 1400px">
+  <header class="top">
+    <a href="DetailMusim.dc.html" class="ib" aria-label="Kembali ke halaman musim"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt"><h1>Ringkasan panen</h1><span class="sub">Per musim</span></div>
+  </header>
+
+  <main class="stack" style="margin-top: 4px">
+    <div class="pills" style="flex-wrap: nowrap; overflow: hidden; padding: 0 16px" role="radiogroup" aria-label="Musim">
+      <button class="pill on" role="radio" aria-checked="true">Musim Akhir 2026</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Uji varietas GH4</button>
+      <button class="pill" role="radio" aria-checked="false" style="background: #FFFDF4">Pertengahan 2026 · selesai</button>
+    </div>
+
+    <div class="pad stack">
+      <section class="hero" style="padding: 18px 20px">
+        <p class="l">Panen Musim Akhir 2026</p>
+        <p class="v">46,9 kg</p>
+        <div style="display: flex; gap: 16px; margin-top: 10px; font-size: 12.5px; color: #C4CEC3">
+          <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #D4E4B7"></i>Layak 43,1 kg</span>
+          <span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Cacat 3,8 kg</span>
+        </div>
+        <p class="m" style="margin-top: 8px">3 greenhouse · 2 sudah panen · stok belum terjual 8,4 kg</p>
+        <svg class="leaf" viewBox="0 0 100 120" aria-hidden="true"><path d="M10 110C10 50 45 12 95 8c0 55-30 100-85 102z"/><path d="M10 110 70 40"/></svg>
+      </section>
+
+      <section class="card cp" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 class="ct">Hasil per greenhouse</h2>
+        <div role="img" aria-label="GH1 18,4 kg, GH2 28,5 kg, GH3 belum panen" style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 13px"><b>GH1</b><div style="display: flex; height: 14px; gap: 2px"><div style="width: 59.6%; background: #2B503D; border-radius: 4px 0 0 4px"></div><div style="width: 4.9%; background: #DCC28C; border-radius: 0 4px 4px 0"></div></div><b style="text-align: right">18,4 kg</b></div>
+          <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 13px"><b>GH2</b><div style="display: flex; height: 14px; gap: 2px"><div style="width: 91.6%; background: #2B503D; border-radius: 4px 0 0 4px"></div><div style="width: 8.4%; background: #DCC28C; border-radius: 0 4px 4px 0"></div></div><b style="text-align: right">28,5 kg</b></div>
+          <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 13px"><b>GH3</b><div style="height: 14px; border-radius: 4px; background: #E6EBD9"></div><span class="mut" style="text-align: right">Belum</span></div>
+        </div>
+        <div style="display: flex; gap: 16px; font-size: 12.5px" class="mut"><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #2B503D"></i>Layak</span><span style="display: flex; align-items: center; gap: 6px"><i class="dot" style="background: #DCC28C"></i>Cacat</span></div>
+      </section>
+
+      <section class="card">
+        <div class="cp" style="display: flex; align-items: center; gap: 12px; padding-bottom: 8px">
+          <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH1</span>
+          <span class="rt"><b>18,4 kg</b><span>Semai 20 Okt · panen berjalan</span></span>
+        </div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Golden</b><span>Layak 9,5 kg · Cacat 0,7 kg</span></span><span class="amt">10,2 kg</span></div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Inthanon</b><span>Layak 7,5 kg · Cacat 0,7 kg</span></span><span class="amt">8,2 kg</span></div>
+      </section>
+
+      <section class="card">
+        <div class="cp" style="display: flex; align-items: center; gap: 12px; padding-bottom: 8px">
+          <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH2</span>
+          <span class="rt"><b>28,5 kg</b><span>Semai 22 Okt · panen berjalan</span></span>
+        </div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Golden</b><span>Layak 14,2 kg · Cacat 1,4 kg</span></span><span class="amt">15,6 kg</span></div>
+        <div class="row"><span class="rt"><b style="font-size: 14px">Inthanon</b><span>Layak 11,9 kg · Cacat 1,0 kg</span></span><span class="amt">12,9 kg</span></div>
+      </section>
+
+      <section class="card">
+        <div class="cp" style="display: flex; align-items: center; gap: 12px">
+          <span class="tile s neu" style="font-size: 12px; font-weight: 800">GH3</span>
+          <span class="rt"><b>Belum ada panen</b><span>Semai 27 Okt · HSS 70</span></span>
+        </div>
+      </section>
+
+      <p class="mut sm-t" style="padding: 0 4px 24px">Pilih musim lain di atas untuk membandingkan hasil antar musim.</p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

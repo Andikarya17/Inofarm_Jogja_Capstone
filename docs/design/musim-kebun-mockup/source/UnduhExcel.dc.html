@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Unduh Excel per musim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ino.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ph" style="height: 880px">
+  <div class="ghost" aria-hidden="true"><div style="height: 40px; width: 200px"></div><div style="height: 50px"></div><div style="height: 50px"></div></div>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="sheet" aria-label="Unduh Excel keuangan" style="height: 780px">
+    <div class="grab"></div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="tile sage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8M12 8v8"/></svg></span>
+      <div class="rt"><b style="font-size: 19px">Unduh Excel keuangan</b><span>Angka biaya dan penjualan apa adanya</span></div>
+    </div>
+
+    <b style="font-size: 13px" class="mut">Musim</b>
+    <div role="radiogroup" aria-label="Musim" class="grid2">
+      <button role="radio" aria-checked="true" style="padding: 12px; border-radius: 16px; border: 1.5px solid #2B503D; background: #D4E4B7; font: 700 14.5px 'Plus Jakarta Sans', sans-serif; color: #142B23; text-align: left">Musim Akhir 2026<span style="display: block; font-size: 12px; font-weight: 500; color: #2B503D">Berjalan</span></button>
+      <button role="radio" aria-checked="false" style="padding: 12px; border-radius: 16px; border: 0; background: #E6EBD9; font: 600 14.5px 'Plus Jakarta Sans', sans-serif; color: #142B23; text-align: left">Semua musim<span style="display: block; font-size: 12px; font-weight: 500; color: #52665B">Satu baris per musim</span></button>
+    </div>
+    <p class="mut sm-t" style="margin-top: -6px">Berubah: musim disebut dengan namanya, mengikuti chip musim yang dipilih di Keuangan.</p>
+
+    <b style="font-size: 13px" class="mut">Isi file, satu sheet per pilihan</b>
+    <div style="border-radius: 18px; background: #F4F3E8">
+      <label class="row" style="padding: 12px 14px"><span style="width: 24px; height: 24px; border-radius: 7px; background: #2B503D; display: flex; align-items: center; justify-content: center; color: #FFFDF4; flex: none"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span class="rt"><b style="font-size: 14.5px">Ringkasan per GH</b><span>FC, VC, TC, penjualan dan kg terjual</span></span></label>
+      <label class="row" style="padding: 12px 14px"><span style="width: 24px; height: 24px; border-radius: 7px; background: #2B503D; display: flex; align-items: center; justify-content: center; color: #FFFDF4; flex: none"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span class="rt"><b style="font-size: 14.5px">Rincian biaya standar</b><span>Semua baris FC dan VC per GH</span></span></label>
+      <label class="row" style="padding: 12px 14px"><span style="width: 24px; height: 24px; border-radius: 7px; background: #2B503D; display: flex; align-items: center; justify-content: center; color: #FFFDF4; flex: none"><svg class="ico xs" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span class="rt"><b style="font-size: 14.5px">Daftar penjualan</b><span>Satu baris per baris buah, dengan GH-nya</span></span></label>
+    </div>
+    <p class="mut" style="font-size: 12px">inofarm-keuangan-musim-akhir-2026-20270104.xlsx</p>
+    <div class="grid2" style="grid-template-columns: 1fr 1.4fr; margin-top: auto">
+      <a href="KeuanganMusim.dc.html" class="btn o">Batal</a>
+      <button class="btn"><svg class="ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Unduh .xlsx</button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
