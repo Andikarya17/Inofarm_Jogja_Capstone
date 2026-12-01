@@ -46,7 +46,7 @@ final class SaleController extends Controller
     private function perform(Request $request, string $action, ?string $id = null)
     {
         // Musim kebun (1 Dec 2026): a sale names its farm season; older clients still name one greenhouse season.
-        $rules = $action === 'cancel' ? [] : ['farm_season_id' => ['required_without:operation.payload.season_id', OperationInput::UUID],
+        $rules = $action === 'cancel' ? [] : ['farm_season_id' => ['required_without:operation.payload.season_id', 'prohibits:operation.payload.season_id', OperationInput::UUID],
             'season_id' => ['required_without:operation.payload.farm_season_id', 'prohibits:operation.payload.farm_season_id', OperationInput::UUID], 'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal lunas')],
             'payment_status' => 'required|in:paid', 'customer_name' => 'present|string|max:200',
             'payment_method' => 'sometimes|nullable|in:cash,qris,transfer', 'payment_reference' => 'sometimes|nullable|string|max:100', 'customer_type' => 'sometimes|nullable|in:consumer,retail,partner', 'notes' => 'present|string|max:2000',

@@ -194,10 +194,34 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $version = (int) DB::table('farm_seasons')->where('id', $this->farmId)->value('version');
         $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/close', $this->operation('farm_season', ['notes' => null], 'close', $this->farmId, $version))->assertOk();
 
-        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1')]))->assertJsonPath('code', 'season_closed');
+        // season_closed keeps the existing DomainFailure status (409), as for a one-greenhouse season.
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1')]))->assertStatus(409)->assertJsonPath('code', 'season_closed');
         $this->postJson('/api/v2/sales/'.$op['entity_id'].'/cancel', $this->operation('sale', ['reason' => 'Batal'], 'cancel', $op['entity_id'], 1))
-            ->assertJsonPath('code', 'season_closed');
+            ->assertStatus(409)->assertJsonPath('code', 'season_closed');
         $this->assertSame(['8.000000', '1.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+    }
+
+    public function test_one_closed_member_in_an_open_farm_season_rejects_the_whole_sale(): void
+    {
+        $this->fixture();
+        // The API closes members only together with the farm season; a separately closed member can still come from older data.
+        DB::table('seasons')->where('id', $this->gh['gh2']['season'])->update(['status' => 'closed']);
+
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1'), $this->line('gh2', '1')]))->assertStatus(409)->assertJsonPath('code', 'season_closed');
+        $this->assertSame(0, DB::table('sales')->count());
+        $this->assertSame('0.000000', $this->sold('gh1'));
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1')]))->assertCreated();
+    }
+
+    public function test_line_from_an_inactive_greenhouse_rejects_the_whole_sale(): void
+    {
+        $this->fixture();
+        DB::table('greenhouses')->where('id', $this->gh['gh2']['gh'])->update(['active' => false]);
+
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1'), $this->line('gh2', '1')]))
+            ->assertStatus(422)->assertJsonPath('message', 'Greenhouse tidak aktif.');
+        $this->assertSame(0, DB::table('sales')->count());
+        $this->assertSame('0.000000', $this->sold('gh1'));
     }
 
     public function test_legacy_season_payload_behaves_as_before(): void

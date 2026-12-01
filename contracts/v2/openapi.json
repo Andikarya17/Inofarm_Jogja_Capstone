@@ -23498,11 +23498,12 @@
           "season_name": {
             "type": "string",
             "maxLength": 150,
-            "description": "Nama musim greenhouse, atau nama musim kebun bila penjualan lintas greenhouse."
+            "description": "Nama musim greenhouse. Untuk penjualan lintas greenhouse (greenhouse_id null) berisi nama musim kebun."
           },
           "season_version": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "description": "Versi musim greenhouse saat dicatat. Untuk penjualan lintas greenhouse (greenhouse_id null) berisi versi musim kebun."
           },
           "total_amount": {
             "type": "string",
@@ -23587,7 +23588,7 @@
                 "type": "null"
               }
             ],
-            "description": "Musim kebun penjualan; selalu terisi untuk revisi sejak 1 Des 2026."
+            "description": "Musim kebun penjualan; selalu terisi untuk revisi sejak musim kebun Fase 2 (1 Des 2026). Bisa tidak ada pada penjualan yang terakhir direvisi sebelum musim kebun Fase 2 (snapshot audit tidak diubah). Cadangan klien: farm_season_id dari musim cache, seasons[season_id].farm_season_id (penjualan lama selalu satu greenhouse)."
           },
           "farm_season_name": {
             "anyOf": [
@@ -23597,7 +23598,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Nama musim kebun. Bisa tidak ada pada penjualan yang terakhir direvisi sebelum musim kebun Fase 2 (snapshot audit tidak diubah). Cadangan klien: nama musim kebun dari musim cache seasons[season_id]."
           }
         }
       },
@@ -33516,7 +33518,7 @@
                 "type": "null"
               }
             ],
-            "description": "Greenhouse asal baris (musim kebun, 1 Des 2026)."
+            "description": "Greenhouse asal baris (musim kebun, 1 Des 2026). Bisa tidak ada pada penjualan yang terakhir direvisi sebelum musim kebun Fase 2 (snapshot audit tidak diubah). Cadangan klien: greenhouse_id penjualan (penjualan lama selalu satu greenhouse)."
           },
           "greenhouse_name": {
             "anyOf": [
@@ -33526,7 +33528,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Nama greenhouse asal baris. Bisa tidak ada pada penjualan yang terakhir direvisi sebelum musim kebun Fase 2 (snapshot audit tidak diubah). Cadangan klien: nama greenhouse dari greenhouse_id penjualan."
           }
         }
       },

@@ -183,6 +183,7 @@ git commit -m "feat(android-musim): form penjualan dengan baris per greenhouse"
   - `FinanceApi.exportSeason(base, token, target: String, parts)` dengan `target` = id musim kebun atau `all`; transport mengirim `farm_season_id`.
   - `StandardCostScreen` membuka lembar `season-cost-sheets?farm_season_id=`; judul "Biaya standar <nama musim>".
   - `SeasonSalesScreen` ("Penjualan <nama musim>") memfilter penjualan cache per `farm_season_id` dan menampilkan GH per penjualan ("GH1, GH2" untuk lintas GH).
+  - Catatan (Fase 2 Task 3, review): `GET sales`, `sales/{id}` dan feed mengirim snapshot audit, jadi penjualan yang terakhir direvisi sebelum Fase 2 tidak punya `farm_season_id`, `farm_season_name`, serta `greenhouse_id`/`greenhouse_name` di baris. Penjualan lama selalu satu GH, jadi Android memakai cadangan: `farm_season_id` dari musim cache (`seasons[season_id].farm_season_id`), GH baris dari `greenhouse_id` penjualan. Tanpa cadangan ini semua penjualan hasil migrasi hilang dari layar. Wajib ada tes dengan fixture penjualan sebelum Fase 2 (tanpa `farm_season_id` dan tanpa `greenhouse_id` di baris) yang tetap tampil di musimnya.
   - Bila offline dan musim belum pernah dimuat: kartu "Butuh koneksi untuk memuat <nama musim>." dengan tombol "Coba lagi".
 
 - [ ] **Step 1: Tulis tes yang gagal**: sesuaikan fixture `FinanceOverviewUiTest` ke bentuk `farm_seasons`/`selected.farm_season_id` dan tambahkan:
