@@ -16,6 +16,8 @@ import com.inofarm.jogja.feature.farmseason.FarmSeasonRules
 import com.inofarm.jogja.feature.farmseason.HomeSections
 import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeState
 import com.inofarm.jogja.feature.farmseason.rememberFarmSeasons
+import com.inofarm.jogja.feature.farmseason.CreateFarmSeasonScreen
+import com.inofarm.jogja.feature.farmseason.AddGreenhouseSheet
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -328,5 +331,198 @@ class FarmSeasonUiTest {
         rule.runOnIdle { second = 1 }
         rule.waitUntil(5_000) { reopened?.loading == false }
         assertTrue(reopened!!.list!!.fromCache); assertEquals(1, reopened!!.list!!.seasons.size)
+    }
+    // Buat musim (Task 5): fixture server answering the form's reads and writes.
+    private fun seasonJson(id: String, name: String, start: String, members: List<Int>) = JSONObject().put("id", id).put("name", name)
+        .put("start_date", start).put("notes", JSONObject.NULL).put("status", "open").put("closed_at", JSONObject.NULL)
+        .put("closed_by_name", JSONObject.NULL).put("version", 1).put("sales_amount", "0.00")
+        .put("members", JSONArray(members.map { member(it, null, "0.000000") }))
+
+    private inner class FormApi(var listed: List<JSONObject> = emptyList(), var fail: Throwable? = null,
+                                val stored: ((String) -> JSONObject)? = null) : FinanceApi {
+        val posts = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
+        override fun validateBase(base: String) = base
+        override suspend fun request(base: String, token: String?, path: String, method: String, body: JSONObject?, query: Map<String, String>): JSONObject {
+            if (path == "sync/status") return JSONObject().put("sync_epoch", epoch)
+            if (method == "GET" && path == "farm-seasons") return JSONObject().put("data", JSONArray(listed))
+            if (method == "GET") return JSONObject().put("data", stored!!(path.substringAfterLast("/")))
+            posts += JSONObject(body.toString())
+            fail?.let { throw it }
+            val payload = body!!.getJSONObject("payload")
+            val ids = List(payload.getJSONArray("greenhouse_ids").length()) { payload.getJSONArray("greenhouse_ids").getString(it) }
+            return JSONObject().put("data", seasonJson(body.getString("entity_id"), payload.getString("name"), payload.getString("start_date"),
+                ids.map { ghIds.indexOf(it) }))
+        }
+    }
+
+    private val otherSeason = "30000000-0000-4000-8000-00000000000c"
+    private fun pertengahan(vararg members: Int) = seasonJson(otherSeason, "Musim Pertengahan 2026", "2026-06-01", members.toList())
+
+    private fun form(api: FormApi, seasons: List<FarmSeason>, preselected: Set<String> = emptySet(), fontScale: Float? = null,
+                     onClose: () -> Unit = {}, onSaved: (FarmSeason) -> Unit = {}) {
+        val repository = repository(api)
+        rule.setContent { InofarmTheme {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale)) {
+                androidx.compose.foundation.layout.Box(if (fontScale == null) Modifier else Modifier.requiredWidth(360.dp).testTag("farm-season-form-360")) {
+                    CreateFarmSeasonScreen(session, vault.generation, repository, (0..4).map(::ghRow), seasons, preselected, onClose, onSaved)
+                }
+            }
+        } }
+    }
+
+    private fun fillStepOne(name: String = "Musim Akhir 2026") {
+        rule.onNodeWithTag("farm-season-name").performTextReplacement(name)
+        rule.onNodeWithTag("farm-season-start").performTextReplacement("2026-10-20")
+        rule.onNodeWithTag("farm-season-next").performClick()
+    }
+
+    @Test fun createFlowSendsSelectedGreenhouses() {
+        val api = FormApi()
+        var saved: FarmSeason? = null
+        form(api, listOf(FarmSeason.from(pertengahan(3))), onSaved = { saved = it })
+        rule.onNodeWithText("Langkah 1 dari 2").assertExists()
+        fillStepOne("Musim Akhir 2026")
+        rule.onNodeWithText("Langkah 2 dari 2").assertExists()
+        rule.onNodeWithText("Mulai Selasa, 20 Okt 2026").assertExists()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").performClick()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[1]}").performClick()
+        rule.onNodeWithText("2 dipilih").assertExists()
+        rule.onNodeWithTag("farm-season-save").performClick()
+        rule.waitUntil(5_000) { saved != null }
+        val payload = api.posts.single().getJSONObject("payload")
+        assertEquals(listOf(ghIds[0], ghIds[1]), List(payload.getJSONArray("greenhouse_ids").length()) { payload.getJSONArray("greenhouse_ids").getString(it) })
+        assertEquals("Musim Akhir 2026", payload.getString("name")); assertEquals("2026-10-20", payload.getString("start_date"))
+        assertEquals(api.posts.single().getString("entity_id"), saved!!.id)
+    }
+
+    @Test fun stepOneScreenshot() {
+        form(FormApi(), emptyList())
+        rule.onNodeWithTag("farm-season-name").performTextReplacement("Musim Akhir 2026")
+        rule.onNodeWithTag("farm-season-start").performTextReplacement("2026-10-20")
+        shot("farm-season-create-step1.png")
+    }
+
+    @Test fun disabledGreenhouseShowsReason() {
+        form(FormApi(), listOf(FarmSeason.from(pertengahan(3))))
+        fillStepOne()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[3]}").assertIsNotEnabled().assertIsOff()
+        rule.onNodeWithText("Masih ikut Musim Pertengahan 2026. Tutup musim itu dulu atau pilih nanti.").assertExists()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[3]}").performClick().assertIsOff()
+        rule.onNodeWithTag("farm-season-select-all").performScrollTo().performClick()
+        listOf(0, 1, 2, 4).forEach { rule.onNodeWithTag("farm-season-gh-${ghIds[it]}").assertIsOn() }
+        rule.onNodeWithTag("farm-season-gh-${ghIds[3]}").assertIsOff()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").performScrollTo()
+        shot("farm-season-create-step2.png")
+    }
+
+    @Test fun serverConflictKeepsStepTwo() {
+        // A second manager put GH2 into another season between loading the form and saving it.
+        val api = FormApi(listed = listOf(pertengahan(1)),
+            fail = FinanceApiFailure(422, JSONObject().put("code", "greenhouse_in_open_season").put("message", "raw")))
+        var saved = 0
+        form(api, emptyList(), onSaved = { saved++ })
+        fillStepOne()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").performClick()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[1]}").performClick()
+        rule.onNodeWithTag("farm-season-save").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("form-problems").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Ada greenhouse yang masih ikut musim lain", substring = true).assertExists()
+        rule.onNodeWithTag("farm-season-save").assertExists()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[1]}").assertIsNotEnabled().assertIsOff()
+        rule.onNodeWithText("Masih ikut Musim Pertengahan 2026. Tutup musim itu dulu atau pilih nanti.").assertExists()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").assertIsOn()
+        assertEquals(0, saved)
+        shot("farm-season-create-conflict.png")
+        // Offline: the same bar says the save needs a connection.
+        api.fail = IOException("offline")
+        rule.onNodeWithTag("farm-season-save").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Butuh koneksi internet untuk menyimpan musim.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, api.posts.size)
+        shot("farm-season-create-offline.png")
+    }
+
+    @Test fun duplicateNameStopsAtStepOne() {
+        val api = FormApi(listed = listOf(pertengahan(3)))
+        form(api, listOf(FarmSeason.from(pertengahan(3))))
+        fillStepOne(" musim pertengahan 2026 ")
+        rule.onNodeWithText("Nama ini sudah dipakai musim lain.").assertExists()
+        rule.onNodeWithTag("farm-season-save").assertDoesNotExist()
+        assertTrue(api.posts.isEmpty())
+        // The server can still refuse a name taken meanwhile: the form goes back to step 1 with the error under the name.
+        api.fail = FinanceApiFailure(422, JSONObject().put("code", "farm_season_name_taken").put("message", "raw"))
+        fillStepOne("Musim Baru")
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").performClick()
+        rule.onNodeWithTag("farm-season-save").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Nama musim ini sudah dipakai. Pakai nama lain.").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("farm-season-next").assertExists()
+        rule.onNodeWithTag("farm-season-save").assertDoesNotExist()
+    }
+
+    @Test fun cancelWithFilledFieldsAsksFirst() {
+        var closed = 0
+        form(FormApi(), emptyList(), onClose = { closed++ })
+        rule.onNodeWithTag("farm-season-close").performClick()
+        assertEquals(1, closed)
+        rule.onNodeWithTag("farm-season-name").performTextReplacement("Musim Akhir 2026")
+        rule.onNodeWithTag("farm-season-cancel").performClick()
+        rule.onNodeWithText("Buang isian ini?").assertExists()
+        rule.onNodeWithTag("entry-discard-confirm").performClick()
+        assertEquals(2, closed)
+    }
+
+    @Test fun earlierSaveKeptIsSaidAfterRecovery() {
+        // The first try committed under another name and its reply was lost; the retry with edited fields meets entity_exists.
+        val api = FormApi(fail = FinanceApiFailure(422, JSONObject().put("code", "entity_exists").put("message", "raw")),
+            stored = { id -> seasonJson(id, "Musim Lama", "2026-10-19", listOf(0)) })
+        var saved: FarmSeason? = null
+        form(api, emptyList(), onSaved = { saved = it })
+        fillStepOne()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").performClick()
+        rule.onNodeWithTag("farm-season-save").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-kept").fetchSemanticsNodes().isNotEmpty() }
+        assertNull(saved)
+        rule.onNodeWithText("Musim Lama", substring = true).assertExists()
+        rule.onNodeWithTag("farm-season-kept-open").performClick()
+        assertEquals("Musim Lama", saved!!.name)
+    }
+
+    private fun narrowShot(file: String) {
+        rule.waitForIdle()
+        val bitmap = rule.onNodeWithTag("farm-season-form-360").captureToImage().asAndroidBitmap()
+        java.io.File(context.getExternalFilesDir(null), file).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun stepTwoAtFontScaleTwo() {
+        form(FormApi(), listOf(FarmSeason.from(pertengahan(3))), preselected = setOf(ghIds[0], ghIds[3]), fontScale = 2f)
+        narrowShot("farm-season-create-step1-font2.png")
+        fillStepOne()
+        // A preselected GH that sits in another running season is not carried over.
+        rule.onNodeWithTag("farm-season-gh-${ghIds[0]}").assertIsOn()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[3]}").assertIsOff()
+        narrowShot("farm-season-create-step2-font2.png")
+        rule.onNodeWithTag("farm-season-gh-${ghIds[4]}").performScrollTo()
+        narrowShot("farm-season-create-step2-font2-end.png")
+    }
+
+    @Test fun addGreenhouseSheetSendsSelection() {
+        val season = FarmSeason.from(seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1)))
+        val choices = FarmSeasonRules.choices((0..4).map(::ghRow), listOf(season, FarmSeason.from(pertengahan(3))), season)
+        assertEquals(listOf(ghIds[2], ghIds[3], ghIds[4]), choices.map { it.id })
+        var sent: Set<String>? = null
+        var error by androidx.compose.runtime.mutableStateOf<String?>(null)
+        rule.setContent { InofarmTheme { AddGreenhouseSheet(season, choices, false, error, {}, { sent = it }) } }
+        rule.onNodeWithTag("farm-season-add-save").performClick()
+        rule.onNodeWithText("Pilih sedikitnya satu greenhouse.").assertExists()
+        assertNull(sent)
+        rule.onNodeWithTag("farm-season-gh-${ghIds[3]}").assertIsNotEnabled()
+        rule.onNodeWithTag("farm-season-gh-${ghIds[2]}").performClick()
+        rule.onNodeWithTag("farm-season-add-save").performClick()
+        assertEquals(setOf(ghIds[2]), sent)
+        rule.runOnIdle { error = "Greenhouse ini sudah ada di musim ini." }
+        rule.onNodeWithText("Greenhouse ini sudah ada di musim ini.").assertExists()
+        rule.waitForIdle()
+        val sheet = rule.onNodeWithTag("farm-season-add-sheet").captureToImage().asAndroidBitmap()
+        java.io.File(context.getExternalFilesDir(null), "farm-season-add-sheet.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
