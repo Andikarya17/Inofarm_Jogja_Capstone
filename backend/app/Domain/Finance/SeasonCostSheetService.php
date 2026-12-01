@@ -39,7 +39,8 @@ final class SeasonCostSheetService
 
     /**
      * Returns the farm season's sheet: sheet n of its earliest member (created when missing) unless another farm season holds it;
-     * otherwise a copy of the latest earlier farm season's lines (or the blank required lines). Caller owns a transaction.
+     * then a copy of sheet n when another farm season holds it, or for a member without a number a copy of the latest earlier
+     * farm season's lines (or the blank required lines). Caller owns a transaction.
      */
     public function ensureForFarmSeason(string $farmSeasonId, User $actor): object
     {
@@ -55,10 +56,14 @@ final class SeasonCostSheetService
                 if ($linked) {
                     return $linked;
                 }
-                $previous = DB::table('season_cost_sheets')->join('farm_seasons', 'farm_seasons.id', '=', 'season_cost_sheets.farm_season_id')
-                    ->where(fn ($q) => $q->where('farm_seasons.start_date', '<', $farm->start_date)
-                        ->orWhere(fn ($same) => $same->where('farm_seasons.start_date', $farm->start_date)->where('farm_seasons.name', '<', $farm->name)))
-                    ->orderByDesc('farm_seasons.start_date')->orderByDesc('farm_seasons.name')->first(['season_cost_sheets.*']);
+                // Sheet n is held by another farm season: copy sheet n itself, so this season's totals stay what its reports used.
+                $sequence = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('created_at')->orderBy('id')->value('sequence');
+                $previous = $sequence !== null
+                    ? DB::table('season_cost_sheets')->where('sequence', $sequence)->first()
+                    : DB::table('season_cost_sheets')->join('farm_seasons', 'farm_seasons.id', '=', 'season_cost_sheets.farm_season_id')
+                        ->where(fn ($q) => $q->where('farm_seasons.start_date', '<', $farm->start_date)
+                            ->orWhere(fn ($same) => $same->where('farm_seasons.start_date', $farm->start_date)->where('farm_seasons.name', '<', $farm->name)))
+                        ->orderByDesc('farm_seasons.start_date')->orderByDesc('farm_seasons.name')->first(['season_cost_sheets.*']);
 
                 return $this->createSheet(null, $actor, $farmSeasonId, $previous);
             });

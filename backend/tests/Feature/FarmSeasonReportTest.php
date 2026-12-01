@@ -246,6 +246,19 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame($filled['id'], $sheet['id']);
         $this->assertSame('11011100.00', $sheet['totals']['TC']);
         $this->assertSame($before, [$preview($a)['cost_sheet']['id'], $preview($b)['cost_sheet']['id']]);
+        $totals = fn (array $p) => [$p['metrics']['FC']['value'], $p['metrics']['VC']['value'], $p['metrics']['TC']['value']];
+        $valuesBefore = $totals($preview($b));
+
+        // Selecting the second farm season on number 1 gives it its own sheet: a copy of sheet 1, so the totals do not move.
+        $second = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis (2)'])->assertOk()->json('data.selected.cost_sheet');
+        $this->assertNotSame($filled['id'], $second['id']);
+        $this->assertSame($overview['selected']['cost_sheet']['lines'], $second['lines']);
+        $after = $preview($b);
+        $this->assertSame($second['id'], $after['cost_sheet']['id']);
+        $this->assertSame($valuesBefore, $totals($after));
+        $this->assertSame(['7581100.00', '3430000.00', '11011100.00'], $valuesBefore);
+        $this->assertSame($filled['id'], $preview($a)['cost_sheet']['id']);
+        $this->assertSame($filled['id'], $this->getJson('/api/v2/season-cost-sheets?sequence=1')->assertOk()->json('data.0.id'));
     }
 
     public function test_farm_season_sheet_is_numbered_sheet_when_it_did_not_exist(): void
