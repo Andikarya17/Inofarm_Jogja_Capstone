@@ -74,7 +74,8 @@ class FinanceSaleTest extends FinanceTestCase
         // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
         $otherGh = $this->createMaster('greenhouses', ['name' => 'GH lain']);
         $otherSeason = $this->createMaster('seasons', ['greenhouse_id' => $otherGh['id'], 'name' => 'Musim lain', 'start_date' => '2026-10-01', 'end_date' => null]);
-        $bad = $this->sale($ctx, '1');$bad['payload']['season_id'] = $otherSeason['id'];$this->postJson('/api/v2/sales', $bad)->assertUnprocessable();
+        $bad = $this->sale($ctx, '1');$bad['payload']['season_id'] = $otherSeason['id'];
+        $this->postJson('/api/v2/sales', $bad)->assertUnprocessable()->assertJsonPath('message', 'Seluruh baris harus berasal dari kelompok tanam di musim penjualan yang sama.');
         $this->postJson('/api/v2/seasons/'.$ctx['season']['id'].'/close', $this->operation('seasons', ['reason' => 'Tutup sintetis'], 'close', $ctx['season']['id'], 1))->assertOk();
         $this->postJson('/api/v2/sales', $op)->assertExactJson($receipt);
         $this->postJson('/api/v2/sales', $this->sale($ctx, '1'))->assertConflict()->assertJsonPath('code', 'season_closed');

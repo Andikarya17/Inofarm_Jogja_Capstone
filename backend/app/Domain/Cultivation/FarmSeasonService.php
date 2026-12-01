@@ -90,7 +90,7 @@ final class FarmSeasonService
             'notes' => $p['notes'], 'status' => 'open', 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
         $feed = [];
         foreach ($greenhouses as $gh) {
-            $feed[] = $this->insertMember($op['entity_id'], $gh, trim($p['name']), $p['start_date'], $now);
+            $feed[] = $this->insertMember($current, $op, $op['entity_id'], $gh, trim($p['name']), $p['start_date'], $now);
         }
         $after = $this->publicRow(DB::table('farm_seasons')->where('id', $op['entity_id'])->first());
 
@@ -119,8 +119,22 @@ final class FarmSeasonService
         }
     }
 
+    /**
+     * Writes the audit row of one member season or greenhouse the operation changed and returns its feed entry, so
+     * GET seasons/{id}/audit, greenhouses/{id}/audit and report snapshots find every version a farm operation made.
+     */
+    private function touched(User $current, array $op, string $table, string $greenhouseId, ?array $before, array $after, bool $tombstone = false): array
+    {
+        DB::table('audit_logs')->insert(['actor_id' => $current->id, 'operation_id' => $op['operation_id'], 'entity_type' => $table,
+            'entity_id' => $after['id'], 'action' => 'farm_'.$op['action'], 'version' => $after['version'], 'reason' => $op['payload']['reason'] ?? null,
+            'changes' => json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR), 'server_at' => now()]);
+
+        return ['greenhouse_id' => $greenhouseId, 'entity_type' => $table, 'entity_id' => $after['id'], 'version' => $after['version'],
+            'audience' => 'all', 'body' => $after] + ($tombstone ? ['tombstone' => true] : []);
+    }
+
     /** Inserts one open member season and returns its feed entry. */
-    private function insertMember(string $farmId, object $gh, string $name, string $startDate, $now): array
+    private function insertMember(User $current, array $op, string $farmId, object $gh, string $name, string $startDate, $now): array
     {
         $seasonId = (string) Str::uuid();
         // The max('sequence') read is race-free only because the ledger holds the global sync_state lock.
@@ -129,8 +143,7 @@ final class FarmSeasonService
             'end_date' => null, 'status' => 'open', 'sequence' => (int) DB::table('seasons')->where('greenhouse_id', $gh->id)->max('sequence') + 1,
             'farm_season_id' => $farmId, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
 
-        return ['greenhouse_id' => $gh->id, 'entity_type' => 'seasons', 'entity_id' => $seasonId, 'version' => 1, 'audience' => 'all',
-            'body' => $this->masters->publicRow('seasons', DB::table('seasons')->where('id', $seasonId)->first())];
+        return $this->touched($current, $op, 'seasons', $gh->id, null, $this->masters->publicRow('seasons', DB::table('seasons')->where('id', $seasonId)->first()));
     }
 
     /** Loads the farm season locked and checks the version. */
@@ -169,16 +182,19 @@ final class FarmSeasonService
         if (DB::table('farm_seasons')->where('name_key', $key)->where('id', '!=', $farm->id)->exists()) {
             throw new DomainFailure('farm_season_name_taken', 'Nama musim sudah dipakai. Pakai nama lain.', 422);
         }
+        $members = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('id')->lockForUpdate()->get();
+        // Same rule as PATCH seasons; a member may already carry an end date.
+        abort_if($members->contains(fn ($m) => $m->end_date !== null && $m->end_date < $p['start_date']), 422, 'Tanggal akhir tidak boleh sebelum mulai.');
+        $memberBefore = $members->mapWithKeys(fn ($m) => [$m->id => $this->masters->publicRow('seasons', $m)]);
         $now = now();
         $after = $this->bumpFarm($farm, ['name' => trim($p['name']), 'name_key' => $key, 'start_date' => $p['start_date'], 'notes' => $p['notes']]);
         // Every member row is rewritten and fed, even when only the notes changed: one version step per update.
-        $members = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('id')->lockForUpdate()->get();
         $feed = [];
         foreach ($members as $member) {
             DB::table('seasons')->where('id', $member->id)->update(['name' => trim($p['name']), 'start_date' => $p['start_date'],
                 'version' => $member->version + 1, 'updated_at' => $now]);
-            $feed[] = ['greenhouse_id' => $member->greenhouse_id, 'entity_type' => 'seasons', 'entity_id' => $member->id, 'version' => $member->version + 1,
-                'audience' => 'all', 'body' => $this->masters->publicRow('seasons', DB::table('seasons')->where('id', $member->id)->first())];
+            $feed[] = $this->touched($current, $op, 'seasons', $member->greenhouse_id, $memberBefore[$member->id],
+                $this->masters->publicRow('seasons', DB::table('seasons')->where('id', $member->id)->first()));
         }
 
         return ['before' => $before, 'after' => $after, 'greenhouse_id' => null, 'feed' => $feed];
@@ -188,11 +204,15 @@ final class FarmSeasonService
     {
         $farm = $this->openFarm($op);
         $before = $this->publicRow($farm);
+        // A closed member (possible after the backfill) is not an open season, so it needs its own check.
+        if (DB::table('seasons')->where('farm_season_id', $farm->id)->whereIn('greenhouse_id', $op['payload']['greenhouse_ids'])->exists()) {
+            throw new DomainFailure('already_member', 'Ada greenhouse yang sudah ikut musim ini.', 422);
+        }
         $greenhouses = $this->lockedGreenhouses($current, $op['payload']['greenhouse_ids']);
         $now = now();
         $feed = [];
         foreach ($greenhouses as $gh) {
-            $feed[] = $this->insertMember($farm->id, $gh, $farm->name, $farm->start_date, $now);
+            $feed[] = $this->insertMember($current, $op, $farm->id, $gh, $farm->name, $farm->start_date, $now);
         }
 
         return ['before' => $before, 'after' => $this->bumpFarm($farm), 'greenhouse_id' => null, 'feed' => $feed];
@@ -218,8 +238,7 @@ final class FarmSeasonService
         $after = $this->bumpFarm($farm);
         $after['removed_greenhouse_id'] = $member->greenhouse_id;
         // The identity reservation stays; the tombstone carries the last row with the next version so clients replace their cached copy.
-        $feed = [['greenhouse_id' => $member->greenhouse_id, 'entity_type' => 'seasons', 'entity_id' => $member->id, 'version' => $member->version + 1,
-            'audience' => 'all', 'body' => ['version' => $member->version + 1] + $body, 'tombstone' => true]];
+        $feed = [$this->touched($current, $op, 'seasons', $member->greenhouse_id, $body, ['version' => $member->version + 1] + $body, true)];
 
         return ['before' => $before, 'after' => $after, 'greenhouse_id' => null, 'feed' => $feed];
     }
@@ -232,7 +251,7 @@ final class FarmSeasonService
     {
         $farm = $this->openFarm($op);
         $before = $this->publicRow($farm);
-        $feed = $this->setMemberStatus($current, $farm, 'closed');
+        $feed = $this->setMemberStatus($current, $op, $farm, 'closed');
         $after = $this->bumpFarm($farm, ['status' => 'closed', 'closed_at' => now(), 'closed_by' => $current->id]);
         $after['close_notes'] = $op['payload']['notes'];
 
@@ -244,14 +263,14 @@ final class FarmSeasonService
         $farm = $this->lockedFarm($op);
         abort_if($farm->status === 'open', 422, 'Status musim sudah sesuai permintaan.');
         $before = $this->publicRow($farm);
-        $feed = $this->setMemberStatus($current, $farm, 'open');
+        $feed = $this->setMemberStatus($current, $op, $farm, 'open');
 
         return ['before' => $before, 'after' => $this->bumpFarm($farm, ['status' => 'open', 'closed_at' => null, 'closed_by' => null]),
             'greenhouse_id' => null, 'feed' => $feed];
     }
 
     /** Sets every member season to the status and returns the feed of the changed seasons and greenhouses. */
-    private function setMemberStatus(User $current, object $farm, string $status): array
+    private function setMemberStatus(User $current, array $op, object $farm, string $status): array
     {
         $ghIds = DB::table('seasons')->where('farm_season_id', $farm->id)->pluck('greenhouse_id')->all();
         $greenhouses = DB::table('greenhouses')->whereIn('id', $ghIds)->orderBy('id')->lockForUpdate()->get();
@@ -265,9 +284,10 @@ final class FarmSeasonService
         $now = now();
         $feed = [];
         foreach ($members as $member) {
+            $memberBefore = $this->masters->publicRow('seasons', $member);
             DB::table('seasons')->where('id', $member->id)->update(['status' => $status, 'version' => $member->version + 1, 'updated_at' => $now]);
-            $feed[] = ['greenhouse_id' => $member->greenhouse_id, 'entity_type' => 'seasons', 'entity_id' => $member->id, 'version' => $member->version + 1,
-                'audience' => 'all', 'body' => $this->masters->publicRow('seasons', DB::table('seasons')->where('id', $member->id)->first())];
+            $feed[] = $this->touched($current, $op, 'seasons', $member->greenhouse_id, $memberBefore,
+                $this->masters->publicRow('seasons', DB::table('seasons')->where('id', $member->id)->first()));
         }
         if ($status === 'closed') {
             $seasonIds = $members->pluck('id')->all();
@@ -277,10 +297,11 @@ final class FarmSeasonService
                     continue;
                 }
                 // Same shape as POST greenhouses/{id}/running-period with no group.
+                $ghBefore = $this->masters->publicRow('greenhouses', $gh);
                 DB::table('greenhouses')->where('id', $gh->id)->update(['running_group_id' => null, 'running_period_reviewed' => true,
                     'version' => $gh->version + 1, 'updated_at' => $now]);
-                $feed[] = ['greenhouse_id' => $gh->id, 'entity_type' => 'greenhouses', 'entity_id' => $gh->id, 'version' => $gh->version + 1,
-                    'audience' => 'all', 'body' => $this->masters->publicRow('greenhouses', DB::table('greenhouses')->where('id', $gh->id)->first())];
+                $feed[] = $this->touched($current, $op, 'greenhouses', $gh->id, $ghBefore,
+                    $this->masters->publicRow('greenhouses', DB::table('greenhouses')->where('id', $gh->id)->first()));
             }
         }
 
@@ -307,6 +328,18 @@ final class FarmSeasonService
     public function memberCount(string $farmSeasonId): int
     {
         return DB::table('seasons')->where('farm_season_id', $farmSeasonId)->count();
+    }
+
+    /**
+     * Copies a legacy PATCH seasons of the only member onto its farm season. The typed name is kept when no other farm
+     * season holds it, otherwise it gets a number suffix like POST seasons; the member keeps the typed name.
+     */
+    public function mirrorLegacyDetails(string $farmSeasonId, string $name, string $startDate): void
+    {
+        $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->lockForUpdate()->first() ?? abort(404, 'Data tidak ditemukan.');
+        $farmName = FarmSeasonMigration::freeName(trim($name), $farm->id);
+        DB::table('farm_seasons')->where('id', $farm->id)->update(['name' => $farmName, 'name_key' => FarmSeasonMigration::nameKey($farmName),
+            'start_date' => $startDate, 'version' => $farm->version + 1, 'updated_at' => now()]);
     }
 
     /** Copies a legacy close/reopen of the only member onto its farm season. */

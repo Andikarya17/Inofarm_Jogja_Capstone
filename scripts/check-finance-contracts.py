@@ -300,6 +300,9 @@ for action, payload in (('update', {'name': 'Musim Akhir 2026', 'start_date': '2
                         ('remove_member', {'reason': None}), ('close', {'notes': None}), ('reopen', {'reason': 'Salah tutup'})):
     farm_validator.validate({**farm_fixture['operation'], 'action': action, 'base_version': 1, 'payload': payload})
 for patch in ({'action': 'update'}, {'base_version': 1}, {'entity_type': 'seasons'}, {'action': 'close', 'base_version': 1, 'payload': {'notes': None, 'name': 'x'}},
-              {'action': 'close', 'base_version': 1, 'payload': {}}, {'payload': {**farm_fixture['operation']['payload'], 'greenhouse_ids': []}}):
+              {'action': 'close', 'base_version': 1, 'payload': {}}, {'payload': {**farm_fixture['operation']['payload'], 'greenhouse_ids': []}},
+              # Extra payload keys the server's per-action rules reject.
+              {'action': 'reopen', 'base_version': 1, 'payload': {'reason': None, 'start_date': '2026-10-20'}},
+              {'action': 'remove_member', 'base_version': 1, 'payload': {'notes': None}}, {'action': 'add_members', 'base_version': 1, 'payload': {'greenhouse_ids': farm_ids, 'notes': None}}):
     assert not farm_validator.is_valid({**farm_fixture['operation'], **patch}), patch
 print('Farm season envelope, per-action payloads and create/update base_version: PASS')

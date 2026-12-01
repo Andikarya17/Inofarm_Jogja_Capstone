@@ -158,4 +158,19 @@ class FarmSeasonBackfillTest extends FinanceTestCase
         $this->assertSame(str_repeat('m', 146).' (2)', $season['farm_season_name']);
         $this->assertSame($name, DB::table('seasons')->where('id', $season['id'])->value('name'));
     }
+
+    public function test_closed_farm_season_takes_the_last_member_change_as_closed_at(): void
+    {
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $this->reset();
+        $this->season($a, 3, '2026-05-01', 'closed');
+        $this->season($b, 3, '2026-05-02', 'closed');
+        DB::table('seasons')->where('greenhouse_id', $a)->where('sequence', 3)->update(['updated_at' => '2026-06-01 08:00:00']);
+        DB::table('seasons')->where('greenhouse_id', $b)->where('sequence', 3)->update(['updated_at' => '2026-06-20 09:30:00']);
+
+        FarmSeasonMigration::backfill();
+
+        $this->assertStringStartsWith('2026-06-20 09:30:00', (string) DB::table('farm_seasons')->where('name', 'Musim 3')->value('closed_at'));
+    }
 }

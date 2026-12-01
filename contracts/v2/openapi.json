@@ -5297,7 +5297,7 @@
     "/seasons/{id}": {
       "patch": {
         "operationId": "patch_seasons_update",
-        "summary": "Versioned update seasons",
+        "summary": "Versioned update seasons. Galat 422 use_farm_season bila nama atau tanggal mulai diubah pada musim yang ikut musim kebun dengan lebih dari satu greenhouse; ubah lewat farm-seasons. Musim kebun satu greenhouse ikut berganti nama dan tanggal mulai",
         "requestBody": {
           "required": true,
           "content": {
@@ -20846,7 +20846,7 @@
       ],
       "post": {
         "operationId": "add_farm_season_members",
-        "summary": "Tambah greenhouse ke musim kebun (pengelola). Galat 422: greenhouse_in_open_season, farm_season_closed",
+        "summary": "Tambah greenhouse ke musim kebun (pengelola). Galat 422: already_member, greenhouse_in_open_season, farm_season_closed",
         "requestBody": {
           "required": true,
           "content": {

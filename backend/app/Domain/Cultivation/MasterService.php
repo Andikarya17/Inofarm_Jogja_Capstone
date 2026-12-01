@@ -169,6 +169,11 @@ final class MasterService
                     throw new DomainFailure('season_closed', 'Buka kembali musim sebelum mengoreksi data musim.');
                 }
                 abort_if(($data['end_date'] ?? null) !== null && $data['end_date'] < $data['start_date'], 422, 'Tanggal akhir tidak boleh sebelum mulai.');
+                // Name and start date of a shared farm season change only from the farm season page.
+                if ($action === 'update' && $row->farm_season_id !== null && ($data['name'] !== $row->name || $data['start_date'] !== $row->start_date)
+                    && app(FarmSeasonService::class)->memberCount($row->farm_season_id) > 1) {
+                    throw new DomainFailure('use_farm_season', 'Ubah nama atau tanggal mulai musim ini dari halaman musim kebun.', 422);
+                }
             } elseif ($table === 'greenhouse_assignments') {
                 if ($action === 'create') {
                     $user = $this->access->manageableUsers($current)->where('public_id', $data['user_id'])->where('role', 'worker')->where('active', true)->first() ?? abort(422, 'Pilih akun pekerja aktif untuk ditambahkan ke greenhouse ini.');
@@ -203,6 +208,9 @@ final class MasterService
                 DB::table($table)->where('id', $id)->update($data);
                 if (in_array($action, ['close', 'reopen'], true) && $row->farm_season_id !== null) {
                     app(FarmSeasonService::class)->mirrorLegacyStatus($row->farm_season_id, $data['status'], $current->id);
+                } elseif ($table === 'seasons' && $action === 'update' && $row->farm_season_id !== null
+                    && app(FarmSeasonService::class)->memberCount($row->farm_season_id) === 1) {
+                    app(FarmSeasonService::class)->mirrorLegacyDetails($row->farm_season_id, $data['name'], $data['start_date']);
                 }
             }
             $after = $this->publicRow($table, DB::table($table)->where('id', $id)->first());
