@@ -2,6 +2,7 @@
 
 namespace App\Domain\Cultivation;
 
+use App\Domain\Identity\EntityIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -51,12 +52,13 @@ final class FarmSeasonMigration
         return DB::table('farm_seasons')->where('name_key', self::nameKey($name))->exists();
     }
 
-    /** Appends " (2)", " (3)", ... until the farm season name is free. */
+    /** Appends " (2)", " (3)", ... until the farm season name is free, shortening the base so the result fits 150 characters. */
     public static function freeName(string $name): string
     {
-        $free = $name;
+        $free = mb_substr($name, 0, 150);
         for ($i = 2; self::taken($free); $i++) {
-            $free = $name." ($i)";
+            $suffix = " ($i)";
+            $free = rtrim(mb_substr($name, 0, 150 - mb_strlen($suffix))).$suffix;
         }
 
         return $free;
@@ -65,6 +67,8 @@ final class FarmSeasonMigration
     private static function create(string $name, $members): void
     {
         $id = (string) Str::uuid();
+        // farm_season is a registered identity kind; inofarm:finance-identities fails on unregistered rows.
+        app(EntityIdentity::class)->claim('farm_season', $id);
         $open = $members->contains(fn ($s) => $s->status === 'open');
         DB::table('farm_seasons')->insert(['id' => $id, 'name' => $name, 'name_key' => self::nameKey($name),
             'start_date' => $members->min('start_date'), 'status' => $open ? 'open' : 'closed',

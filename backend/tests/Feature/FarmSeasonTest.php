@@ -380,6 +380,25 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('open', DB::table('seasons')->where('id', $ctx['season']['id'])->value('status'));
     }
 
+    public function test_close_leaves_a_running_group_from_another_season_untouched(): void
+    {
+        $ctx = $this->context($this->account());
+        $gh = $ctx['gh']['id'];
+        $this->postJson('/api/v2/greenhouses/'.$gh.'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $ctx['group']['id'], 'reason' => 'Review sintetis'], 'designate_period', $gh, 1))->assertOk();
+        // Stale designation: the old season was closed outside the API while its group stayed the running one.
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
+        $farm = $this->farm([$gh], 'Musim baru')->assertCreated()->json('data');
+        $feedBefore = DB::table('change_feed')->where('entity_type', 'greenhouses')->where('entity_id', $gh)->count();
+
+        $this->closeFarm($farm['id'], 1)->assertOk();
+
+        $row = DB::table('greenhouses')->where('id', $gh)->first();
+        $this->assertSame($ctx['group']['id'], $row->running_group_id);
+        $this->assertSame(2, (int) $row->version);
+        $this->assertSame($feedBefore, DB::table('change_feed')->where('entity_type', 'greenhouses')->where('entity_id', $gh)->count());
+    }
+
     public function test_reopen_rejected_when_greenhouse_joined_another_open_season(): void
     {
         $this->asUser($this->account());

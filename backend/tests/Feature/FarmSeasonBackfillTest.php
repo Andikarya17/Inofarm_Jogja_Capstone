@@ -126,4 +126,36 @@ class FarmSeasonBackfillTest extends FinanceTestCase
 
         $this->assertSame(1, DB::table('farm_seasons')->where('name', 'Musim uji coba (2)')->count());
     }
+
+    public function test_backfilled_farm_seasons_are_registered_identities(): void
+    {
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $this->createMaster('seasons', ['greenhouse_id' => $a, 'name' => 'Musim lama', 'start_date' => '2026-10-01', 'end_date' => null]);
+        $this->createMaster('seasons', ['greenhouse_id' => $b, 'name' => 'Musim lama', 'start_date' => '2026-10-02', 'end_date' => null]);
+        $this->reset();
+
+        FarmSeasonMigration::backfill();
+
+        $ids = DB::table('farm_seasons')->pluck('id')->all();
+        $this->assertCount(1, $ids);
+        $this->assertSame(1, DB::table('entity_identities')->whereIn('entity_id', $ids)->where('entity_type', 'farm_season')->count());
+        // Fixture accounts come from User::create and skip the registry; register them so the read-only check judges the rest.
+        DB::table('entity_identities')->insertOrIgnore(DB::table('users')->pluck('public_id')->map(fn ($id) => ['entity_id' => $id, 'entity_type' => 'users'])->all());
+        $this->artisan('inofarm:finance-identities', ['--json' => true])->assertExitCode(0);
+    }
+
+    public function test_numbered_name_never_exceeds_150_characters(): void
+    {
+        $this->asUser($this->account());
+        $name = str_repeat('m', 150);
+        $first = $this->createMaster('greenhouses', ['name' => 'GH A']);
+        $second = $this->createMaster('greenhouses', ['name' => 'GH B']);
+        $this->createMaster('seasons', ['greenhouse_id' => $first['id'], 'name' => $name, 'start_date' => '2026-10-01', 'end_date' => null]);
+
+        $season = $this->createMaster('seasons', ['greenhouse_id' => $second['id'], 'name' => $name, 'start_date' => '2026-10-01', 'end_date' => null]);
+
+        $this->assertSame(str_repeat('m', 146).' (2)', $season['farm_season_name']);
+        $this->assertSame($name, DB::table('seasons')->where('id', $season['id'])->value('name'));
+    }
 }
