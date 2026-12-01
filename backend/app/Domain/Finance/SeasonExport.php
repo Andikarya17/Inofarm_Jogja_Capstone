@@ -51,9 +51,13 @@ final class SeasonExport
     public function buildFarm(User $actor, ?string $farmSeasonId, array $parts): array
     {
         $now = CarbonImmutable::now('Asia/Jakarta');
-        $details = $farmSeasonId === null
-            ? array_map(fn (array $row) => $this->overview->buildFarm($actor, $row['id'])['selected'], array_reverse($this->overview->farmSeasons($actor)))
-            : [$this->overview->buildFarm($actor, $farmSeasonId)['selected']];
+        if ($farmSeasonId === null) {
+            $list = $this->overview->farmSeasons($actor);
+            usort($list, fn (array $a, array $b) => [$a['start_date'], $a['name']] <=> [$b['start_date'], $b['name']]);
+            $details = array_map(fn (array $row) => $this->overview->selectedFarm($actor, $row['id']), $list);
+        } else {
+            $details = [$this->overview->buildFarm($actor, $farmSeasonId)['selected']];
+        }
         $name = $farmSeasonId === null ? 'Semua musim' : $details[0]['name'];
         $title = $name.' · diunduh '.$now->day.' '.FieldReports::MONTHS[$now->month - 1].' '.$now->format('Y H.i').' WIB';
 

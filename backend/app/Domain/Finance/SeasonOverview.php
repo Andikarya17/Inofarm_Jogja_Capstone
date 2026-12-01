@@ -154,7 +154,10 @@ final class SeasonOverview
         ];
     }
 
-    /** Farm seasons newest first (start_date, then name); every farm season's sheet is ensured on the way. Plain queries (rule C). */
+    /**
+     * Farm seasons newest first (start_date, then name). Read-only: fc/vc/tc come from the sheet a farm season already holds and stay
+     * null without one, so listing never links or copies sheets (only the selected farm season ensures its sheet). Plain queries (rule C).
+     */
     public function farmSeasons(User $actor): array
     {
         $this->access->manager($actor);
@@ -168,7 +171,8 @@ final class SeasonOverview
         $out = [];
         foreach ($farms as $farm) {
             $count = (int) ($members[$farm->id] ?? 0);
-            $totals = $this->sheets->publicSheet($this->sheets->ensureForFarmSeason($farm->id, $actor))['totals'];
+            $sheet = DB::table('season_cost_sheets')->where('farm_season_id', $farm->id)->first();
+            $totals = $sheet ? $this->sheets->publicSheet($sheet)['totals'] : ['FC' => null, 'VC' => null, 'TC' => null];
             $out[] = ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'status' => $farm->status === 'open' ? 'running' : 'closed',
                 'greenhouse_count' => $count, ...self::farm($totals, $count),
                 'sales_amount' => (string) ($sold[$farm->id]->amount ?? '0.00'), 'sales_kg' => (string) ($sold[$farm->id]->kg ?? '0.000000')];
@@ -190,10 +194,20 @@ final class SeasonOverview
         }
         abort_if($farmSeasonId !== null && ! in_array($farmSeasonId, array_column($farmSeasons, 'id'), true), 404, 'Data tidak ditemukan.');
 
-        return ['farm_seasons' => $farmSeasons, 'selected' => $farmSeasonId === null ? null : $this->farmSelected($actor, $farmSeasonId)];
+        $selected = $farmSeasonId === null ? null : $this->selectedFarm($actor, $farmSeasonId);
+        foreach ($farmSeasons as &$row) {
+            if ($row['id'] === $farmSeasonId) {
+                // The list was read before the selected sheet was ensured.
+                $row = [...$row, ...$selected['cost_sheet']['farm']];
+            }
+        }
+        unset($row);
+
+        return ['farm_seasons' => $farmSeasons, 'selected' => $selected];
     }
 
-    private function farmSelected(User $actor, string $farmSeasonId): array
+    /** One farm season's Keuangan; ensures its cost sheet. The caller has checked the id exists and the actor is a manager. */
+    public function selectedFarm(User $actor, string $farmSeasonId): array
     {
         $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->first();
         $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('seasons.farm_season_id', $farmSeasonId)

@@ -316,7 +316,8 @@ class FinanceStandardCostTest extends FinanceTestCase
         $this->assertSame(3, $sheet['greenhouse_count']);
         $this->assertSame($farm['id'], $sheet['farm_season_id']);
         $this->assertSame('Musim Gabungan', $sheet['farm_season_name']);
-        $this->assertNull($sheet['sequence']);
+        // Sheet 1 did not exist yet, so it is created and becomes this farm season's sheet (Task 6 fix round 1).
+        $this->assertSame(1, $sheet['sequence']);
         $this->assertFalse($sheet['locked']);
         $this->assertSame(['GH A', 'GH B', 'GH C'], $sheet['open_greenhouse_names']);
         $this->assertCount(7, $sheet['lines']);
@@ -373,8 +374,9 @@ class FinanceStandardCostTest extends FinanceTestCase
             'known_pending_count' => 0, 'requested_state' => 'provisional', 'review_note' => 'Tinjauan sintetis'])->assertOk()->json();
 
         $this->assertSame('11011100.00', $preview['metrics']['TC']['value']);
-        $this->assertSame(['id' => $saved['id'], 'sequence' => null, 'version' => $saved['version'], 'farm_season_id' => $farmId], $preview['cost_sheet']);
-        $this->assertSame(0, DB::table('season_cost_sheets')->whereNotNull('sequence')->count());
+        // The farm season's sheet is sheet 1 itself, so the report and `?sequence=1` read one row.
+        $this->assertSame(['id' => $saved['id'], 'sequence' => 1, 'version' => $saved['version'], 'farm_season_id' => $farmId], $preview['cost_sheet']);
+        $this->assertSame(1, DB::table('season_cost_sheets')->count());
     }
 
     public function test_preview_first_then_numbered_fill_is_what_the_report_reads(): void
@@ -414,7 +416,11 @@ class FinanceStandardCostTest extends FinanceTestCase
     {
         $this->asUser($this->account());
         $a = $this->createMaster('greenhouses', ['name' => 'GH A']);
-        $farm = $this->newFarm([$a['id']], 'Musim Tanpa Nomor', '2026-10-20');
+        $b = $this->createMaster('greenhouses', ['name' => 'GH B']);
+        $first = $this->newFarm([$a['id']], 'Musim Bernomor', '2026-10-20');
+        $this->assertSame(1, $this->farmSheet($first['id'])['sequence']);
+        // Sheet 1 is already held by the first farm season, so the second one gets a farm-only copy.
+        $farm = $this->newFarm([$b['id']], 'Musim Tanpa Nomor', '2026-10-20');
 
         $this->assertNull($this->farmSheet($farm['id'])['sequence']);
 
@@ -451,8 +457,8 @@ class FinanceStandardCostTest extends FinanceTestCase
         $farm = $this->newFarm([$a['id']], 'Musim Tutup', '2026-10-20');
         $sheet = $this->farmSheet($farm['id']);
         $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => null], 'close', $farm['id'], $farm['version']))->assertOk();
-        // No numbered rule applies: the sheet has no number.
-        $this->assertNull($sheet['sequence']);
+        // The farm season holds sheet 1; a closed farm season names itself in the message, before the numbered rule.
+        $this->assertSame($farm['id'], $sheet['farm_season_id']);
 
         $this->save($sheet, $this->lines($sheet))->assertStatus(409)->assertJsonPath('code', 'season_closed')
             ->assertJsonPath('message', 'Musim ini sudah ditutup. Buka kembali musim untuk mengubah biaya standar.');

@@ -37,7 +37,10 @@ final class SeasonCostSheetService
         }
     }
 
-    /** Returns the farm season's sheet, copying the latest earlier farm season's lines (or the blank required lines). Caller owns a transaction. */
+    /**
+     * Returns the farm season's sheet: sheet n of its earliest member (created when missing) unless another farm season holds it;
+     * otherwise a copy of the latest earlier farm season's lines (or the blank required lines). Caller owns a transaction.
+     */
     public function ensureForFarmSeason(string $farmSeasonId, User $actor): object
     {
         $existing = DB::table('season_cost_sheets')->where('farm_season_id', $farmSeasonId)->first();
@@ -67,7 +70,14 @@ final class SeasonCostSheetService
     private function linkNumberedSheet(object $farm, User $actor): ?object
     {
         $sequence = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('created_at')->orderBy('id')->value('sequence');
-        $sheet = $sequence === null ? null : DB::table('season_cost_sheets')->where('sequence', $sequence)->whereNull('farm_season_id')->lockForUpdate()->first();
+        if ($sequence === null) {
+            return null;
+        }
+        // Sheet n is created first when missing, so this farm season's sheet IS sheet n and `?sequence=n` shows the same row.
+        if (! DB::table('season_cost_sheets')->where('sequence', $sequence)->exists()) {
+            $this->ensureFor((int) $sequence, $actor);
+        }
+        $sheet = DB::table('season_cost_sheets')->where('sequence', $sequence)->whereNull('farm_season_id')->lockForUpdate()->first();
         if (! $sheet) {
             return null;
         }

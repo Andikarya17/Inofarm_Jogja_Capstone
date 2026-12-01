@@ -210,6 +210,57 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame(['sequences', 'selected'], array_keys($this->getJson('/api/v2/reports/season-overview')->assertOk()->json('data')));
     }
 
+    public function test_view_farm_without_farm_seasons_selects_nothing(): void
+    {
+        $this->asUser($this->account());
+
+        $this->assertSame(['farm_seasons' => [], 'selected' => null], $this->getJson('/api/v2/reports/season-overview?view=farm')->assertOk()->json('data'));
+        $this->assertSame(0, DB::table('season_cost_sheets')->count());
+    }
+
+    public function test_overview_reads_do_not_switch_the_sheet_of_shared_season_numbers(): void
+    {
+        $manager = $this->account();
+        $a = $this->context($manager);
+        $b = $this->context($manager);
+        $farms = DB::table('farm_seasons')->orderBy('name')->pluck('id', 'name')->all();
+        $this->assertSame(['Musim sintetis', 'Musim sintetis (2)'], array_keys($farms));
+        $this->assertSame([1, 1], DB::table('seasons')->orderBy('created_at')->pluck('sequence')->map(fn ($n) => (int) $n)->all());
+        $filled = $this->standardCosts('7581100.00', '3430000.00');
+        $preview = fn (array $ctx) => $this->postJson('/api/v2/season-reports/preview', ['season_id' => $ctx['season']['id'],
+            'coverage' => ['costs' => 'complete', 'sales' => 'complete'], 'known_pending_count' => 0, 'requested_state' => 'provisional',
+            'review_note' => 'Tinjauan sintetis'])->assertOk()->json();
+        $before = [$preview($a)['cost_sheet']['id'], $preview($b)['cost_sheet']['id']];
+        $this->assertSame([$filled['id'], $filled['id']], $before);
+
+        // The list is read-only: only the selected farm season ensures (and here links) its sheet.
+        $overview = $this->getJson('/api/v2/reports/season-overview?view=farm')->assertOk()->json('data');
+        $this->assertSame($farms['Musim sintetis'], $overview['selected']['farm_season_id']);
+        $this->assertSame($filled['id'], $overview['selected']['cost_sheet']['id']);
+        $this->assertSame('11011100.00', $overview['farm_seasons'][0]['tc']);
+        $this->assertNull($overview['farm_seasons'][1]['tc']);
+        $this->assertSame(1, DB::table('season_cost_sheets')->count());
+        $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis'])->assertOk();
+
+        $sheet = $this->getJson('/api/v2/season-cost-sheets?sequence=1')->assertOk()->json('data.0');
+        $this->assertSame($filled['id'], $sheet['id']);
+        $this->assertSame('11011100.00', $sheet['totals']['TC']);
+        $this->assertSame($before, [$preview($a)['cost_sheet']['id'], $preview($b)['cost_sheet']['id']]);
+    }
+
+    public function test_farm_season_sheet_is_numbered_sheet_when_it_did_not_exist(): void
+    {
+        $this->fixture(1);
+        $this->assertSame(0, DB::table('season_cost_sheets')->count());
+
+        $selected = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$this->farmId)->assertOk()->json('data.selected');
+
+        $sheet = $this->getJson('/api/v2/season-cost-sheets?sequence=1')->assertOk()->json('data.0');
+        $this->assertSame($sheet['id'], $selected['cost_sheet']['id']);
+        $this->assertSame($this->farmId, $sheet['farm_season_id']);
+        $this->assertSame(1, DB::table('season_cost_sheets')->count());
+    }
+
     public function test_export_by_farm_season_names_the_season(): void
     {
         $this->fixture();
