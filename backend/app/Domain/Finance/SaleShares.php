@@ -40,7 +40,7 @@ final class SaleShares
     }
 
     /** Line amounts are nonnegative; adding half a cent then truncating is HALF_UP, as in SaleMath. */
-    private static function round(string $exact): string
+    public static function round(string $exact): string
     {
         return bcadd(bcadd($exact, '0.005', 12), '0', 2);
     }

@@ -270,4 +270,52 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $this->assertSame(['amount' => '3330.33', 'kg' => '0.333000'], $bySeason[$this->gh['gh1']['season']]);
         $this->assertSame(['amount' => '3330.33', 'kg' => '0.333000'], $bySeason[$this->gh['gh2']['season']]);
     }
+
+    /** One cross-greenhouse sale: GH1 Rp 200.000 and GH2 Rp 250.000. */
+    private function crossSale(): array
+    {
+        return $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8', '25000'), $this->line('gh2', '10', '25000')]))->assertCreated()->json('data');
+    }
+
+    public function test_home_cash_counts_cross_greenhouse_sale_once(): void
+    {
+        $this->fixture();
+        $this->crossSale();
+
+        $this->getJson('/api/v2/manager-home')->assertOk()->assertJsonPath('cash.receipts.amount', '450000.00')->assertJsonPath('cash.receipts.records', 1);
+        $this->getJson('/api/v2/manager-home?greenhouse_id='.$this->gh['gh1']['gh'])->assertOk()
+            ->assertJsonPath('cash.receipts.amount', '200000.00')->assertJsonPath('cash.receipts.records', 1);
+        $this->getJson('/api/v2/manager-home?greenhouse_id='.$this->gh['gh2']['gh'])->assertOk()->assertJsonPath('cash.receipts.amount', '250000.00');
+    }
+
+    public function test_cash_flow_by_greenhouse_uses_line_shares(): void
+    {
+        $this->fixture();
+        $this->crossSale();
+        $month = now('Asia/Jakarta')->format('Y-m');
+        $url = '/api/v2/reports/cash-flow?from='.$month.'&until='.$month;
+
+        $this->getJson($url.'&greenhouse_id='.$this->gh['gh2']['gh'])->assertOk()->assertJsonPath('data.totals.receipts', '250000.00');
+        $this->getJson($url.'&greenhouse_id='.$this->gh['gh1']['gh'])->assertOk()->assertJsonPath('data.totals.receipts', '200000.00');
+        // All greenhouses add the shares; here they equal the sale total.
+        $this->getJson($url)->assertOk()->assertJsonPath('data.totals.receipts', '450000.00');
+        $income = '/api/v2/reports/income?granularity=month&from='.$month.'-01&until='.now('Asia/Jakarta')->endOfMonth()->format('Y-m-d');
+        $this->getJson($income)->assertOk()->assertJsonPath('data.totals.receipts', '450000.00');
+        $this->getJson($income.'&greenhouse_id='.$this->gh['gh2']['gh'])->assertOk()
+            ->assertJsonPath('data.totals.receipts', '250000.00')->assertJsonPath('data.totals.weight_kg', '10.000000');
+    }
+
+    public function test_season_report_of_member_includes_its_share(): void
+    {
+        $this->fixture();
+        $this->crossSale();
+        $input = fn (string $key) => ['season_id' => $this->gh[$key]['season'], 'coverage' => ['costs' => 'complete', 'sales' => 'complete'],
+            'known_pending_count' => 0, 'requested_state' => 'provisional', 'review_note' => 'Tinjauan sintetis.'];
+
+        $second = $this->postJson('/api/v2/season-reports/preview', $input('gh2'))->assertOk()->json();
+        $this->assertSame('250000.00', $second['metrics']['TR']['value']);
+        $this->assertSame('10.000000', $second['metrics']['Q']['value']);
+        $first = $this->postJson('/api/v2/season-reports/preview', $input('gh1'))->assertOk()->json();
+        $this->assertSame('200000.00', $first['metrics']['TR']['value']);
+    }
 }

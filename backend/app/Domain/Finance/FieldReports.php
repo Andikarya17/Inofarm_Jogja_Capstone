@@ -30,6 +30,17 @@ final class FieldReports
             ->selectRaw("DATE_FORMAT(DATE_ADD(paid_at, INTERVAL 7 HOUR), '%Y-%m') AS month, greenhouse_id, CAST(SUM($amount) AS CHAR) AS amount")
             ->get()->keyBy(fn ($row) => $row->month.'|'.$row->greenhouse_id);
         $receipts = $sum('sales', 'total_amount');
+        // Cross-greenhouse sales (musim kebun) carry no sales.greenhouse_id: each greenhouse gets its rounded share per sale.
+        $cross = DB::table('sale_lines as sl')->join('sales', 'sales.id', '=', 'sl.sale_id')->whereNull('sales.greenhouse_id')->whereIn('sl.greenhouse_id', $ids)
+            ->where('sl.active', true)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid')
+            ->where('sales.paid_at', '>=', $start->utc()->format('Y-m-d H:i:s.u'))->where('sales.paid_at', '<', $end->utc()->format('Y-m-d H:i:s.u'))
+            ->groupBy('sales.id', 'month', 'sl.greenhouse_id')
+            ->selectRaw("DATE_FORMAT(DATE_ADD(sales.paid_at, INTERVAL 7 HOUR), '%Y-%m') AS month, sl.greenhouse_id AS greenhouse_id, SUM(sl.exact_amount) AS exact")->get();
+        foreach ($cross as $row) {
+            $key = $row->month.'|'.$row->greenhouse_id;
+            $receipts->put($key, (object) ['month' => $row->month, 'greenhouse_id' => $row->greenhouse_id,
+                'amount' => bcadd($receipts->get($key)->amount ?? '0', SaleShares::round((string) $row->exact), 2)]);
+        }
         $payments = $sum('expenses', 'amount');
         $months = [];
         $grand = ['receipts' => '0.00', 'payments' => '0.00'];
@@ -91,9 +102,22 @@ final class FieldReports
                 'by_type' => ['consumer' => $empty(), 'retail' => $empty(), 'partner' => $empty(), 'unspecified' => $empty()]];
         }
         $totals = [...$empty(), 'by_type' => ['consumer' => $empty(), 'retail' => $empty(), 'partner' => $empty(), 'unspecified' => $empty()]];
-        $rows = DB::table('sales')->whereIn('greenhouse_id', $ids)->where('record_state', 'active')->where('payment_status', 'paid')
-            ->where('paid_at', '>=', $first->utc()->format('Y-m-d H:i:s.u'))->where('paid_at', '<', $end->utc()->format('Y-m-d H:i:s.u'))
+        $fromAt = $first->utc()->format('Y-m-d H:i:s.u');
+        $toAt = $end->utc()->format('Y-m-d H:i:s.u');
+        $rows = DB::table('sales')->where('record_state', 'active')->where('payment_status', 'paid')->where('paid_at', '>=', $fromAt)->where('paid_at', '<', $toAt)
+            ->where(fn ($q) => $q->whereIn('greenhouse_id', $ids)
+                // Cross-greenhouse sales (musim kebun): the whole sale for all greenhouses, only the greenhouse's lines for one.
+                ->when($greenhouseId === null, fn ($q) => $q->orWhere(fn ($q) => $q->whereNull('greenhouse_id')
+                    ->whereIn('id', DB::table('sale_lines')->select('sale_id')->whereIn('greenhouse_id', $ids)->where('active', true)))))
             ->get(['paid_at', 'total_amount', 'total_weight_kg', 'customer_type']);
+        if ($greenhouseId !== null) {
+            $shares = DB::table('sale_lines as sl')->join('sales', 'sales.id', '=', 'sl.sale_id')->whereNull('sales.greenhouse_id')->where('sl.greenhouse_id', $greenhouseId)
+                ->where('sl.active', true)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid')->where('sales.paid_at', '>=', $fromAt)->where('sales.paid_at', '<', $toAt)
+                ->groupBy('sales.id', 'sales.paid_at', 'sales.customer_type')
+                ->selectRaw('sales.paid_at AS paid_at, sales.customer_type AS customer_type, SUM(sl.exact_amount) AS exact, SUM(sl.quantity_kg) AS kg')->get();
+            $rows = $rows->concat($shares->map(fn ($row) => (object) ['paid_at' => $row->paid_at, 'customer_type' => $row->customer_type,
+                'total_amount' => SaleShares::round((string) $row->exact), 'total_weight_kg' => bcadd((string) $row->kg, '0', 6)]));
+        }
         foreach ($rows as $row) {
             $day = CarbonImmutable::parse($row->paid_at, 'UTC')->setTimezone('Asia/Jakarta');
             $start = self::bucketStart($day, $granularity);

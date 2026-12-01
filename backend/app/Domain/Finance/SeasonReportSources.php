@@ -30,7 +30,12 @@ final class SeasonReportSources
         foreach (['cost_allocation' => 'cost_allocations', 'depreciation_allocation' => 'depreciation_allocations', 'sale' => 'sales'] as $kind => $table) {
             $query = DB::table($table)->where('season_id', $seasonId);
             // Cost allocations may come from a shared expense paid under another greenhouse; the season already scopes them.
-            if ($kind !== 'cost_allocation') {
+            if ($kind === 'sale') {
+                // Cross-greenhouse sales of the farm season carry no season_id; they belong here through their lines in this member season.
+                $query = DB::table('sales')->where(fn ($q) => $q->where(fn ($own) => $own->where('season_id', $seasonId)->where('greenhouse_id', $gh->id))
+                    ->orWhere(fn ($cross) => $cross->whereNull('season_id')->whereNotNull('farm_season_id')->whereIn('id',
+                        DB::table('sale_lines as sl')->join('planting_groups as pg', 'pg.id', '=', 'sl.planting_group_id')->where('pg.season_id', $seasonId)->select('sl.sale_id'))));
+            } elseif ($kind !== 'cost_allocation') {
                 $query->where('greenhouse_id', $gh->id);
             }
             $rows = $query->orderBy('id')->limit(self::MAX_SOURCES + 1)->get();
@@ -38,14 +43,19 @@ final class SeasonReportSources
             $bodies = $this->snapshots->readMany($kind, $rows->all());
             foreach ($rows as $row) {
                 $body = $bodies[$row->id];
-                if ($kind === 'cost_allocation') {
+                $cross = $kind === 'sale' && $row->season_id === null;
+                if ($cross) {
+                    if (($body['greenhouse_id'] ?? null) !== null || ($body['season_id'] ?? null) !== null) {
+                        throw new DomainFailure('report_source_integrity', 'Penjualan lintas greenhouse tidak konsisten.', 500);
+                    }
+                } elseif ($kind === 'cost_allocation') {
                     if (($body['expense_id'] ?? null) !== $row->expense_id) {
                         throw new DomainFailure('report_source_integrity', 'Identitas pembayaran sumber tidak konsisten.', 500);
                     }
                 } else {
                     $this->parent($body, $gh->id);
                 }
-                if (($body['season_id'] ?? null) !== $seasonId) {
+                if (! $cross && ($body['season_id'] ?? null) !== $seasonId) {
                     throw new DomainFailure('report_source_integrity', 'Musim sumber laporan tidak konsisten.', 500);
                 }
                 if (! in_array($body['record_state'] ?? null, ['active', 'cancelled'], true) || $body['record_state'] !== $row->record_state) {
@@ -59,10 +69,14 @@ final class SeasonReportSources
                 if ($kind === 'sale') {
                     $included = $included && ($body['payment_status'] ?? null) === 'paid';
                     if ($included) {
-                        $totals['TR'] = bcadd($totals['TR'], $body['total_amount'], 2);
-                        $totals['Q'] = bcadd($totals['Q'], $body['total_weight_kg'], 6);
+                        // A cross-greenhouse sale counts only this member season's share of its lines.
+                        $share = $cross ? (SaleShares::bySeason([$row->id])[$seasonId] ?? ['amount' => '0.00', 'kg' => '0.000000']) : null;
+                        $amount = $share['amount'] ?? $body['total_amount'];
+                        $weight = $share['kg'] ?? $body['total_weight_kg'];
+                        $totals['TR'] = bcadd($totals['TR'], $amount, 2);
+                        $totals['Q'] = bcadd($totals['Q'], $weight, 6);
                         $counts['sales']++;
-                        $contribution = ['TR' => $body['total_amount'], 'Q' => $body['total_weight_kg']];
+                        $contribution = ['TR' => $amount, 'Q' => $weight];
                     }
                 } else {
                     $class = $kind === 'depreciation_allocation' ? 'FC' : $body['cost_class'];
