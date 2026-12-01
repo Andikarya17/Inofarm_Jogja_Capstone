@@ -199,8 +199,88 @@ class FarmSeasonTest extends FinanceTestCase
         $a = $this->gh('GH A');
         $farm = $this->farm([$a['id']])->assertCreated()->json('data');
 
-        $this->removeMember($farm['id'], $a['id'], 1)->assertStatus(422);
+        $this->removeMember($farm['id'], $a['id'], 1)->assertStatus(422)->assertJsonPath('code', 'last_member');
         $this->assertSame(1, DB::table('seasons')->where('greenhouse_id', $a['id'])->count());
+    }
+
+    public function test_member_with_report_snapshot_cannot_be_removed(): void
+    {
+        $user = $this->account();
+        $this->asUser($user);
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+        DB::table('report_snapshots')->insert(['id' => (string) Str::uuid(), 'kind' => 'season_report', 'greenhouse_id' => $a['id'],
+            'season_id' => DB::table('seasons')->where('greenhouse_id', $a['id'])->value('id'), 'recorded_by' => $user->id, 'version' => 1,
+            'snapshot_hash' => str_repeat('a', 64), 'sources_hash' => str_repeat('b', 64), 'source_count' => 0, 'content' => '{}', 'created_at' => now()]);
+
+        $this->removeMember($farm['id'], $a['id'], 1)->assertStatus(422)->assertJsonPath('code', 'member_has_records');
+    }
+
+    public function test_tombstone_body_version_matches_entry_version_and_uppercase_route_id_works(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+
+        $this->removeMember($farm['id'], strtoupper($b['id']), 1)->assertOk();
+
+        $row = DB::table('change_feed')->where('entity_type', 'seasons')->where('greenhouse_id', $b['id'])->where('tombstone', 1)->first();
+        $this->assertSame(2, (int) $row->version);
+        $this->assertSame(2, json_decode($row->body, true)['version']);
+    }
+
+    public function test_closed_season_rejects_add_and_remove(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $c = $this->gh('GH C');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+        DB::table('farm_seasons')->where('id', $farm['id'])->update(['status' => 'closed']);
+
+        $this->addMembers($farm['id'], [$c['id']], 1)->assertStatus(422)->assertJsonPath('code', 'farm_season_closed');
+        $this->removeMember($farm['id'], $b['id'], 1)->assertStatus(422)->assertJsonPath('code', 'farm_season_closed');
+    }
+
+    public function test_rename_checks_name_against_other_seasons_but_allows_own_name(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $first = $this->farm([$a['id']], 'Musim satu')->assertCreated()->json('data');
+        $this->farm([$b['id']], 'Musim dua')->assertCreated();
+
+        $this->patchFarm($first['id'], ['name' => ' MUSIM  dua', 'start_date' => '2026-10-20', 'notes' => null])
+            ->assertStatus(422)->assertJsonPath('code', 'farm_season_name_taken');
+        $this->patchFarm($first['id'], ['name' => 'MUSIM SATU', 'start_date' => '2026-10-20', 'notes' => null])
+            ->assertOk()->assertJsonPath('data.name', 'MUSIM SATU');
+    }
+
+    public function test_add_greenhouse_from_another_open_season_is_rejected(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $first = $this->farm([$a['id']], 'Musim satu')->assertCreated()->json('data');
+        $this->farm([$b['id']], 'Musim dua')->assertCreated();
+
+        $this->addMembers($first['id'], [$b['id']], 1)->assertStatus(422)->assertJsonPath('code', 'greenhouse_in_open_season');
+    }
+
+    public function test_worker_cannot_change_a_farm_season(): void
+    {
+        $worker = $this->account('worker');
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+
+        $this->asUser($worker);
+        $this->patchFarm($farm['id'], ['name' => 'Nama baru', 'start_date' => '2026-10-20', 'notes' => null])->assertForbidden();
+        $this->addMembers($farm['id'], [$a['id']], 1)->assertForbidden();
+        $this->removeMember($farm['id'], $b['id'], 1)->assertForbidden();
     }
 
     public function test_closed_season_cannot_be_renamed(): void

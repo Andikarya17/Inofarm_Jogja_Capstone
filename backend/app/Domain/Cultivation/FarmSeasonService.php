@@ -188,12 +188,12 @@ final class FarmSeasonService
         $farm = $this->openFarm($op);
         $before = $this->publicRow($farm);
         $members = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('id')->lockForUpdate()->get();
-        $member = $members->firstWhere('greenhouse_id', $op['greenhouse_id']) ?? abort(404, 'Data tidak ditemukan.');
+        $member = $members->firstWhere('greenhouse_id', strtolower($op['greenhouse_id'])) ?? abort(404, 'Data tidak ditemukan.');
         $this->access->require($current, $member->greenhouse_id);
         if ($members->count() < 2) {
             throw new DomainFailure('last_member', 'Musim harus punya minimal satu greenhouse.', 422);
         }
-        foreach (['planting_groups', 'activities', 'sales', 'cost_allocations', 'depreciation_allocations'] as $table) {
+        foreach (['planting_groups', 'activities', 'sales', 'cost_allocations', 'depreciation_allocations', 'report_snapshots'] as $table) {
             if (DB::table($table)->where('season_id', $member->id)->exists()) {
                 throw new DomainFailure('member_has_records', 'Greenhouse ini sudah punya catatan di musim ini, jadi tidak bisa dikeluarkan.', 422);
             }
@@ -204,7 +204,7 @@ final class FarmSeasonService
         $after['removed_greenhouse_id'] = $member->greenhouse_id;
         // The identity reservation stays; the tombstone carries the last row with the next version so clients replace their cached copy.
         $feed = [['greenhouse_id' => $member->greenhouse_id, 'entity_type' => 'seasons', 'entity_id' => $member->id, 'version' => $member->version + 1,
-            'audience' => 'all', 'body' => $body, 'tombstone' => true]];
+            'audience' => 'all', 'body' => ['version' => $member->version + 1] + $body, 'tombstone' => true]];
 
         return ['before' => $before, 'after' => $after, 'greenhouse_id' => null, 'feed' => $feed];
     }
