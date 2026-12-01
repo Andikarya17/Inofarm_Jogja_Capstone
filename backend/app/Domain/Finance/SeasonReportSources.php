@@ -34,13 +34,14 @@ final class SeasonReportSources
                 // Cross-greenhouse sales of the farm season carry no season_id; they belong here through their lines in this member season.
                 $query = DB::table('sales')->where(fn ($q) => $q->where(fn ($own) => $own->where('season_id', $seasonId)->where('greenhouse_id', $gh->id))
                     ->orWhere(fn ($cross) => $cross->whereNull('season_id')->whereNotNull('farm_season_id')->whereIn('id',
-                        DB::table('sale_lines as sl')->join('planting_groups as pg', 'pg.id', '=', 'sl.planting_group_id')->where('pg.season_id', $seasonId)->select('sl.sale_id'))));
+                        DB::table('sale_lines as sl')->join('planting_groups as pg', 'pg.id', '=', 'sl.planting_group_id')->where('pg.season_id', $seasonId)->where('sl.active', true)->select('sl.sale_id'))));
             } elseif ($kind !== 'cost_allocation') {
                 $query->where('greenhouse_id', $gh->id);
             }
             $rows = $query->orderBy('id')->limit(self::MAX_SOURCES + 1)->get();
             $this->capacity(count($sources) + $rows->count());
             $bodies = $this->snapshots->readMany($kind, $rows->all());
+            $shares = $kind === 'sale' ? SaleShares::bySaleAndSeason($rows->whereNull('season_id')->pluck('id')->all()) : [];
             foreach ($rows as $row) {
                 $body = $bodies[$row->id];
                 $cross = $kind === 'sale' && $row->season_id === null;
@@ -70,7 +71,7 @@ final class SeasonReportSources
                     $included = $included && ($body['payment_status'] ?? null) === 'paid';
                     if ($included) {
                         // A cross-greenhouse sale counts only this member season's share of its lines.
-                        $share = $cross ? (SaleShares::bySeason([$row->id])[$seasonId] ?? ['amount' => '0.00', 'kg' => '0.000000']) : null;
+                        $share = $cross ? ($shares[$row->id][$seasonId] ?? ['amount' => '0.00', 'kg' => '0.000000']) : null;
                         $amount = $share['amount'] ?? $body['total_amount'];
                         $weight = $share['kg'] ?? $body['total_weight_kg'];
                         $totals['TR'] = bcadd($totals['TR'], $amount, 2);
@@ -98,7 +99,7 @@ final class SeasonReportSources
                     continue;
                 }
                 $sources[] = ['kind' => $kind, 'id' => $row->id, 'version' => $row->version, 'included' => $included,
-                    'role' => 'season_transaction', 'contribution' => $contribution, 'reason' => $included ? 'Ikut dihitung dalam biaya/penjualan.' : 'Dibatalkan atau bukan penjualan lunas; dikeluarkan dari agregasi.', 'data' => $body];
+                    'role' => 'season_transaction', 'contribution' => $contribution, 'reason' => $cross && $included ? 'Penjualan lintas greenhouse; hanya bagian baris musim ini yang dihitung.' : ($included ? 'Ikut dihitung dalam biaya/penjualan.' : 'Dibatalkan atau bukan penjualan lunas; dikeluarkan dari agregasi.'), 'data' => $body];
             }
         }
         $sheet = $this->standardCosts($actor, $season, $sources, $totals, $counts);
