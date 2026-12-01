@@ -8,6 +8,7 @@ import com.inofarm.jogja.core.database.LocalFinanceStore
 import com.inofarm.jogja.core.network.FinanceApi
 import com.inofarm.jogja.core.network.FinanceApiFailure
 import com.inofarm.jogja.core.session.*
+import com.inofarm.jogja.feature.farmseason.FarmSeason
 import com.inofarm.jogja.feature.farmseason.FarmSeasonErrors
 import com.inofarm.jogja.feature.farmseason.FarmSeasonRepository
 import kotlinx.coroutines.runBlocking
@@ -96,9 +97,55 @@ class FarmSeasonUiTest {
         val payload = operation.getJSONObject("payload")
         assertEquals(listOf(gh1, gh2), List(2) { payload.getJSONArray("greenhouse_ids").getString(it) })
         assertEquals("Musim 1", payload.getString("name")); assertEquals("2026-09-08", payload.getString("start_date")); assertTrue(payload.isNull("notes"))
-        // A second attempt keeps the entity and gets a new operation id.
-        repository(api).create(session, vault.generation, id, "Musim 1", LocalDate.of(2026, 9, 8), null, listOf(gh1, gh2))
+        // A changed form keeps the entity and gets a new operation id.
+        repository(api).create(session, vault.generation, id, "Musim 1b", LocalDate.of(2026, 9, 8), null, listOf(gh1, gh2))
         assertEquals(id, sent[1].getString("entity_id")); assertNotEquals(sent[0].getString("operation_id"), sent[1].getString("operation_id"))
+    }
+
+    private class Recorder(val epoch: String, val seasonJson: () -> JSONObject, val failFirst: Throwable? = null, val failCode: String? = null) : FinanceApi {
+        val sent = mutableListOf<JSONObject>(); val paths = mutableListOf<String>()
+        override fun validateBase(base: String) = base
+        override suspend fun request(base: String, token: String?, path: String, method: String, body: JSONObject?, query: Map<String, String>): JSONObject {
+            paths += path
+            if (path == "sync/status") return JSONObject().put("sync_epoch", epoch)
+            if (body == null) return JSONObject().put("data", seasonJson())
+            sent += JSONObject(body.toString())
+            if (failFirst != null && sent.size == 1) throw failFirst
+            if (failCode != null) throw FinanceApiFailure(422, JSONObject().put("code", failCode).put("message", "raw"))
+            return JSONObject().put("data", seasonJson())
+        }
+    }
+
+    @Test fun retryAfterLostResponseKeepsOperationId() = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val api = Recorder(epoch, { farmSeason(id) }, failFirst = IOException("lost"))
+        val repo = repository(api)
+        assertTrue(runCatching { repo.create(session, vault.generation, id, "Musim 1", LocalDate.of(2026, 9, 8), null, listOf(gh1)) }.exceptionOrNull() is IOException)
+        val season = repo.create(session, vault.generation, id, "Musim 1", LocalDate.of(2026, 9, 8), null, listOf(gh1))
+        assertEquals(id, season.id)
+        assertEquals(2, api.sent.size)
+        assertEquals(api.sent[0].toString(), api.sent[1].toString())
+    }
+
+    @Test fun entityExistsOnCreateReturnsStoredSeason() = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val api = Recorder(epoch, { farmSeason(id) }, failCode = "entity_exists")
+        val season = repository(api).create(session, vault.generation, id, "Musim 1", LocalDate.of(2026, 9, 8), null, listOf(gh1))
+        assertEquals(id, season.id); assertEquals("farm-seasons/$id", api.paths.last())
+        assertEquals("Musim ini sudah tersimpan. Muat ulang daftar musim.", FarmSeasonErrors.message(FinanceApiFailure(422, JSONObject().put("code", "entity_exists"))))
+        assertEquals("Data server baru dipulihkan. Muat ulang lalu coba lagi.", FarmSeasonErrors.message(FinanceApiFailure(409, JSONObject().put("code", "epoch_mismatch"))))
+    }
+
+    @Test fun closeRetryReusesOperationIdUnlessPayloadChanged() = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val current = FarmSeason.from(farmSeason(id, 3))
+        val api = Recorder(epoch, { farmSeason(id, 4) }, failFirst = IOException("lost"))
+        val repo = repository(api)
+        runCatching { repo.close(session, vault.generation, current, "Catatan") }
+        repo.close(session, vault.generation, current, "Catatan")
+        repo.close(session, vault.generation, current, "Catatan lain")
+        assertEquals(api.sent[0].getString("operation_id"), api.sent[1].getString("operation_id"))
+        assertNotEquals(api.sent[1].getString("operation_id"), api.sent[2].getString("operation_id"))
     }
 
     @Test fun conflictMapsToReadableMessage() = runBlocking {

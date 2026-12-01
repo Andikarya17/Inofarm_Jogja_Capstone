@@ -66,7 +66,7 @@ class FarmSeasonRepository(
 
     suspend fun show(session: FinanceSession, ticket: Long, id: String): FarmSeason = withContext(Dispatchers.IO) {
         check(session, ticket)
-        FarmSeason.from(api.request(session.scope.server, session.token, "farm-seasons/$id").getJSONObject("data"))
+        FarmSeason.from(api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}").getJSONObject("data"))
     }
 
     suspend fun create(session: FinanceSession, ticket: Long, id: String, name: String, start: LocalDate, notes: String?, greenhouseIds: List<String>): FarmSeason =
@@ -83,11 +83,11 @@ class FarmSeasonRepository(
             JSONObject().put("greenhouse_ids", JSONArray(greenhouseIds)))
 
     suspend fun removeMember(session: FinanceSession, ticket: Long, season: FarmSeason, greenhouseId: String): FarmSeason =
-        write(session, ticket, "farm-seasons/${season.id}/members/$greenhouseId/remove", "POST", season.id, "remove_member", season.version, JSONObject())
+        write(session, ticket, "farm-seasons/${season.id}/members/${uuid(greenhouseId)}/remove", "POST", season.id, "remove_member", season.version, JSONObject())
 
     suspend fun closeCheck(session: FinanceSession, ticket: Long, id: String): CloseCheck = withContext(Dispatchers.IO) {
         check(session, ticket)
-        val data = api.request(session.scope.server, session.token, "farm-seasons/$id/close-check").getJSONObject("data")
+        val data = api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}/close-check").getJSONObject("data")
         CloseCheck(
             unfinished = data.optJSONArray("unfinished_greenhouses").objects().map { it.optString("name") to it.optInt("open_groups") },
             unsold = data.optJSONArray("unsold").objects().map { it.optString("name") to BigDecimal(it.getString("saleable_kg")) },
@@ -105,31 +105,58 @@ class FarmSeasonRepository(
 
     suspend fun archives(session: FinanceSession, ticket: Long, id: String): List<ArchiveRow> = withContext(Dispatchers.IO) {
         check(session, ticket)
-        api.request(session.scope.server, session.token, "farm-seasons/$id/archives").getJSONArray("data").objects().map {
+        api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}/archives").getJSONArray("data").objects().map {
             ArchiveRow(it.getString("id"), it.optInt("closed_version"), it.optString("closed_at"), it.optString("closed_by_name"), it.optString("snapshot_hash"))
         }
     }
 
     suspend fun archive(session: FinanceSession, ticket: Long, archiveId: String): JSONObject = withContext(Dispatchers.IO) {
         check(session, ticket)
-        api.request(session.scope.server, session.token, "farm-season-archives/$archiveId").getJSONObject("data")
+        api.request(session.scope.server, session.token, "farm-season-archives/${uuid(archiveId)}").getJSONObject("data")
     }
 
     suspend fun exportArchive(session: FinanceSession, ticket: Long, archiveId: String): ExportFile = withContext(Dispatchers.IO) {
         check(session, ticket)
-        api.exportFarmArchive(session.scope.server, session.token, archiveId)
+        api.exportFarmArchive(session.scope.server, session.token, uuid(archiveId))
     }
 
-    /** One write: same entity id for every retry of a form, a fresh operation id for every attempt. */
+    /** The envelope of a write that has not succeeded yet, kept so a retry sends the very same operation. */
+    private class Pending(val fingerprint: String, val operationId: String, val epoch: String)
+    private val pending = mutableMapOf<String, Pending>()
+
+    private fun uuid(value: String) = WireContract.uuid(value)
+
+    /**
+     * One write. The entity id is the caller's, stable per form. A retry with the same payload and base version reuses
+     * the operation id and epoch, so the server replays its stored receipt if the first try committed but the reply was
+     * lost. A changed payload gets a new operation id. The record is dropped once the server answers with success.
+     */
     private suspend fun write(session: FinanceSession, ticket: Long, path: String, method: String, entityId: String, action: String, baseVersion: Long?, payload: JSONObject): FarmSeason =
         withContext(Dispatchers.IO) {
             check(session, ticket)
-            val epoch = api.request(session.scope.server, session.token, "sync/status").getString("sync_epoch")
-            WireContract.uuid(epoch)
-            val operation = JSONObject().put("schema_version", "2").put("sync_epoch", epoch).put("operation_id", UUID.randomUUID().toString())
+            uuid(entityId)
+            payload.optJSONArray("greenhouse_ids")?.let { ids -> for (i in 0 until ids.length()) uuid(ids.getString(i)) }
+            val key = listOf(session.scope.key, method, path, action, entityId).joinToString("|")
+            val fingerprint = "$baseVersion|$payload"
+            val previous = synchronized(pending) { pending[key]?.takeIf { it.fingerprint == fingerprint } }
+            val epoch = previous?.epoch ?: api.request(session.scope.server, session.token, "sync/status").getString("sync_epoch").also { uuid(it) }
+            val attempt = previous ?: Pending(fingerprint, UUID.randomUUID().toString(), epoch)
+            synchronized(pending) { pending[key] = attempt }
+            val operation = JSONObject().put("schema_version", "2").put("sync_epoch", epoch).put("operation_id", attempt.operationId)
                 .put("entity_id", entityId).put("entity_type", "farm_season").put("action", action)
                 .put("base_version", baseVersion ?: JSONObject.NULL).put("payload", payload)
-            FarmSeason.from(api.request(session.scope.server, session.token, path, method, operation).getJSONObject("data"))
+            val season = try {
+                FarmSeason.from(api.request(session.scope.server, session.token, path, method, operation).getJSONObject("data"))
+            } catch (error: FinanceApiFailure) {
+                // Created before and the payload changed since: the stored season is the answer.
+                if (action == "create" && error.code == "entity_exists") {
+                    synchronized(pending) { pending.remove(key) }
+                    return@withContext FarmSeason.from(api.request(session.scope.server, session.token, "farm-seasons/$entityId").getJSONObject("data"))
+                }
+                throw error
+            }
+            synchronized(pending) { pending.remove(key) }
+            season
         }
 
     private fun nullable(text: String?): Any = text?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL
@@ -157,6 +184,8 @@ object FarmSeasonErrors {
         "already_member" -> "Greenhouse ini sudah ada di musim ini."
         "last_member" -> "Musim harus punya minimal satu greenhouse."
         "use_farm_season" -> "Ubah atau tutup musim ini dari halaman musim kebun."
+        "entity_exists" -> "Musim ini sudah tersimpan. Muat ulang daftar musim."
+        "epoch_mismatch" -> "Data server baru dipulihkan. Muat ulang lalu coba lagi."
         "version_conflict" -> "Musim ini baru diubah dari HP lain. Muat ulang lalu coba lagi."
         else -> failure.message?.takeIf { it.isNotBlank() } ?: "Permintaan belum berhasil. Coba lagi."
     }

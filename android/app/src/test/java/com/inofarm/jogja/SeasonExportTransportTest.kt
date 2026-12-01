@@ -72,6 +72,27 @@ class SeasonExportTransportTest {
         assertEquals(2, server.requestCount)
     }
 
+    private val archiveId = "20000000-0000-4000-8000-000000000001"
+    private fun fetchArchive(id: String = archiveId) =
+        runBlocking { FinanceHttpApi(true).exportFarmArchive(server.url("/api/v2/").toString(), "synthetic-token", id) }
+
+    @Test fun archiveUsesItsOwnPathAndChecksHash() {
+        server.enqueue(response())
+        assertEquals("PK-fixture", fetchArchive().bytes.toString(Charsets.UTF_8))
+        val request = server.takeRequest()
+        assertEquals("/api/v2/farm-season-archives/$archiveId/xlsx", request.requestUrl!!.encodedPath)
+        assertEquals("Bearer synthetic-token", request.getHeader("Authorization"))
+        server.enqueue(response(digest = "0".repeat(64)))
+        assertThrows(IllegalArgumentException::class.java) { fetchArchive() }
+    }
+
+    @Test fun archiveRejectsNonUuidId() {
+        val before = server.requestCount
+        assertThrows(IllegalArgumentException::class.java) { fetchArchive("../season-export") }
+        assertThrows(IllegalArgumentException::class.java) { fetchArchive("3") }
+        assertEquals(before, server.requestCount)
+    }
+
     @Test fun oversizedFileIsRejected() {
         server.enqueue(response().setHeader("Content-Length", SeasonExportTransport.MAX_BYTES.toLong() + 1))
         assertThrows(IllegalArgumentException::class.java) { fetch() }
