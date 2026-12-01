@@ -34363,6 +34363,427 @@
           }
         }
       },
+      "FarmSeasonDateRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "until",
+          "running"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FarmSeasonCostSheetSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "lines",
+          "per_greenhouse",
+          "farm"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "cost_class",
+                "amount",
+                "is_required"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "cost_class": {
+                  "enum": [
+                    "FC",
+                    "VC"
+                  ]
+                },
+                "amount": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "is_required": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "per_greenhouse": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fc",
+              "vc",
+              "tc"
+            ],
+            "properties": {
+              "fc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "vc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "farm": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fc",
+              "vc",
+              "tc"
+            ],
+            "properties": {
+              "fc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "vc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "FarmSeasonSalesSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount",
+          "kg",
+          "count",
+          "by_type"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "kg": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "by_type": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "consumer",
+              "retail",
+              "partner",
+              "unspecified"
+            ],
+            "properties": {
+              "consumer": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "retail": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "partner": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "unspecified": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "FarmSeasonWeeklySales": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "label",
+          "start",
+          "amount",
+          "kg",
+          "by_type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "kg": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "by_type": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "consumer",
+              "retail",
+              "partner",
+              "unspecified"
+            ],
+            "properties": {
+              "consumer": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "retail": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "partner": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "unspecified": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "FarmSeasonOverviewSelected": {
         "type": "object",
         "additionalProperties": false,
@@ -34384,294 +34805,13 @@
             "type": "string"
           },
           "date_range": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "from",
-              "until",
-              "running"
-            ],
-            "properties": {
-              "from": {
-                "type": "string",
-                "format": "date"
-              },
-              "until": {
-                "type": "string",
-                "format": "date"
-              },
-              "running": {
-                "type": "boolean"
-              }
-            }
+            "$ref": "#/components/schemas/FarmSeasonDateRange"
           },
           "cost_sheet": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "id",
-              "version",
-              "lines",
-              "per_greenhouse",
-              "farm"
-            ],
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "version": {
-                "type": "integer"
-              },
-              "lines": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "name",
-                    "cost_class",
-                    "amount",
-                    "is_required"
-                  ],
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "cost_class": {
-                      "enum": [
-                        "FC",
-                        "VC"
-                      ]
-                    },
-                    "amount": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "is_required": {
-                      "type": "boolean"
-                    }
-                  }
-                }
-              },
-              "per_greenhouse": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "fc",
-                  "vc",
-                  "tc"
-                ],
-                "properties": {
-                  "fc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "vc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "tc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              },
-              "farm": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "fc",
-                  "vc",
-                  "tc"
-                ],
-                "properties": {
-                  "fc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "vc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "tc": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/schemas/FarmSeasonCostSheetSummary"
           },
           "sales": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "amount",
-              "kg",
-              "count",
-              "by_type"
-            ],
-            "properties": {
-              "amount": {
-                "type": "string",
-                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-              },
-              "kg": {
-                "type": "string",
-                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-              },
-              "count": {
-                "type": "integer"
-              },
-              "by_type": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "consumer",
-                  "retail",
-                  "partner",
-                  "unspecified"
-                ],
-                "properties": {
-                  "consumer": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "amount",
-                      "kg",
-                      "count"
-                    ],
-                    "properties": {
-                      "amount": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "kg": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "count": {
-                        "type": "integer"
-                      }
-                    }
-                  },
-                  "retail": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "amount",
-                      "kg",
-                      "count"
-                    ],
-                    "properties": {
-                      "amount": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "kg": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "count": {
-                        "type": "integer"
-                      }
-                    }
-                  },
-                  "partner": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "amount",
-                      "kg",
-                      "count"
-                    ],
-                    "properties": {
-                      "amount": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "kg": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "count": {
-                        "type": "integer"
-                      }
-                    }
-                  },
-                  "unspecified": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "amount",
-                      "kg",
-                      "count"
-                    ],
-                    "properties": {
-                      "amount": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "kg": {
-                        "type": "string",
-                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                      },
-                      "count": {
-                        "type": "integer"
-                      }
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/schemas/FarmSeasonSalesSummary"
           },
           "by_greenhouse": {
             "type": "array",
@@ -34715,135 +34855,7 @@
           "weekly": {
             "type": "array",
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "key",
-                "label",
-                "start",
-                "amount",
-                "kg",
-                "by_type"
-              ],
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "start": {
-                  "type": "string"
-                },
-                "amount": {
-                  "type": "string",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                },
-                "kg": {
-                  "type": "string",
-                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                },
-                "by_type": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "consumer",
-                    "retail",
-                    "partner",
-                    "unspecified"
-                  ],
-                  "properties": {
-                    "consumer": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "amount",
-                        "kg",
-                        "count"
-                      ],
-                      "properties": {
-                        "amount": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "kg": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "count": {
-                          "type": "integer"
-                        }
-                      }
-                    },
-                    "retail": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "amount",
-                        "kg",
-                        "count"
-                      ],
-                      "properties": {
-                        "amount": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "kg": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "count": {
-                          "type": "integer"
-                        }
-                      }
-                    },
-                    "partner": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "amount",
-                        "kg",
-                        "count"
-                      ],
-                      "properties": {
-                        "amount": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "kg": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "count": {
-                          "type": "integer"
-                        }
-                      }
-                    },
-                    "unspecified": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "amount",
-                        "kg",
-                        "count"
-                      ],
-                      "properties": {
-                        "amount": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "kg": {
-                          "type": "string",
-                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                        },
-                        "count": {
-                          "type": "integer"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
+              "$ref": "#/components/schemas/FarmSeasonWeeklySales"
             }
           }
         },
@@ -35312,490 +35324,7 @@
             "$ref": "#/components/schemas/FarmSeasonHarvestSummary"
           },
           "finance": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "farm_season_id",
-              "name",
-              "date_range",
-              "cost_sheet",
-              "sales",
-              "by_greenhouse",
-              "weekly"
-            ],
-            "properties": {
-              "farm_season_id": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-              },
-              "name": {
-                "type": "string"
-              },
-              "date_range": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "from",
-                  "until",
-                  "running"
-                ],
-                "properties": {
-                  "from": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "until": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "running": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              "cost_sheet": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "id",
-                  "version",
-                  "lines",
-                  "per_greenhouse",
-                  "farm"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "version": {
-                    "type": "integer"
-                  },
-                  "lines": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "name",
-                        "cost_class",
-                        "amount",
-                        "is_required"
-                      ],
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        },
-                        "cost_class": {
-                          "enum": [
-                            "FC",
-                            "VC"
-                          ]
-                        },
-                        "amount": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "is_required": {
-                          "type": "boolean"
-                        }
-                      }
-                    }
-                  },
-                  "per_greenhouse": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "fc",
-                      "vc",
-                      "tc"
-                    ],
-                    "properties": {
-                      "fc": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "vc": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "tc": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  "farm": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "fc",
-                      "vc",
-                      "tc"
-                    ],
-                    "properties": {
-                      "fc": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "vc": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "tc": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              },
-              "sales": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "amount",
-                  "kg",
-                  "count",
-                  "by_type"
-                ],
-                "properties": {
-                  "amount": {
-                    "type": "string",
-                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                  },
-                  "kg": {
-                    "type": "string",
-                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                  },
-                  "count": {
-                    "type": "integer"
-                  },
-                  "by_type": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "consumer",
-                      "retail",
-                      "partner",
-                      "unspecified"
-                    ],
-                    "properties": {
-                      "consumer": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "amount",
-                          "kg",
-                          "count"
-                        ],
-                        "properties": {
-                          "amount": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "kg": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "count": {
-                            "type": "integer"
-                          }
-                        }
-                      },
-                      "retail": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "amount",
-                          "kg",
-                          "count"
-                        ],
-                        "properties": {
-                          "amount": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "kg": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "count": {
-                            "type": "integer"
-                          }
-                        }
-                      },
-                      "partner": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "amount",
-                          "kg",
-                          "count"
-                        ],
-                        "properties": {
-                          "amount": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "kg": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "count": {
-                            "type": "integer"
-                          }
-                        }
-                      },
-                      "unspecified": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "amount",
-                          "kg",
-                          "count"
-                        ],
-                        "properties": {
-                          "amount": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "kg": {
-                            "type": "string",
-                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                          },
-                          "count": {
-                            "type": "integer"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              "by_greenhouse": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "greenhouse_id",
-                    "name",
-                    "active",
-                    "amount",
-                    "kg",
-                    "count"
-                  ],
-                  "properties": {
-                    "greenhouse_id": {
-                      "type": "string",
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "active": {
-                      "type": "boolean"
-                    },
-                    "amount": {
-                      "type": "string",
-                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                    },
-                    "kg": {
-                      "type": "string",
-                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                    },
-                    "count": {
-                      "type": "integer"
-                    }
-                  },
-                  "description": "Bagian penjualan tiap greenhouse anggota. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan."
-                }
-              },
-              "weekly": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "key",
-                    "label",
-                    "start",
-                    "amount",
-                    "kg",
-                    "by_type"
-                  ],
-                  "properties": {
-                    "key": {
-                      "type": "string"
-                    },
-                    "label": {
-                      "type": "string"
-                    },
-                    "start": {
-                      "type": "string"
-                    },
-                    "amount": {
-                      "type": "string",
-                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                    },
-                    "kg": {
-                      "type": "string",
-                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                    },
-                    "by_type": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "consumer",
-                        "retail",
-                        "partner",
-                        "unspecified"
-                      ],
-                      "properties": {
-                        "consumer": {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "amount",
-                            "kg",
-                            "count"
-                          ],
-                          "properties": {
-                            "amount": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "kg": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "count": {
-                              "type": "integer"
-                            }
-                          }
-                        },
-                        "retail": {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "amount",
-                            "kg",
-                            "count"
-                          ],
-                          "properties": {
-                            "amount": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "kg": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "count": {
-                              "type": "integer"
-                            }
-                          }
-                        },
-                        "partner": {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "amount",
-                            "kg",
-                            "count"
-                          ],
-                          "properties": {
-                            "amount": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "kg": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "count": {
-                              "type": "integer"
-                            }
-                          }
-                        },
-                        "unspecified": {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "amount",
-                            "kg",
-                            "count"
-                          ],
-                          "properties": {
-                            "amount": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "kg": {
-                              "type": "string",
-                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
-                            },
-                            "count": {
-                              "type": "integer"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "description": "Keuangan musim kebun saat ditutup; date_range.until adalah hari penutupan dan running false."
+            "$ref": "#/components/schemas/FarmSeasonOverviewSelected"
           },
           "sales": {
             "type": "array",
