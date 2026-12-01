@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V2;
 
+use App\Domain\Cultivation\FarmSeasonArchive;
 use App\Domain\Cultivation\FarmSeasonHarvestSummary;
 use App\Domain\Cultivation\FarmSeasonService;
 use App\Domain\Sync\ScopedRead;
@@ -24,6 +25,31 @@ final class FarmSeasonController extends Controller
     public function harvestSummary(Request $request, string $id)
     {
         return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => app(FarmSeasonHarvestSummary::class)->build($actor, $id)]);
+    }
+
+    public function closeCheck(Request $request, string $id)
+    {
+        return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => app(FarmSeasonArchive::class)->closeCheck($actor, $id)]);
+    }
+
+    public function archives(Request $request, string $id)
+    {
+        return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => app(FarmSeasonArchive::class)->list($actor, $id)]);
+    }
+
+    public function archive(Request $request, string $id)
+    {
+        return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => app(FarmSeasonArchive::class)->show($actor, $id)]);
+    }
+
+    public function archiveXlsx(Request $request, string $id)
+    {
+        $file = app(ScopedRead::class)->run($request, fn (User $actor) => app(FarmSeasonArchive::class)->xlsx($actor, $id));
+
+        return response($file['bytes'], 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Length' => (string) strlen($file['bytes']), 'Content-Disposition' => 'attachment; filename="'.$file['name'].'"',
+            'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache', 'X-Content-Type-Options' => 'nosniff',
+            'X-Content-SHA256' => hash('sha256', $file['bytes'])]);
     }
 
     public function store(Request $request)

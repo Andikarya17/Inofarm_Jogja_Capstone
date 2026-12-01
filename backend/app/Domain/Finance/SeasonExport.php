@@ -12,7 +12,7 @@ final class SeasonExport
 {
     public const PARTS = ['summary', 'costs', 'sales'];
 
-    private const TYPES = ['consumer' => 'Perorangan', 'retail' => 'Retail', 'partner' => 'Mitra'];
+    public const TYPES = ['consumer' => 'Perorangan', 'retail' => 'Retail', 'partner' => 'Mitra'];
 
     public function __construct(private SeasonOverview $overview) {}
 
@@ -32,7 +32,7 @@ final class SeasonExport
         foreach (self::PARTS as $part) {
             if (in_array($part, $parts, true)) {
                 [$name, [$body, $bold]] = match ($part) {
-                    'summary' => ['Ringkasan per GH', $this->summary($details)],
+                    'summary' => ['Ringkasan per GH', self::summary($details)],
                     'costs' => ['Rincian biaya', $this->costs($details)],
                     'sales' => ['Daftar penjualan', $this->sales($selected)],
                 };
@@ -65,7 +65,7 @@ final class SeasonExport
         foreach (self::PARTS as $part) {
             if (in_array($part, $parts, true)) {
                 [$sheetName, [$body, $bold]] = match ($part) {
-                    'summary' => ['Ringkasan per GH', $this->summary($details)],
+                    'summary' => ['Ringkasan per GH', self::summary($details)],
                     'costs' => ['Rincian biaya', $this->costs($details)],
                     'sales' => ['Daftar penjualan', $this->farmSales(array_column($details, 'farm_season_id'))],
                 };
@@ -90,7 +90,7 @@ final class SeasonExport
     }
 
     /** @return array{0: list<list<mixed>>, 1: list<int>} rows and the body indexes of Total rows (header is 0) */
-    private function summary(array $details): array
+    public static function summary(array $details): array
     {
         $m = XlsxNumber::money(...);
         $rows = [['Musim', 'GH', 'FC (Rp)', 'VC (Rp)', 'TC (Rp)', 'Penjualan (Rp)', 'Terjual (kg)', 'Transaksi']];
@@ -181,7 +181,7 @@ final class SeasonExport
         return [$rows, $bold];
     }
 
-    private static function quality(string $gradeName): string
+    public static function quality(string $gradeName): string
     {
         foreach (QualityGradeCatalog::NAMES as $name) {
             if (strcasecmp(trim($gradeName), $name) === 0) {

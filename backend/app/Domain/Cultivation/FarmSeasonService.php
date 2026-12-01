@@ -251,8 +251,14 @@ final class FarmSeasonService
     {
         $farm = $this->openFarm($op);
         $before = $this->publicRow($farm);
+        // The frozen copy is taken before the members close, stamped with the closing time, and written in this transaction.
+        // Whole seconds: the query grammar stores farm_seasons.closed_at without fractions, and the snapshot must show the same instant.
+        $closedAt = CarbonImmutable::now('UTC')->startOfSecond();
+        $archive = app(FarmSeasonArchive::class);
+        $snapshot = $archive->snapshot($farm->id, $current, $closedAt, $op['payload']['notes']);
         $feed = $this->setMemberStatus($current, $op, $farm, 'closed');
-        $after = $this->bumpFarm($farm, ['status' => 'closed', 'closed_at' => now(), 'closed_by' => $current->id]);
+        $after = $this->bumpFarm($farm, ['status' => 'closed', 'closed_at' => $closedAt, 'closed_by' => $current->id]);
+        $archive->write($farm->id, $current, $after['version'], $closedAt, $snapshot);
         $after['close_notes'] = $op['payload']['notes'];
 
         return ['before' => $before, 'after' => $after, 'greenhouse_id' => null, 'feed' => $feed];
@@ -346,12 +352,20 @@ final class FarmSeasonService
         DB::table('farm_seasons')->where('id', $farm->id)->update($changes + ['version' => $farm->version + 1, 'updated_at' => now()]);
     }
 
-    /** Copies a legacy close/reopen of the only member onto its farm season. */
-    public function mirrorLegacyStatus(string $farmSeasonId, string $status, int $actorId): void
+    /**
+     * Copies a legacy close/reopen of the only member onto its farm season; a close writes the frozen copy like the farm close,
+     * except that the member is already closed when the snapshot is taken.
+     */
+    public function mirrorLegacyStatus(string $farmSeasonId, string $status, User $actor, ?string $notes = null): void
     {
         $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->lockForUpdate()->first() ?? abort(404, 'Data tidak ditemukan.');
         $closed = $status === 'closed';
-        DB::table('farm_seasons')->where('id', $farm->id)->update(['status' => $status, 'closed_at' => $closed ? now() : null,
-            'closed_by' => $closed ? $actorId : null, 'version' => $farm->version + 1, 'updated_at' => now()]);
+        $closedAt = CarbonImmutable::now('UTC')->startOfSecond();
+        $snapshot = $closed ? app(FarmSeasonArchive::class)->snapshot($farm->id, $actor, $closedAt, $notes) : null;
+        DB::table('farm_seasons')->where('id', $farm->id)->update(['status' => $status, 'closed_at' => $closed ? $closedAt : null,
+            'closed_by' => $closed ? $actor->id : null, 'version' => $farm->version + 1, 'updated_at' => now()]);
+        if ($closed) {
+            app(FarmSeasonArchive::class)->write($farm->id, $actor, $farm->version + 1, $closedAt, $snapshot);
+        }
     }
 }

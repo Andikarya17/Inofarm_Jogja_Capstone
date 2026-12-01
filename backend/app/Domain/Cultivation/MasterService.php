@@ -207,7 +207,7 @@ final class MasterService
             } else {
                 DB::table($table)->where('id', $id)->update($data);
                 if (in_array($action, ['close', 'reopen'], true) && $row->farm_season_id !== null) {
-                    app(FarmSeasonService::class)->mirrorLegacyStatus($row->farm_season_id, $data['status'], $current->id);
+                    app(FarmSeasonService::class)->mirrorLegacyStatus($row->farm_season_id, $data['status'], $current, $payload['reason'] ?? null);
                 } elseif ($table === 'seasons' && $action === 'update' && $row->farm_season_id !== null
                     && ($data['name'] !== $row->name || $data['start_date'] !== $row->start_date)
                     && app(FarmSeasonService::class)->memberCount($row->farm_season_id) === 1) {
