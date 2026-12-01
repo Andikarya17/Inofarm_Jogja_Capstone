@@ -19406,7 +19406,7 @@
     "/season-cost-sheets": {
       "get": {
         "operationId": "list_season_cost_sheets",
-        "summary": "Lembar biaya standar per Musim ke-n atau per musim kebun (farm_season_id) untuk seluruh kebun (pengelola); lembar dibuat bila musimnya ada",
+        "summary": "Lembar biaya standar per Musim ke-n atau per musim kebun (farm_season_id) untuk seluruh kebun (pengelola); lembar dibuat bila musimnya ada. Mengirim sequence dan farm_season_id bersamaan menghasilkan 422",
         "parameters": [
           {
             "name": "sequence",
@@ -19847,7 +19847,7 @@
     "/reports/season-overview": {
       "get": {
         "operationId": "season_overview",
-        "summary": "Ringkasan per Musim ke-n lintas greenhouse aktif: lembar biaya standar, penjualan per tipe pembeli, per greenhouse dan per minggu (pengelola). Tanpa laba atau rasio. Tanpa sequence: musim berjalan terbesar.",
+        "summary": "Ringkasan per Musim ke-n lintas greenhouse aktif: lembar biaya standar, penjualan per tipe pembeli, per greenhouse dan per minggu (pengelola). Tanpa laba atau rasio. Tanpa sequence: musim berjalan terbesar. Dengan farm_season_id atau view=farm responsnya FarmSeasonOverviewReport (per musim kebun); sequence tidak boleh dikirim bersama keduanya (422). view=farm tanpa farm_season_id memilih musim kebun berjalan dengan start_date terbaru, bila tidak ada maka yang tertutup dengan start_date terbaru. Daftar farm_seasons memuat fc, vc, tc null bila musim belum punya lembar biaya; hanya musim yang dipilih yang membuat atau menautkan lembarnya",
         "parameters": [
           {
             "name": "sequence",
@@ -19857,6 +19857,25 @@
               "type": "integer",
               "minimum": 1
             }
+          },
+          {
+            "name": "farm_season_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "farm"
+              ]
+            }
           }
         ],
         "responses": {
@@ -19865,7 +19884,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SeasonOverviewReport"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SeasonOverviewReport"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FarmSeasonOverviewReport"
+                    }
+                  ]
                 }
               }
             }
@@ -19926,15 +19952,25 @@
     "/reports/season-export": {
       "get": {
         "operationId": "season_export",
-        "summary": "Unduh Excel (.xlsx) keuangan per Musim ke-n atau semua musim: Ringkasan per GH, Rincian biaya dan Daftar penjualan (pengelola). Sel biaya yang belum diisi dibiarkan kosong.",
+        "summary": "Unduh Excel (.xlsx) keuangan per Musim ke-n atau semua musim: Ringkasan per GH, Rincian biaya dan Daftar penjualan (pengelola). Sel biaya yang belum diisi dibiarkan kosong.. Dengan farm_season_id (uuid musim kebun atau all) menggantikan sequence; keduanya bersamaan 422. Mengekspor musim kebun terpilih dapat membuat atau menautkan lembar biayanya",
         "parameters": [
           {
             "name": "sequence",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "pattern": "^(all|[1-9][0-9]{0,8})$"
+            }
+          },
+          {
+            "name": "farm_season_id",
+            "in": "query",
+            "required": false,
+            "description": "uuid musim kebun atau all; wajib bila sequence tidak dikirim.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(all|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
             }
           },
           {
@@ -21082,7 +21118,7 @@
       ],
       "post": {
         "operationId": "close_farm_season",
-        "summary": "Tutup musim kebun kapan saja, tanpa menolak sisa buah (pengelola). Galat 422: farm_season_closed",
+        "summary": "Tutup musim kebun kapan saja, tanpa menolak sisa buah (pengelola). Galat 422: farm_season_closed. Menutup menulis salinan beku dan dapat membuat atau menautkan lembar biaya standar musim itu",
         "requestBody": {
           "required": true,
           "content": {
@@ -21244,6 +21280,377 @@
             }
           },
           "422": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/farm-seasons/{id}/harvest-summary": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "farm_season_harvest_summary",
+        "summary": "Ringkasan panen Layak/Cacat per greenhouse dan varietas satu musim kebun (pengelola). status greenhouse memakai status musim anggota open|closed, berbeda dari farm_seasons[].status pada season-overview yang running|closed",
+        "responses": {
+          "200": {
+            "description": "Berhasil; khusus pengelola.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FarmSeasonHarvestSummaryOne"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/farm-seasons/{id}/close-check": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "farm_season_close_check",
+        "summary": "Peringatan sebelum menutup musim kebun: greenhouse belum selesai panen, sisa buah Layak, periode berjalan (pengelola). Hanya membaca",
+        "responses": {
+          "200": {
+            "description": "Berhasil; khusus pengelola.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FarmSeasonCloseCheckOne"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/farm-seasons/{id}/archives": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "list_farm_season_archives",
+        "summary": "Daftar salinan beku penutupan musim kebun, terbaru dulu (pengelola). Setiap penutupan, termasuk penutupan lewat musim greenhouse, menulis satu salinan baru; salinan tidak pernah diubah",
+        "responses": {
+          "200": {
+            "description": "Berhasil; khusus pengelola.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FarmSeasonArchiveList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/farm-season-archives/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_farm_season_archive",
+        "summary": "Satu salinan beku musim kebun (pengelola). Tidak dapat diubah; snapshot_hash adalah hash CanonicalJson (kunci terurut) atas snapshot. Arsip penutupan lewat musim greenhouse (jalur lama) memuat anggota berstatus closed, arsip penutupan musim kebun memuat anggota open",
+        "responses": {
+          "200": {
+            "description": "Berhasil; khusus pengelola.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FarmSeasonArchiveOne"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/farm-season-archives/{id}/xlsx": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_farm_season_archive_xlsx",
+        "summary": "Unduh Excel (.xlsx) salinan beku musim kebun: Ringkasan per GH, Panen per varietas, Daftar penjualan, dibaca dari snapshot saja (pengelola)",
+        "responses": {
+          "200": {
+            "description": "Berkas Excel dari isi salinan beku; khusus pengelola. Media type dan header X-Content-SHA256 sama dengan reports/season-export.",
+            "headers": {
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "private, no-store"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                }
+              }
+            },
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Kesalahan terstruktur",
             "content": {
               "application/json": {
@@ -33955,6 +34362,1684 @@
             "additionalProperties": false
           }
         }
+      },
+      "FarmSeasonOverviewSelected": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "farm_season_id",
+          "name",
+          "date_range",
+          "cost_sheet",
+          "sales",
+          "by_greenhouse",
+          "weekly"
+        ],
+        "properties": {
+          "farm_season_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date_range": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "until",
+              "running"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "until": {
+                "type": "string",
+                "format": "date"
+              },
+              "running": {
+                "type": "boolean"
+              }
+            }
+          },
+          "cost_sheet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "lines",
+              "per_greenhouse",
+              "farm"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "cost_class",
+                    "amount",
+                    "is_required"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "cost_class": {
+                      "enum": [
+                        "FC",
+                        "VC"
+                      ]
+                    },
+                    "amount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "is_required": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "per_greenhouse": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fc",
+                  "vc",
+                  "tc"
+                ],
+                "properties": {
+                  "fc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "vc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "farm": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fc",
+                  "vc",
+                  "tc"
+                ],
+                "properties": {
+                  "fc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "vc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "sales": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "amount",
+              "kg",
+              "count",
+              "by_type"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              "kg": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "by_type": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "consumer",
+                  "retail",
+                  "partner",
+                  "unspecified"
+                ],
+                "properties": {
+                  "consumer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "amount",
+                      "kg",
+                      "count"
+                    ],
+                    "properties": {
+                      "amount": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "count": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "retail": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "amount",
+                      "kg",
+                      "count"
+                    ],
+                    "properties": {
+                      "amount": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "count": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "partner": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "amount",
+                      "kg",
+                      "count"
+                    ],
+                    "properties": {
+                      "amount": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "count": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "unspecified": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "amount",
+                      "kg",
+                      "count"
+                    ],
+                    "properties": {
+                      "amount": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "count": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "by_greenhouse": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "active",
+                "amount",
+                "kg",
+                "count"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "description": "Bagian penjualan tiap greenhouse anggota. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan."
+            }
+          },
+          "weekly": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "label",
+                "start",
+                "amount",
+                "kg",
+                "by_type"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "by_type": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "consumer",
+                    "retail",
+                    "partner",
+                    "unspecified"
+                  ],
+                  "properties": {
+                    "consumer": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "amount",
+                        "kg",
+                        "count"
+                      ],
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "kg": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "retail": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "amount",
+                        "kg",
+                        "count"
+                      ],
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "kg": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "partner": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "amount",
+                        "kg",
+                        "count"
+                      ],
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "kg": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "unspecified": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "amount",
+                        "kg",
+                        "count"
+                      ],
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "kg": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Keuangan satu musim kebun. Membaca ringkasan ini membuat atau menautkan lembar biaya standar musim itu bila belum ada."
+      },
+      "FarmSeasonOverviewReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "farm_seasons",
+              "selected"
+            ],
+            "properties": {
+              "farm_seasons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name",
+                    "start_date",
+                    "status",
+                    "greenhouse_count",
+                    "fc",
+                    "vc",
+                    "tc",
+                    "sales_amount",
+                    "sales_kg"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "start_date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "status": {
+                      "enum": [
+                        "running",
+                        "closed"
+                      ]
+                    },
+                    "greenhouse_count": {
+                      "type": "integer"
+                    },
+                    "fc": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "vc": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tc": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sales_amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "sales_kg": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    }
+                  },
+                  "description": "status memakai running|closed (musim kebun open tampil running). fc, vc dan tc null bila musim kebun belum punya lembar biaya; daftar ini tidak pernah membuat lembar, hanya musim yang dipilih."
+                }
+              },
+              "selected": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FarmSeasonOverviewSelected"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "Varian season-overview per musim kebun (farm_season_id atau view=farm). Tanpa farm_season_id dipilih musim kebun berjalan dengan start_date terbaru, bila tidak ada maka yang tertutup dengan start_date terbaru; selected null bila belum ada musim kebun."
+      },
+      "FarmSeasonHarvestSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "totals",
+          "greenhouses"
+        ],
+        "properties": {
+          "totals": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "saleable_kg",
+              "defective_kg",
+              "unknown_kg",
+              "fruit_count"
+            ],
+            "properties": {
+              "saleable_kg": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              "defective_kg": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              "unknown_kg": {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              "fruit_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "greenhouses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "sowing_dates",
+                "status",
+                "saleable_kg",
+                "defective_kg",
+                "unsold_saleable_kg",
+                "varieties"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sowing_dates": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "status": {
+                  "enum": [
+                    "open",
+                    "closed"
+                  ],
+                  "description": "Status musim greenhouse anggota (open|closed), bukan status musim kebun. Arsip dari penutupan lewat musim greenhouse (jalur lama) memuat anggota closed, arsip penutupan musim kebun memuat anggota open."
+                },
+                "saleable_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "defective_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "unsold_saleable_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "varieties": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "saleable_kg",
+                      "defective_kg",
+                      "fruit_count"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "saleable_kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "defective_kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "fruit_count": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Panen Layak dan Cacat per musim kebun, per greenhouse anggota dan varietas, dari panen aktif. unknown_kg menampung baris yang kualitasnya tidak dikenal; hanya totals yang menghitungnya."
+      },
+      "FarmSeasonHarvestSummaryOne": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FarmSeasonHarvestSummary"
+          }
+        }
+      },
+      "FarmSeasonCloseCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unfinished_greenhouses",
+          "unsold",
+          "running_periods"
+        ],
+        "properties": {
+          "unfinished_greenhouses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "open_groups"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "open_groups": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "unsold": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "saleable_kg"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "saleable_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                }
+              }
+            }
+          },
+          "running_periods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "description": "Peringatan sebelum menutup musim kebun. Hanya membaca; tidak membuat lembar biaya. Menutup tetap boleh walau ada peringatan."
+      },
+      "FarmSeasonCloseCheckOne": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FarmSeasonCloseCheck"
+          }
+        }
+      },
+      "FarmSeasonArchiveSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "farm_season",
+          "greenhouses",
+          "harvest",
+          "finance",
+          "sales",
+          "activities",
+          "warnings",
+          "close_notes"
+        ],
+        "properties": {
+          "farm_season": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "start_date",
+              "closed_at",
+              "closed_by_name",
+              "notes"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "start_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "closed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "closed_by_name": {
+                "type": "string"
+              },
+              "notes": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "greenhouses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "groups"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "variety_name",
+                      "sowing_date",
+                      "population"
+                    ],
+                    "properties": {
+                      "variety_name": {
+                        "type": "string"
+                      },
+                      "sowing_date": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "population": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "harvest": {
+            "$ref": "#/components/schemas/FarmSeasonHarvestSummary"
+          },
+          "finance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "farm_season_id",
+              "name",
+              "date_range",
+              "cost_sheet",
+              "sales",
+              "by_greenhouse",
+              "weekly"
+            ],
+            "properties": {
+              "farm_season_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "date_range": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "until",
+                  "running"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "until": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "running": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "cost_sheet": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "version",
+                  "lines",
+                  "per_greenhouse",
+                  "farm"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "cost_class",
+                        "amount",
+                        "is_required"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "cost_class": {
+                          "enum": [
+                            "FC",
+                            "VC"
+                          ]
+                        },
+                        "amount": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "is_required": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "per_greenhouse": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "fc",
+                      "vc",
+                      "tc"
+                    ],
+                    "properties": {
+                      "fc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "vc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "farm": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "fc",
+                      "vc",
+                      "tc"
+                    ],
+                    "properties": {
+                      "fc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "vc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "tc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "sales": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "kg",
+                  "count",
+                  "by_type"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "kg": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "count": {
+                    "type": "integer"
+                  },
+                  "by_type": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "consumer",
+                      "retail",
+                      "partner",
+                      "unspecified"
+                    ],
+                    "properties": {
+                      "consumer": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "amount",
+                          "kg",
+                          "count"
+                        ],
+                        "properties": {
+                          "amount": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "kg": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "retail": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "amount",
+                          "kg",
+                          "count"
+                        ],
+                        "properties": {
+                          "amount": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "kg": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "partner": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "amount",
+                          "kg",
+                          "count"
+                        ],
+                        "properties": {
+                          "amount": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "kg": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "unspecified": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "amount",
+                          "kg",
+                          "count"
+                        ],
+                        "properties": {
+                          "amount": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "kg": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "by_greenhouse": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "greenhouse_id",
+                    "name",
+                    "active",
+                    "amount",
+                    "kg",
+                    "count"
+                  ],
+                  "properties": {
+                    "greenhouse_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "kg": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Bagian penjualan tiap greenhouse anggota. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan."
+                }
+              },
+              "weekly": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "label",
+                    "start",
+                    "amount",
+                    "kg",
+                    "by_type"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "kg": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "by_type": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "consumer",
+                        "retail",
+                        "partner",
+                        "unspecified"
+                      ],
+                      "properties": {
+                        "consumer": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "amount",
+                            "kg",
+                            "count"
+                          ],
+                          "properties": {
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "kg": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "count": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "retail": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "amount",
+                            "kg",
+                            "count"
+                          ],
+                          "properties": {
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "kg": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "count": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "partner": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "amount",
+                            "kg",
+                            "count"
+                          ],
+                          "properties": {
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "kg": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "count": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "unspecified": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "amount",
+                            "kg",
+                            "count"
+                          ],
+                          "properties": {
+                            "amount": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "kg": {
+                              "type": "string",
+                              "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                            },
+                            "count": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Keuangan musim kebun saat ditutup; date_range.until adalah hari penutupan dan running false."
+          },
+          "sales": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sale_id",
+                "paid_at",
+                "greenhouse_name",
+                "customer_name",
+                "customer_type",
+                "variety_name",
+                "grade_name",
+                "buyer_grade",
+                "quantity_kg",
+                "fruit_count",
+                "price_per_kg",
+                "amount"
+              ],
+              "properties": {
+                "sale_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "paid_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "greenhouse_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "customer_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "customer_type": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "variety_name": {
+                  "type": "string"
+                },
+                "grade_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "buyer_grade": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quantity_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "fruit_count": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "price_per_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                }
+              }
+            }
+          },
+          "activities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "type",
+                "count"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/FarmSeasonCloseCheck"
+          },
+          "close_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Keadaan musim kebun saat ditutup. sales memuat baris penjualan lunas aktif, sehingga xlsx arsip tidak membaca data hidup."
+      },
+      "FarmSeasonArchive": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "farm_season_id",
+          "closed_version",
+          "closed_at",
+          "snapshot_hash",
+          "snapshot"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "farm_season_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "closed_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Hash CanonicalJson (kunci terurut) atas snapshot. Salinan beku tidak pernah diubah atau dihapus."
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/FarmSeasonArchiveSnapshot"
+          }
+        }
+      },
+      "FarmSeasonArchiveOne": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FarmSeasonArchive"
+          }
+        }
+      },
+      "FarmSeasonArchiveSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "closed_version",
+          "closed_at",
+          "closed_by_name",
+          "snapshot_hash"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "closed_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closed_by_name": {
+            "type": "string"
+          },
+          "snapshot_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "FarmSeasonArchiveList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FarmSeasonArchiveSummary"
+            }
+          }
+        },
+        "description": "Terbaru lebih dulu."
       }
     }
   }

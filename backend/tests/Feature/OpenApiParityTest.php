@@ -145,6 +145,30 @@ class OpenApiParityTest extends FinanceTestCase
         $this->assertShape($created, $spec['components']['schemas']['SaleReceipt'], $spec);
         $this->assertShape($this->getJson('/api/v2/sales?farm_season_id='.$farm['id'])->assertOk()->json(),
             $spec['paths']['/sales']['get']['responses']['200']['content']['application/json']['schema'], $spec);
+
+        // Musim kebun reports: the live shapes of the Fase 2 routes and response variants.
+        $schemas = $spec['components']['schemas'];
+        $overview = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farm['id'])->assertOk()->json();
+        $this->assertShape($overview, $schemas['FarmSeasonOverviewReport'], $spec);
+        $this->assertNotNull($overview['data']['selected']);
+        $this->assertShape($this->getJson('/api/v2/reports/season-overview?view=farm')->assertOk()->json(), $schemas['FarmSeasonOverviewReport'], $spec);
+        $this->assertShape($this->getJson('/api/v2/reports/season-overview?sequence=1')->assertOk()->json(), $schemas['SeasonOverviewReport'], $spec);
+        $anyOf = $spec['paths']['/reports/season-overview']['get']['responses']['200']['content']['application/json']['schema']['anyOf'];
+        $this->assertSame(['#/components/schemas/SeasonOverviewReport', '#/components/schemas/FarmSeasonOverviewReport'], array_column($anyOf, '$ref'));
+        $this->assertShape($this->getJson('/api/v2/farm-seasons/'.$farm['id'].'/harvest-summary')->assertOk()->json(), $schemas['FarmSeasonHarvestSummaryOne'], $spec);
+        $this->assertShape($this->getJson('/api/v2/farm-seasons/'.$farm['id'].'/close-check')->assertOk()->json(), $schemas['FarmSeasonCloseCheckOne'], $spec);
+        $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => null], 'close', $farm['id'], $farm['version']))->assertOk();
+        $list = $this->getJson('/api/v2/farm-seasons/'.$farm['id'].'/archives')->assertOk()->json();
+        $this->assertShape($list, $schemas['FarmSeasonArchiveList'], $spec);
+        $this->assertCount(1, $list['data']);
+        $archive = $this->getJson('/api/v2/farm-season-archives/'.$list['data'][0]['id'])->assertOk()->json();
+        $this->assertShape($archive, $schemas['FarmSeasonArchiveOne'], $spec);
+        $this->assertNotEmpty($archive['data']['snapshot']['sales']);
+        $xlsx = $this->get('/api/v2/farm-season-archives/'.$list['data'][0]['id'].'/xlsx')->assertOk();
+        $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $xlsx->headers->get('Content-Type'));
+        $this->assertSame(hash('sha256', $xlsx->getContent()), $xlsx->headers->get('X-Content-SHA256'));
+        $this->assertArrayHasKey('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $spec['paths']['/farm-season-archives/{id}/xlsx']['get']['responses']['200']['content']);
     }
 
     private function assertShape(mixed $value, array $schema, array $spec): void
