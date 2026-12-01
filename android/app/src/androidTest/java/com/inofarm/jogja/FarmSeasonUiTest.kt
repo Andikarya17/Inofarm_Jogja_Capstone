@@ -148,6 +148,23 @@ class FarmSeasonUiTest {
         assertNotEquals(api.sent[1].getString("operation_id"), api.sent[2].getString("operation_id"))
     }
 
+    @Test fun definitiveRejectionDropsPendingEnvelope() = runBlocking {
+        val id = UUID.randomUUID().toString()
+        val current = FarmSeason.from(farmSeason(id, 3))
+        val api = Recorder(epoch, { farmSeason(id, 4) }, failFirst = FinanceApiFailure(409, JSONObject().put("code", "epoch_mismatch").put("message", "raw")))
+        val repo = repository(api)
+        assertTrue(runCatching { repo.close(session, vault.generation, current, "Catatan") }.exceptionOrNull() is FinanceApiFailure)
+        repo.close(session, vault.generation, current, "Catatan")
+        assertEquals(2, api.paths.count { it == "sync/status" })
+        assertNotEquals(api.sent[0].getString("operation_id"), api.sent[1].getString("operation_id"))
+        // A server error (5xx) may have committed: that retry keeps the envelope.
+        val flaky = Recorder(epoch, { farmSeason(id, 4) }, failFirst = FinanceApiFailure(503, JSONObject().put("message", "down")))
+        val again = repository(flaky)
+        runCatching { again.close(session, vault.generation, current, "Catatan") }
+        again.close(session, vault.generation, current, "Catatan")
+        assertEquals(flaky.sent[0].getString("operation_id"), flaky.sent[1].getString("operation_id"))
+    }
+
     @Test fun conflictMapsToReadableMessage() = runBlocking {
         val failure = FinanceApiFailure(422, JSONObject().put("code", "greenhouse_in_open_season").put("message", "x"))
         val api = object : FinanceApi {

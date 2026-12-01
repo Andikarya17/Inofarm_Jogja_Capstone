@@ -153,6 +153,9 @@ class FarmSeasonRepository(
                     synchronized(pending) { pending.remove(key) }
                     return@withContext FarmSeason.from(api.request(session.scope.server, session.token, "farm-seasons/$entityId").getJSONObject("data"))
                 }
+                // A 4xx means the server did not commit: the next try reads a fresh epoch and gets a new operation id.
+                // Transport errors and 5xx keep the entry, since those may have committed.
+                if (error.status in 400..499) synchronized(pending) { pending.remove(key) }
                 throw error
             }
             synchronized(pending) { pending.remove(key) }
