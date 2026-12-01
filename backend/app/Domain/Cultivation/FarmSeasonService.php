@@ -96,6 +96,7 @@ final class FarmSeasonService
         $feed = [];
         foreach ($greenhouses as $gh) {
             $seasonId = (string) Str::uuid();
+            // The max('sequence') read is race-free only because the ledger holds the global sync_state lock.
             app(EntityIdentity::class)->claim('seasons', $seasonId);
             DB::table('seasons')->insert(['id' => $seasonId, 'greenhouse_id' => $gh->id, 'name' => trim($p['name']), 'start_date' => $p['start_date'],
                 'end_date' => null, 'status' => 'open', 'sequence' => (int) DB::table('seasons')->where('greenhouse_id', $gh->id)->max('sequence') + 1,

@@ -30,7 +30,7 @@ final class EntityIdentity
         'backup_run' => ['backup_runs', 'id'], 'restore_run' => ['restore_runs', 'id'],
         'season_cost_sheet' => ['season_cost_sheets', 'id'], 'season_cost_line' => ['season_cost_lines', 'id'],
         'farm_season' => ['farm_seasons', 'id'],
-        'customer' =>['customers', 'id'], 'consumer_price' => ['consumer_prices', 'id'],
+        'customer' => ['customers', 'id'], 'consumer_price' => ['consumer_prices', 'id'],
     ];
 
     /** Includes historical root IDs even if an external writer removed a physical row. */

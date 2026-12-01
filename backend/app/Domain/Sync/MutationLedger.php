@@ -61,7 +61,7 @@ final class MutationLedger
             foreach ($change['feed'] ?? [] as $entry) {
                 DB::table('change_feed')->insert(['greenhouse_id' => $entry['greenhouse_id'], 'audience' => $entry['audience'],
                     'entity_type' => $entry['entity_type'], 'entity_id' => $entry['entity_id'], 'version' => $entry['version'],
-                    'tombstone' => ($entry['body']['active'] ?? true) === false || ($entry['body']['record_state'] ?? '') === 'cancelled' || isset($entry['tombstone']),
+                    'tombstone' => ($entry['body']['active'] ?? true) === false || ($entry['body']['record_state'] ?? '') === 'cancelled' || ($entry['tombstone'] ?? false) === true,
                     'body' => json_encode($entry['body'], JSON_THROW_ON_ERROR), 'committed_at' => $now]);
             }
             $status = $operation['action'] === 'create' ? 201 : 200;

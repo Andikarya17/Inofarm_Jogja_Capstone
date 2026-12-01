@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Contracts\CanonicalJson;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\FinanceTestCase;
 
 class FarmSeasonTest extends FinanceTestCase
@@ -63,6 +65,8 @@ class FarmSeasonTest extends FinanceTestCase
         DB::table('greenhouses')->where('id', $a['id'])->update(['active' => false]);
 
         $this->farm([$a['id']])->assertStatus(422);
+        $this->assertSame(0, DB::table('farm_seasons')->count());
+        $this->assertSame(0, DB::table('seasons')->where('greenhouse_id', $a['id'])->count());
     }
 
     public function test_replayed_operation_returns_the_same_receipt(): void
@@ -74,7 +78,7 @@ class FarmSeasonTest extends FinanceTestCase
         $first = $this->postJson('/api/v2/farm-seasons', $op)->assertCreated()->json();
         $second = $this->postJson('/api/v2/farm-seasons', $op)->assertCreated()->json();
 
-        $this->assertEquals($first, $second); // receipts live in a JSON column, which reorders keys
+        $this->assertSame(CanonicalJson::hash($first), CanonicalJson::hash($second));
         $this->assertSame(1, DB::table('seasons')->where('greenhouse_id', $a['id'])->count());
     }
 
@@ -85,6 +89,7 @@ class FarmSeasonTest extends FinanceTestCase
         $a = $this->gh('GH A');
 
         $this->asUser($worker)->farm([$a['id']])->assertForbidden();
+        $this->asUser($worker)->getJson('/api/v2/farm-seasons')->assertForbidden();
 
         $this->asUser($this->account());
         $this->farm([$a['id']])->assertCreated();
@@ -109,5 +114,32 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('2026-10-20', $list[0]['start_date']);
         $this->assertSame('0.00', $list[0]['sales_amount']);
         $this->assertSame('0.000000', $list[0]['members'][0]['harvested_kg']);
+    }
+
+    public function test_sales_amount_counts_only_active_paid_sales_and_harvest_kg_is_summed(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $farm = $this->farm([$a['id']])->assertCreated()->json('data');
+        $seasonId = $farm['members'][0]['season_id'];
+        $variety = $this->createMaster('varieties', ['greenhouse_id' => $a['id'], 'name' => 'Varietas sintetis']);
+        $group = $this->createMaster('planting_groups', ['season_id' => $seasonId, 'variety_id' => $variety['id'],
+            'name' => 'Kelompok sintetis', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => '2026-10-25']);
+        $grade = $this->createMaster('grades', ['greenhouse_id' => $a['id'], 'name' => 'Grade sintetis']);
+        $item = (string) Str::uuid();
+        $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $group['id'], 'occurred_at' => '2026-10-30T08:00:00+07:00',
+            'notes' => 'Panen sintetis', 'items' => [['id' => $item, 'grade_id' => $grade['id'], 'fruit_count' => 3, 'weight_kg' => '5']]]))->assertCreated();
+        $sale = fn (string $kg) => $this->operation('sale', ['season_id' => $seasonId, 'paid_at' => '2026-10-30T09:00:00+07:00', 'payment_status' => 'paid',
+            'customer_name' => '', 'notes' => 'Lunas sintetis', 'items' => [['id' => (string) Str::uuid(), 'harvest_item_id' => $item, 'quantity_kg' => $kg, 'price_per_kg' => '10000']]]);
+        $this->postJson('/api/v2/sales', $sale('2'))->assertCreated();
+        $cancelled = $sale('1');
+        $this->postJson('/api/v2/sales', $cancelled)->assertCreated();
+        $this->postJson('/api/v2/sales/'.$cancelled['entity_id'].'/cancel', $this->operation('sale', ['reason' => 'Salah catat sintetis'], 'cancel', $cancelled['entity_id'], 1))->assertOk();
+
+        $data = $this->getJson('/api/v2/farm-seasons/'.$farm['id'])->assertOk()->json('data');
+
+        $this->assertSame('20000.00', $data['sales_amount']);
+        $this->assertSame('5.000000', $data['members'][0]['harvested_kg']);
+        $this->assertSame('Varietas sintetis', $data['members'][0]['groups'][0]['variety_name']);
     }
 }
