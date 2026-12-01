@@ -27975,6 +27975,17 @@
               }
             ],
             "description": "Musim kebun tempat greenhouse ini ikut; kosong bila belum ikut musim kebun mana pun."
+          },
+          "farm_season_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nama musim kebun tempat greenhouse ini ikut; kosong bila belum ikut."
           }
         },
         "required": [

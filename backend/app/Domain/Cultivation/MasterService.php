@@ -61,6 +61,8 @@ final class MasterService
         }
         if ($table === 'seasons') {
             $value['sequence'] = $row->sequence === null ? null : (int) $row->sequence;
+            $value['farm_season_id'] = $row->farm_season_id ?? null;
+            $value['farm_season_name'] = $value['farm_season_id'] === null ? null : DB::table('farm_seasons')->where('id', $value['farm_season_id'])->value('name');
         }
         if ($table === 'planting_groups') {
             $value['harvest_target'] = HarvestProgress::decode($row->harvest_target);

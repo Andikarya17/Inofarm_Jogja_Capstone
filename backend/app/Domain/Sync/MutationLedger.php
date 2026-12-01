@@ -57,6 +57,13 @@ final class MutationLedger
                     'tombstone' => ($after['active'] ?? true) === false || ($after['record_state'] ?? '') === 'cancelled',
                     'body' => json_encode($after, JSON_THROW_ON_ERROR), 'committed_at' => $now]);
             }
+            // Extra feed rows for records the operation touched besides its main entity (e.g. member seasons of a farm season).
+            foreach ($change['feed'] ?? [] as $entry) {
+                DB::table('change_feed')->insert(['greenhouse_id' => $entry['greenhouse_id'], 'audience' => $entry['audience'],
+                    'entity_type' => $entry['entity_type'], 'entity_id' => $entry['entity_id'], 'version' => $entry['version'],
+                    'tombstone' => ($entry['body']['active'] ?? true) === false || ($entry['body']['record_state'] ?? '') === 'cancelled' || isset($entry['tombstone']),
+                    'body' => json_encode($entry['body'], JSON_THROW_ON_ERROR), 'committed_at' => $now]);
+            }
             $status = $operation['action'] === 'create' ? 201 : 200;
             DB::table('sync_operations')->insert(['actor_id' => $actor->id, 'operation_id' => $operation['operation_id'],
                 'entity_id' => $operation['entity_id'], 'entity_type' => $operation['entity_type'], 'request_hash' => $hash,

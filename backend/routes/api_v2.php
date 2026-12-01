@@ -21,6 +21,7 @@ use App\Http\Controllers\V2\ReferenceController;
 use App\Http\Controllers\V2\ReportExportController;
 use App\Http\Controllers\V2\RecoveryController;
 use App\Http\Controllers\V2\ReceiptReviewController;
+use App\Http\Controllers\V2\FarmSeasonController;
 use App\Http\Controllers\V2\SaleController;
 use App\Http\Controllers\V2\SeasonCostSheetController;
 use App\Http\Controllers\V2\SeasonReportController;
@@ -49,6 +50,9 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('reports/income',[FieldReportController::class, 'income'])->middleware('finance-manager');
         Route::get('reports/season-overview', [FieldReportController::class, 'seasonOverview'])->middleware('finance-manager');
         Route::get('reports/season-export', [FieldReportController::class, 'seasonExport'])->middleware('finance-manager');
+        Route::get('farm-seasons', [FarmSeasonController::class, 'index'])->middleware('finance-manager');
+        Route::get('farm-seasons/{id}', [FarmSeasonController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('farm-seasons', [FarmSeasonController::class, 'store'])->middleware('finance-manager');
         Route::get('season-cost-sheets',[SeasonCostSheetController::class, 'index'])->middleware('finance-manager');
         Route::get('season-cost-sheets/{id}', [SeasonCostSheetController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
         Route::patch('season-cost-sheets/{id}', [SeasonCostSheetController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
