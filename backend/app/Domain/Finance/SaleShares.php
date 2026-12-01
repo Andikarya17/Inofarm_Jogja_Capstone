@@ -61,6 +61,23 @@ final class SaleShares
         return $out;
     }
 
+    /**
+     * Narrows a query on `sales` of farm seasons to what farm-season finance counts: active greenhouses only, as the per-number
+     * Keuangan (owner ruling 1 Dec 2026). A one-greenhouse sale counts when its season's greenhouse is active, exactly as the
+     * per-number path. A cross-greenhouse sale (season_id null) counts in full when at least one of its active lines is in an
+     * active member greenhouse of its farm season, so a line in an inactive greenhouse stays inside that sale's total.
+     */
+    public static function inActiveGreenhouses(Builder $sales): Builder
+    {
+        return $sales->where(fn (Builder $q) => $q
+            ->whereExists(fn (Builder $one) => $one->selectRaw('1')->from('seasons as cs')->join('greenhouses as cg', 'cg.id', '=', 'cs.greenhouse_id')
+                ->whereColumn('cs.id', 'sales.season_id')->where('cg.active', true))
+            ->orWhere(fn (Builder $cross) => $cross->whereNull('sales.season_id')
+                ->whereExists(fn (Builder $line) => $line->selectRaw('1')->from('sale_lines as cl')->join('greenhouses as clg', 'clg.id', '=', 'cl.greenhouse_id')
+                    ->join('seasons as cms', fn ($join) => $join->on('cms.greenhouse_id', '=', 'cl.greenhouse_id')->on('cms.farm_season_id', '=', 'sales.farm_season_id'))
+                    ->whereColumn('cl.sale_id', 'sales.id')->where('cl.active', true)->where('clg.active', true))));
+    }
+
     /** Line amounts are nonnegative; adding half a cent then truncating is HALF_UP, as in SaleMath. */
     public static function round(string $exact): string
     {

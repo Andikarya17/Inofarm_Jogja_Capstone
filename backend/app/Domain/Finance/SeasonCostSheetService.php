@@ -141,12 +141,12 @@ final class SeasonCostSheetService
             ->map(fn ($line) => ['id' => $line->id, 'name' => $line->name, 'cost_class' => $line->cost_class,
                 'amount' => $line->amount === null ? null : (string) $line->amount, 'is_required' => (bool) $line->is_required, 'sort_order' => (int) $line->sort_order])->all();
         $farm = $sheet->farm_season_id ? DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first() : null;
-        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id');
+        // Only active greenhouses count, for a farm-season sheet as for a numbered one (owner ruling 1 Dec 2026).
+        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('greenhouses.active', true);
         if ($farm) {
-            // Farm-season sheet: every membership counts, active greenhouse or not.
             $members->where('seasons.farm_season_id', $farm->id);
         } else {
-            $members->where('seasons.sequence', $sheet->sequence)->where('greenhouses.active', true);
+            $members->where('seasons.sequence', $sheet->sequence);
         }
         $seasons = $members->orderBy('greenhouses.name')->get(['greenhouses.name', 'seasons.status']);
         $closed = $seasons->where('status', 'closed')->pluck('name')->values()->all();

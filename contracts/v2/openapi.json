@@ -19952,7 +19952,7 @@
     "/reports/season-export": {
       "get": {
         "operationId": "season_export",
-        "summary": "Unduh Excel (.xlsx) keuangan per Musim ke-n atau semua musim: Ringkasan per GH, Rincian biaya dan Daftar penjualan (pengelola). Sel biaya yang belum diisi dibiarkan kosong.. Dengan farm_season_id (uuid musim kebun atau all) menggantikan sequence; keduanya bersamaan 422. Mengekspor musim kebun terpilih dapat membuat atau menautkan lembar biayanya",
+        "summary": "Unduh Excel (.xlsx) keuangan per Musim ke-n atau semua musim: Ringkasan per GH, Rincian biaya dan Daftar penjualan (pengelola). Sel biaya yang belum diisi dibiarkan kosong. Dengan farm_season_id (uuid musim kebun atau all) menggantikan sequence; keduanya bersamaan 422. Mengekspor musim kebun terpilih dapat membuat atau menautkan lembar biayanya",
         "parameters": [
           {
             "name": "sequence",
@@ -32729,7 +32729,8 @@
           },
           "greenhouse_count": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Jumlah GH aktif yang memakai lembar ini (anggota musim kebun atau Musim ke-n); greenhouse nonaktif tidak dihitung, sama seperti nama di open_greenhouse_names dan closed_greenhouse_names."
           },
           "open_greenhouse_names": {
             "type": "array",
@@ -34198,7 +34199,7 @@
           "sales_amount": {
             "type": "string",
             "pattern": "^[0-9]+\\.[0-9]{2}$",
-            "description": "Total penjualan lunas aktif seluruh anggota, IDR 2 digit."
+            "description": "Total penjualan lunas aktif dari GH aktif anggota, IDR 2 digit, sama dengan sales.amount di season-overview. Penjualan satu GH nonaktif tidak dihitung; penjualan lintas GH dihitung utuh bila ada baris di GH aktif anggota."
           }
         }
       },
@@ -34342,7 +34343,7 @@
               "sales_amount": {
                 "type": "string",
                 "pattern": "^[0-9]+\\.[0-9]{2}$",
-                "description": "Total penjualan lunas aktif seluruh anggota, IDR 2 digit."
+                "description": "Total penjualan lunas aktif dari GH aktif anggota, IDR 2 digit, sama dengan sales.amount di season-overview. Penjualan satu GH nonaktif tidak dihitung; penjualan lintas GH dihitung utuh bila ada baris di GH aktif anggota."
               },
               "removed_greenhouse_id": {
                 "type": "string",
@@ -34486,6 +34487,7 @@
           },
           "farm": {
             "type": "object",
+            "description": "TC kebun: lembar per GH dikali jumlah GH aktif anggota musim; GH nonaktif tetap anggota tetapi tidak dihitung, sama seperti Musim ke-n.",
             "additionalProperties": false,
             "required": [
               "fc",
@@ -34849,7 +34851,7 @@
                   "type": "integer"
                 }
               },
-              "description": "Bagian penjualan tiap greenhouse anggota. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan."
+              "description": "Bagian penjualan tiap GH aktif anggota; GH nonaktif tidak dicantumkan. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan."
             }
           },
           "weekly": {
@@ -34956,7 +34958,7 @@
                       "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
                     }
                   },
-                  "description": "status memakai running|closed (musim kebun open tampil running). fc, vc dan tc null bila musim kebun belum punya lembar biaya; daftar ini tidak pernah membuat lembar, hanya musim yang dipilih."
+                  "description": "status memakai running|closed (musim kebun open tampil running). greenhouse_count adalah jumlah GH aktif anggota; fc, vc dan tc adalah lembar per GH dikali GH aktif, null bila musim kebun belum punya lembar biaya; daftar ini tidak pernah membuat lembar, hanya musim yang dipilih. sales_amount dan sales_kg hanya menghitung penjualan GH aktif, seperti selected.sales."
                 }
               },
               "selected": {

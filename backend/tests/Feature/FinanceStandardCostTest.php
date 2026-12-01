@@ -304,7 +304,7 @@ class FinanceStandardCostTest extends FinanceTestCase
             ['name' => $name, 'start_date' => $start, 'notes' => null, 'greenhouse_ids' => $ghIds]))->assertCreated()->json('data');
     }
 
-    public function test_farm_season_sheet_counts_every_member_greenhouse(): void
+    public function test_farm_season_sheet_counts_active_member_greenhouses(): void
     {
         $this->asUser($this->account());
         $ids = array_map(fn ($name) => $this->createMaster('greenhouses', ['name' => $name])['id'], ['GH A', 'GH B', 'GH C']);
@@ -313,13 +313,15 @@ class FinanceStandardCostTest extends FinanceTestCase
 
         $sheet = $this->farmSheet($farm['id']);
 
-        $this->assertSame(3, $sheet['greenhouse_count']);
+        // Owner ruling 1 Dec 2026: only active greenhouses count, as on the numbered sheet; GH C stays a member.
+        $this->assertSame(2, $sheet['greenhouse_count']);
         $this->assertSame($farm['id'], $sheet['farm_season_id']);
         $this->assertSame('Musim Gabungan', $sheet['farm_season_name']);
         // Sheet 1 did not exist yet, so it is created and becomes this farm season's sheet (Task 6 fix round 1).
         $this->assertSame(1, $sheet['sequence']);
         $this->assertFalse($sheet['locked']);
-        $this->assertSame(['GH A', 'GH B', 'GH C'], $sheet['open_greenhouse_names']);
+        $this->assertSame(['GH A', 'GH B'], $sheet['open_greenhouse_names']);
+        $this->assertSame(3, DB::table('seasons')->where('farm_season_id', $farm['id'])->count());
         $this->assertCount(7, $sheet['lines']);
         $this->assertSame($sheet['id'], $this->farmSheet($farm['id'])['id']);
     }

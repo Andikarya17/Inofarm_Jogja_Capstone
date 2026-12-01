@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\FinanceTestCase;
@@ -162,6 +163,62 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->asUser($this->account('worker'))->getJson('/api/v2/reports/season-overview?farm_season_id='.$this->farmId)->assertForbidden();
     }
 
+    /**
+     * Owner ruling 1 Dec 2026: finance counts active greenhouses only. A cross-GH sale counts in full while one of its lines is in
+     * an active member greenhouse; a sale with every line in inactive greenhouses is left out, as a one-GH sale of an inactive GH.
+     */
+    public function test_inactive_greenhouses_leave_farm_season_finance(): void
+    {
+        $this->fixture(3);
+        $this->farmCosts('3000000.00', '5000000.00');
+        $this->harvest('gh1', 'Golden', [['saleable', '20', null]]);
+        $this->harvest('gh2', 'Golden', [['saleable', '20', null]]);
+        $this->harvest('gh3', 'Golden', [['saleable', '20', null]]);
+        // A: GH1 200.000 + GH2 250.000; B: GH2 125.000 + GH3 50.000; C: GH3 30.000 alone.
+        $this->sell([$this->line('gh1:Golden', '10', '20000'), $this->line('gh2:Golden', '10', '25000')]);
+        $this->sell([$this->line('gh2:Golden', '5', '25000'), $this->line('gh3:Golden', '5', '10000')]);
+        $this->sell([$this->line('gh3:Golden', '3', '10000')], 'consumer');
+        $overview = fn () => $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$this->farmId)->assertOk()->json('data');
+
+        DB::table('greenhouses')->where('id', $this->gh['gh3']['gh'])->update(['active' => false]);
+        $data = $overview();
+        $selected = $data['selected'];
+        $this->assertSame('625000.00', $selected['sales']['amount']);
+        $this->assertSame(2, $selected['sales']['count']);
+        $this->assertSame('0.00', $selected['sales']['by_type']['consumer']['amount']);
+        $this->assertSame(['GH 1', 'GH 2'], array_column($selected['by_greenhouse'], 'name'));
+        $this->assertSame(['200000.00', '375000.00'], array_column($selected['by_greenhouse'], 'amount'));
+        $this->assertSame('16000000.00', $selected['cost_sheet']['farm']['tc']);
+        $this->assertSame([2, '16000000.00', '625000.00'], [$data['farm_seasons'][0]['greenhouse_count'], $data['farm_seasons'][0]['tc'], $data['farm_seasons'][0]['sales_amount']]);
+        $this->assertSame('625000.00', $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data.sales_amount'));
+
+        DB::table('greenhouses')->where('id', $this->gh['gh2']['gh'])->update(['active' => false]);
+        $selected = $overview()['selected'];
+        $this->assertSame(['450000.00', 1], [$selected['sales']['amount'], $selected['sales']['count']]);
+        $this->assertSame(['GH 1'], array_column($selected['by_greenhouse'], 'name'));
+        $this->assertSame('200000.00', $selected['by_greenhouse'][0]['amount']);
+        $this->assertSame('8000000.00', $selected['cost_sheet']['farm']['tc']);
+        $this->assertSame(1, $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$this->farmId)->assertOk()->json('data.0.greenhouse_count'));
+        $page = $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data');
+        $this->assertSame(['GH 1', 'GH 2', 'GH 3'], array_column($page['members'], 'greenhouse_name'));
+        $this->assertSame('450000.00', $page['sales_amount']);
+
+        // The workbook lists the counted sale's two lines (each naming its greenhouse) and totals 450.000.
+        $entries = $this->unzip($this->get('/api/v2/reports/season-export?farm_season_id='.$this->farmId.'&parts=summary,sales')->assertOk()->getContent());
+        $sales = $entries['xl/worksheets/sheet2.xml'];
+        $this->assertMatchesRegularExpression('/<c r="A5"[^>]*><is><t[^>]*>Total<\/t>/', $sales);
+        $this->assertMatchesRegularExpression('/<c r="L5"[^>]*><v>450000<\/v>/', $sales);
+        $this->assertStringContainsString('1 GH', $entries['xl/worksheets/sheet1.xml']);
+
+        // The frozen copy follows the same rule; the harvest summary keeps every member.
+        $farm = DB::table('farm_seasons')->where('id', $this->farmId)->first();
+        $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/close', $this->operation('farm_season', ['notes' => null], 'close', $this->farmId, (int) $farm->version))->assertOk();
+        $snapshot = json_decode(DB::table('farm_season_archives')->where('farm_season_id', $this->farmId)->value('snapshot'), true);
+        $this->assertSame('450000.00', $snapshot['finance']['sales']['amount']);
+        $this->assertSame(['GH 1', 'GH 2'], array_column($snapshot['sales'], 'greenhouse_name'));
+        $this->assertCount(3, $snapshot['harvest']['greenhouses']);
+    }
+
     public function test_view_farm_prefers_latest_running_then_latest_closed(): void
     {
         $this->fixture(1);
@@ -250,7 +307,10 @@ class FarmSeasonReportTest extends FinanceTestCase
         $valuesBefore = $totals($preview($b));
 
         // Selecting the second farm season on number 1 gives it its own sheet: a copy of sheet 1, so the totals do not move.
-        $second = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis (2)'])->assertOk()->json('data.selected.cost_sheet');
+        // It starts a day before the first, so a copy of the previous farm season's sheet would be the blank lines instead.
+        $first = DB::table('farm_seasons')->where('id', $farms['Musim sintetis'])->value('start_date');
+        DB::table('farm_seasons')->where('id', $farms['Musim sintetis (2)'])->update(['start_date' => CarbonImmutable::parse($first)->subDay()->toDateString()]);
+        $second =$this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis (2)'])->assertOk()->json('data.selected.cost_sheet');
         $this->assertNotSame($filled['id'], $second['id']);
         $this->assertSame($overview['selected']['cost_sheet']['lines'], $second['lines']);
         $after = $preview($b);
@@ -304,6 +364,14 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->get('/api/v2/reports/season-export?farm_season_id='.Str::uuid().'&parts=summary')->assertNotFound();
         $this->get('/api/v2/reports/season-export?farm_season_id=x&parts=summary')->assertStatus(422);
         $this->get('/api/v2/reports/season-export?farm_season_id='.$this->farmId.'&sequence=1&parts=summary')->assertStatus(422);
+    }
+
+    public function test_export_needs_sequence_or_farm_season(): void
+    {
+        $this->fixture(1);
+
+        $this->get('/api/v2/reports/season-export?parts=summary')->assertStatus(422);
+        $this->get('/api/v2/reports/season-export?farm_season_id=&sequence=&parts=summary')->assertStatus(422);
     }
 
     public function test_export_all_farm_seasons_oldest_first(): void

@@ -177,6 +177,94 @@ class FarmSeasonFinanceBackfillTest extends FinanceTestCase
         }
     }
 
+    /**
+     * GH A, GH B and GH C each with season number 1, rebuilt into "Musim 1" by both backfills; GH A sells Rp 200.000. GH C is then
+     * deactivated like "GH UJI AUDIT" and sells Rp 150.000 only when asked. Sheet 1 is Rp 4.250.000 per GH. Returns the farm season id.
+     */
+    private function inactiveMemberFixture(bool $inactiveSells): string
+    {
+        $this->asUser($this->account());
+        $ids = [];
+        foreach (['GH A', 'GH B', 'GH C'] as $name) {
+            $gh = $this->createMaster('greenhouses', ['name' => $name])['id'];
+            $variety = $this->createMaster('varieties', ['greenhouse_id' => $gh, 'name' => 'Varietas '.$name])['id'];
+            match (true) {
+                $name === 'GH A' => $this->seasonWithSale($gh, $variety, 'Musim pertama', '2026-10-20', '10', '20000'),
+                $name === 'GH C' && $inactiveSells => $this->seasonWithSale($gh, $variety, 'Musim pertama', '2026-10-21', '5', '30000'),
+                default => $this->createMaster('seasons', ['greenhouse_id' => $gh, 'name' => 'Musim pertama', 'start_date' => '2026-10-01', 'end_date' => null]),
+            };
+            $ids[$name] = $gh;
+        }
+        $this->standardCosts('1500000.00', '2750000.00', 1);
+        $this->emptyFinanceColumns();
+        DB::table('seasons')->update(['farm_season_id' => null]);
+        DB::table('farm_seasons')->delete();
+        FarmSeasonMigration::backfill();
+        FarmSeasonFinanceMigration::backfill();
+        DB::table('greenhouses')->where('id', $ids['GH C'])->update(['active' => false]);
+
+        return $this->farmSeasonId('Musim 1');
+    }
+
+    /** Owner ruling 1 Dec 2026: farm-season finance counts active greenhouses only, so `?sequence=1` and `?farm_season_id=` agree. */
+    private function assertSameAsNumberView(string $farmId): void
+    {
+        $old = $this->getJson('/api/v2/reports/season-overview?sequence=1')->assertOk()->json('data');
+        $new = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farmId)->assertOk()->json('data');
+        $o = $old['selected'];
+        $n = $new['selected'];
+
+        $this->assertSame('8500000.00', $o['cost_sheet']['farm']['tc']);
+        $this->assertSame($o['cost_sheet']['farm'], $n['cost_sheet']['farm']);
+        $this->assertSame('200000.00', $o['sales']['amount']);
+        foreach (['amount', 'kg', 'count', 'by_type'] as $key) {
+            $this->assertSame($o['sales'][$key], $n['sales'][$key], "sales.$key");
+        }
+        $this->assertSame(array_column($o['weekly'], 'amount'), array_column($n['weekly'], 'amount'));
+        $this->assertSame(['GH A', 'GH B'], array_column($o['by_greenhouse'], 'name'));
+        $this->assertSame(array_column($o['by_greenhouse'], 'name'), array_column($n['by_greenhouse'], 'name'));
+        $this->assertSame(array_column($o['by_greenhouse'], 'amount'), array_column($n['by_greenhouse'], 'amount'));
+        $sequence = collect($old['sequences'])->firstWhere('sequence', 1);
+        $farm = collect($new['farm_seasons'])->firstWhere('id', $farmId);
+        foreach (['greenhouse_count', 'fc', 'vc', 'tc', 'sales_amount', 'sales_kg'] as $key) {
+            $this->assertSame($sequence[$key], $farm[$key], "list.$key");
+        }
+        $this->assertSame(2, $farm['greenhouse_count']);
+        $this->assertSame(2, $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farmId)->assertOk()->json('data.0.greenhouse_count'));
+        $this->assertSame(2, $this->getJson('/api/v2/season-cost-sheets?sequence=1')->assertOk()->json('data.0.greenhouse_count'));
+
+        // The inactive greenhouse stays a member on the farm season page; only its money is left out.
+        $page = $this->getJson('/api/v2/farm-seasons/'.$farmId)->assertOk()->json('data');
+        $this->assertSame(['GH A', 'GH B', 'GH C'], array_column($page['members'], 'greenhouse_name'));
+        $this->assertSame('200000.00', $page['sales_amount']);
+        $summary = fn (string $query) => $this->get('/api/v2/reports/season-export?'.$query.'&parts=summary')->assertOk()->getContent();
+        foreach (['sequence=1', 'farm_season_id='.$farmId] as $query) {
+            $bytes = $summary($query);
+            $path = tempnam(sys_get_temp_dir(), 'xlsx');
+            file_put_contents($path, $bytes);
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($path) === true);
+            $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->close();
+            @unlink($path);
+            $this->assertStringContainsString('2 GH', $sheet, $query);
+            $this->assertStringNotContainsString('GH C', $sheet, $query);
+        }
+    }
+
+    public function test_inactive_member_without_sales_is_left_out_like_the_number_view(): void
+    {
+        $this->assertSameAsNumberView($this->inactiveMemberFixture(false));
+    }
+
+    public function test_inactive_member_with_a_sale_is_left_out_like_the_number_view(): void
+    {
+        $farmId = $this->inactiveMemberFixture(true);
+        $this->assertSame(2, DB::table('sales')->where('farm_season_id', $farmId)->count());
+
+        $this->assertSameAsNumberView($farmId);
+    }
+
     public function test_nullable_columns_keep_their_foreign_keys_and_indexes(): void
     {
         $columns = fn (string $table, string $column) => DB::table('information_schema.COLUMNS')->where('TABLE_SCHEMA', DB::getDatabaseName())

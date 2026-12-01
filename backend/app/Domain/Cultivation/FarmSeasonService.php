@@ -3,6 +3,7 @@
 namespace App\Domain\Cultivation;
 
 use App\Domain\Contracts\DomainFailure;
+use App\Domain\Finance\SaleShares;
 use App\Domain\Identity\EntityIdentity;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Domain\Sync\MutationLedger;
@@ -46,8 +47,9 @@ final class FarmSeasonService
             ->join('planting_groups as grp', 'grp.id', '=', 'harvest.planting_group_id')->whereIn('grp.season_id', $seasonIds)
             ->where('harvest.record_state', 'active')->where('item.active', true)->groupBy('grp.season_id')
             ->selectRaw('grp.season_id, CAST(SUM(item.weight_kg) AS DECIMAL(20,6)) AS kg')->pluck('kg', 'season_id');
-        $sales = DB::table('sales')->where('farm_season_id', $farm->id)->where('record_state', 'active')->where('payment_status', 'paid')
-            ->selectRaw('CAST(COALESCE(SUM(total_amount), 0) AS DECIMAL(20,2)) AS total')->value('total');
+        // Members include inactive greenhouses; the sales total counts active ones only, as Keuangan (owner ruling 1 Dec 2026).
+        $sales = SaleShares::inActiveGreenhouses(DB::table('sales')->where('sales.farm_season_id', $farm->id)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'))
+            ->selectRaw('CAST(COALESCE(SUM(sales.total_amount), 0) AS DECIMAL(20,2)) AS total')->value('total');
 
         return ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'notes' => $farm->notes, 'status' => $farm->status,
             'closed_at' => $farm->closed_at === null ? null : CarbonImmutable::parse($farm->closed_at, 'UTC')->toISOString(),
@@ -255,6 +257,7 @@ final class FarmSeasonService
         // Whole seconds: the query grammar stores farm_seasons.closed_at without fractions, and the snapshot must show the same instant.
         $closedAt = CarbonImmutable::now('UTC')->startOfSecond();
         $archive = app(FarmSeasonArchive::class);
+        // No sale can commit between this read and the member close: every mutation, sales included, runs in MutationLedger::run, which locks sync_state id=1 first.
         $snapshot = $archive->snapshot($farm->id, $current, $closedAt, $op['payload']['notes']);
         $feed = $this->setMemberStatus($current, $op, $farm, 'closed');
         $after = $this->bumpFarm($farm, ['status' => 'closed', 'closed_at' => $closedAt, 'closed_by' => $current->id]);
@@ -361,6 +364,7 @@ final class FarmSeasonService
         $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->lockForUpdate()->first() ?? abort(404, 'Data tidak ditemukan.');
         $closed = $status === 'closed';
         $closedAt = CarbonImmutable::now('UTC')->startOfSecond();
+        // No sale can commit between this read and the close: every mutation, sales included, runs in MutationLedger::run, which locks sync_state id=1 first.
         $snapshot = $closed ? app(FarmSeasonArchive::class)->snapshot($farm->id, $actor, $closedAt, $notes) : null;
         DB::table('farm_seasons')->where('id', $farm->id)->update(['status' => $status, 'closed_at' => $closed ? $closedAt : null,
             'closed_by' => $closed ? $actor->id : null, 'version' => $farm->version + 1, 'updated_at' => now()]);

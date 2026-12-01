@@ -4,6 +4,7 @@ namespace App\Domain\Cultivation;
 
 use App\Domain\Contracts\CanonicalJson;
 use App\Domain\Finance\FieldReports;
+use App\Domain\Finance\SaleShares;
 use App\Domain\Finance\SeasonExport;
 use App\Domain\Finance\SeasonOverview;
 use App\Domain\Finance\SeasonWorkbook;
@@ -23,7 +24,7 @@ final class FarmSeasonArchive
 {
     public function __construct(private GreenhouseAccess $access, private FarmSeasonHarvestSummary $harvest, private SeasonOverview $overview) {}
 
-    /** Read-only: no cost sheet is ensured. */
+    /** Read-only: no cost sheet is ensured. Lists every member, inactive greenhouses too; only finance leaves those out. */
     public function closeCheck(User $actor, string $farmSeasonId): array
     {
         $this->access->manager($actor);
@@ -62,7 +63,9 @@ final class FarmSeasonArchive
 
     /**
      * The farm season as it is at close. `sales` (active paid sale lines) is kept so the archive xlsx needs nothing live.
-     * Finance is taken while still open, so its date range is set to the closing day.
+     * Finance is taken while still open, so its date range is set to the closing day. Finance and `sales` leave out inactive
+     * greenhouses as Keuangan does (owner ruling 1 Dec 2026); greenhouses, harvest and warnings keep every member, since an
+     * inactive greenhouse's harvest is still real harvest.
      */
     public function snapshot(string $farmSeasonId, User $actor, ?CarbonImmutable $closedAt = null, ?string $closeNotes = null): array
     {
@@ -81,7 +84,7 @@ final class FarmSeasonArchive
             ->where('activities.record_state', 'active')->groupBy('seasons.greenhouse_id', 'activities.activity_type')
             ->orderBy('seasons.greenhouse_id')->orderBy('activities.activity_type')
             ->selectRaw('seasons.greenhouse_id, activities.activity_type, COUNT(*) AS n')->get();
-        $sales = DB::table('sales')->join('sale_lines', 'sale_lines.sale_id', '=', 'sales.id')->leftJoin('greenhouses', 'greenhouses.id', '=', 'sale_lines.greenhouse_id')
+        $sales = SaleShares::inActiveGreenhouses(DB::table('sales'))->join('sale_lines', 'sale_lines.sale_id', '=', 'sales.id')->leftJoin('greenhouses', 'greenhouses.id', '=', 'sale_lines.greenhouse_id')
             ->where('sales.farm_season_id', $farmSeasonId)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid')->where('sale_lines.active', true)
             ->orderBy('sales.paid_at')->orderBy('sale_lines.created_at')->orderBy('sale_lines.id')
             ->get(['sales.id', 'sales.paid_at', 'greenhouses.name as greenhouse', 'sales.customer_name', 'sales.customer_type', 'sale_lines.variety_name',
