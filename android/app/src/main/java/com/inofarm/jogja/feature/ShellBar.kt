@@ -34,12 +34,15 @@ internal val LocalShellBars = staticCompositionLocalOf<ShellBars?> { null }
  * bar to put them in, so the caller keeps its own back control.
  */
 @Composable
-internal fun rememberShellBar(title: String, subtitle: String? = null, backLabel: String, backTag: String = "manager-back", onBack: () -> Unit): Boolean {
+internal fun rememberShellBar(title: String, subtitle: String? = null, backLabel: String, backTag: String = "manager-back",
+                              action: BarAction? = null, onBack: () -> Unit): Boolean {
     val bars = LocalShellBars.current ?: return false
     val back by rememberUpdatedState(onBack)
+    val act by rememberUpdatedState(action)
     val owner = remember { Any() }
-    DisposableEffect(bars, title, subtitle, backLabel, backTag) {
-        bars.put(owner, ManagerBar(title, subtitle, { back() }, backLabel, backTag))
+    DisposableEffect(bars, title, subtitle, backLabel, backTag, action?.icon, action?.label, action?.tag) {
+        val shown = act?.let { BarAction(it.icon, it.label, it.tag) { act?.onClick?.invoke() } }
+        bars.put(owner, ManagerBar(title, subtitle, { back() }, backLabel, backTag, action = shown))
         onDispose { bars.remove(owner) }
     }
     return true

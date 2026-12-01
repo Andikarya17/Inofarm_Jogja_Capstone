@@ -80,16 +80,22 @@ class SeasonExportRepository(private val context: Context, private val vault: Fi
     /** Writes the waiting workbook to [uri]; returns its name, or null (nothing written) when it is gone or the account changed. */
     suspend fun save(uri: Uri): String? = withContext(Dispatchers.IO) {
         val file = slot.claim { scope, ticket -> vault.matches(ticket, scope) } ?: return@withContext null
-        try {
-            require(uri.scheme == "content") { "Pilih tujuan berkas melalui penyimpanan Android." }
-            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(file.bytes); it.flush() }
-                ?: throw IOException("Berkas tujuan tidak bisa dibuka. Pilih lokasi lain.")
-            file.fileName
-        } catch (error: Exception) {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-            throw error
-        }
+        writeExportFile(context, uri, file)
     }
+}
+
+/**
+ * Writes a downloaded workbook to the document the picker returned and gives its name. A failed write deletes the
+ * half-written document, so no broken file is left behind. Shared by the season export and the farm-season archive.
+ */
+internal fun writeExportFile(context: Context, uri: Uri, file: ExportFile): String = try {
+    require(uri.scheme == "content") { "Pilih tujuan berkas melalui penyimpanan Android." }
+    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(file.bytes); it.flush() }
+        ?: throw IOException("Berkas tujuan tidak bisa dibuka. Pilih lokasi lain.")
+    file.fileName
+} catch (error: Exception) {
+    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+    throw error
 }
 
 internal data class ExportPart(val wire: String, val title: String, val sub: String)

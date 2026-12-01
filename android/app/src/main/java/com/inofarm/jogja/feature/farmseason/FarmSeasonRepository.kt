@@ -26,6 +26,11 @@ data class CloseCheck(
     val runningPeriods: List<String>,
 )
 
+/** Layak, Cacat and unknown-quality kg of a farm season's active harvests (GET farm-seasons/{id}/harvest-summary totals). */
+data class HarvestSplit(val saleable: BigDecimal, val defective: BigDecimal, val unknown: BigDecimal) {
+    val total: BigDecimal get() = saleable + defective + unknown
+}
+
 data class ArchiveRow(val id: String, val closedVersion: Int, val closedAt: String, val closedByName: String, val snapshotHash: String)
 
 /**
@@ -91,6 +96,16 @@ class FarmSeasonRepository(
 
     suspend fun removeMember(session: FinanceSession, ticket: Long, season: FarmSeason, greenhouseId: String): FarmSeason =
         write(session, ticket, "farm-seasons/${season.id}/members/${uuid(greenhouseId)}/remove", "POST", season.id, "remove_member", season.version, JSONObject())
+
+    /** Read only; the season page shows the split when it arrives and its plain total when it does not. */
+    suspend fun harvestSummary(session: FinanceSession, ticket: Long, id: String): HarvestSplit = withContext(Dispatchers.IO) {
+        check(session, ticket)
+        val totals = api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}/harvest-summary").getJSONObject("data").getJSONObject("totals")
+        HarvestSplit(BigDecimal(totals.getString("saleable_kg")), BigDecimal(totals.getString("defective_kg")), BigDecimal(totals.optString("unknown_kg", "0")))
+    }
+
+    /** False once another account signed in or this sign-in ended; a downloaded file is not written then. */
+    fun signedIn(session: FinanceSession, ticket: Long): Boolean = vault.matches(ticket, session.scope)
 
     suspend fun closeCheck(session: FinanceSession, ticket: Long, id: String): CloseCheck = withContext(Dispatchers.IO) {
         check(session, ticket)

@@ -18,6 +18,9 @@ import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeState
 import com.inofarm.jogja.feature.farmseason.rememberFarmSeasons
 import com.inofarm.jogja.feature.farmseason.CreateFarmSeasonScreen
 import com.inofarm.jogja.feature.farmseason.AddGreenhouseSheet
+import com.inofarm.jogja.feature.farmseason.FarmSeasonPage
+import com.inofarm.jogja.feature.farmseason.FarmSeasonArchiveScreen
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -524,5 +527,242 @@ class FarmSeasonUiTest {
         rule.waitForIdle()
         val sheet = rule.onNodeWithTag("farm-season-add-sheet").captureToImage().asAndroidBitmap()
         java.io.File(context.getExternalFilesDir(null), "farm-season-add-sheet.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    // Halaman musim, tutup/buka dan salinan beku (Task 6): fixture server only.
+    private val archiveId = "40000000-0000-4000-8000-00000000000a"
+
+    private fun pageSeason(open: Boolean, members: List<JSONObject>, sales: String = "2430000.00", name: String = "Musim Akhir 2026") = JSONObject()
+        .put("id", seasonA).put("name", name).put("start_date", if (open) "2026-10-20" else "2026-06-10").put("notes", JSONObject.NULL)
+        .put("status", if (open) "open" else "closed").put("closed_at", if (open) JSONObject.NULL else "2026-10-15T09:05:00Z")
+        .put("closed_by_name", if (open) JSONObject.NULL else "Pengelola").put("version", if (open) 3 else 4).put("sales_amount", sales)
+        .put("members", JSONArray(members))
+
+    private val emptyCheck = JSONObject().put("unfinished_greenhouses", JSONArray()).put("unsold", JSONArray()).put("running_periods", JSONArray())
+
+    private inner class PageApi(var season: JSONObject, val check: JSONObject = emptyCheck, val archives: JSONArray = JSONArray(),
+                                var failPost: Throwable? = null, val archive: JSONObject? = null) : FinanceApi {
+        val posts = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
+        val calls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        override fun validateBase(base: String) = base
+        override suspend fun request(base: String, token: String?, path: String, method: String, body: JSONObject?, query: Map<String, String>): JSONObject {
+            calls += "$method $path"
+            if (path == "sync/status") return JSONObject().put("sync_epoch", epoch)
+            if (method == "GET") return when {
+                path.startsWith("farm-season-archives/") -> JSONObject().put("data", archive!!)
+                path == "farm-seasons" -> JSONObject().put("data", JSONArray().put(season))
+                path.endsWith("/harvest-summary") -> JSONObject().put("data", JSONObject().put("greenhouses", JSONArray()).put("totals", JSONObject()
+                    .put("saleable_kg", "43.100000").put("defective_kg", "3.800000").put("unknown_kg", "0.000000").put("fruit_count", JSONObject.NULL)))
+                path.endsWith("/close-check") -> JSONObject().put("data", check)
+                path.endsWith("/archives") -> JSONObject().put("data", archives)
+                else -> JSONObject().put("data", season)
+            }
+            posts += JSONObject(body.toString())
+            failPost?.let { throw it }
+            season = JSONObject(season.toString()).put("version", season.getInt("version") + 1).also { next ->
+                when (body!!.getString("action")) {
+                    "close" -> next.put("status", "closed").put("closed_at", "2027-01-04T09:05:00Z").put("closed_by_name", "Pengelola")
+                    "reopen" -> next.put("status", "open").put("closed_at", JSONObject.NULL).put("closed_by_name", JSONObject.NULL)
+                }
+            }
+            return JSONObject().put("data", season)
+        }
+    }
+
+    private var openedArchive: String? = null
+
+    private fun page(api: PageApi, fontScale: Float? = null) {
+        val repository = repository(api)
+        rule.setContent { InofarmTheme {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale)) {
+                Column(Modifier.fillMaxSize().then(if (fontScale == null) Modifier else Modifier.requiredWidth(360.dp)).background(MaterialTheme.colorScheme.background)) {
+                    FarmSeasonPage(session, vault.generation, repository, seasonA, (0..4).map(::ghRow), {}, {}, {}, {}, {}, { openedArchive = it })
+                }
+            }
+        } }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-hero").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** The whole screen, sheets and dialogs included (they live in their own windows). */
+    private fun screen(file: String, settle: Long = 1200) {
+        rule.waitForIdle()
+        // The device capture reads the last frame on screen. The emulator's software GPU can take seconds for the first
+        // frame of a new page, so the capture waits for it.
+        Thread.sleep(settle)
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        java.io.File(context.getExternalFilesDir(null), file).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun openMembers() = listOf(member(0, "2026-10-20", "18.400000", "Golden"), member(1, "2026-10-22", "28.500000"), member(2, null, "0.000000"))
+
+    @Test fun closeDialogListsWarningsAndStillCloses() {
+        val check = JSONObject()
+            .put("unfinished_greenhouses", JSONArray().put(JSONObject().put("greenhouse_id", ghIds[0]).put("name", "GH1").put("open_groups", 2)))
+            .put("unsold", JSONArray().put(JSONObject().put("greenhouse_id", ghIds[1]).put("name", "GH2").put("saleable_kg", "12.400000")))
+            .put("running_periods", JSONArray().put(JSONObject().put("greenhouse_id", ghIds[0]).put("name", "GH1"))
+                .put(JSONObject().put("greenhouse_id", ghIds[1]).put("name", "GH2")))
+        val api = PageApi(pageSeason(true, openMembers()), check)
+        page(api)
+        rule.onNodeWithTag("farm-season-page").assertExists()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Layak 43,1 kg").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("46,9 kg").assertExists()
+        rule.onNodeWithText("Terjual Rp2.430.000").assertExists()
+        rule.onNodeWithText("Greenhouse · 3").assertExists()
+        rule.onNodeWithText("Mulai semai").assertExists()
+        rule.onNodeWithTag("farm-season-edit-open").assertExists()
+        screen("farm-season-page-open.png")
+        rule.onNodeWithTag("farm-season-close").performScrollTo()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-close-preview").fetchSemanticsNodes().isNotEmpty() }
+        screen("farm-season-page-open-end.png")
+        rule.onNodeWithTag("farm-season-close").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-close-sheet").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Tutup Musim Akhir 2026?").assertExists()
+        rule.onNodeWithText("GH1 · 2 kelompok").assertExists()
+        rule.onNodeWithText("GH2 · 12,4 kg").assertExists()
+        rule.onNodeWithText("Periode berjalan GH1 dan GH2 akan diakhiri", substring = true).assertExists()
+        screen("farm-season-close-dialog.png")
+        rule.onNodeWithTag("farm-season-close-notes").performTextReplacement("Sisa buah dibagikan ke pekerja")
+        rule.onNodeWithTag("farm-season-close-confirm").performClick()
+        // The warnings do not block: the season closes and the page turns into the closed view.
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-reopen").fetchSemanticsNodes().isNotEmpty() }
+        val close = api.posts.single()
+        assertEquals("close", close.getString("action")); assertEquals(3, close.getInt("base_version"))
+        assertEquals("Sisa buah dibagikan ke pekerja", close.getJSONObject("payload").getString("notes"))
+        rule.onNodeWithTag("farm-season-close-sheet").assertDoesNotExist()
+        rule.onNodeWithTag("farm-season-edit-open").assertDoesNotExist()
+    }
+
+    @Test fun closedSeasonShowsReopenAndArchive() {
+        val archives = JSONArray().put(JSONObject().put("id", archiveId).put("closed_version", 4).put("closed_at", "2026-10-15T09:05:00Z")
+            .put("closed_by_name", "Pengelola").put("snapshot_hash", "a".repeat(64)))
+        val api = PageApi(pageSeason(false, listOf(member(0, "2026-06-10", "17.500000"), member(1, "2026-06-12", "20.300000"), member(3, "2026-06-15", "14.200000")),
+            "2880000.00", "Musim Pertengahan 2026"), archives = archives)
+        page(api)
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-archive-$archiveId").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Selesai · 15 Okt 2026").assertExists()
+        rule.onNodeWithTag("farm-season-closed-note").assertExists()
+        rule.onNodeWithText("Terjual Rp2.880.000 · 3 greenhouse · mulai 10 Jun 2026").assertExists()
+        rule.onNodeWithText("15 Okt 2026, 16.05 WIB").assertExists()
+        rule.onNodeWithText("Ditutup oleh Pengelola").assertExists()
+        rule.onNodeWithTag("farm-season-edit-open").assertDoesNotExist()
+        rule.onNodeWithTag("farm-season-close").assertDoesNotExist()
+        rule.onNodeWithTag("farm-season-add").assertDoesNotExist()
+        screen("farm-season-page-closed.png", settle = 6000)
+        rule.onNodeWithTag("farm-season-archive-$archiveId").performScrollTo().performClick()
+        assertEquals(archiveId, openedArchive)
+        rule.onNodeWithTag("farm-season-reopen").performScrollTo()
+        screen("farm-season-page-closed-end.png")
+        rule.onNodeWithTag("farm-season-reopen").performClick()
+        rule.onNodeWithTag("farm-season-reopen-dialog").assertExists()
+        rule.onNodeWithTag("farm-season-reopen-reason").performTextReplacement("Koreksi panen GH2")
+        screen("farm-season-reopen-dialog.png")
+        rule.onNodeWithTag("farm-season-reopen-confirm").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-close").fetchSemanticsNodes().isNotEmpty() }
+        val reopen = api.posts.single()
+        assertEquals("reopen", reopen.getString("action")); assertEquals("Koreksi panen GH2", reopen.getJSONObject("payload").getString("reason"))
+        rule.onNodeWithTag("farm-season-reopen-dialog").assertDoesNotExist()
+    }
+
+    @Test fun removeMemberWithRecordsShowsServerReason() {
+        val api = PageApi(pageSeason(true, openMembers()),
+            failPost = FinanceApiFailure(422, JSONObject().put("code", "member_has_records").put("message", "raw")))
+        page(api)
+        rule.onNodeWithTag("farm-season-edit-open").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-edit-sheet").fetchSemanticsNodes().isNotEmpty() }
+        // Only the greenhouse that has not started sowing is offered.
+        rule.onNodeWithTag("farm-season-remove-${ghIds[0]}").assertDoesNotExist()
+        rule.onNodeWithTag("farm-season-remove-${ghIds[2]}").performScrollTo().performClick()
+        rule.onNodeWithText("Keluarkan GH3 dari Musim Akhir 2026?").assertExists()
+        rule.onNodeWithTag("farm-season-remove-confirm").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Greenhouse ini sudah punya catatan di musim ini, jadi tidak bisa dikeluarkan.").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("farm-season-remove-dialog").assertExists()
+        val sent = api.posts.single()
+        assertEquals("remove_member", sent.getString("action")); assertEquals(3, sent.getInt("base_version"))
+        screen("farm-season-remove-refused.png")
+        // Offline: the same dialog says the change needs a connection.
+        api.failPost = IOException("offline")
+        rule.onNodeWithTag("farm-season-remove-confirm").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Butuh koneksi internet untuk menyimpan musim.").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("farm-season-remove-cancel").performClick()
+        rule.onNodeWithTag("farm-season-remove-dialog").assertDoesNotExist()
+        rule.onNodeWithTag("farm-season-edit-sheet").assertExists()
+    }
+
+    @Test fun seasonPageAtFontScaleTwo() {
+        val long = "Musim panjang uji tampilan font besar di greenhouse Inofarm Jogja dengan nama yang sengaja dibuat panjang"
+        page(PageApi(pageSeason(true, openMembers(), name = long)), fontScale = 2f)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Layak 43,1 kg").fetchSemanticsNodes().isNotEmpty() }
+        screen("farm-season-page-font2.png")
+        rule.onNodeWithTag("farm-season-page-member-${ghIds[2]}").performScrollTo()
+        rule.onNodeWithText("Mulai semai").assertIsDisplayed()
+        screen("farm-season-page-font2-mid.png")
+        rule.onNodeWithTag("farm-season-close").performScrollTo().assertIsDisplayed()
+        screen("farm-season-page-font2-end.png")
+    }
+
+    private fun archiveJson() = JSONObject().put("id", archiveId).put("farm_season_id", seasonA).put("closed_version", 4)
+        .put("closed_at", "2026-10-15T09:05:00Z").put("snapshot_hash", "b".repeat(64)).put("snapshot", JSONObject()
+            .put("farm_season", JSONObject().put("id", seasonA).put("name", "Musim Pertengahan 2026").put("start_date", "2026-06-10")
+                .put("closed_at", "2026-10-15T09:05:00Z").put("closed_by_name", "Pengelola").put("notes", JSONObject.NULL))
+            .put("greenhouses", JSONArray(listOf(
+                JSONObject().put("id", ghIds[0]).put("name", "GH1").put("groups", JSONArray().put(JSONObject().put("variety_name", "Golden").put("sowing_date", "2026-06-10").put("population", 200))),
+                JSONObject().put("id", ghIds[1]).put("name", "GH2").put("groups", JSONArray()
+                    .put(JSONObject().put("variety_name", "Golden").put("sowing_date", "2026-06-12").put("population", 100))
+                    .put(JSONObject().put("variety_name", "Inthanon").put("sowing_date", "2026-06-12").put("population", 100))))))
+            .put("harvest", JSONObject().put("totals", JSONObject().put("saleable_kg", "35.800000").put("defective_kg", "2.000000").put("unknown_kg", "0.000000").put("fruit_count", JSONObject.NULL))
+                .put("greenhouses", JSONArray(listOf(
+                    JSONObject().put("greenhouse_id", ghIds[0]).put("name", "GH1").put("sowing_dates", JSONArray()).put("status", "open")
+                        .put("saleable_kg", "16.500000").put("defective_kg", "1.000000").put("unsold_saleable_kg", "0.000000").put("varieties", JSONArray()),
+                    JSONObject().put("greenhouse_id", ghIds[1]).put("name", "GH2").put("sowing_dates", JSONArray()).put("status", "open")
+                        .put("saleable_kg", "19.300000").put("defective_kg", "1.000000").put("unsold_saleable_kg", "1.200000").put("varieties", JSONArray())))))
+            .put("finance", JSONObject().put("farm_season_id", seasonA).put("name", "Musim Pertengahan 2026")
+                .put("date_range", JSONObject().put("from", "2026-06-10").put("until", "2026-10-15").put("running", false))
+                .put("cost_sheet", JSONObject().put("id", "1").put("version", 1).put("lines", JSONArray())
+                    .put("per_greenhouse", JSONObject().put("fc", "3000000.00").put("vc", "5000000.00").put("tc", "8000000.00"))
+                    .put("farm", JSONObject().put("fc", "6000000.00").put("vc", "10000000.00").put("tc", "16000000.00")))
+                .put("sales", JSONObject().put("amount", "2130000.00").put("kg", "34.600000").put("count", 5).put("by_type", JSONObject()))
+                .put("by_greenhouse", JSONArray(listOf(
+                    JSONObject().put("greenhouse_id", ghIds[0]).put("name", "GH1").put("active", true).put("amount", "980000.00").put("kg", "16.000000").put("count", 2),
+                    JSONObject().put("greenhouse_id", ghIds[1]).put("name", "GH2").put("active", true).put("amount", "1150000.00").put("kg", "18.600000").put("count", 3))))
+                .put("weekly", JSONArray()))
+            .put("sales", JSONArray())
+            .put("activities", JSONArray(listOf(
+                JSONObject().put("greenhouse_id", ghIds[0]).put("type", "measurement").put("count", 50),
+                JSONObject().put("greenhouse_id", ghIds[1]).put("type", "measurement").put("count", 46),
+                JSONObject().put("greenhouse_id", ghIds[0]).put("type", "spray").put("count", 21))))
+            .put("warnings", JSONObject().put("unfinished_greenhouses", JSONArray())
+                .put("unsold", JSONArray().put(JSONObject().put("greenhouse_id", ghIds[1]).put("name", "GH2").put("saleable_kg", "1.200000")))
+                .put("running_periods", JSONArray()))
+            .put("close_notes", "dibagikan ke pekerja"))
+
+    @Test fun archiveScreenReadsSnapshotOnly() {
+        val api = PageApi(pageSeason(false, emptyList()), archive = archiveJson())
+        val repository = repository(api)
+        rule.setContent { InofarmTheme {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                FarmSeasonArchiveScreen(session, vault.generation, repository, archiveId, {})
+            }
+        } }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("farm-season-archive-harvest").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Musim Pertengahan 2026 · 15 Okt 2026, 16.05 WIB").assertExists()
+        rule.onNodeWithText("GH2 · Golden, Inthanon").assertExists()
+        rule.onNodeWithText("20,3 kg").assertExists()
+        rule.onNodeWithText("Total · Layak 35,8 · Cacat 2").assertExists()
+        rule.onNodeWithText("37,8 kg").assertExists()
+        rule.onNodeWithText("Rp980.000").assertExists()
+        rule.onNodeWithText("Total · 34,6 kg · 5 transaksi").assertExists()
+        rule.onNodeWithText("Rp2.130.000").assertExists()
+        rule.onNodeWithText("TC musim · 2 greenhouse").assertExists()
+        rule.onNodeWithText("Rp16.000.000").assertExists()
+        rule.onNodeWithText("96").assertExists()
+        rule.onNodeWithText("Penyemprotan").assertExists()
+        rule.onNodeWithText("GH2 · 1,2 kg buah belum terjual").assertExists()
+        rule.onNodeWithText("Catatan: dibagikan ke pekerja").assertExists()
+        screen("farm-season-archive.png")
+        rule.onNodeWithTag("farm-season-archive-download").performScrollTo().assertIsDisplayed()
+        screen("farm-season-archive-end.png")
+        // Nothing live: the only request is the archive itself.
+        assertEquals(listOf("GET farm-season-archives/$archiveId"), api.calls.toList())
     }
 }

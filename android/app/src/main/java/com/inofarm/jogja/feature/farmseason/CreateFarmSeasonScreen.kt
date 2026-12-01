@@ -309,8 +309,11 @@ internal fun AddGreenhouseSheet(
     var selected by rememberSaveable(season.id) { mutableStateOf(emptyList<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
+    // A swipe cannot close the sheet while the request runs.
+    val nowBusy by rememberUpdatedState(busy)
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !nowBusy }),
+        containerColor = colors.surface,
         contentWindowInsets = { WindowInsets.safeDrawing }) {
         Column(Modifier.fillMaxWidth().testTag("farm-season-add-sheet").padding(horizontal = FarmSpace.Page).padding(bottom = 18.dp)) {
             FarmSheetHeading("Tambah greenhouse", onDismiss, enabled = !busy, closeTag = "farm-season-add-close")

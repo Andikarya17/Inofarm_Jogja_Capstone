@@ -1291,7 +1291,12 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
     /** Test tag of the back arrow; a page that used to own its back button keeps that button's tag. */
     val backTag: String = "manager-back",
     /** A state chip at the right of the title, such as "Aktif" on a greenhouse (mockup GHDetail). */
-    val badge: Pair<String, FarmTone>? = null)
+    val badge: Pair<String, FarmTone>? = null,
+    /** One icon action at the right of the title, such as "Ubah" on a farm season page (mockup DetailMusim). */
+    val action: BarAction? = null)
+
+/** An icon button in the shell bar; [label] is what TalkBack reads. */
+internal class BarAction(val icon: FarmIcon, val label: String, val tag: String, val onClick: () -> Unit)
 
 @Composable private fun FinanceToolbar(
     session: FinanceSession,
@@ -1363,6 +1368,9 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             bar.badge?.let { (label, tone) -> FarmStatusChip(label, Modifier.padding(end = FarmSpace.Small), tone = tone) }
+            bar.action?.let { action ->
+                IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { FarmControlIcon(action.icon, action.label) }
+            }
         } else Text("Inofarm", Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleLarge)
         if (unsent > 0) { if (!stackUnsent) unsentButton() }

@@ -253,7 +253,7 @@ private fun MemberRow(season: FarmSeason, member: FarmSeasonMember, today: Local
  * part moves under the text so neither is squeezed.
  */
 @Composable
-private fun GreenhouseRow(
+internal fun GreenhouseRow(
     modifier: Modifier, name: String, tile: @Composable () -> Unit, title: String, detail: String, onClick: (Rect?) -> Unit,
     trailing: @Composable () -> Unit,
 ) {
@@ -277,7 +277,7 @@ private fun GreenhouseRow(
 
 /** The mockup's short greenhouse tile: the name itself when it is short ("GH1"), else its initials. */
 @Composable
-private fun CodeTile(name: String) {
+internal fun CodeTile(name: String) {
     val (container, content) = farmToneColors(FarmTone.Neutral)
     // The same square on every row (mockup 36), grown by exactly as much as its 12 sp code grows. Font scaling is not
     // linear, so 36.sp would grow less than the label and clip it at font 2,0.
@@ -297,7 +297,7 @@ internal fun tileCode(name: String): String {
 }
 
 @Composable
-private fun RowButton(label: String, outlined: Boolean = false, onClick: () -> Unit) {
+internal fun RowButton(label: String, outlined: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
     val padding = PaddingValues(horizontal = 14.dp)
