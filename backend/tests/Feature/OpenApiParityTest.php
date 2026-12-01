@@ -21,7 +21,7 @@ class OpenApiParityTest extends FinanceTestCase
             }
             $paths = [substr($route->uri(), strlen('api/v2'))];
             foreach ($route->wheres as $parameter => $constraint) {
-                if ($parameter === 'id') {
+                if ($parameter === 'id' || str_contains($constraint, '[')) {
                     continue;
                 }
                 $expanded = [];
@@ -47,7 +47,7 @@ class OpenApiParityTest extends FinanceTestCase
                 foreach (str_contains($path, '{format}') ? ['pdf', 'csv'] : [''] as $format) {
                     $expanded = str_replace('{format}', $format, $path);
                     $published[] = strtoupper($method).' '.$expanded;
-                    $url = '/api/v2'.str_replace('{id}', '11111111-1111-4111-8111-111111111111', $expanded);
+                    $url = '/api/v2'.str_replace(['{id}', '{greenhouseId}'], ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'], $expanded);
                     $matched = app('router')->getRoutes()->match(Request::create($url, strtoupper($method)));
                     $this->assertContains('api', $matched->gatherMiddleware());
                 }

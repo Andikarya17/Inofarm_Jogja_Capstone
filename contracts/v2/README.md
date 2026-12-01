@@ -52,3 +52,7 @@ Q04/Q05 belum disahkan: tidak auto-complete jadwal, tidak menetapkan stadia dari
 `scripts/check-finance-contracts.py` memvalidasi JSON Schema dan fixture activity/harvest/expense/allocation serta seluruh local refs OpenAPI. `FinanceWireContractTest` pada PHPUnit dan Android memeriksa hash lintas bahasa dan penolakan format angka; fixture keuangan/Unicode juga dibaca JVM dan native API37. [Panen FIN08](HARVEST.md) memakai integer JSON untuk jumlah buah dan decimal string untuk bobot kg. Schema mendeskripsikan struktur; invariants lintas parent/role/saldo tetap diuji di service+MySQL, bukan dibuktikan oleh schema saja.
 
 Rujukan teknik diperiksa 29 Oktober 2026: [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html), [Laravel Sanctum 13](https://laravel.com/framework/docs/13.x/sanctum). Tidak menambah dependency runtime.
+
+## Musim kebun (Fase 1)
+
+Route pengelola: GET `farm-seasons`, GET `farm-seasons/{id}`, POST `farm-seasons`, PATCH `farm-seasons/{id}`, POST `farm-seasons/{id}/members`, POST `farm-seasons/{id}/members/{greenhouseId}/remove`, POST `farm-seasons/{id}/close`, POST `farm-seasons/{id}/reopen`. Envelope `entity_type: farm_season` ([schema](farm-season-operation.schema.json)); respons memakai `FarmSeason` di OpenAPI. Kode galat 422: `greenhouse_in_open_season`, `farm_season_name_taken`, `farm_season_closed`, `member_has_records`, `last_member`; `use_farm_season` pada `seasons/{id}/close` dan `reopen` bila musim ikut musim kebun multi-greenhouse. `seasons` menambah `farm_season_id` dan `farm_season_name` (nullable).
