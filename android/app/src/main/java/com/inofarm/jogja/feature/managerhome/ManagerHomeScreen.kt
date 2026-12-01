@@ -33,6 +33,9 @@ import com.inofarm.jogja.feature.activities.MeasurementSource
 import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 import com.inofarm.jogja.feature.activities.domain.ActivityType
 import com.inofarm.jogja.feature.expenses.moneyLabel
+import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeSection
+import com.inofarm.jogja.feature.farmseason.FarmSeasonList
+import com.inofarm.jogja.feature.farmseason.FarmSeasonRules
 import com.inofarm.jogja.feature.timeLabel
 import com.inofarm.jogja.feature.verification.verificationLabel
 import org.json.JSONObject
@@ -78,6 +81,12 @@ internal fun ManagerHomeScreen(
     opening: GreenhouseOpening? = null,
     /** The harvest pattern of the selected greenhouse's open season (Inofarm, 20 Nov 2026). */
     harvestPattern: @Composable (String) -> Unit = {},
+    /** Farm seasons for the overview; null keeps the plain greenhouse list (musim kebun, 30 Nov 2026). */
+    farmSeasons: FarmSeasonList? = null,
+    onOpenFarmSeason: (String) -> Unit = {},
+    onCreateFarmSeason: () -> Unit = {},
+    onStartPlanting: (String) -> Unit = {},
+    onAddToFarmSeason: (String) -> Unit = {},
 ) {
     val snapshot = state.snapshot
     // Until this greenhouse's summary answers, the tapped card stands in for it (UI audit 28 Nov 2026, U4).
@@ -202,6 +211,34 @@ internal fun ManagerHomeScreen(
         if (snapshot == null) {
             // Quiet outlines of what is coming, never a sentence on an empty page (UI audit 28 Nov 2026, U4).
             if (state.loading) item("loading") { HomeItem(trailing) { HomeSkeleton(detail = selection != null) }}
+        } else if (selection == null && farmSeasons != null) {
+            // Greenhouses in a running season are rows of its card; the old card stays for the rest (inactive ones).
+            val cards = snapshot.cards
+            val sections = FarmSeasonRules.homeSections(farmSeasons.seasons, cards.map { card ->
+                JSONObject().put("id", card.getString("id")).put("name", card.getString("name"))
+                    .put("active", card.getJSONObject("period").text("state") != "inactive")
+            })
+            item("farm-seasons") { HomeItem(trailing) {
+                FarmSeasonHomeSection(sections, today, farmSeasons.savedAt.takeIf { farmSeasons.fromCache }, onOpenFarmSeason,
+                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, onOpenGreenhouse = onSelect)
+            }}
+            val shown = sections.running.flatMap { s -> s.members.map { it.greenhouseId } }.toSet() + sections.outside.map { it.optString("id") }
+            val rest = cards.filter { it.getString("id") !in shown }
+            if (rest.isNotEmpty()) item("greenhouse-title") { HomeItem(trailing) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { SectionTitle("Greenhouse") }
+                    Text("${rest.size} greenhouse", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }}
+            itemsIndexed(rest, key = { _, card -> card.getString("id") }) { index, card ->
+                HomeItem(trailing) {
+                    GreenhouseCard(card, index, false) { bounds ->
+                        opening?.start(card.getString("id"), bounds, card)
+                        onSelect(card.getString("id"))
+                    }
+                }
+            }
         } else if (selection == null) {
             item("greenhouse-title") { HomeItem(trailing) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

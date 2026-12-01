@@ -386,6 +386,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         rememberWorkerCorrections(runtime, session, Triple(activity.records, harvest.records, activity.queue), syncUpdates)
     val managerHome = if (manager) rememberManagerHome(homeRepository, session, ticket, gh, syncUpdates, activity.records, managerRefresh)
         else ManagerHomeState()
+    // Read beside manager-home (kept while a greenhouse is open, so going back does not flash the plain list); a failure
+    // with no copy on the device leaves the plain greenhouse list.
+    val farmSeasons = if (manager) com.inofarm.jogja.feature.farmseason.rememberFarmSeasons(runtime.farmSeasons, session, ticket,
+        syncUpdates, managerRefresh) else null
     val greenhouseOpening = com.inofarm.jogja.feature.managerhome.rememberGreenhouseOpening()
     if (session.rejected || managerHome.sessionRejected) {
         LaunchedEffect(Unit) { onAccessDenied() }
@@ -1072,7 +1076,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onMeasurementTrend = { measurementFocus = gh; measurementFromList = false; measurementOpen = true },
                         onSeasonReport = { reports.vm.show("") },
                         opening = greenhouseOpening,
-                        harvestPattern = { ghId -> HarvestPatternSection(ghId, context, harvest.records) })
+                        harvestPattern = { ghId -> HarvestPatternSection(ghId, context, harvest.records) },
+                        farmSeasons = farmSeasons,
+                        // Until the farm season pages are wired, Mulai semai opens the greenhouse page, as its card did.
+                        onStartPlanting = { id -> gh = id; periodReview = false })
                 }
                 tab==0 && correctionsOpen -> WorkerCorrectionsScreen(workerCorrections, context, onOpen = { row ->
                     if (row.kind == "harvest") harvestHistoryVm.select(row.id) else historyVm.select(row.id)

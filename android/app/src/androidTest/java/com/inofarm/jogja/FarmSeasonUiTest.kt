@@ -11,12 +11,32 @@ import com.inofarm.jogja.core.session.*
 import com.inofarm.jogja.feature.farmseason.FarmSeason
 import com.inofarm.jogja.feature.farmseason.FarmSeasonErrors
 import com.inofarm.jogja.feature.farmseason.FarmSeasonRepository
+import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeSection
+import com.inofarm.jogja.feature.farmseason.FarmSeasonRules
+import com.inofarm.jogja.feature.farmseason.HomeSections
+import com.inofarm.jogja.core.design.InofarmTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
@@ -27,6 +47,7 @@ import java.util.UUID
 /** Repository part of Musim kebun: fixture server, no UI and no real database. */
 @RunWith(AndroidJUnit4::class)
 class FarmSeasonUiTest {
+    @get:Rule val rule = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val name = "finance-test-farm-${UUID.randomUUID()}"
     private val epoch = UUID.randomUUID().toString()
@@ -184,5 +205,92 @@ class FarmSeasonUiTest {
         for ((code, text) in texts) assertEquals(text, FarmSeasonErrors.message(FinanceApiFailure(422, JSONObject().put("code", code).put("message", "raw"))))
         assertTrue(FarmSeasonErrors.nameTaken(FinanceApiFailure(422, JSONObject().put("code", "farm_season_name_taken"))))
         assertEquals("raw", FarmSeasonErrors.message(FinanceApiFailure(422, JSONObject().put("code", "other").put("message", "raw"))))
+    }
+
+    // Beranda (Task 4): fixture seasons only, no server.
+    private val ghIds = (1..5).map { "20000000-0000-4000-8000-00000000000$it" }
+    private fun ghRow(index: Int) = JSONObject().put("id", ghIds[index]).put("name", "GH${index + 1}").put("active", true)
+    private fun member(index: Int, sowing: String?, kg: String, variety: String = "Golden") = JSONObject()
+        .put("season_id", UUID.randomUUID().toString()).put("greenhouse_id", ghIds[index]).put("greenhouse_name", "GH${index + 1}")
+        .put("greenhouse_active", true).put("status", "open").put("harvested_kg", kg)
+        .put("groups", if (sowing == null) JSONArray() else JSONArray().put(JSONObject().put("id", UUID.randomUUID().toString())
+            .put("variety_name", variety).put("sowing_date", sowing)))
+    private fun runningSeason(id: String, name: String, start: String, sales: String, members: List<JSONObject>) = FarmSeason.from(
+        JSONObject().put("id", id).put("name", name).put("start_date", start).put("notes", JSONObject.NULL).put("status", "open")
+            .put("closed_at", JSONObject.NULL).put("closed_by_name", JSONObject.NULL).put("version", 1).put("sales_amount", sales)
+            .put("members", JSONArray(members)))
+
+    private fun home(sections: HomeSections, cachedAt: Long? = null, created: () -> Unit = {}, fontScale: Float? = null) {
+        rule.setContent { InofarmTheme {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale)) {
+                Column(Modifier.requiredWidth(360.dp).background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    FarmSeasonHomeSection(sections, LocalDate.of(2027, 1, 4), cachedAt, {}, created, {}, {})
+                }
+            }
+        } }
+    }
+
+    private fun shot(file: String) {
+        rule.waitForIdle()
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(context.getExternalFilesDir(null), file).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val seasonA = "30000000-0000-4000-8000-00000000000a"
+    private val seasonB = "30000000-0000-4000-8000-00000000000b"
+
+    @Test fun homeGroupsGreenhousesByRunningSeason() {
+        val seasons = listOf(
+            runningSeason(seasonA, "Musim Akhir 2026", "2026-10-20", "2430000.00", listOf(
+                member(0, "2026-10-20", "18.400000", "Golden"), member(1, "2026-10-22", "28.500000"), member(2, "2026-10-27", "0.000000"))),
+            runningSeason(seasonB, "Uji varietas GH4", "2026-12-28", "0.00", listOf(member(3, null, "0.000000"))))
+        val sections = FarmSeasonRules.homeSections(seasons, (0..4).map(::ghRow))
+        var created = 0
+        home(sections, created = { created++ })
+        rule.onNodeWithTag("farm-season-card-$seasonA").assertExists()
+        rule.onNodeWithTag("farm-season-card-$seasonB").assertExists()
+        rule.onNodeWithTag("farm-season-outside-${ghIds[4]}").assertExists()
+        rule.onNodeWithTag("farm-season-outside-${ghIds[0]}").assertDoesNotExist()
+        rule.onNodeWithText("Musim berjalan · 2").assertExists()
+        rule.onNodeWithText("Belum ikut musim").assertExists()
+        rule.onNodeWithText("Mulai semai").assertExists()
+        rule.onNodeWithText("Masukkan").assertExists()
+        rule.onNodeWithText("Semai 20 Okt 2026 · HSS 77").assertExists()
+        rule.onNodeWithTag("farm-season-empty").assertDoesNotExist()
+        rule.onNodeWithTag("farm-season-create").performClick()
+        assertEquals(1, created)
+        shot("farm-season-home.png")
+    }
+
+    @Test fun homeShowsEmptyStateWithoutRunningSeason() {
+        val saved = java.time.ZonedDateTime.of(2027, 1, 4, 7, 10, 0, 0, java.time.ZoneId.of("Asia/Jakarta")).toInstant().toEpochMilli()
+        home(FarmSeasonRules.homeSections(emptyList(), (0..4).map(::ghRow)), cachedAt = saved)
+        rule.onNodeWithTag("farm-season-empty").assertExists()
+        rule.onNodeWithText("Belum ada musim berjalan").assertExists()
+        rule.onNodeWithText("Buat musim dulu, pilih greenhouse yang ikut, lalu mulai semai di tiap greenhouse. Panen, penjualan dan biaya akan dikelompokkan per musim.").assertExists()
+        rule.onNodeWithTag("farm-season-create").assertExists()
+        rule.onNodeWithTag("farm-season-outside-${ghIds[2]}").assertExists()
+        rule.onNodeWithText("Masukkan").assertDoesNotExist()
+        rule.onNodeWithText("Terakhir diperbarui 07.10 WIB", substring = true).assertExists()
+        shot("farm-season-home-empty.png")
+    }
+
+    @Test fun homeLongNameAtFontScaleTwo() {
+        val long = ("Musim panjang uji tampilan font besar di greenhouse Inofarm Jogja dengan nama yang sengaja dibuat sangat panjang " +
+            "sampai seratus lima puluh huruf").padEnd(150, 'x').take(150)
+        assertEquals(150, long.length)
+        val season = runningSeason(seasonA, long, "2026-10-20", "12430000.00",
+            (0..4).map { member(it, if (it == 4) null else "2026-10-2$it", if (it < 2) "118.400000" else "0.000000", "Golden Inthanon Sweet") })
+        home(FarmSeasonRules.homeSections(listOf(season), (0..4).map(::ghRow)), fontScale = 2f)
+        rule.onNodeWithTag("farm-season-create").assertIsDisplayed()
+        rule.onNodeWithTag("farm-season-card-$seasonA").assertExists()
+        shot("farm-season-home-font2.png")
+        ghIds.forEach { rule.onNodeWithTag("farm-season-member-$it").assertExists() }
+        rule.onNodeWithTag("farm-season-member-${ghIds[4]}").performScrollTo()
+        rule.onNodeWithText("Mulai semai").assertIsDisplayed()
+        shot("farm-season-home-font2-end.png")
+        val card = rule.onNodeWithTag("farm-season-card-$seasonA").captureToImage().asAndroidBitmap()
+        java.io.File(context.getExternalFilesDir(null), "farm-season-home-font2-card.png").outputStream().use { card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
