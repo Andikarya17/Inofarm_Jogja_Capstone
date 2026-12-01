@@ -14,6 +14,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        FarmSeasonMigration::assertOneOpenSeasonPerGreenhouse();
+
         Schema::create('farm_seasons', function (Blueprint $t) {
             $t->uuid('id')->primary();
             $t->string('name', 150);

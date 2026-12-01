@@ -89,4 +89,41 @@ class FarmSeasonBackfillTest extends FinanceTestCase
 
         $this->assertSame($first, DB::table('farm_seasons')->count());
     }
+
+    private function farmSeason(string $name): void
+    {
+        DB::table('farm_seasons')->insert(['id' => (string) Str::uuid(), 'name' => $name, 'name_key' => FarmSeasonMigration::nameKey($name),
+            'start_date' => '2026-01-01', 'status' => 'closed', 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_numbered_group_with_a_taken_name_gets_the_lama_suffix(): void
+    {
+        $a = $this->gh('GH A');
+        $this->reset();
+        $this->farmSeason('Musim 1');
+        $this->farmSeason('musim 1 (lama)');
+        $this->season($a, 1, '2026-10-22', 'closed');
+
+        FarmSeasonMigration::backfill();
+
+        $this->assertSame(1, DB::table('farm_seasons')->where('name', 'Musim 1 (lama) (2)')->count());
+        $this->assertSame(0, DB::table('seasons')->whereNull('farm_season_id')->count());
+
+        $this->reset();
+        $this->farmSeason('Musim 1');
+        FarmSeasonMigration::backfill();
+        $this->assertSame(1, DB::table('farm_seasons')->where('name', 'Musim 1 (lama)')->count());
+    }
+
+    public function test_unnumbered_season_with_a_taken_name_gets_a_number_suffix(): void
+    {
+        $a = $this->gh('GH A');
+        $this->reset();
+        $this->farmSeason('Musim uji coba');
+        $this->season($a, null, '2026-10-22', 'closed', 'Musim uji coba');
+
+        FarmSeasonMigration::backfill();
+
+        $this->assertSame(1, DB::table('farm_seasons')->where('name', 'Musim uji coba (2)')->count());
+    }
 }

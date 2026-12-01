@@ -14,7 +14,8 @@ final class FarmSeasonMigration
         return preg_replace('/\s+/u', ' ', mb_strtolower(trim($name)));
     }
 
-    public static function backfill(): void
+    /** Read-only; migration 25 calls it before any DDL so a refusal leaves no half-created tables. */
+    public static function assertOneOpenSeasonPerGreenhouse(): void
     {
         $twoOpen = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
             ->where('seasons.status', 'open')->groupBy('seasons.greenhouse_id', 'greenhouses.name')
@@ -22,21 +23,25 @@ final class FarmSeasonMigration
         if ($twoOpen !== []) {
             throw new RuntimeException('Backfill musim kebun berhenti: '.implode(', ', $twoOpen).' punya lebih dari satu musim terbuka. Tutup salah satu dulu.');
         }
+    }
+
+    public static function backfill(): void
+    {
+        self::assertOneOpenSeasonPerGreenhouse();
 
         DB::transaction(function () {
             $pending = DB::table('seasons')->whereNull('farm_season_id')->orderBy('start_date')->orderBy('id')
                 ->get(['id', 'name', 'sequence', 'start_date', 'status']);
 
             foreach ($pending->whereNotNull('sequence')->groupBy('sequence')->sortKeys() as $number => $members) {
-                $name = self::freeName("Musim $number", "Musim $number (lama)");
+                $name = "Musim $number";
+                if (self::taken($name)) {
+                    $name = self::freeName("Musim $number (lama)");
+                }
                 self::create($name, $members);
             }
             foreach ($pending->whereNull('sequence') as $season) {
-                $name = $season->name;
-                for ($i = 2; self::taken($name); $i++) {
-                    $name = $season->name." ($i)";
-                }
-                self::create($name, collect([$season]));
+                self::create(self::freeName($season->name), collect([$season]));
             }
         });
     }
@@ -46,9 +51,14 @@ final class FarmSeasonMigration
         return DB::table('farm_seasons')->where('name_key', self::nameKey($name))->exists();
     }
 
-    private static function freeName(string $name, string $fallback): string
+    private static function freeName(string $name): string
     {
-        return self::taken($name) ? $fallback : $name;
+        $free = $name;
+        for ($i = 2; self::taken($free); $i++) {
+            $free = $name." ($i)";
+        }
+
+        return $free;
     }
 
     private static function create(string $name, $members): void
