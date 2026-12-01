@@ -14,7 +14,9 @@ class FinanceExpenseTest extends FinanceTestCase
         $manager = $this->account();
         $ctx = $this->context($manager);
         $category = $this->createMaster('expense_categories', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Kategori sintetis']);
-        $second = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim dua sintetis', 'start_date' => '2026-10-01', 'end_date' => null]);
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        $otherGh = $this->createMaster('greenhouses', ['name' => 'GH dua sintetis']);
+        $second = $this->createMaster('seasons', ['greenhouse_id' => $otherGh['id'], 'name' => 'Musim dua sintetis', 'start_date' => '2026-10-01', 'end_date' => null]);
 
         return [...$ctx, 'manager' => $manager, 'category' => $category, 'second' => $second];
     }

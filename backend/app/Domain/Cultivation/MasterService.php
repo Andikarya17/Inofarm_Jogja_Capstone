@@ -118,6 +118,7 @@ final class MasterService
             unset($data['reason'], $data['sequence']);
             if ($table === 'seasons' && $action === 'create') {
                 $data['sequence'] = (int) DB::table('seasons')->where('greenhouse_id', $gh)->lockForUpdate()->max('sequence') + 1;
+                $data['farm_season_id'] = app(FarmSeasonService::class)->createForLegacySeason($gh, $data['name'], $data['start_date']);
             }
             if (isset($before['dimension'])) {
                 abort_if($data['dimension'] !== $before['dimension'], 422, 'Dimensi satuan/bahan tidak dapat diubah; buat master baru.');
@@ -127,8 +128,14 @@ final class MasterService
             } elseif (in_array($action, ['close', 'reopen'], true)) {
                 $newStatus = $action === 'close' ? 'closed' : 'open';
                 abort_if($before['status'] === $newStatus, 422, 'Status musim sudah sesuai permintaan.');
+                // A shared farm season keeps all members on one status, so only the farm season page may change it.
+                if ($row->farm_season_id !== null && app(FarmSeasonService::class)->memberCount($row->farm_season_id) > 1) {
+                    throw new DomainFailure('use_farm_season', 'Tutup atau buka musim ini dari halaman musim kebun.', 422);
+                }
                 if ($action === 'close') {
                     $this->assertSoldOut($id, $payload['reason'] ?? null);
+                } else {
+                    FarmSeasonService::assertNoOpenSeason([$gh]);
                 }
                 $data = ['status' => $newStatus];
             } elseif ($table === 'planting_groups') {
@@ -194,6 +201,9 @@ final class MasterService
                 }
             } else {
                 DB::table($table)->where('id', $id)->update($data);
+                if (in_array($action, ['close', 'reopen'], true) && $row->farm_season_id !== null) {
+                    app(FarmSeasonService::class)->mirrorLegacyStatus($row->farm_season_id, $data['status'], $current->id);
+                }
             }
             $after = $this->publicRow($table, DB::table($table)->where('id', $id)->first());
 

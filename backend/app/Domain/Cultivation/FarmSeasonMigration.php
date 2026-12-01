@@ -51,7 +51,8 @@ final class FarmSeasonMigration
         return DB::table('farm_seasons')->where('name_key', self::nameKey($name))->exists();
     }
 
-    private static function freeName(string $name): string
+    /** Appends " (2)", " (3)", ... until the farm season name is free. */
+    public static function freeName(string $name): string
     {
         $free = $name;
         for ($i = 2; self::taken($free); $i++) {

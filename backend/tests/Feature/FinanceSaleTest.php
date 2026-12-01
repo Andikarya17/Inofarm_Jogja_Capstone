@@ -71,7 +71,9 @@ class FinanceSaleTest extends FinanceTestCase
         $ctx = $this->prepared();$op = $this->sale($ctx, '1');$receipt = $this->postJson('/api/v2/sales', $op)->assertCreated()->json();
         $bad = $this->sale($ctx, '1');$bad['payload']['items'][] = [...$bad['payload']['items'][0], 'id' => (string) Str::uuid()];
         $this->postJson('/api/v2/sales', $bad)->assertUnprocessable();
-        $otherSeason = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim lain', 'start_date' => '2026-10-01', 'end_date' => null]);
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        $otherGh = $this->createMaster('greenhouses', ['name' => 'GH lain']);
+        $otherSeason = $this->createMaster('seasons', ['greenhouse_id' => $otherGh['id'], 'name' => 'Musim lain', 'start_date' => '2026-10-01', 'end_date' => null]);
         $bad = $this->sale($ctx, '1');$bad['payload']['season_id'] = $otherSeason['id'];$this->postJson('/api/v2/sales', $bad)->assertUnprocessable();
         $this->postJson('/api/v2/seasons/'.$ctx['season']['id'].'/close', $this->operation('seasons', ['reason' => 'Tutup sintetis'], 'close', $ctx['season']['id'], 1))->assertOk();
         $this->postJson('/api/v2/sales', $op)->assertExactJson($receipt);

@@ -320,4 +320,145 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('5.000000', $data['members'][0]['harvested_kg']);
         $this->assertSame('Varietas sintetis', $data['members'][0]['groups'][0]['variety_name']);
     }
+
+    private function closeFarm(string $id, int $version, ?string $notes = null): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/farm-seasons/'.$id.'/close', $this->operation('farm_season', ['notes' => $notes], 'close', $id, $version));
+    }
+
+    private function reopenFarm(string $id, int $version): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/farm-seasons/'.$id.'/reopen', $this->operation('farm_season', [], 'reopen', $id, $version));
+    }
+
+    private function legacy(string $action, string $seasonId, array $payload = [], int $version = 1): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/seasons/'.$seasonId.'/'.$action, $this->operation('seasons', $payload, $action, $seasonId, $version));
+    }
+
+    /** Leaves 5 kg of saleable fruit unsold in the context's season. */
+    private function unsoldHarvest(array $ctx): void
+    {
+        $grade = $this->createMaster('grades', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'A']);
+        $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $ctx['group']['id'], 'occurred_at' => '2026-10-30T08:00:00+07:00',
+            'notes' => 'Panen sintetis', 'items' => [['id' => (string) Str::uuid(), 'grade_id' => $grade['id'], 'fruit_count' => null, 'weight_kg' => '5', 'quality' => 'saleable']]]))
+            ->assertCreated();
+    }
+
+    public function test_close_any_time_ends_running_period_and_closes_members(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $gh = $ctx['gh']['id'];
+        $this->postJson('/api/v2/greenhouses/'.$gh.'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $ctx['group']['id'], 'reason' => 'Review sintetis'], 'designate_period', $gh, 1))->assertOk();
+        $this->unsoldHarvest($ctx);
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+        $version = (int) DB::table('farm_seasons')->where('id', $farmId)->value('version');
+
+        $data = $this->closeFarm($farmId, $version)->assertOk()->json('data');
+
+        $this->assertSame('closed', $data['status']);
+        $this->assertSame($version + 1, $data['version']);
+        $this->assertNotNull($data['closed_at']);
+        $this->assertSame($manager->id, (int) DB::table('farm_seasons')->where('id', $farmId)->value('closed_by'));
+        $this->assertSame('closed', DB::table('seasons')->where('id', $ctx['season']['id'])->value('status'));
+        $row = DB::table('greenhouses')->where('id', $gh)->first();
+        $this->assertNull($row->running_group_id);
+        $this->assertTrue((bool) $row->running_period_reviewed);
+        $this->assertSame(3, (int) $row->version);
+        $feed = DB::table('change_feed')->where('entity_type', 'greenhouses')->where('entity_id', $gh)->orderByDesc('sequence')->first();
+        $this->assertSame(3, (int) $feed->version);
+        $this->assertNull(json_decode($feed->body, true)['running_group_id']);
+        $this->assertSame('closed', json_decode(DB::table('change_feed')->where('entity_type', 'seasons')->where('entity_id', $ctx['season']['id'])
+            ->orderByDesc('sequence')->value('body'), true)['status']);
+
+        $data = $this->reopenFarm($farmId, $version + 1)->assertOk()->json('data');
+
+        $this->assertSame('open', $data['status']);
+        $this->assertNull($data['closed_at']);
+        $this->assertSame('open', DB::table('seasons')->where('id', $ctx['season']['id'])->value('status'));
+    }
+
+    public function test_reopen_rejected_when_greenhouse_joined_another_open_season(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $x = $this->farm([$a['id']], 'Musim X')->assertCreated()->json('data');
+        $this->closeFarm($x['id'], 1)->assertOk();
+        $this->farm([$a['id']], 'Musim Y')->assertCreated();
+
+        $this->reopenFarm($x['id'], 2)->assertStatus(422)->assertJsonPath('code', 'greenhouse_in_open_season');
+        $this->legacy('reopen', $x['members'][0]['season_id'], [], 2)->assertStatus(422)->assertJsonPath('code', 'greenhouse_in_open_season');
+        $this->assertSame('closed', DB::table('farm_seasons')->where('id', $x['id'])->value('status'));
+        $this->assertSame(1, DB::table('seasons')->where('greenhouse_id', $a['id'])->where('status', 'open')->count());
+    }
+
+    public function test_legacy_close_of_single_member_season_closes_farm_season(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+
+        $this->legacy('close', $ctx['season']['id'], ['reason' => 'Musim selesai'])->assertOk()->assertJsonPath('data.status', 'closed');
+
+        $farm = DB::table('farm_seasons')->where('id', $farmId)->first();
+        $this->assertSame('closed', $farm->status);
+        $this->assertSame($manager->id, (int) $farm->closed_by);
+        $this->assertSame(2, (int) $farm->version);
+
+        $this->legacy('reopen', $ctx['season']['id'], ['reason' => 'Koreksi'], 2)->assertOk();
+        $farm = DB::table('farm_seasons')->where('id', $farmId)->first();
+        $this->assertSame('open', $farm->status);
+        $this->assertNull($farm->closed_at);
+        $this->assertNull($farm->closed_by);
+    }
+
+    public function test_legacy_close_keeps_unsold_rule(): void
+    {
+        $ctx = $this->context($this->account());
+        $this->unsoldHarvest($ctx);
+
+        $this->legacy('close', $ctx['season']['id'])->assertStatus(422)->assertJsonPath('code', 'season_unsold_balance');
+        $this->assertSame('open', DB::table('farm_seasons')->where('id', DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id'))->value('status'));
+    }
+
+    public function test_legacy_close_of_multi_member_season_is_rejected(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $this->farm([$a['id'], $b['id']])->assertCreated();
+        $seasonA = DB::table('seasons')->where('greenhouse_id', $a['id'])->value('id');
+
+        $this->legacy('close', $seasonA, ['reason' => 'Musim selesai'])->assertStatus(422)->assertJsonPath('code', 'use_farm_season');
+        $this->assertSame('open', DB::table('seasons')->where('id', $seasonA)->value('status'));
+    }
+
+    public function test_legacy_season_create_makes_its_own_farm_season(): void
+    {
+        $this->asUser($this->account());
+        $gh = $this->gh('GH9');
+
+        $s = $this->createMaster('seasons', ['greenhouse_id' => $gh['id'], 'name' => 'GH9 Musim 1', 'start_date' => '2026-11-01', 'end_date' => null]);
+
+        $this->assertSame('GH9 Musim 1', $s['farm_season_name']);
+        $this->assertSame(1, DB::table('farm_seasons')->where('name', 'GH9 Musim 1')->count());
+        $this->assertSame('2026-11-01', DB::table('farm_seasons')->where('id', $s['farm_season_id'])->value('start_date'));
+        $this->postJson('/api/v2/seasons', $this->operation('seasons', ['greenhouse_id' => $gh['id'], 'name' => 'GH9 Musim 2', 'start_date' => '2026-11-02', 'end_date' => null]))
+            ->assertStatus(422)->assertJsonPath('code', 'greenhouse_in_open_season');
+    }
+
+    /** Owner ruling 1 Dec 2026: an old client is never blocked by a farm season name clash; the farm season gets a suffix. */
+    public function test_legacy_season_create_with_a_taken_name_gets_a_numbered_farm_season(): void
+    {
+        $manager = $this->account();
+        $first = $this->context($manager);
+        $second = $this->context($manager);
+
+        $this->assertSame('Musim sintetis', $first['season']['farm_season_name']);
+        $this->assertSame('Musim sintetis (2)', $second['season']['farm_season_name']);
+        $this->assertSame('Musim sintetis', DB::table('seasons')->where('id', $first['season']['id'])->value('name'));
+        $this->assertSame('Musim sintetis', DB::table('seasons')->where('id', $second['season']['id'])->value('name'));
+    }
 }

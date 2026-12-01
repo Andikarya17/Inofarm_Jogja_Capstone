@@ -12,6 +12,8 @@ class FinanceStandardCostTest extends FinanceTestCase
     public function test_sequence_backfill_breaks_ties_by_id(): void
     {
         $ctx = $this->context($this->account());
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
         $second = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim kembar', 'start_date' => '2026-10-01', 'end_date' => null]);
         DB::table('seasons')->update(['sequence' => null]);
 
@@ -115,6 +117,8 @@ class FinanceStandardCostTest extends FinanceTestCase
         $ctx = $this->context($this->account());
         $sheet = $this->sheet();
         $this->save($sheet, $this->lines($sheet))->assertOk();
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
         $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim lanjut', 'start_date' => '2027-01-01', 'end_date' => null]);
 
         $second = $this->sheet(2);
@@ -259,6 +263,8 @@ class FinanceStandardCostTest extends FinanceTestCase
     {
         $ctx = $this->context($this->account());
         $this->assertSame(1, $ctx['season']['sequence']);
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
         $next = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim lanjut', 'start_date' => '2027-01-01', 'end_date' => null]);
 
         $this->assertSame(2, $next['sequence']);

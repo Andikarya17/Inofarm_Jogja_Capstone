@@ -128,10 +128,13 @@ class FinanceIdentityTest extends FinanceTestCase
         // Simulate an external historical deletion in the guarded test transaction only.
         DB::table('activity_reference_snapshots')->where('activity_id', $op['entity_id'])->delete();
         DB::table('activities')->where('id', $op['entity_id'])->delete();
+        // farm_season (30 Nov 2026) is newer than the frozen schema8 backfill and is registered when created; its rows go back after the backfill.
+        $later = DB::table('entity_identities')->where('entity_type', 'farm_season')->get()->map(fn ($r) => (array) $r)->all();
         DB::table('entity_identities')->delete(); // Synthetic schema7 baseline; no production reset.
         $before = hash('sha256', json_encode(DB::table('sync_operations')->orderBy('id')->pluck('receipt')->all(), JSON_THROW_ON_ERROR));
         $expected = EntityIdentity::entries()->orderBy('entity_id')->get()->map(fn ($r) => (array) $r)->all();
         $migration = require database_path('migrations/2026_10_30_000008_reserve_global_finance_identities.php');$migration->backfill();
+        DB::table('entity_identities')->insert($later);
         $actual = DB::table('entity_identities')->orderBy('entity_id')->get(['entity_id', 'entity_type'])->map(fn ($r) => (array) $r)->all();
         $this->assertSame($expected, $actual);
         $this->assertSame($before, hash('sha256', json_encode(DB::table('sync_operations')->orderBy('id')->pluck('receipt')->all(), JSON_THROW_ON_ERROR)));
