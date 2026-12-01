@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V2;
 
+use App\Domain\Cultivation\FarmSeasonHarvestSummary;
 use App\Domain\Cultivation\FarmSeasonService;
 use App\Domain\Sync\ScopedRead;
 use App\Http\Controllers\Controller;
@@ -18,6 +19,11 @@ final class FarmSeasonController extends Controller
     public function show(Request $request, string $id)
     {
         return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => app(FarmSeasonService::class)->show($actor, $id)]);
+    }
+
+    public function harvestSummary(Request $request, string $id)
+    {
+        return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => app(FarmSeasonHarvestSummary::class)->build($actor, $id)]);
     }
 
     public function store(Request $request)

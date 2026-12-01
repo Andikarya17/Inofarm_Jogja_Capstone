@@ -52,6 +52,7 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('reports/season-export', [FieldReportController::class, 'seasonExport'])->middleware('finance-manager');
         Route::get('farm-seasons', [FarmSeasonController::class, 'index'])->middleware('finance-manager');
         Route::get('farm-seasons/{id}', [FarmSeasonController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
+        Route::get('farm-seasons/{id}/harvest-summary', [FarmSeasonController::class, 'harvestSummary'])->whereUuid('id')->middleware('finance-manager');
         Route::post('farm-seasons', [FarmSeasonController::class, 'store'])->middleware('finance-manager');
         Route::patch('farm-seasons/{id}', [FarmSeasonController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
         Route::post('farm-seasons/{id}/members', [FarmSeasonController::class, 'addMembers'])->whereUuid('id')->middleware('finance-manager');
