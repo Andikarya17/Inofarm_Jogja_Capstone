@@ -54,6 +54,15 @@ class FinanceEntryUiTest {
     private val group2 = UUID.randomUUID().toString()
     /** A third active greenhouse with no season or planting yet, for the "Mulai tanam" path. */
     private val unplantedGreenhouse = AtomicBoolean(false)
+    /** Musim kebun: one running farm season the wizard can put a new greenhouse into. */
+    private val farmSeasonFixture = AtomicBoolean(false)
+    private val farmSeasonId = "60000000-0000-4000-8000-00000000000a"
+    private val wizardSeasonId = "60000000-0000-4000-8000-00000000000b"
+    private fun fixtureFarmSeason(version: Int, joined: String?) = JSONObject().put("id", farmSeasonId).put("name", "Musim kebun sintetis")
+        .put("start_date", "2026-10-20").put("notes", JSONObject.NULL).put("status", "open").put("closed_at", JSONObject.NULL)
+        .put("closed_by_name", JSONObject.NULL).put("version", version).put("sales_amount", "0.00").put("members", JSONArray(listOfNotNull(joined?.let {
+            JSONObject().put("season_id", wizardSeasonId).put("greenhouse_id", it).put("greenhouse_name", "GH Wizard sintetis").put("greenhouse_active", true)
+                .put("status", "open").put("groups", JSONArray()).put("harvested_kg", "0.000000") })))
     /** A second sown variety in the main greenhouse's season (two varieties in one greenhouse, 17 Nov 2026). */
     private val secondVariety = AtomicBoolean(false)
     private val groupV2 = UUID.randomUUID().toString()
@@ -171,7 +180,13 @@ class FinanceEntryUiTest {
                         response.setBody(JSONObject().put("operation_id",op.getString("operation_id")).put("entity_id",season).put("version",version)
                             .put("data",JSONObject().put("id",season).put("version",version).put("greenhouse_id",gh).put("name","Musim UI sintetis").put("status",seasonState.get())).toString())
                     }
-                    else -> if (managerWalkthroughFixture.get() && request.method == "GET" &&
+                    else -> if (farmSeasonFixture.get() && request.method == "GET" && path == "farm-seasons") {
+                        response.setBody(JSONObject().put("data", JSONArray().put(fixtureFarmSeason(1, null))).toString())
+                    } else if (farmSeasonFixture.get() && request.method == "POST" && path == "farm-seasons/$farmSeasonId/members") {
+                        val op = JSONObject(request.body.readUtf8())
+                        wizardPosts.add(path to op)
+                        response.setBody(JSONObject().put("data", fixtureFarmSeason(2, op.getJSONObject("payload").getJSONArray("greenhouse_ids").getString(0))).toString())
+                    } else if (managerWalkthroughFixture.get() && request.method == "GET" &&
                         com.inofarm.jogja.feature.admin.AdminResource.entries.any { it.path == path }) {
                         val rows = when (path) {
                             "greenhouses" -> JSONArray(managerGreenhouses().map { it.put("version", 1) } + wizardGreenhouses)
@@ -1609,7 +1624,8 @@ class FinanceEntryUiTest {
             rule.onNodeWithTag("finance-home-list").performScrollToIndex(0)
             readyNode("finance-record-fab").performClick()
             readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
-            readyNode("record-greenhouse-caption").assertTextContains("Minta pengelola", substring = true)
+            // Musim kebun: a greenhouse in no running season says so (Review Focus 5), not "Minta pengelola memulai semai".
+            readyNode("record-greenhouse-caption").assertTextEquals("Greenhouse ini belum masuk musim. Hubungi pengelola.")
             rule.onNodeWithTag("record-start-planting").assertDoesNotExist()
             captureInternal("catat-worker-unplanted")
             readyNode("record-greenhouse-option-$gh2").performScrollTo().performClick()
@@ -1639,10 +1655,11 @@ class FinanceEntryUiTest {
             rule.onNodeWithTag("record-start-planting").assertDoesNotExist()
             readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
             readyNode("record-start-planting").performClick()
-            readyNode("wizard-season").assertExists()
-            readyNode("wizard-variety-0").assertExists()
+            // Musim kebun: Mulai semai never creates a season; outside every running season it says so first.
+            readyNode("wizard-outside-season").assertExists()
+            readyText("Greenhouse ini belum masuk musim").assertExists()
+            rule.onNodeWithTag("wizard-variety-0").assertDoesNotExist()
             rule.onNodeWithTag("wizard-name").assertDoesNotExist()
-            rule.onNodeWithTag("wizard-skip").assertDoesNotExist()
             readyNode("wizard-step").assertTextContains("GH belum tanam")
             captureInternal("catat-manager-start-planting")
         } finally {
@@ -1670,7 +1687,7 @@ class FinanceEntryUiTest {
         assertEquals(null, activity.state.value.entry)
         readyNode("record-activity").performClick()
         readyNode("start-sowing-continue").performClick()
-        readyNode("wizard-season").assertExists()
+        readyNode("wizard-outside-season").assertExists()
         readyText("Mulai semai").assertExists()
     }
 
@@ -1679,19 +1696,22 @@ class FinanceEntryUiTest {
         val theme = (rule.activity.application as InofarmApplication).theme
         managerWalkthroughFixture.set(true)
         managerLogin()
+        // Served after login, so the Beranda still shows the greenhouse cards the login waits for.
+        farmSeasonFixture.set(true)
         rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
         try {
             readyNode("finance-tab-3").performClick()
-            readyNode("manage-greenhouse").performClick()
-            readyNode("admin-new").performScrollTo().performClick()
+            // Kelola redesign (21 Nov 2026): "Tambah greenhouse" sits on the Kelola root and opens the wizard.
+            readyNode("manage-add-greenhouse").performScrollTo().performClick()
             readyNode("wizard-step").assertTextContains("Langkah 1 dari 2")
             readyNode("wizard-name").performTextReplacement("GH Wizard sintetis");hideKeyboard()
             readyNode("wizard-next").performClick()
             readyNode("wizard-step").assertTextContains("Langkah 2 dari 2", substring = true)
             rule.onNodeWithTag("wizard-group").assertDoesNotExist()
             rule.onNodeWithTag("wizard-variety-1").assertDoesNotExist()
-            // Inofarm 20 Nov 2026: the season is named by the app, "<GH> Musim <n>".
-            readyText("GH Wizard sintetis Musim 1").assertExists()
+            // Musim kebun: the new greenhouse joins a running farm season instead of getting "<GH> Musim <n>".
+            readyNode("wizard-season-option-$farmSeasonId").assertExists()
+            readyNode("wizard-season-option-later").assertExists()
             readyNode("wizard-variety-0").performScrollTo().performTextReplacement("Inthanon");hideKeyboard()
             readyNode("wizard-population-0").performScrollTo().performTextReplacement("120");hideKeyboard()
             readyNode("wizard-add-variety").performScrollTo().performClick()
@@ -1713,9 +1733,10 @@ class FinanceEntryUiTest {
             captureInternal("wizard-done-light")
 
             val sent = wizardPosts.toList()
-            assertEquals(listOf("greenhouses", "seasons", "varieties", "planting-groups", "varieties", "planting-groups"),
+            assertEquals(listOf("greenhouses", "farm-seasons/$farmSeasonId/members", "varieties", "planting-groups", "varieties", "planting-groups"),
                 sent.map { it.first }.filterNot { it.endsWith("/running-period") })
             val groups = sent.filter { it.first == "planting-groups" }.map { it.second }
+            assertTrue(groups.all { it.getJSONObject("payload").getString("season_id") == wizardSeasonId })
             assertEquals(listOf("Inthanon", "Sweetnet"), groups.map { it.getJSONObject("payload").getString("name") })
             assertEquals(listOf("120", "80"), groups.map { it.getJSONObject("payload").get("population").toString() })
             val period = sent.single { it.first.endsWith("/running-period") }.second

@@ -291,15 +291,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     if (wizard != null && adminSession?.role == UserRole.MANAGER && !adminSession.rejected) {
         val plantIn = wizard.takeIf { it.isNotEmpty() }?.let { id ->
             contextState.greenhouses.find { it.optString("id") == id }?.let { row ->
-                val open = contextState.seasons.firstOrNull { it.optString("greenhouse_id") == id && it.optString("status") == "open" }
-                com.inofarm.jogja.feature.admin.PlantIn(id, row.optString("name"), open?.optString("id"), open?.optString("name").orEmpty(),
-                    open?.optString("start_date").orEmpty(),
-                    contextState.seasons.filter { it.optString("greenhouse_id") == id }.map { it.optString("name") })
+                com.inofarm.jogja.feature.admin.WizardRules.plantIn(row, contextState.seasons)
             } }
         com.inofarm.jogja.feature.admin.GreenhouseWizardHost(adminSession, runtime.admin, context::refresh,
             onOpenGreenhouse = { id -> wizardTarget = id to false; wizardOpen = null },
             onRecord = { id -> wizardTarget = id to true; wizardOpen = null },
-            onClose = { wizardOpen = null }, plantIn = plantIn)
+            onClose = { wizardOpen = null }, plantIn = plantIn, farmSeasons = runtime.farmSeasons)
     }
     if(authState.session!=null && !authState.loading && authState.error!=null) AlertDialog(onDismissRequest=auth::clearError,title={Text("Belum keluar")},text={Text(authState.error!!)},confirmButton={TextButton(onClick=auth::clearError) {Text("Kembali ke isian")}})
 }

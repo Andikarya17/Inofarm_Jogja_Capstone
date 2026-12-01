@@ -328,9 +328,17 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
                     if(error is FinanceApiFailure) error.detail.optJSONObject("current_data")?.let {journal.put("server",it)}
                 }
                 mutable.value=state.value.copy(pending=journal.has("pending"),needsPassword=journal.optBoolean("needs_password"),rejected=journal.optBoolean("rejected"),
-                    server=journal.optJSONObject("server"),message=userMessage(error),editing=state.value.editing || definitive(error) || !journal.has("pending"))
+                    server=journal.optJSONObject("server"),message=adminFailureMessage(error),editing=state.value.editing || definitive(error) || !journal.has("pending"))
                 try {persist(snapshot())} catch(saveError:Exception) {mutable.value=state.value.copy(message=userMessage(saveError))}
             } finally {mutable.value=state.value.copy(busy=false)}
         }
     }
 }
+
+/**
+ * A season that is a farm season with several greenhouses is renamed, moved, closed or reopened from its own page
+ * (musim kebun): the server answers use_farm_season and Kelola says where to go instead of the raw server text.
+ */
+internal fun adminFailureMessage(error: Throwable): String =
+    if ((error as? com.inofarm.jogja.core.network.FinanceApiFailure)?.code == "use_farm_season") com.inofarm.jogja.feature.farmseason.FarmSeasonErrors.message(error)
+    else userMessage(error)

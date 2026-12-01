@@ -928,4 +928,109 @@ class FarmSeasonUiTest {
             resolver.delete(target, null, null)
         }
     }
+
+    // Mulai semai di dalam musim (Task 7): the wizard against one fixture server for admin and farm-season writes.
+    private val ghSeason = "50000000-0000-4000-8000-00000000000a"
+
+    private inner class WizardApi(val running: List<JSONObject>) : FinanceApi {
+        val posts = java.util.Collections.synchronizedList(mutableListOf<Pair<String, JSONObject>>())
+        override fun validateBase(base: String) = base
+        override suspend fun request(base: String, token: String?, path: String, method: String, body: JSONObject?, query: Map<String, String>): JSONObject {
+            if (path == "sync/status") return JSONObject().put("sync_epoch", epoch)
+            if (method == "GET" && path == "farm-seasons") return JSONObject().put("data", JSONArray(running))
+            if (method == "GET" && path == "greenhouses") return JSONObject().put("data", JSONArray().put(ghRow(3).put("version", 2))).put("next_cursor", JSONObject.NULL)
+            check(method == "POST") { "Tidak diharapkan: $method $path" }
+            posts += path to JSONObject(body.toString())
+            if (path.startsWith("farm-seasons/") && path.endsWith("/members")) {
+                val joined = running.first { path == "farm-seasons/${it.getString("id")}/members" }
+                val members = joined.getJSONArray("members")
+                return JSONObject().put("data", JSONObject(joined.toString()).put("version", joined.getInt("version") + 1)
+                    .put("members", JSONArray(List(members.length()) { members.getJSONObject(it) } + JSONObject().put("season_id", ghSeason)
+                        .put("greenhouse_id", ghIds[3]).put("greenhouse_name", "GH4").put("greenhouse_active", true).put("status", "open")
+                        .put("groups", JSONArray()).put("harvested_kg", "0.000000"))))
+            }
+            return JSONObject().put("operation_id", body!!.getString("operation_id")).put("entity_id", body.getString("entity_id"))
+                .put("data", body.getJSONObject("payload").put("id", body.getString("entity_id")).put("version", 1))
+        }
+    }
+
+    private fun wizard(api: WizardApi, plantIn: com.inofarm.jogja.feature.admin.PlantIn?, onCreateSeason: ((String) -> Unit)? = null) {
+        val admin = com.inofarm.jogja.feature.admin.AdminRepository(context, vault, store, api, FixtureCipher(), "$name-admin")
+        rule.setContent { InofarmTheme {
+            com.inofarm.jogja.feature.admin.GreenhouseWizardHost(session, admin, {}, {}, {}, {}, plantIn, repository(api), onCreateSeason)
+        } }
+    }
+
+
+    private fun fillPlanting(variety: String = "Golden", population: String = "250") {
+        rule.onNodeWithTag("wizard-variety-0").performScrollTo().performTextReplacement(variety)
+        rule.onNodeWithTag("wizard-population-0").performScrollTo().performTextReplacement(population)
+        rule.onNodeWithTag("wizard-next").performClick()
+    }
+
+    @Test fun plantInWithMembershipDoesNotPostSeasons() {
+        val api = WizardApi(emptyList())
+        wizard(api, com.inofarm.jogja.feature.admin.PlantIn(ghIds[3], "GH4", ghSeason, "Uji varietas GH4", "2026-12-28"))
+        rule.onNodeWithText("Uji varietas GH4").assertExists()
+        rule.onNodeWithText("Mulai 28 Des 2026 · GH4 ikut musim ini").assertExists()
+        rule.onNodeWithText("Nama musim").assertDoesNotExist()
+        rule.onNodeWithText("Tanggal mulai musim").assertDoesNotExist()
+        screen("t7-mulai-semai-in-season.png", 6000)
+        fillPlanting()
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("wizard-open").fetchSemanticsNodes().isNotEmpty() }
+        val paths = api.posts.map { it.first }
+        assertEquals(listOf("varieties", "planting-groups", "greenhouses/${ghIds[3]}/running-period"), paths)
+        assertTrue(paths.none { it == "seasons" || it.startsWith("farm-seasons") })
+        assertEquals(ghSeason, api.posts[1].second.getJSONObject("payload").getString("season_id"))
+    }
+
+    @Test fun plantInOutsideSeasonAsksToJoinOrCreate() {
+        val running = seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1))
+        val api = WizardApi(listOf(running))
+        var create: String? = null
+        wizard(api, com.inofarm.jogja.feature.admin.PlantIn(ghIds[3], "GH4"), onCreateSeason = { create = it })
+        rule.onNodeWithText("Greenhouse ini belum masuk musim").assertExists()
+        rule.onNodeWithText("Masukkan ke musim berjalan atau buat musim baru.").assertExists()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("wizard-join-season").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("wizard-next").assertDoesNotExist()
+        rule.onNodeWithTag("wizard-variety-0").assertDoesNotExist()
+        screen("t7-mulai-semai-belum-masuk-musim.png", 6000)
+        rule.onNodeWithTag("wizard-create-season").performClick()
+        assertEquals(ghIds[3], create)
+        rule.onNodeWithTag("wizard-join-season").performClick()
+        rule.onNodeWithTag("wizard-season-option-$seasonA").assertExists()
+        rule.onNodeWithText("Nanti saja").assertDoesNotExist()
+        fillPlanting()
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("wizard-open").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("farm-seasons/$seasonA/members", "varieties", "planting-groups", "greenhouses/${ghIds[3]}/running-period"), api.posts.map { it.first })
+        val join = api.posts[0].second
+        assertEquals("add_members", join.getString("action")); assertEquals(1, join.getInt("base_version"))
+        assertEquals(ghIds[3], join.getJSONObject("payload").getJSONArray("greenhouse_ids").getString(0))
+        assertEquals(ghSeason, api.posts[2].second.getJSONObject("payload").getString("season_id"))
+    }
+
+    @Test fun plantInOutsideSeasonWithoutRunningSeasonOnlyOffersCreate() {
+        wizard(WizardApi(emptyList()), com.inofarm.jogja.feature.admin.PlantIn(ghIds[3], "GH4"), onCreateSeason = {})
+        rule.onNodeWithTag("wizard-create-season").assertExists()
+        // The list has answered once its loading bar is gone.
+        rule.waitUntil(15_000) { rule.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithTag("wizard-join-season").assertDoesNotExist()
+    }
+
+    @Test fun newGreenhouseChoosesRunningSeasonOrLater() {
+        val api = WizardApi(listOf(seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0)), pertengahan(1)))
+        wizard(api, null)
+        rule.onNodeWithTag("wizard-name").performTextReplacement("GH6")
+        rule.onNodeWithTag("wizard-next").performClick()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("wizard-season-option-$seasonA").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("wizard-season-option-$otherSeason").assertExists()
+        rule.onNodeWithTag("wizard-season-option-later").assertExists()
+        rule.onNodeWithTag("wizard-variety-0").assertExists()
+        screen("t7-wizard-semai-pilih-musim.png", 6000)
+        rule.onNodeWithTag("wizard-season-option-later").performClick()
+        rule.onNodeWithTag("wizard-variety-0").assertDoesNotExist()
+        rule.onNodeWithTag("wizard-next").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("wizard-open").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("greenhouses"), api.posts.map { it.first })
+    }
 }
