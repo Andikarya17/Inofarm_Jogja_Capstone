@@ -123,13 +123,17 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "season_id",
         "paid_at",
         "payment_status",
         "customer_name",
         "notes"
       ],
       "properties": {
+        "farm_season_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Musim kebun (1 Des 2026); baris boleh dari greenhouse anggota mana pun. Tepat satu dari farm_season_id atau season_id."
+        },
         "season_id": {
           "type": "string",
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -221,19 +225,49 @@
             ]
           }
         }
+      ],
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "farm_season_id"
+              ],
+              "not": {
+                "required": [
+                  "season_id"
+                ]
+              }
+            },
+            {
+              "required": [
+                "season_id"
+              ],
+              "not": {
+                "required": [
+                  "farm_season_id"
+                ]
+              }
+            }
+          ]
+        }
       ]
     },
     "update": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "season_id",
         "paid_at",
         "payment_status",
         "customer_name",
         "notes"
       ],
       "properties": {
+        "farm_season_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Musim kebun (1 Des 2026); baris boleh dari greenhouse anggota mana pun. Tepat satu dari farm_season_id atau season_id."
+        },
         "season_id": {
           "type": "string",
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -330,6 +364,32 @@
               "items"
             ]
           }
+        }
+      ],
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "farm_season_id"
+              ],
+              "not": {
+                "required": [
+                  "season_id"
+                ]
+              }
+            },
+            {
+              "required": [
+                "season_id"
+              ],
+              "not": {
+                "required": [
+                  "farm_season_id"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

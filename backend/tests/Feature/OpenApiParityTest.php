@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\FinanceTestCase;
 
 class OpenApiParityTest extends FinanceTestCase
@@ -113,6 +115,36 @@ class OpenApiParityTest extends FinanceTestCase
         $closed = $this->postJson('/api/v2/farm-seasons/'.$id.'/close', $this->operation('farm_season', ['notes' => null], 'close', $id, $removed['data']['version']))->assertOk()->json();
         $this->assertArrayHasKey('close_notes', $closed['data']);
         $this->assertShape($closed, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
+    }
+
+    public function test_cross_greenhouse_sale_matches_published_shape(): void
+    {
+        $spec = $this->specification();
+        $this->asUser($this->account());
+        $groups = [];
+        foreach (['GH Kontrak A', 'GH Kontrak B'] as $name) {
+            $groups[] = $this->createMaster('greenhouses', ['name' => $name]);
+        }
+        $farm = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim Kontrak', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => array_column($groups, 'id')]))->assertCreated()->json('data');
+        $lines = [];
+        foreach ($farm['members'] as $member) {
+            $variety = $this->createMaster('varieties', ['greenhouse_id' => $member['greenhouse_id'], 'name' => 'Golden']);
+            $group = $this->createMaster('planting_groups', ['season_id' => $member['season_id'], 'variety_id' => $variety['id'],
+                'name' => 'Golden', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => '2026-10-25']);
+            $item = (string) Str::uuid();
+            $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $group['id'], 'occurred_at' => '2026-11-20T12:00:00+07:00', 'notes' => '',
+                'items' => [['id' => $item, 'quality' => 'saleable', 'fruit_count' => null, 'weight_kg' => '5']]]))->assertCreated();
+            $lines[] = ['id' => (string) Str::uuid(), 'planting_group_id' => $group['id'],
+                'grade_id' => DB::table('harvest_items')->where('id', $item)->value('grade_id'),
+                'quantity_kg' => '1', 'fruit_count' => null, 'price_per_kg' => '30000', 'buyer_grade' => null];
+        }
+        $created = $this->postJson('/api/v2/sales', $this->operation('sale', ['farm_season_id' => $farm['id'], 'paid_at' => '2026-11-21T10:00:00+07:00',
+            'payment_status' => 'paid', 'customer_type' => 'retail', 'customer_name' => 'Toko Sari', 'notes' => '', 'lines' => $lines]))->assertCreated()->json();
+        $this->assertNull($created['data']['greenhouse_id']);
+        $this->assertShape($created, $spec['components']['schemas']['SaleReceipt'], $spec);
+        $this->assertShape($this->getJson('/api/v2/sales?farm_season_id='.$farm['id'])->assertOk()->json(),
+            $spec['paths']['/sales']['get']['responses']['200']['content']['application/json']['schema'], $spec);
     }
 
     private function assertShape(mixed $value, array $schema, array $spec): void

@@ -15,11 +15,21 @@ final class SaleController extends Controller
 {
     public function index(Request $request)
     {
-        $input = $request->validate(['greenhouse_id' => 'nullable|uuid', 'season_id' => 'nullable|uuid', 'record_state' => 'nullable|in:active,cancelled',
+        $input = $request->validate(['greenhouse_id' => 'nullable|uuid', 'season_id' => 'nullable|uuid', 'farm_season_id' => 'nullable|uuid', 'record_state' => 'nullable|in:active,cancelled',
             'from' => 'nullable|date_format:Y-m-d', 'until' => 'nullable|date_format:Y-m-d'.($request->filled('from') ? '|after_or_equal:from' : ''), 'limit' => 'sometimes|integer|min:1|max:100', 'cursor' => 'nullable|string|max:512']);
         return app(ScopedRead::class)->run($request, function (User $actor) use ($input) {
             $q = app(SaleService::class)->scope($actor);
-            foreach (['greenhouse_id', 'season_id', 'record_state'] as $key) {if (isset($input[$key])) {$q->where($key, $input[$key]);}}
+            foreach (['farm_season_id', 'record_state'] as $key) {if (isset($input[$key])) {$q->where($key, $input[$key]);}}
+            // A sale spanning greenhouses has no greenhouse or season of its own; it is listed under each one its lines come from.
+            if (isset($input['greenhouse_id'])) {
+                $q->where(fn ($w) => $w->where('sales.greenhouse_id', $input['greenhouse_id'])->orWhere(fn ($cross) => $cross->whereNull('sales.greenhouse_id')
+                    ->whereExists(fn ($l) => $l->from('sale_lines')->whereColumn('sale_lines.sale_id', 'sales.id')->where('sale_lines.greenhouse_id', $input['greenhouse_id']))));
+            }
+            if (isset($input['season_id'])) {
+                $q->where(fn ($w) => $w->where('sales.season_id', $input['season_id'])->orWhere(fn ($cross) => $cross->whereNull('sales.season_id')
+                    ->whereExists(fn ($l) => $l->from('sale_lines')->join('planting_groups', 'planting_groups.id', '=', 'sale_lines.planting_group_id')
+                        ->whereColumn('sale_lines.sale_id', 'sales.id')->where('planting_groups.season_id', $input['season_id']))));
+            }
             if (isset($input['from'])) {$q->where('paid_at', '>=', CarbonImmutable::parse($input['from'], 'Asia/Jakarta')->utc()->format('Y-m-d H:i:s'));}
             if (isset($input['until'])) {$q->where('paid_at', '<', CarbonImmutable::parse($input['until'], 'Asia/Jakarta')->addDay()->utc()->format('Y-m-d H:i:s'));}
             $page = $q->orderByDesc('paid_at')->orderByDesc('id')->cursorPaginate((int) ($input['limit'] ?? 50));
@@ -35,7 +45,9 @@ final class SaleController extends Controller
     public function cancel(Request $request, string $id) {return $this->perform($request, 'cancel', $id);}
     private function perform(Request $request, string $action, ?string $id = null)
     {
-        $rules = $action === 'cancel' ? [] : ['season_id' => ['required', OperationInput::UUID], 'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal lunas')],
+        // Musim kebun (1 Dec 2026): a sale names its farm season; older clients still name one greenhouse season.
+        $rules = $action === 'cancel' ? [] : ['farm_season_id' => ['required_without:operation.payload.season_id', OperationInput::UUID],
+            'season_id' => ['required_without:operation.payload.farm_season_id', 'prohibits:operation.payload.farm_season_id', OperationInput::UUID], 'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal lunas')],
             'payment_status' => 'required|in:paid', 'customer_name' => 'present|string|max:200',
             'payment_method' => 'sometimes|nullable|in:cash,qris,transfer', 'payment_reference' => 'sometimes|nullable|string|max:100', 'customer_type' => 'sometimes|nullable|in:consumer,retail,partner', 'notes' => 'present|string|max:2000',
             'customer' => 'sometimes|nullable|array:id,type,name,whatsapp', 'customer.id' => ['required_with:customer', OperationInput::UUID],

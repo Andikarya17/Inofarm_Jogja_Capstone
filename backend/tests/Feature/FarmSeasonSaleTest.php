@@ -1,0 +1,249 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Finance\SaleShares;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\FinanceTestCase;
+
+/** Musim kebun Fase 2: one sale per farm season, lines from several member greenhouses, stored atomically. */
+class FarmSeasonSaleTest extends FinanceTestCase
+{
+    private string $farmId;
+
+    /** @var array<string, array{gh: string, season: string, group: string, grade: string, item: string}> keyed gh1, gh2 */
+    private array $gh = [];
+
+    /** Farm season with GH1 and GH2, each with a "Golden" group and one Layak harvest (GH1 9,5 kg; GH2 14,2 kg). */
+    private function fixture(): void
+    {
+        $this->asUser($this->account());
+        $gh1 = $this->createMaster('greenhouses', ['name' => 'GH 1']);
+        $gh2 = $this->createMaster('greenhouses', ['name' => 'GH 2']);
+        $farm = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim 1', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => [$gh1['id'], $gh2['id']]]))->assertCreated()->json('data');
+        $this->farmId = $farm['id'];
+        $seasons = array_column($farm['members'], 'season_id', 'greenhouse_id');
+        foreach (['gh1' => [$gh1['id'], '9.5'], 'gh2' => [$gh2['id'], '14.2']] as $key => [$ghId, $kg]) {
+            $this->gh[$key] = ['gh' => $ghId, 'season' => $seasons[$ghId], ...$this->golden($ghId, $seasons[$ghId], $kg)];
+        }
+    }
+
+    /** Creates a "Golden" group in the season with one Layak harvest; returns group, grade and harvest item ids. */
+    private function golden(string $ghId, string $seasonId, string $kg): array
+    {
+        $variety = $this->createMaster('varieties', ['greenhouse_id' => $ghId, 'name' => 'Golden']);
+        $group = $this->createMaster('planting_groups', ['season_id' => $seasonId, 'variety_id' => $variety['id'],
+            'name' => 'Golden', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => '2026-10-25']);
+        $item = (string) Str::uuid();
+        $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $group['id'], 'occurred_at' => '2026-11-20T12:00:00+07:00', 'notes' => '',
+            'items' => [['id' => $item, 'quality' => 'saleable', 'fruit_count' => null, 'weight_kg' => $kg]]]))->assertCreated();
+
+        return ['group' => $group['id'], 'grade' => DB::table('harvest_items')->where('id', $item)->value('grade_id'), 'item' => $item];
+    }
+
+    private function line(string $key, string $kg, string $price = '30000'): array
+    {
+        return ['id' => (string) Str::uuid(), 'planting_group_id' => $this->gh[$key]['group'], 'grade_id' => $this->gh[$key]['grade'],
+            'quantity_kg' => $kg, 'fruit_count' => null, 'price_per_kg' => $price, 'buyer_grade' => null];
+    }
+
+    private function payload(array $lines, array $target = []): array
+    {
+        return [...($target ?: ['farm_season_id' => $this->farmId]), 'paid_at' => now('Asia/Jakarta')->startOfDay()->format('Y-m-d\TH:i:sP'),
+            'payment_status' => 'paid', 'customer_type' => 'retail', 'customer_name' => 'Toko Sari', 'notes' => '', 'lines' => $lines];
+    }
+
+    private function sale(array $lines, array $target = []): array
+    {
+        return $this->operation('sale', $this->payload($lines, $target));
+    }
+
+    private function sold(string $key): string
+    {
+        return (string) DB::table('harvest_items')->where('id', $this->gh[$key]['item'])->value('sold_weight_kg');
+    }
+
+    public function test_one_sale_takes_stock_from_two_greenhouses(): void
+    {
+        $this->fixture();
+        $feed = DB::table('change_feed')->max('sequence');
+
+        $data = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated()->json('data');
+
+        $this->assertNull($data['greenhouse_id']);
+        $this->assertNull($data['season_id']);
+        $this->assertSame($this->farmId, $data['farm_season_id']);
+        $this->assertSame('Musim 1', $data['farm_season_name']);
+        $this->assertSame('Musim 1', $data['season_name']);
+        $this->assertSame(['8.000000', '10.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+        $this->assertEqualsCanonicalizing([$this->gh['gh1']['gh'], $this->gh['gh2']['gh']], array_column($data['lines'], 'greenhouse_id'));
+        $this->assertEqualsCanonicalizing(['GH 1', 'GH 2'], array_column($data['lines'], 'greenhouse_name'));
+        $this->assertSame(2, DB::table('sale_lines')->where('sale_id', $data['id'])->whereNotNull('greenhouse_id')->count());
+        $this->assertSame('540000.00', $data['total_amount']);
+        // Balance feed goes to the greenhouse of each harvest item; the cross-GH sale itself has no greenhouse feed row yet (Task 5).
+        $this->assertSame(1, DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->where('entity_id', $this->gh['gh1']['item'])->where('greenhouse_id', $this->gh['gh1']['gh'])->count());
+        $this->assertSame(1, DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->where('entity_id', $this->gh['gh2']['item'])->where('greenhouse_id', $this->gh['gh2']['gh'])->count());
+        $this->assertSame(0, DB::table('change_feed')->where('entity_type', 'sale')->where('entity_id', $data['id'])->count());
+
+        // Manager reads the cross-GH sale through list (also filtered by farm season and by either greenhouse) and detail.
+        $this->getJson('/api/v2/sales/'.$data['id'])->assertOk()->assertJsonPath('farm_season_id', $this->farmId);
+        $this->assertContains($data['id'], array_column($this->getJson('/api/v2/sales')->assertOk()->json('data'), 'id'));
+        $this->assertSame([$data['id']], array_column($this->getJson('/api/v2/sales?farm_season_id='.$this->farmId)->assertOk()->json('data'), 'id'));
+        $this->assertSame([], $this->getJson('/api/v2/sales?farm_season_id='.Str::uuid())->assertOk()->json('data'));
+        $this->assertSame([$data['id']], array_column($this->getJson('/api/v2/sales?greenhouse_id='.$this->gh['gh2']['gh'])->assertOk()->json('data'), 'id'));
+        $this->assertSame([$data['id']], array_column($this->getJson('/api/v2/sales?season_id='.$this->gh['gh1']['season'])->assertOk()->json('data'), 'id'));
+        $this->getJson('/api/v2/sales/'.$data['id'].'/audit')->assertOk();
+
+        // Workers keep having no finance access.
+        $this->asUser($this->account('worker'))->getJson('/api/v2/sales/'.$data['id'])->assertForbidden();
+    }
+
+    public function test_short_stock_in_one_greenhouse_rejects_the_whole_sale(): void
+    {
+        $this->fixture();
+        $short = $this->line('gh2', '20');
+
+        $response = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $short]))->assertStatus(422)->assertJsonPath('code', 'harvest_exceeded');
+
+        $this->assertSame([$short['id']], array_column($response->json('reasons'), 'line_id'));
+        $this->assertSame('14.200000', $response->json('reasons.0.available_kg'));
+        $this->assertSame(['0.000000', '0.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+        $this->assertSame(0, DB::table('sales')->count());
+        $this->assertSame(0, DB::table('sale_lines')->count());
+        $this->assertSame(0, DB::table('sale_items')->count());
+    }
+
+    public function test_single_greenhouse_sale_keeps_greenhouse_and_season(): void
+    {
+        $this->fixture();
+
+        $data = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8')]))->assertCreated()->json('data');
+
+        $this->assertSame($this->gh['gh1']['gh'], $data['greenhouse_id']);
+        $this->assertSame($this->gh['gh1']['season'], $data['season_id']);
+        $this->assertSame($this->farmId, $data['farm_season_id']);
+        $this->assertSame('Musim 1', $data['season_name']);
+        $this->assertSame(1, DB::table('change_feed')->where('entity_type', 'sale')->where('entity_id', $data['id'])->where('greenhouse_id', $this->gh['gh1']['gh'])->count());
+    }
+
+    public function test_line_from_a_greenhouse_outside_the_season_is_rejected(): void
+    {
+        $this->fixture();
+        $gh3 = $this->createMaster('greenhouses', ['name' => 'GH 3']);
+        $other = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim lain', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => [$gh3['id']]]))->assertCreated()->json('data');
+        $this->gh['gh3'] = ['gh' => $gh3['id'], 'season' => $other['members'][0]['season_id'], ...$this->golden($gh3['id'], $other['members'][0]['season_id'], '5')];
+
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1'), $this->line('gh3', '1')]))
+            ->assertStatus(422)->assertJsonPath('message', 'Baris berasal dari greenhouse yang bukan anggota musim ini.');
+
+        $this->assertSame(0, DB::table('sales')->count());
+        $this->assertSame('0.000000', $this->sold('gh1'));
+    }
+
+    public function test_correction_moves_a_line_to_another_greenhouse(): void
+    {
+        $this->fixture();
+        $op = $this->sale([$this->line('gh1', '8')]);
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+        $feed = DB::table('change_feed')->max('sequence');
+
+        $data = $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', [...$this->payload([$this->line('gh2', '8')]), 'reason' => 'Salah greenhouse'],
+            'update', $op['entity_id'], 1))->assertOk()->json('data');
+
+        $this->assertSame(['0.000000', '8.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+        $this->assertSame($this->gh['gh2']['gh'], $data['greenhouse_id']);
+        $this->assertSame($this->gh['gh2']['season'], $data['season_id']);
+        $balances = DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->get();
+        $this->assertEqualsCanonicalizing([$this->gh['gh1']['gh'], $this->gh['gh2']['gh']], $balances->pluck('greenhouse_id')->all());
+        $this->assertSame($this->gh['gh1']['item'], $balances->firstWhere('greenhouse_id', $this->gh['gh1']['gh'])->entity_id);
+
+        // Spanning both greenhouses again empties the sale's greenhouse; the farm season cannot change.
+        $data = $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh1', '1'), $this->line('gh2', '8')]),
+            'update', $op['entity_id'], 2))->assertOk()->json('data');
+        $this->assertNull($data['greenhouse_id']);
+        $this->assertSame(['1.000000', '8.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh1', '1')], ['farm_season_id' => (string) Str::uuid()]),
+            'update', $op['entity_id'], 3))->assertStatus(422)->assertJsonPath('message', 'Musim penjualan tidak dapat dipindah.');
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh1', '1')], ['season_id' => $this->gh['gh1']['season']]),
+            'update', $op['entity_id'], 3))->assertStatus(422)->assertJsonPath('message', 'Musim penjualan tidak dapat dipindah.');
+    }
+
+    public function test_cancel_releases_stock_in_both_greenhouses(): void
+    {
+        $this->fixture();
+        $op = $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]);
+        $feed = DB::table('change_feed')->max('sequence');
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+
+        $data = $this->postJson('/api/v2/sales/'.$op['entity_id'].'/cancel', $this->operation('sale', ['reason' => 'Batal'], 'cancel', $op['entity_id'], 1))->assertOk()->json('data');
+
+        $this->assertSame('cancelled', $data['record_state']);
+        $this->assertSame(['0.000000', '0.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+        $this->assertSame(2, DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->where('entity_id', $this->gh['gh1']['item'])->where('greenhouse_id', $this->gh['gh1']['gh'])->count());
+        $this->assertSame(2, DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->where('entity_id', $this->gh['gh2']['item'])->where('greenhouse_id', $this->gh['gh2']['gh'])->count());
+    }
+
+    public function test_closed_member_rejects_new_sale(): void
+    {
+        $this->fixture();
+        $op = $this->sale([$this->line('gh1', '8'), $this->line('gh2', '1')]);
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+        $version = (int) DB::table('farm_seasons')->where('id', $this->farmId)->value('version');
+        $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/close', $this->operation('farm_season', ['notes' => null], 'close', $this->farmId, $version))->assertOk();
+
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1')]))->assertJsonPath('code', 'season_closed');
+        $this->postJson('/api/v2/sales/'.$op['entity_id'].'/cancel', $this->operation('sale', ['reason' => 'Batal'], 'cancel', $op['entity_id'], 1))
+            ->assertJsonPath('code', 'season_closed');
+        $this->assertSame(['8.000000', '1.000000'], [$this->sold('gh1'), $this->sold('gh2')]);
+    }
+
+    public function test_legacy_season_payload_behaves_as_before(): void
+    {
+        $this->fixture();
+
+        $data = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8')], ['season_id' => $this->gh['gh1']['season']]))->assertCreated()->json('data');
+
+        $this->assertSame($this->gh['gh1']['gh'], $data['greenhouse_id']);
+        $this->assertSame($this->gh['gh1']['season'], $data['season_id']);
+        $this->assertSame($this->farmId, $data['farm_season_id']);
+        $this->assertSame($this->farmId, DB::table('sales')->where('id', $data['id'])->value('farm_season_id'));
+        $this->assertSame($this->gh['gh1']['gh'], DB::table('sale_lines')->where('sale_id', $data['id'])->value('greenhouse_id'));
+        // A legacy payload still names one greenhouse season, so another member's line keeps the old refusal.
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh2', '1')], ['season_id' => $this->gh['gh1']['season']]))
+            ->assertStatus(422)->assertJsonPath('message', 'Seluruh baris harus berasal dari kelompok tanam di musim penjualan yang sama.');
+        // Exactly one of farm_season_id and season_id.
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1')], ['season_id' => $this->gh['gh1']['season'], 'farm_season_id' => $this->farmId]))->assertStatus(422);
+        $this->postJson('/api/v2/sales', $this->operation('sale', array_diff_key($this->payload([$this->line('gh1', '1')]), ['farm_season_id' => true])))->assertStatus(422);
+    }
+
+    public function test_farm_season_sales_amount_includes_cross_greenhouse_sales(): void
+    {
+        $this->fixture();
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated();
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '1')]))->assertCreated();
+        $cancelled = $this->sale([$this->line('gh2', '1')]);
+        $this->postJson('/api/v2/sales', $cancelled)->assertCreated();
+        $this->postJson('/api/v2/sales/'.$cancelled['entity_id'].'/cancel', $this->operation('sale', ['reason' => 'Batal'], 'cancel', $cancelled['entity_id'], 1))->assertOk();
+
+        $this->assertSame('570000.00', $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data.sales_amount'));
+    }
+
+    public function test_sale_shares_split_lines_by_greenhouse_and_member_season(): void
+    {
+        $this->fixture();
+        // 0.333 kg x 10001 = 3330.333 and 0.333 kg x 10001 again: each GH rounds once (3330.33), the sale total rounds the sum (6660.67).
+        $sale = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '0.333', '10001'), $this->line('gh2', '0.333', '10001')]))->assertCreated()->json('data');
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '2', '1000')]))->assertCreated();
+
+        $this->assertSame('6660.67', $sale['total_amount']);
+        $byGh = SaleShares::byGreenhouse(DB::table('sales')->where('farm_season_id', $this->farmId)->where('record_state', 'active'));
+        $this->assertSame(['amount' => '5330.33', 'kg' => '2.333000', 'count' => 2], $byGh[$this->gh['gh1']['gh']]);
+        $this->assertSame(['amount' => '3330.33', 'kg' => '0.333000', 'count' => 1], $byGh[$this->gh['gh2']['gh']]);
+        $bySeason = SaleShares::bySeason([$sale['id']]);
+        $this->assertSame(['amount' => '3330.33', 'kg' => '0.333000'], $bySeason[$this->gh['gh1']['season']]);
+        $this->assertSame(['amount' => '3330.33', 'kg' => '0.333000'], $bySeason[$this->gh['gh2']['season']]);
+    }
+}

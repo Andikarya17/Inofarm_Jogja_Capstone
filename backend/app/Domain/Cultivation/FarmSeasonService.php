@@ -46,7 +46,7 @@ final class FarmSeasonService
             ->join('planting_groups as grp', 'grp.id', '=', 'harvest.planting_group_id')->whereIn('grp.season_id', $seasonIds)
             ->where('harvest.record_state', 'active')->where('item.active', true)->groupBy('grp.season_id')
             ->selectRaw('grp.season_id, CAST(SUM(item.weight_kg) AS DECIMAL(20,6)) AS kg')->pluck('kg', 'season_id');
-        $sales = DB::table('sales')->whereIn('season_id', $seasonIds)->where('record_state', 'active')->where('payment_status', 'paid')
+        $sales = DB::table('sales')->where('farm_season_id', $farm->id)->where('record_state', 'active')->where('payment_status', 'paid')
             ->selectRaw('CAST(COALESCE(SUM(total_amount), 0) AS DECIMAL(20,2)) AS total')->value('total');
 
         return ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'notes' => $farm->notes, 'status' => $farm->status,

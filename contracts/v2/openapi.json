@@ -11705,6 +11705,15 @@
             }
           },
           {
+            "name": "farm_season_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          },
+          {
             "name": "record_state",
             "in": "query",
             "required": false,
@@ -23408,8 +23417,16 @@
         ],
         "properties": {
           "season_id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Musim greenhouse; null bila baris berasal dari lebih dari satu greenhouse."
           },
           "paid_at": {
             "type": "string",
@@ -23439,8 +23456,16 @@
             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
           },
           "greenhouse_id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null bila baris penjualan berasal dari lebih dari satu greenhouse (musim kebun, 1 Des 2026)."
           },
           "recorded_by": {
             "type": "string",
@@ -23472,7 +23497,8 @@
           },
           "season_name": {
             "type": "string",
-            "maxLength": 150
+            "maxLength": 150,
+            "description": "Nama musim greenhouse, atau nama musim kebun bila penjualan lintas greenhouse."
           },
           "season_version": {
             "type": "integer",
@@ -23550,6 +23576,28 @@
               "$ref": "#/components/schemas/SaleLine"
             },
             "description": "Baris penjualan aktif (25 Nov 2026) dengan alokasi FIFO per rincian panen."
+          },
+          "farm_season_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Musim kebun penjualan; selalu terisi untuk revisi sejak 1 Des 2026."
+          },
+          "farm_season_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -33457,6 +33505,28 @@
                 }
               }
             }
+          },
+          "greenhouse_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Greenhouse asal baris (musim kebun, 1 Des 2026)."
+          },
+          "greenhouse_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

@@ -165,6 +165,18 @@ nullable['payload']['lines'][0]['fruit_count'] = None
 sale_validator.validate(nullable)
 print('PASS: sale lines retail fixture, items/lines exclusivity and fruit_count rules')
 
+# Musim kebun (1 Dec 2026): a sale names its farm season or, from older clients, one greenhouse season; never both.
+farm_sale = json.loads(json.dumps(sale_lines['operation']))
+farm_sale['payload']['farm_season_id'] = farm_sale['payload'].pop('season_id')
+sale_validator.validate(farm_sale)
+both_seasons = json.loads(json.dumps(farm_sale))
+both_seasons['payload']['season_id'] = farm_sale['payload']['farm_season_id']
+assert not sale_validator.is_valid(both_seasons), 'farm_season_id and season_id are mutually exclusive'
+no_season = json.loads(json.dumps(farm_sale))
+del no_season['payload']['farm_season_id']
+assert not sale_validator.is_valid(no_season), 'one of farm_season_id or season_id is required'
+print('PASS: sale farm_season_id/season_id exclusivity')
+
 # Response timestamps are normalized to UTC by services; operation input rules stay strict.
 for resource in ['ExpensePublic', 'SalePublic']:
     timestamp = Draft202012Validator(api['components']['schemas'][resource]['properties']['paid_at'], format_checker=wire_formats)
