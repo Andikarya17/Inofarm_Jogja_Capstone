@@ -33,4 +33,39 @@ final class FarmSeasonController extends Controller
 
         return response()->json($result['body'], $result['status']);
     }
+
+    public function update(Request $request, string $id)
+    {
+        $op = OperationInput::read($request, 'farm_season', 'update', [
+            'name' => ['required', 'string', 'max:150', 'regex:/\S/u'],
+            'start_date' => 'required|date_format:Y-m-d',
+            'notes' => 'present|nullable|string|max:1000',
+            'reason' => OperationInput::reasonRule($request, 'required|string|max:1000'),
+        ], $id);
+        $result = app(FarmSeasonService::class)->mutate($request->user(), $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
+
+    public function addMembers(Request $request, string $id)
+    {
+        $op = OperationInput::read($request, 'farm_season', 'add_members', [
+            'greenhouse_ids' => 'required|array|min:1|max:100',
+            'greenhouse_ids.*' => ['required', OperationInput::UUID, 'distinct'],
+        ], $id);
+        $result = app(FarmSeasonService::class)->mutate($request->user(), $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
+
+    public function removeMember(Request $request, string $id, string $greenhouseId)
+    {
+        $op = OperationInput::read($request, 'farm_season', 'remove_member', [
+            'reason' => OperationInput::reasonRule($request, 'required|string|max:1000'),
+        ], $id);
+        $op['greenhouse_id'] = $greenhouseId;
+        $result = app(FarmSeasonService::class)->mutate($request->user(), $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
 }

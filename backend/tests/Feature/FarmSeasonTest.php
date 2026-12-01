@@ -116,6 +116,104 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('0.000000', $list[0]['members'][0]['harvested_kg']);
     }
 
+    private function patchFarm(string $id, array $payload, int $version = 1): \Illuminate\Testing\TestResponse
+    {
+        return $this->patchJson('/api/v2/farm-seasons/'.$id, $this->operation('farm_season', $payload, 'update', $id, $version));
+    }
+
+    private function addMembers(string $id, array $ghIds, int $version): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/farm-seasons/'.$id.'/members', $this->operation('farm_season', ['greenhouse_ids' => $ghIds], 'add_members', $id, $version));
+    }
+
+    private function removeMember(string $id, string $ghId, int $version): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/farm-seasons/'.$id.'/members/'.$ghId.'/remove', $this->operation('farm_season', [], 'remove_member', $id, $version));
+    }
+
+    public function test_rename_updates_every_member_season(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+
+        $data = $this->patchFarm($farm['id'], ['name' => 'Musim Akhir 2026 revisi', 'start_date' => '2026-10-18', 'notes' => 'Catatan'])->assertOk()->json('data');
+
+        $this->assertSame(2, $data['version']);
+        $this->assertSame('Musim Akhir 2026 revisi', DB::table('seasons')->where('greenhouse_id', $a['id'])->value('name'));
+        $this->assertSame('2026-10-18', DB::table('seasons')->where('greenhouse_id', $b['id'])->value('start_date'));
+        $this->assertSame(2, (int) DB::table('seasons')->where('greenhouse_id', $b['id'])->value('version'));
+        $this->assertSame(2, DB::table('change_feed')->where('entity_type', 'seasons')->where('greenhouse_id', $a['id'])->count());
+        $this->assertSame(2, DB::table('change_feed')->where('entity_type', 'seasons')->where('greenhouse_id', $b['id'])->count());
+    }
+
+    public function test_add_greenhouse_later(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id']])->assertCreated()->json('data');
+
+        $data = $this->addMembers($farm['id'], [$b['id']], 1)->assertOk()->json('data');
+
+        $this->assertCount(2, $data['members']);
+        $row = DB::table('seasons')->where('greenhouse_id', $b['id'])->first();
+        $this->assertSame($farm['id'], $row->farm_season_id);
+        $this->assertSame('open', $row->status);
+        $this->assertSame(1, DB::table('change_feed')->where('entity_type', 'seasons')->where('greenhouse_id', $b['id'])->count());
+    }
+
+    public function test_remove_unused_member(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+
+        $data = $this->removeMember($farm['id'], $b['id'], 1)->assertOk()->json('data');
+
+        $this->assertCount(1, $data['members']);
+        $this->assertSame(0, DB::table('seasons')->where('greenhouse_id', $b['id'])->count());
+        $this->assertSame(1, DB::table('change_feed')->where('entity_type', 'seasons')->where('greenhouse_id', $b['id'])->where('tombstone', 1)->count());
+    }
+
+    public function test_member_with_planting_group_cannot_be_removed(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+        $seasonA = DB::table('seasons')->where('greenhouse_id', $a['id'])->value('id');
+        $variety = $this->createMaster('varieties', ['greenhouse_id' => $a['id'], 'name' => 'Varietas sintetis']);
+        $this->createMaster('planting_groups', ['season_id' => $seasonA, 'variety_id' => $variety['id'],
+            'name' => 'Kelompok sintetis', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => '2026-10-25']);
+
+        $this->removeMember($farm['id'], $a['id'], 1)->assertStatus(422)->assertJsonPath('code', 'member_has_records');
+        $this->assertSame(1, DB::table('seasons')->where('greenhouse_id', $a['id'])->count());
+    }
+
+    public function test_last_member_cannot_be_removed(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $farm = $this->farm([$a['id']])->assertCreated()->json('data');
+
+        $this->removeMember($farm['id'], $a['id'], 1)->assertStatus(422);
+        $this->assertSame(1, DB::table('seasons')->where('greenhouse_id', $a['id'])->count());
+    }
+
+    public function test_closed_season_cannot_be_renamed(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $farm = $this->farm([$a['id']])->assertCreated()->json('data');
+        DB::table('farm_seasons')->where('id', $farm['id'])->update(['status' => 'closed']);
+
+        $this->patchFarm($farm['id'], ['name' => 'Nama baru', 'start_date' => '2026-10-20', 'notes' => null])
+            ->assertStatus(422)->assertJsonPath('code', 'farm_season_closed');
+    }
+
     public function test_sales_amount_counts_only_active_paid_sales_and_harvest_kg_is_summed(): void
     {
         $this->asUser($this->account());

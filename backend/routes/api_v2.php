@@ -53,6 +53,9 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('farm-seasons', [FarmSeasonController::class, 'index'])->middleware('finance-manager');
         Route::get('farm-seasons/{id}', [FarmSeasonController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
         Route::post('farm-seasons', [FarmSeasonController::class, 'store'])->middleware('finance-manager');
+        Route::patch('farm-seasons/{id}', [FarmSeasonController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('farm-seasons/{id}/members', [FarmSeasonController::class, 'addMembers'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('farm-seasons/{id}/members/{greenhouseId}/remove', [FarmSeasonController::class, 'removeMember'])->whereUuid(['id', 'greenhouseId'])->middleware('finance-manager');
         Route::get('season-cost-sheets',[SeasonCostSheetController::class, 'index'])->middleware('finance-manager');
         Route::get('season-cost-sheets/{id}', [SeasonCostSheetController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
         Route::patch('season-cost-sheets/{id}', [SeasonCostSheetController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
