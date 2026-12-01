@@ -11,7 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -30,22 +34,46 @@ import java.time.ZoneId
 
 private val WIB: ZoneId = ZoneId.of("Asia/Jakarta")
 
+/** The list for the Beranda and whether a read is still running; [list] null after loading means "no list at all". */
+internal data class FarmSeasonHomeState(val list: FarmSeasonList? = null, val loading: Boolean = true)
+
 /**
- * The farm season list for the Beranda, read next to manager-home and never in its way: a failed read with no copy on
- * the device leaves null, and the Beranda keeps its plain greenhouse list. A failure after a good read keeps that read.
+ * The farm season list for the Beranda, read next to manager-home and never in its way. The device's copy shows first,
+ * then the server's list replaces it. When a read fails, whatever is on screen stays and is marked as saved data with its
+ * time; with nothing to show, [FarmSeasonHomeState.list] stays null and the Beranda keeps its plain greenhouse list.
  */
 @Composable
-internal fun rememberFarmSeasons(repository: FarmSeasonRepository, session: FinanceSession, ticket: Long, vararg refresh: Any?): FarmSeasonList? {
-    var list by remember(session.token) { mutableStateOf<FarmSeasonList?>(null) }
+internal fun rememberFarmSeasons(repository: FarmSeasonRepository, session: FinanceSession, ticket: Long, vararg refresh: Any?): FarmSeasonHomeState {
+    var state by remember(session.token) { mutableStateOf(FarmSeasonHomeState()) }
     LaunchedEffect(session.token, *refresh) {
-        try {
-            list = repository.list(session, ticket)
+        if (state.list == null) try {
+            repository.cached(session, ticket)?.let { state = state.copy(list = it) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
         }
+        state = try {
+            val fresh = repository.list(session, ticket)
+            // A server answer remembers when it came, so a later failure can say how old it is.
+            FarmSeasonHomeState(if (fresh.fromCache) fresh else fresh.copy(savedAt = System.currentTimeMillis()), false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            FarmSeasonHomeState(state.list?.copy(fromCache = true), false)
+        }
     }
-    return list
+    return state
+}
+
+/** A quiet outline of the season section while its first read runs and the device has no copy yet. */
+@Composable
+internal fun FarmSeasonHomePlaceholder() {
+    val shade = MaterialTheme.colorScheme.surfaceVariant
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Memuat musim berjalan" }
+        .testTag("farm-season-loading"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        Box(Modifier.padding(top = FarmSpace.Small).width(180.dp).height(24.dp).background(shade, RoundedCornerShape(8.dp)))
+        repeat(2) { Box(Modifier.fillMaxWidth().height(168.dp).background(shade, FarmShape.Card)) }
+    }
 }
 
 /**
@@ -62,7 +90,7 @@ internal fun FarmSeasonHomeSection(
     onCreate: () -> Unit,
     onStartPlanting: (greenhouseId: String) -> Unit,
     onAddToSeason: (greenhouseId: String) -> Unit,
-    onOpenGreenhouse: (greenhouseId: String) -> Unit = {},
+    onOpenGreenhouse: (greenhouseId: String, bounds: Rect?) -> Unit = { _, _ -> },
 ) {
     val running = sections.running
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
@@ -112,7 +140,7 @@ internal fun FarmSeasonHomeSection(
                         tile = { if (waiting) CodeTile(name) else FarmIconTile(FarmIcon.Greenhouse, tone = FarmTone.Good, size = 36.dp, shape = RoundedCornerShape(12.dp)) },
                         title = name,
                         detail = if (waiting) "Tidak bisa dicatat sebelum masuk musim" else "Belum ikut musim",
-                        onClick = { onOpenGreenhouse(id) },
+                        onClick = { bounds -> onOpenGreenhouse(id, bounds) },
                     ) { if (waiting) RowButton("Masukkan", outlined = true) { onAddToSeason(id) } }
                 }
             }
@@ -148,7 +176,7 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun SeasonCard(
-    season: FarmSeason, today: LocalDate, onOpen: (String) -> Unit, onStartPlanting: (String) -> Unit, onOpenGreenhouse: (String) -> Unit,
+    season: FarmSeason, today: LocalDate, onOpen: (String) -> Unit, onStartPlanting: (String) -> Unit, onOpenGreenhouse: (String, Rect?) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val large = LocalDensity.current.fontScale > 1.3f
@@ -194,7 +222,7 @@ private fun SeasonCard(
 }
 
 @Composable
-private fun MemberRow(season: FarmSeason, member: FarmSeasonMember, today: LocalDate, onStartPlanting: (String) -> Unit, onOpenGreenhouse: (String) -> Unit) {
+private fun MemberRow(season: FarmSeason, member: FarmSeasonMember, today: LocalDate, onStartPlanting: (String) -> Unit, onOpenGreenhouse: (String, Rect?) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val name = member.greenhouseName
     val varieties = member.groups.map { it.varietyName }.filter { it.isNotBlank() }.distinct().joinToString(" · ")
@@ -205,12 +233,12 @@ private fun MemberRow(season: FarmSeason, member: FarmSeasonMember, today: Local
     val title = prefix + if (planted) varieties.ifBlank { "Varietas belum tercatat" } else "Belum mulai semai"
     val detail = when {
         !member.greenhouseActive -> "Greenhouse tidak aktif"
-        sowing != null -> "Semai ${FarmFormat.date(sowing.toString())} · HSS ${FarmSeasonRules.hss(sowing, today)}"
+        sowing != null -> "Semai ${FarmFormat.dayMonth(sowing)} · HSS ${FarmSeasonRules.hss(sowing, today)}"
         planted -> "Tanggal semai belum tercatat"
         else -> "Musim mulai ${FarmFormat.date(season.startDate.toString())}"
     }
     GreenhouseRow(Modifier.testTag("farm-season-member-${member.greenhouseId}"), name, { CodeTile(name) }, title, detail,
-        onClick = { onOpenGreenhouse(member.greenhouseId) }) {
+        onClick = { bounds -> onOpenGreenhouse(member.greenhouseId, bounds) }) {
         when {
             !planted && member.greenhouseActive -> RowButton("Mulai semai") { onStartPlanting(member.greenhouseId) }
             member.harvestedKg.signum() > 0 -> Text(FarmFormat.kg(member.harvestedKg.toPlainString()),
@@ -226,12 +254,15 @@ private fun MemberRow(season: FarmSeason, member: FarmSeasonMember, today: Local
  */
 @Composable
 private fun GreenhouseRow(
-    modifier: Modifier, name: String, tile: @Composable () -> Unit, title: String, detail: String, onClick: () -> Unit,
+    modifier: Modifier, name: String, tile: @Composable () -> Unit, title: String, detail: String, onClick: (Rect?) -> Unit,
     trailing: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val large = LocalDensity.current.fontScale > 1.3f
-    Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Buka $name", onClick = onClick)
+    // Where the row sits on screen, so the greenhouse page can open out of it as it does from the old card.
+    val bounds = remember { arrayOfNulls<Rect>(1) }
+    Row(modifier.fillMaxWidth().onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+        .clickable(role = Role.Button, onClickLabel = "Buka $name") { onClick(bounds[0]) }
         .padding(horizontal = FarmSpace.Large, vertical = 13.dp),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         tile()
@@ -248,11 +279,13 @@ private fun GreenhouseRow(
 @Composable
 private fun CodeTile(name: String) {
     val (container, content) = farmToneColors(FarmTone.Neutral)
-    // Grows with the font instead of clipping the code (font 2,0: "GH1" is wider than 36 dp).
-    Box(Modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp).background(container, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center) {
-        Text(tileCode(name), style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp), fontWeight = FontWeight.ExtraBold,
-            color = content, maxLines = 1, softWrap = false)
+    // The same square on every row (mockup 36), grown by exactly as much as its 12 sp code grows. Font scaling is not
+    // linear, so 36.sp would grow less than the label and clip it at font 2,0.
+    val side = 36.dp * with(LocalDensity.current) { 12.sp.toDp() / 12.dp }
+    val code = tileCode(name)
+    Box(Modifier.size(side).background(container, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Text(code, style = MaterialTheme.typography.labelMedium.copy(fontSize = if (code.length > 3) 10.sp else 12.sp, lineHeight = 14.sp),
+            fontWeight = FontWeight.ExtraBold, color = content, maxLines = 1, softWrap = false)
     }
 }
 

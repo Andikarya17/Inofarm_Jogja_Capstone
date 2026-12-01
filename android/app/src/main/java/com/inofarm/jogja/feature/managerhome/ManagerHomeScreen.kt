@@ -34,7 +34,8 @@ import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 import com.inofarm.jogja.feature.activities.domain.ActivityType
 import com.inofarm.jogja.feature.expenses.moneyLabel
 import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeSection
-import com.inofarm.jogja.feature.farmseason.FarmSeasonList
+import com.inofarm.jogja.feature.farmseason.FarmSeasonHomePlaceholder
+import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeState
 import com.inofarm.jogja.feature.farmseason.FarmSeasonRules
 import com.inofarm.jogja.feature.timeLabel
 import com.inofarm.jogja.feature.verification.verificationLabel
@@ -81,8 +82,8 @@ internal fun ManagerHomeScreen(
     opening: GreenhouseOpening? = null,
     /** The harvest pattern of the selected greenhouse's open season (Inofarm, 20 Nov 2026). */
     harvestPattern: @Composable (String) -> Unit = {},
-    /** Farm seasons for the overview; null keeps the plain greenhouse list (musim kebun, 30 Nov 2026). */
-    farmSeasons: FarmSeasonList? = null,
+    /** Farm seasons for the overview; no list after loading keeps the plain greenhouse list (musim kebun, 30 Nov 2026). */
+    farmSeasons: FarmSeasonHomeState? = null,
     onOpenFarmSeason: (String) -> Unit = {},
     onCreateFarmSeason: () -> Unit = {},
     onStartPlanting: (String) -> Unit = {},
@@ -211,16 +212,23 @@ internal fun ManagerHomeScreen(
         if (snapshot == null) {
             // Quiet outlines of what is coming, never a sentence on an empty page (UI audit 28 Nov 2026, U4).
             if (state.loading) item("loading") { HomeItem(trailing) { HomeSkeleton(detail = selection != null) }}
-        } else if (selection == null && farmSeasons != null) {
+        } else if (selection == null && farmSeasons?.list == null && farmSeasons?.loading == true) {
+            // First read with no copy on the device: an outline, not the old list that would be swapped out a moment later.
+            item("farm-seasons-loading") { HomeItem(trailing) { FarmSeasonHomePlaceholder() } }
+        } else if (selection == null && farmSeasons?.list != null) {
             // Greenhouses in a running season are rows of its card; the old card stays for the rest (inactive ones).
+            val seasons = farmSeasons.list
             val cards = snapshot.cards
-            val sections = FarmSeasonRules.homeSections(farmSeasons.seasons, cards.map { card ->
+            val sections = FarmSeasonRules.homeSections(seasons.seasons, cards.map { card ->
                 JSONObject().put("id", card.getString("id")).put("name", card.getString("name"))
                     .put("active", card.getJSONObject("period").text("state") != "inactive")
             })
             item("farm-seasons") { HomeItem(trailing) {
-                FarmSeasonHomeSection(sections, today, farmSeasons.savedAt.takeIf { farmSeasons.fromCache }, onOpenFarmSeason,
-                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, onOpenGreenhouse = onSelect)
+                FarmSeasonHomeSection(sections, today, seasons.savedAt.takeIf { seasons.fromCache }, onOpenFarmSeason,
+                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason) { id, bounds ->
+                    cards.firstOrNull { it.getString("id") == id }?.let { opening?.start(id, bounds, it) }
+                    onSelect(id)
+                }
             }}
             val shown = sections.running.flatMap { s -> s.members.map { it.greenhouseId } }.toSet() + sections.outside.map { it.optString("id") }
             val rest = cards.filter { it.getString("id") !in shown }

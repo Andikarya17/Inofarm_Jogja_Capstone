@@ -14,6 +14,11 @@ import com.inofarm.jogja.feature.farmseason.FarmSeasonRepository
 import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeSection
 import com.inofarm.jogja.feature.farmseason.FarmSeasonRules
 import com.inofarm.jogja.feature.farmseason.HomeSections
+import com.inofarm.jogja.feature.farmseason.FarmSeasonHomeState
+import com.inofarm.jogja.feature.farmseason.rememberFarmSeasons
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.inofarm.jogja.core.design.InofarmTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -256,7 +261,7 @@ class FarmSeasonUiTest {
         rule.onNodeWithText("Belum ikut musim").assertExists()
         rule.onNodeWithText("Mulai semai").assertExists()
         rule.onNodeWithText("Masukkan").assertExists()
-        rule.onNodeWithText("Semai 20 Okt 2026 · HSS 77").assertExists()
+        rule.onNodeWithText("Semai 20 Okt · HSS 77").assertExists()
         rule.onNodeWithTag("farm-season-empty").assertDoesNotExist()
         rule.onNodeWithTag("farm-season-create").performClick()
         assertEquals(1, created)
@@ -292,5 +297,36 @@ class FarmSeasonUiTest {
         shot("farm-season-home-font2-end.png")
         val card = rule.onNodeWithTag("farm-season-card-$seasonA").captureToImage().asAndroidBitmap()
         java.io.File(context.getExternalFilesDir(null), "farm-season-home-font2-card.png").outputStream().use { card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun homeListKeepsShownSeasonsAndMarksThemSavedWhenRefreshFails() {
+        var fail = false
+        val api = object : FinanceApi {
+            override fun validateBase(base: String) = base
+            override suspend fun request(base: String, token: String?, path: String, method: String, body: JSONObject?, query: Map<String, String>): JSONObject {
+                if (fail) throw FinanceApiFailure(500, JSONObject().put("message", "down"))
+                return JSONObject().put("data", JSONArray().put(farmSeason(UUID.randomUUID().toString())))
+            }
+        }
+        val repository = repository(api)
+        var refresh by mutableIntStateOf(0)
+        var seen: FarmSeasonHomeState? = null
+        var reopened: FarmSeasonHomeState? = null
+        var second by mutableIntStateOf(0)
+        rule.setContent {
+            seen = rememberFarmSeasons(repository, session, vault.generation, refresh)
+            if (second > 0) reopened = rememberFarmSeasons(repository(api), session, vault.generation, second)
+        }
+        rule.waitUntil(5_000) { seen?.loading == false }
+        assertFalse(seen!!.list!!.fromCache); assertNotNull(seen!!.list!!.savedAt)
+        // A server error (not only a lost connection) keeps the list on screen, now labelled as saved data.
+        fail = true
+        rule.runOnIdle { refresh++ }
+        rule.waitUntil(5_000) { seen?.list?.fromCache == true && seen?.loading == false }
+        assertEquals(1, seen!!.list!!.seasons.size); assertNotNull(seen!!.list!!.savedAt)
+        // A fresh screen shows the device's copy first, then marks it saved when the server still fails.
+        rule.runOnIdle { second = 1 }
+        rule.waitUntil(5_000) { reopened?.loading == false }
+        assertTrue(reopened!!.list!!.fromCache); assertEquals(1, reopened!!.list!!.seasons.size)
     }
 }

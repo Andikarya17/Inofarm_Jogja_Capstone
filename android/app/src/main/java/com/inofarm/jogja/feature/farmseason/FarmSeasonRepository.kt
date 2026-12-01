@@ -42,15 +42,22 @@ class FarmSeasonRepository(
         require(session.role == UserRole.MANAGER) { "Musim kebun hanya untuk pengelola." }
     }
 
+    /** The device's last copy of the list, or null; read before the network so the Beranda never waits on it. */
+    suspend fun cached(session: FinanceSession, ticket: Long): FarmSeasonList? = withContext(Dispatchers.IO) {
+        check(session, ticket)
+        val saved = runCatching { store.managerHomeCache(session.scope.key, CACHE_SELECTION, CACHE_MONTH) }.getOrNull()
+            ?: return@withContext null
+        check(session, ticket)
+        FarmSeasonList(FarmSeason.list(saved.getJSONArray("data")), true, saved.optLong("saved_at").takeIf { it > 0 })
+    }
+
     suspend fun list(session: FinanceSession, ticket: Long): FarmSeasonList = withContext(Dispatchers.IO) {
         check(session, ticket)
         val key = session.scope.key
         val data = try {
             api.request(session.scope.server, session.token, "farm-seasons").getJSONArray("data")
         } catch (error: IOException) {
-            val saved = runCatching { store.managerHomeCache(key, CACHE_SELECTION, CACHE_MONTH) }.getOrNull() ?: throw error
-            check(session, ticket)
-            return@withContext FarmSeasonList(FarmSeason.list(saved.getJSONArray("data")), true, saved.optLong("saved_at").takeIf { it > 0 })
+            return@withContext cached(session, ticket) ?: throw error
         }
         check(session, ticket)
         val seasons = FarmSeason.list(data)
