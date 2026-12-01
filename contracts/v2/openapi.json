@@ -34851,7 +34851,7 @@
                   "type": "integer"
                 }
               },
-              "description": "Bagian penjualan tiap GH aktif anggota; GH nonaktif tidak dicantumkan. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan."
+              "description": "Bagian penjualan tiap GH aktif anggota; GH nonaktif tidak dicantumkan. Jumlah baris penjualan per greenhouse dibulatkan HALF_UP sekali per greenhouse, sehingga jumlah semua greenhouse bisa berbeda dari sales.amount paling banyak Rp 0,01 per greenhouse dan penjualan. Bagian baris di GH nonaktif dari penjualan lintas GH tetap masuk sales.amount tetapi tidak dicantumkan di sini. Karena hanya GH aktif yang tercantum, active selalu true."
             }
           },
           "weekly": {

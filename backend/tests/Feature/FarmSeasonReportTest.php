@@ -310,7 +310,7 @@ class FarmSeasonReportTest extends FinanceTestCase
         // It starts a day before the first, so a copy of the previous farm season's sheet would be the blank lines instead.
         $first = DB::table('farm_seasons')->where('id', $farms['Musim sintetis'])->value('start_date');
         DB::table('farm_seasons')->where('id', $farms['Musim sintetis (2)'])->update(['start_date' => CarbonImmutable::parse($first)->subDay()->toDateString()]);
-        $second =$this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis (2)'])->assertOk()->json('data.selected.cost_sheet');
+        $second = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis (2)'])->assertOk()->json('data.selected.cost_sheet');
         $this->assertNotSame($filled['id'], $second['id']);
         $this->assertSame($overview['selected']['cost_sheet']['lines'], $second['lines']);
         $after = $preview($b);
