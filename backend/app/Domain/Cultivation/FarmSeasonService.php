@@ -333,13 +333,17 @@ final class FarmSeasonService
     /**
      * Copies a legacy PATCH seasons of the only member onto its farm season. The typed name is kept when no other farm
      * season holds it, otherwise it gets a number suffix like POST seasons; the member keeps the typed name.
+     * A null field was not changed on the member and stays as it is on the farm season.
      */
-    public function mirrorLegacyDetails(string $farmSeasonId, string $name, string $startDate): void
+    public function mirrorLegacyDetails(string $farmSeasonId, ?string $name, ?string $startDate): void
     {
         $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->lockForUpdate()->first() ?? abort(404, 'Data tidak ditemukan.');
-        $farmName = FarmSeasonMigration::freeName(trim($name), $farm->id);
-        DB::table('farm_seasons')->where('id', $farm->id)->update(['name' => $farmName, 'name_key' => FarmSeasonMigration::nameKey($farmName),
-            'start_date' => $startDate, 'version' => $farm->version + 1, 'updated_at' => now()]);
+        $changes = $startDate === null ? [] : ['start_date' => $startDate];
+        if ($name !== null) {
+            $farmName = FarmSeasonMigration::freeName(trim($name), $farm->id);
+            $changes += ['name' => $farmName, 'name_key' => FarmSeasonMigration::nameKey($farmName)];
+        }
+        DB::table('farm_seasons')->where('id', $farm->id)->update($changes + ['version' => $farm->version + 1, 'updated_at' => now()]);
     }
 
     /** Copies a legacy close/reopen of the only member onto its farm season. */

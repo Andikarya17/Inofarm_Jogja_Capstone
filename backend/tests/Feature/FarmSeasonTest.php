@@ -599,4 +599,26 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertNotNull($removed);
         $this->assertSame(3, (int) $removed->version);
     }
+
+    public function test_legacy_update_of_single_member_season_mirrors_only_changed_fields(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH1');
+        $farm = $this->farm([$a['id']], 'Musim 4')->assertCreated()->json('data');
+        $seasonA = $farm['members'][0]['season_id'];
+        // Backfill shape: farm season "Musim n", member keeps its own name.
+        DB::table('seasons')->where('id', $seasonA)->update(['name' => 'GH1 Musim 4']);
+        $form = ['name' => 'GH1 Musim 4', 'start_date' => '2026-10-20', 'end_date' => null];
+
+        $this->legacyUpdate($seasonA, [...$form, 'end_date' => '2026-12-31'], 1)->assertOk();
+        $row = DB::table('farm_seasons')->where('id', $farm['id'])->first();
+        $this->assertSame('Musim 4', $row->name);
+        $this->assertSame(1, (int) $row->version);
+
+        $this->legacyUpdate($seasonA, [...$form, 'start_date' => '2026-10-10', 'end_date' => '2026-12-31'], 2)->assertOk();
+        $row = DB::table('farm_seasons')->where('id', $farm['id'])->first();
+        $this->assertSame('Musim 4', $row->name);
+        $this->assertSame('2026-10-10', $row->start_date);
+        $this->assertSame(2, (int) $row->version);
+    }
 }

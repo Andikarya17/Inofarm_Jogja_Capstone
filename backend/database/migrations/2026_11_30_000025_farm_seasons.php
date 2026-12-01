@@ -30,6 +30,9 @@ return new class extends Migration
                 $t->unsignedInteger('version')->default(1);
                 $t->timestamps(6);
             });
+        }
+        if (! DB::table('information_schema.CHECK_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
+            ->where('CONSTRAINT_NAME', 'farm_season_values')->exists()) {
             DB::statement("ALTER TABLE farm_seasons ADD CONSTRAINT farm_season_values CHECK (status IN ('open','closed'))");
         }
 

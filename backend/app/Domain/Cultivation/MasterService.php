@@ -209,8 +209,11 @@ final class MasterService
                 if (in_array($action, ['close', 'reopen'], true) && $row->farm_season_id !== null) {
                     app(FarmSeasonService::class)->mirrorLegacyStatus($row->farm_season_id, $data['status'], $current->id);
                 } elseif ($table === 'seasons' && $action === 'update' && $row->farm_season_id !== null
+                    && ($data['name'] !== $row->name || $data['start_date'] !== $row->start_date)
                     && app(FarmSeasonService::class)->memberCount($row->farm_season_id) === 1) {
-                    app(FarmSeasonService::class)->mirrorLegacyDetails($row->farm_season_id, $data['name'], $data['start_date']);
+                    // Old Kelola sends the whole form; a backfilled "Musim n" keeps its name unless the member name changed.
+                    app(FarmSeasonService::class)->mirrorLegacyDetails($row->farm_season_id,
+                        $data['name'] !== $row->name ? $data['name'] : null, $data['start_date'] !== $row->start_date ? $data['start_date'] : null);
                 }
             }
             $after = $this->publicRow($table, DB::table($table)->where('id', $id)->first());
