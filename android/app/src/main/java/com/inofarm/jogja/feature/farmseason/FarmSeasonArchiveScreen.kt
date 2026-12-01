@@ -77,7 +77,8 @@ internal data class ArchiveView(
                 val kg = decimal(gh, "saleable_kg") + decimal(gh, "defective_kg")
                 ArchiveLine(gh.optString("name") + if (names.isEmpty()) "" else " · ${names.joinToString(", ")}", FarmFormat.kg(kg.toPlainString()))
             }
-            val total = decimal(totals, "saleable_kg") + decimal(totals, "defective_kg") + decimal(totals, "unknown_kg")
+            val unknown = decimal(totals, "unknown_kg")
+            val total = decimal(totals, "saleable_kg") + decimal(totals, "defective_kg") + unknown
             val byGreenhouse = finance.optJSONArray("by_greenhouse").objects()
             val perGh = sheet.getJSONObject("per_greenhouse")
             val farm = sheet.getJSONObject("farm")
@@ -88,8 +89,9 @@ internal data class ArchiveView(
             return ArchiveView(
                 seasonName = season.optString("name"),
                 closedAt = closedAtLabel(season.optString("closed_at").ifBlank { archive.optString("closed_at") }),
-                harvest = harvestRows,
-                harvestTotal = ArchiveLine("Total · Layak ${FarmFormat.number(decimal(totals, "saleable_kg"))} · Cacat ${FarmFormat.number(decimal(totals, "defective_kg"))}",
+                // Kg without a known quality is only in the totals; its own line lets the rows add up to the total.
+                harvest = harvestRows + if (unknown.signum() > 0) listOf(ArchiveLine("Kualitas tidak tercatat", FarmFormat.kg(unknown.toPlainString()))) else emptyList(),
+                harvestTotal = ArchiveLine("Total · Layak ${oneDecimal(decimal(totals, "saleable_kg"))} · Cacat ${oneDecimal(decimal(totals, "defective_kg"))}",
                     FarmFormat.kg(total.toPlainString())),
                 sales = byGreenhouse.map { ArchiveLine(it.optString("name"), FarmFormat.money(it.optString("amount"))) },
                 salesTotal = ArchiveLine("Total · ${FarmFormat.kg(sales.optString("kg"))} · ${sales.optInt("count")} transaksi", FarmFormat.money(sales.optString("amount"))),

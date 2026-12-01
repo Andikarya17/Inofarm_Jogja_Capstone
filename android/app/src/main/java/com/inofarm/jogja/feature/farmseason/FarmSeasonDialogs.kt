@@ -53,8 +53,12 @@ private fun LockedSheet(busy: Boolean, changed: () -> Boolean, onDismiss: () -> 
     })
     val cancel = { if (!busy) { if (changed()) asking = true else onDismiss() } }
     if (asking) FarmDiscardDialog(onDiscard = { asking = false; onDismiss() }, onKeep = { asking = false })
+    // Back is ours, not the sheet's: the sheet's own Back hides it first and only then asks, which would leave a running
+    // save on an invisible sheet. Here Back does nothing while busy and asks before throwing changes away.
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = state, containerColor = MaterialTheme.colorScheme.surface,
-        shape = FarmShape.Sheet, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) }) {
+        shape = FarmShape.Sheet, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) },
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)) {
+        androidx.activity.compose.BackHandler { cancel() }
         Column(Modifier.fillMaxWidth().imePadding().testTag(tag).padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large)) {
             content(cancel)
         }
@@ -69,7 +73,8 @@ private fun SheetButtons(cancelTag: String, confirmTag: String, confirm: String,
     Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Medium), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = 52.dp).testTag(cancelTag), enabled = !busy,
             shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outline)) {
-            Text("Batal", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+            // Dimmed while busy, so the locked Batal does not look tappable.
+            Text("Batal", fontWeight = FontWeight.SemiBold, color = if (busy) colors.onSurface.copy(alpha = 0.38f) else colors.onSurface)
         }
         Button(onConfirm, Modifier.weight(1.4f).heightIn(min = 52.dp).testTag(confirmTag).semantics { if (busy) contentDescription = busyLabel },
             enabled = !busy && enabled, shape = RoundedCornerShape(16.dp)) {

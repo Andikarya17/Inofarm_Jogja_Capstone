@@ -1298,7 +1298,7 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
 /** An icon button in the shell bar; [label] is what TalkBack reads. */
 internal class BarAction(val icon: FarmIcon, val label: String, val tag: String, val onClick: () -> Unit)
 
-@Composable private fun FinanceToolbar(
+@Composable internal fun FinanceToolbar(
     session: FinanceSession,
     syncing: Boolean,
     writing: Boolean,
@@ -1364,7 +1364,7 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
                     style = if (root) MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
                         else MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                bar.subtitle?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (root) 14.sp else 13.sp),
+                bar.subtitle?.let { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (root) 14.sp else 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             bar.badge?.let { (label, tone) -> FarmStatusChip(label, Modifier.padding(end = FarmSpace.Small), tone = tone) }

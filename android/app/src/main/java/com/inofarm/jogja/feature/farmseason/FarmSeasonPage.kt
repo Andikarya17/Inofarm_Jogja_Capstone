@@ -46,6 +46,11 @@ internal fun farmSeasonFailure(failure: Throwable): String =
 private fun isVersionConflict(failure: Throwable) =
     (failure as? com.inofarm.jogja.core.network.FinanceApiFailure)?.code == "version_conflict"
 
+/** "43,1" and "2,0": the Layak/Cacat pair always with one decimal, so the two read as a pair. */
+internal fun oneDecimal(value: BigDecimal): String =
+    java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("id-ID")).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }
+        .format(value.setScale(1, java.math.RoundingMode.HALF_UP))
+
 /** "15 Okt 2026, 16.05 WIB" from a server timestamp. */
 internal fun closedAtLabel(value: String?): String = runCatching {
     val at = OffsetDateTime.parse(value).atZoneSameInstant(WIB)
@@ -93,6 +98,7 @@ internal fun FarmSeasonPage(
     var dialog by remember { mutableStateOf<PageDialog>(PageDialog.None) }
     var removing by remember { mutableStateOf<FarmSeasonMember?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
     var dialogError by remember { mutableStateOf<String?>(null) }
     var known by remember { mutableStateOf<List<FarmSeason>>(emptyList()) }
 
@@ -118,13 +124,12 @@ internal fun FarmSeasonPage(
     fun reloadKnown() = scope.launch { known = runCatching { repository.list(session, ticket).seasons }.getOrDefault(known) }
 
     /** One write from an open sheet: the same values on a retry, so the repository can resend the same operation. */
-    fun write(onDone: () -> Unit = {}, block: suspend () -> FarmSeason) {
+    fun write(block: suspend () -> FarmSeason) {
         if (busy) return
         busy = true; dialogError = null
         scope.launch {
             try {
                 season = block()
-                onDone()
                 dialog = PageDialog.None; removing = null; notice = null
                 refresh++
             } catch (cancelled: CancellationException) {
@@ -147,7 +152,7 @@ internal fun FarmSeasonPage(
 
     fun startClose() {
         if (busy) return
-        busy = true; notice = null
+        busy = true; checking = true; notice = null
         scope.launch {
             try {
                 val check = repository.closeCheck(session, ticket, seasonId)
@@ -157,7 +162,7 @@ internal fun FarmSeasonPage(
             } catch (failure: Exception) {
                 notice = farmSeasonFailure(failure)
             } finally {
-                busy = false
+                busy = false; checking = false
             }
         }
     }
@@ -175,7 +180,7 @@ internal fun FarmSeasonPage(
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             notice?.let { Box(Modifier.testTag("farm-season-notice")) { Notice(it, true) } }
             when {
-                current != null -> SeasonBody(current, split, preview, archives, archivesFailed, busy,
+                current != null -> SeasonBody(current, split, preview, archives, archivesFailed, busy, checking,
                     onOpenHarvestSummary = { onOpenHarvestSummary(current.id) }, onOpenFinance = { onOpenFinance(current.id) },
                     onAdd = { open(PageDialog.Add) }, onStartPlanting = onStartPlanting, onOpenGreenhouse = onOpenGreenhouse,
                     onClose = ::startClose, onReopen = { open(PageDialog.Reopen) }, onOpenArchive = onOpenArchive)
@@ -244,7 +249,7 @@ private fun PageHeader(title: String, subtitle: String?, action: BarAction?, onB
 
 @Composable
 private fun SeasonBody(
-    season: FarmSeason, split: HarvestSplit?, preview: CloseCheck?, archives: List<ArchiveRow>?, archivesFailed: Boolean, busy: Boolean,
+    season: FarmSeason, split: HarvestSplit?, preview: CloseCheck?, archives: List<ArchiveRow>?, archivesFailed: Boolean, busy: Boolean, checking: Boolean,
     onOpenHarvestSummary: () -> Unit, onOpenFinance: () -> Unit, onAdd: () -> Unit, onStartPlanting: (String) -> Unit,
     onOpenGreenhouse: (String) -> Unit, onClose: () -> Unit, onReopen: () -> Unit, onOpenArchive: (String) -> Unit,
 ) {
@@ -297,7 +302,7 @@ private fun SeasonBody(
                 Text(line, Modifier.testTag("farm-season-close-preview"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp),
                     fontWeight = FontWeight.SemiBold, color = farmToneColors(FarmTone.Amber).second)
             } }
-            WideButton(if (busy) "Memeriksa…" else "Tutup musim", "farm-season-close", !busy, onClose)
+            WideButton(if (checking) "Memeriksa…" else "Tutup musim", "farm-season-close", !busy, onClose)
         }
     } else {
         SectionTitle("Salinan saat ditutup", Modifier.padding(top = FarmSpace.Small, start = FarmSpace.Tiny))
@@ -352,8 +357,8 @@ private fun LockNote() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HarvestHero(season: FarmSeason, split: HarvestSplit?) {
-    val members = season.members.filter { it.greenhouseActive }.fold(BigDecimal.ZERO) { sum, m -> sum + m.harvestedKg }
-    val total = split?.total ?: members
+    // The same number as the season's Beranda card; the summary only adds the Layak/Cacat split.
+    val total = season.members.filter { it.greenhouseActive }.fold(BigDecimal.ZERO) { sum, m -> sum + m.harvestedKg }
     FarmHeroCard(Modifier.testTag("farm-season-hero").semantics(mergeDescendants = true) {}) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -362,8 +367,8 @@ private fun HarvestHero(season: FarmSeason, split: HarvestSplit?) {
                 style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
         }
         if (season.open && split != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Swatch(FarmColors.Sage, "Layak ${FarmFormat.kg(split.saleable.toPlainString())}")
-            Swatch(MaterialTheme.colorScheme.secondary, "Cacat ${FarmFormat.kg(split.defective.toPlainString())}")
+            Swatch(FarmColors.Sage, "Layak ${oneDecimal(split.saleable)} kg")
+            Swatch(MaterialTheme.colorScheme.secondary, "Cacat ${oneDecimal(split.defective)} kg")
         }
         val sold = "Terjual ${FarmFormat.money(season.salesAmount)}"
         Text(if (season.open) sold else "$sold · ${season.members.size} greenhouse · mulai ${FarmFormat.date(season.startDate.toString())}",

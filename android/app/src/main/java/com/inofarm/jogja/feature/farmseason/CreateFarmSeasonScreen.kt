@@ -314,7 +314,9 @@ internal fun AddGreenhouseSheet(
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !nowBusy }),
         containerColor = colors.surface,
-        contentWindowInsets = { WindowInsets.safeDrawing }) {
+        contentWindowInsets = { WindowInsets.safeDrawing }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)) {
+        // The sheet's own Back hides it before asking; this one leaves it open while the request runs.
+        BackHandler { if (!busy) onDismiss() }
         Column(Modifier.fillMaxWidth().testTag("farm-season-add-sheet").padding(horizontal = FarmSpace.Page).padding(bottom = 18.dp)) {
             FarmSheetHeading("Tambah greenhouse", onDismiss, enabled = !busy, closeTag = "farm-season-add-close")
             Text(season.name, Modifier.padding(bottom = FarmSpace.Small), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
@@ -334,7 +336,7 @@ internal fun AddGreenhouseSheet(
             Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onDismiss, Modifier.weight(1f).heightIn(min = 52.dp).testTag("farm-season-add-cancel"), enabled = !busy,
                     shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outline)) {
-                    Text("Batal", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                    Text("Batal", fontWeight = FontWeight.SemiBold, color = if (busy) colors.onSurface.copy(alpha = 0.38f) else colors.onSurface)
                 }
                 Button({
                     problem = FarmSeasonRules.selectionError(selected.toSet())
