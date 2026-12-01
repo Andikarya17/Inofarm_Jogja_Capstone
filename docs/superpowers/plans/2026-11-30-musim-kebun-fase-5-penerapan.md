@@ -111,6 +111,22 @@ Expected: semua baris `SAMA`, exit 0. Bila ada `BEDA`, **BERHENTI** dan laporkan
 
 Periksa juga lewat SQL hanya-baca: jumlah tabel (62 = 60 + `farm_seasons` + `farm_season_archives`), orphan FK nol untuk `seasons.farm_season_id`, `sales.farm_season_id`, `sale_lines.greenhouse_id`, `season_cost_sheets.farm_season_id`.
 
+Pemeriksaan tambahan sesudah migrate (hasil review akhir Fase 2, semua hanya baca):
+
+- Lembar biaya yang belum tertaut: `SELECT id, sequence FROM season_cost_sheets WHERE farm_season_id IS NULL`. Harapan: tidak ada baris. Bila ada, jelaskan setiap baris (misalnya nomor musim yang tidak punya anggota musim kebun) sebelum lanjut.
+- FK dan index dari migration 25 dan 26 ada, dibaca dari `information_schema` (`TABLE_CONSTRAINTS`, `CHECK_CONSTRAINTS`, `KEY_COLUMN_USAGE`, `STATISTICS`, `COLUMNS`):
+  - `farm_seasons`: CHECK `farm_season_values`;
+  - `seasons.farm_season_id`: FK ke `farm_seasons` dan index;
+  - `season_cost_sheets.farm_season_id`: unique dan FK ke `farm_seasons`;
+  - `sales.farm_season_id`: FK ke `farm_seasons` dan index `(farm_season_id, paid_at)`;
+  - `sale_lines.greenhouse_id`: FK ke `greenhouses` dan index `(greenhouse_id, active)`;
+  - `change_feed.greenhouse_id`: nullable (`IS_NULLABLE = YES`) dan FK ke `greenhouses` tetap ada.
+- Bandingkan per nomor lewat API dengan akun pengelola: `GET reports/season-overview?sequence=n` lawan `GET reports/season-overview?farm_season_id=<id Musim n>`. TC kebun (`selected.cost_sheet.farm.tc`), total penjualan (`selected.sales.amount`, `count`, `kg`) dan daftar GH (`selected.by_greenhouse[].name`) harus sama untuk setiap n. GH nonaktif (misalnya GH UJI AUDIT) memang tidak dihitung di kedua tampilan (keputusan pemilik 1 Desember 2026); GH itu tetap tampil sebagai anggota di `GET farm-seasons/{id}`.
+- Catatan perilaku yang wajar sesudah migrate, bukan kesalahan:
+  - hash sumber pratinjau laporan musim untuk lembar yang tertaut berubah satu kali, karena `farm_season_id` ikut masuk sumber;
+  - APK lama yang menyimpan lembar biaya dengan `base_version` sebelum penautan bisa mendapat satu kali 409; muat ulang lembar lalu simpan lagi;
+  - unduhan Excel "Semua musim" (`farm_season_id=all`) dapat membuat salinan lembar untuk musim kebun lama yang memakai nomor yang sama dengan musim kebun lain.
+
 ---
 
 ### Task 4: Coba aplikasi terhadap database asli (tanpa menyimpan data)

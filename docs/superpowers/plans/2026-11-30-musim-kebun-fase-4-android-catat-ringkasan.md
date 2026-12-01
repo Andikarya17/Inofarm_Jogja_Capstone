@@ -167,6 +167,8 @@ git commit -m "feat(android-musim): form penjualan dengan baris per greenhouse"
 
 ### Task 4: Keuangan per musim kebun
 
+**Catatan dari review akhir Fase 2:** tampilan `?sequence=` (ringkasan, Excel, lembar biaya) tidak memuat penjualan lintas GH, karena penjualan itu tidak punya `season_id`. Klien baru harus memakai tampilan `farm_season_id` (atau `view=farm`) di semua layar Keuangan. Klien pengelola juga harus mengirim `farm_rows=1` pada `sync/changes` (catatan Fase 3); tanpa itu penjualan lintas GH tidak pernah sampai ke perangkat.
+
 **Files:**
 - Modify: `.../feature/financehome/FinanceHomeRepository.kt`, `SeasonOverviewModel.kt`, `FinanceOverviewScreen.kt:239-264` (`SeasonChips`), `SeasonSalesScreen.kt`, `StandardCostScreen.kt`, `StandardCostModel.kt`, `SeasonExportSheet.kt`
 - Modify: `.../core/network/FinanceApi.kt:33,39`, `SeasonExportTransport.kt`
