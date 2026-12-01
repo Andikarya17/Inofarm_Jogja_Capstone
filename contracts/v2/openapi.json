@@ -31557,8 +31557,12 @@
                   "format": "uuid"
                 },
                 "greenhouse_id": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Null untuk baris tingkat kebun (penjualan lintas greenhouse) yang hanya dikirim ke pengelola."
                 },
                 "version": {
                   "type": "integer",

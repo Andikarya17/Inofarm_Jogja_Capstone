@@ -35,7 +35,7 @@ final class ChangeFeedController extends Controller
             $measurementStatus = $reviewSupport && isset($input['measurement_review_status']) && $actor->role === 'worker';
             $scopeKey = hash('sha256', $actor->role.'|'.implode(',', $ids)
                 .($reviewSupport ? '|activity_reviews' : '').($measurementStatus ? '|measurement_review_status' : '')
-                .($harvestSupport ? '|harvest_reviews' : ''));
+                .($harvestSupport ? '|harvest_reviews' : '').($actor->role === 'manager' ? '|farm' : ''));
             $position = isset($input['cursor']) ? $cursor->decode($input['cursor'], $actor, $epoch) : [];
             if (($position['scope'] ?? null) !== $scopeKey) {
                 // Previously invisible master records can predate the client's cursor.
@@ -43,7 +43,10 @@ final class ChangeFeedController extends Controller
             }
             $upper = $position['upper'] ?? (int) (DB::table('change_feed')->max('sequence') ?? 0);
             $limit = (int) ($input['limit'] ?? 50);
-            $q = DB::table('change_feed')->whereIn('greenhouse_id', $ids)->where('sequence', '>', $position['after'])->where('sequence', '<=', $upper);
+            // Farm rows (greenhouse_id null) are manager-only, e.g. sales spanning greenhouses; workers never match them.
+            $q = DB::table('change_feed')->where(fn ($rows) => $rows->whereIn('greenhouse_id', $ids)
+                ->when($actor->role === 'manager', fn ($farm) => $farm->orWhere(fn ($null) => $null->whereNull('greenhouse_id')->where('audience', 'manager'))))
+                ->where('sequence', '>', $position['after'])->where('sequence', '<=', $upper);
             if (! $reviewSupport) {
                 $q->where('entity_type', '!=', 'activity_review');
             }

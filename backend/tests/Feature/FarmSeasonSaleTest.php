@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Domain\Finance\SaleShares;
+use App\Domain\Sync\ChangeCursor;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\FinanceTestCase;
@@ -82,10 +84,10 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $this->assertEqualsCanonicalizing(['GH 1', 'GH 2'], array_column($data['lines'], 'greenhouse_name'));
         $this->assertSame(2, DB::table('sale_lines')->where('sale_id', $data['id'])->whereNotNull('greenhouse_id')->count());
         $this->assertSame('540000.00', $data['total_amount']);
-        // Balance feed goes to the greenhouse of each harvest item; the cross-GH sale itself has no greenhouse feed row yet (Task 5).
+        // Balance feed goes to the greenhouse of each harvest item; the cross-GH sale itself gets one farm row for managers.
         $this->assertSame(1, DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->where('entity_id', $this->gh['gh1']['item'])->where('greenhouse_id', $this->gh['gh1']['gh'])->count());
         $this->assertSame(1, DB::table('change_feed')->where('sequence', '>', $feed)->where('entity_type', 'harvest_balance')->where('entity_id', $this->gh['gh2']['item'])->where('greenhouse_id', $this->gh['gh2']['gh'])->count());
-        $this->assertSame(0, DB::table('change_feed')->where('entity_type', 'sale')->where('entity_id', $data['id'])->count());
+        $this->assertSame(1, DB::table('change_feed')->where('entity_type', 'sale')->where('entity_id', $data['id'])->whereNull('greenhouse_id')->where('audience', 'manager')->count());
 
         // Manager reads the cross-GH sale through list (also filtered by farm season and by either greenhouse) and detail.
         $this->getJson('/api/v2/sales/'.$data['id'])->assertOk()->assertJsonPath('farm_season_id', $this->farmId);
@@ -365,5 +367,89 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $this->assertNotSame($before['sources_hash'], $after['sources_hash']);
         $this->assertSame('100000.00', $after['metrics']['TR']['value']);
         $this->getJson('/api/v2/season-reports/preview/sources?'.http_build_query(['season_id' => $input['season_id'], 'sources_hash' => $before['sources_hash']]))->assertConflict();
+    }
+
+    /** Pulls the whole feed for the current token, page by page; returns the rows and the final cursor. */
+    private function pull(string $query = '', ?string $cursor = null): array
+    {
+        $rows = [];
+        do {
+            $page = $this->getJson('/api/v2/sync/changes?'.http_build_query(array_filter(['limit' => 100, 'cursor' => $cursor])).$query)->assertOk()->json();
+            $rows = [...$rows, ...$page['data']];
+            $cursor = $page['next_cursor'];
+        } while ($page['has_more']);
+
+        return [$rows, $cursor];
+    }
+
+    public function test_manager_pulls_cross_greenhouse_sale_and_worker_does_not(): void
+    {
+        $this->fixture();
+        $sale = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated()->json('data');
+
+        [$rows] = $this->pull();
+        $farm = array_values(array_filter($rows, fn ($row) => $row['entity_type'] === 'sale' && $row['entity_id'] === $sale['id']));
+        $this->assertCount(1, $farm);
+        $this->assertNull($farm[0]['greenhouse_id']);
+        $this->assertSame($this->farmId, $farm[0]['data']['farm_season_id']);
+        $this->assertFalse($farm[0]['tombstone']);
+
+        $this->asUser($this->account('worker'));
+        foreach (['&activity_reviews=1', '&activity_reviews=1&measurement_review_status=1&harvest_reviews=1', ''] as $flags) {
+            [$rows] = $this->pull($flags);
+            $this->assertNotEmpty($rows);
+            $this->assertSame([], array_values(array_filter($rows, fn ($row) => $row['entity_type'] === 'sale' || $row['greenhouse_id'] === null)));
+        }
+    }
+
+    public function test_every_sale_revision_publishes_one_greenhouse_or_farm_row(): void
+    {
+        $this->fixture();
+        $op = $this->sale([$this->line('gh1', '8')]);
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+        [, $cursor] = $this->pull();
+
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh1', '1'), $this->line('gh2', '8')]),
+            'update', $op['entity_id'], 1))->assertOk();
+
+        // The cursor taken before the correction delivers revision 2 as a farm row, so Android's cached copy of the sale moves to it.
+        [$rows] = $this->pull('', $cursor);
+        $sales = array_values(array_filter($rows, fn ($row) => $row['entity_type'] === 'sale'));
+        $this->assertSame([[2, null]], array_map(fn ($row) => [$row['version'], $row['greenhouse_id']], $sales));
+
+        // Back to one greenhouse, across again, then cancelled: each revision has exactly one feed row.
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh2', '3')]), 'update', $op['entity_id'], 2))->assertOk();
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh1', '1'), $this->line('gh2', '2')]), 'update', $op['entity_id'], 3))->assertOk();
+        $this->postJson('/api/v2/sales/'.$op['entity_id'].'/cancel', $this->operation('sale', ['reason' => 'Batal'], 'cancel', $op['entity_id'], 4))->assertOk();
+        $feed = DB::table('change_feed')->where('entity_type', 'sale')->where('entity_id', $op['entity_id'])->orderBy('sequence')->get();
+        $this->assertSame([[1, $this->gh['gh1']['gh'], 0], [2, null, 0], [3, $this->gh['gh2']['gh'], 0], [4, null, 0], [5, null, 1]],
+            $feed->map(fn ($row) => [(int) $row->version, $row->greenhouse_id, (int) $row->tombstone])->all());
+        $this->assertSame(['manager'], $feed->pluck('audience')->unique()->values()->all());
+        [$rows] = $this->pull();
+        $last = collect($rows)->where('entity_type', 'sale')->where('entity_id', $op['entity_id'])->last();
+        $this->assertSame([5, null, true], [$last['version'], $last['greenhouse_id'], $last['tombstone']]);
+    }
+
+    public function test_manager_cursor_from_before_farm_rows_replays_once_and_worker_cursor_does_not(): void
+    {
+        $this->fixture();
+        $sale = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated()->json('data');
+        $epoch = DB::table('sync_state')->where('id', 1)->value('epoch');
+        $max = (int) DB::table('change_feed')->max('sequence');
+        // Cursors as the server issued them before farm rows existed: scope key without the farm marker.
+        $old = fn (User $actor, array $scope) => app(ChangeCursor::class)->encode($actor, $epoch, $max, null,
+            hash('sha256', $actor->role.'|'.implode(',', $scope).'|activity_reviews'));
+
+        $manager = $this->account();
+        $this->asUser($manager);
+        [$rows, $cursor] = $this->pull('&activity_reviews=1', $old($manager, DB::table('greenhouses')->orderBy('id')->pluck('id')->all()));
+        $this->assertContains($sale['id'], array_column(array_filter($rows, fn ($row) => $row['greenhouse_id'] === null), 'entity_id'));
+        [$rows] = $this->pull('&activity_reviews=1', $cursor);
+        $this->assertSame([], $rows);
+
+        $worker = $this->account('worker');
+        $this->asUser($worker);
+        [$rows] = $this->pull('&activity_reviews=1', $old($worker, DB::table('greenhouses')->where('active', true)->orderBy('id')->pluck('id')->all()));
+        $this->assertSame([], $rows);
     }
 }

@@ -51,8 +51,10 @@ final class MutationLedger
                 'version' => $after['version'], 'reason' => $operation['payload']['reason'] ?? null,
                 'changes' => json_encode(['before' => $change['before'], 'after' => $after], JSON_THROW_ON_ERROR), 'server_at' => $now]);
             // Farm-wide records (cost sheets, customers) belong to no greenhouse feed; Android reads them online.
-            if ($change['greenhouse_id'] !== null) {
-                DB::table('change_feed')->insert(['greenhouse_id' => $change['greenhouse_id'], 'audience' => $change['audience'] ?? 'all',
+            // A farm_feed record (a sale spanning greenhouses) gets one greenhouse-less row that only managers pull.
+            $farmFeed = $change['greenhouse_id'] === null && ($change['farm_feed'] ?? false) === true;
+            if ($change['greenhouse_id'] !== null || $farmFeed) {
+                DB::table('change_feed')->insert(['greenhouse_id' => $change['greenhouse_id'], 'audience' => $farmFeed ? 'manager' : ($change['audience'] ?? 'all'),
                     'entity_type' => $operation['entity_type'], 'entity_id' => $operation['entity_id'], 'version' => $after['version'],
                     'tombstone' => ($after['active'] ?? true) === false || ($after['record_state'] ?? '') === 'cancelled',
                     'body' => json_encode($after, JSON_THROW_ON_ERROR), 'committed_at' => $now]);

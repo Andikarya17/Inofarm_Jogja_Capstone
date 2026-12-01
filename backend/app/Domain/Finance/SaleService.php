@@ -149,7 +149,7 @@ final class SaleService
             }
             $saved = DB::table('sales')->where('id', $op['entity_id'])->first();
 
-            // farm_feed marks a sale spanning greenhouses; the ledger gives it no greenhouse feed row yet.
+            // farm_feed marks a sale spanning greenhouses; the ledger publishes it as a manager-only farm feed row.
             return ['before' => $before, 'after' => $this->publicRow($saved), 'greenhouse_id' => $saved->greenhouse_id, 'audience' => 'manager',
                 'farm_feed' => $saved->greenhouse_id === null];
         });
