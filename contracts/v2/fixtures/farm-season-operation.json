@@ -1,0 +1,22 @@
+{
+  "note": "Fixture sintetis untuk kontrak, bukan seed.",
+  "operation": {
+    "schema_version": "2",
+    "sync_epoch": "0b6f3f8e-9a51-4d2c-8a39-3f5c3e7d1a10",
+    "operation_id": "5c0e7a3d-6b14-4e29-9f8a-1d2c3b4a5e60",
+    "entity_id": "9a4d6e18-2b7c-4c35-8e01-7f3a5b9c1d24",
+    "entity_type": "farm_season",
+    "action": "create",
+    "base_version": null,
+    "payload": {
+      "name": "Musim Akhir 2026",
+      "start_date": "2026-10-20",
+      "notes": null,
+      "greenhouse_ids": [
+        "3b8c1d4e-5a6f-4b72-9c10-2e4f6a8b0c13",
+        "6d2e9f05-7c3a-4d18-a5b4-8f1c3e5a7b92"
+      ]
+    }
+  },
+  "canonical_sha256": "848a1bbbc2fe102a4c0e4acf197e61b4d9f32e309a48e5b33d7ecdd8ce80774c"
+}

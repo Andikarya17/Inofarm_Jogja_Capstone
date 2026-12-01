@@ -68,6 +68,7 @@ def inspect(value):
                     target = target[key]
             else:
                 assert (root / ref).is_file(), ref
+                Draft202012Validator.check_schema(json.loads((root / ref).read_text(encoding='utf-8')))
         for child in value.values():
             inspect(child)
     elif isinstance(value, list):
@@ -286,3 +287,19 @@ for patch in ({'quality': 'grade_a'}, {'variety_name': ' '}, {'record_state': 'c
     sample['payload'].update(patch)
     assert not price_validator.is_valid(sample), patch
 print('Consumer price envelope, non-negative decimal strings and create/update base_version: PASS')
+
+# 1 Dec 2026: farm season (musim kebun) envelope and actions.
+farm_schema = json.loads((root / 'farm-season-operation.schema.json').read_text(encoding='utf-8'))
+Draft202012Validator.check_schema(farm_schema)
+farm_validator = Draft202012Validator(farm_schema, format_checker=wire_formats)
+farm_fixture = json.loads((root / 'fixtures/farm-season-operation.json').read_text(encoding='utf-8'))
+farm_validator.validate(farm_fixture['operation'])
+assert hashlib.sha256(json.dumps(farm_fixture['operation'], sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest() == farm_fixture['canonical_sha256']
+farm_ids = farm_fixture['operation']['payload']['greenhouse_ids']
+for action, payload in (('update', {'name': 'Musim Akhir 2026', 'start_date': '2026-10-20', 'notes': None, 'reason': None}), ('add_members', {'greenhouse_ids': farm_ids}),
+                        ('remove_member', {'reason': None}), ('close', {'notes': None}), ('reopen', {'reason': 'Salah tutup'})):
+    farm_validator.validate({**farm_fixture['operation'], 'action': action, 'base_version': 1, 'payload': payload})
+for patch in ({'action': 'update'}, {'base_version': 1}, {'entity_type': 'seasons'}, {'action': 'close', 'base_version': 1, 'payload': {'notes': None, 'name': 'x'}},
+              {'action': 'close', 'base_version': 1, 'payload': {}}, {'payload': {**farm_fixture['operation']['payload'], 'greenhouse_ids': []}}):
+    assert not farm_validator.is_valid({**farm_fixture['operation'], **patch}), patch
+print('Farm season envelope, per-action payloads and create/update base_version: PASS')

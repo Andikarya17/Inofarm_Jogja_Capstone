@@ -16,7 +16,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "name": {"type": "string", "minLength": 1, "maxLength": 150, "pattern": "\S"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 150, "pattern": "\\S"},
         "start_date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
         "notes": {"anyOf": [{"type": "string", "maxLength": 1000}, {"type": "null"}]},
         "greenhouse_ids": {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},
@@ -30,6 +30,6 @@
     {"if": {"properties": {"action": {"const": "update"}}}, "then": {"properties": {"base_version": {"type": "integer"}, "payload": {"required": ["name", "start_date", "notes"], "not": {"required": ["greenhouse_ids"]}}}}},
     {"if": {"properties": {"action": {"const": "add_members"}}}, "then": {"properties": {"base_version": {"type": "integer"}, "payload": {"required": ["greenhouse_ids"]}}}},
     {"if": {"properties": {"action": {"enum": ["remove_member", "reopen"]}}}, "then": {"properties": {"base_version": {"type": "integer"}, "payload": {"not": {"anyOf": [{"required": ["name"]}, {"required": ["greenhouse_ids"]}]}}}}},
-    {"if": {"properties": {"action": {"const": "close"}}}, "then": {"properties": {"base_version": {"type": "integer"}, "payload": {"required": ["notes"]}}}}
+    {"if": {"properties": {"action": {"const": "close"}}}, "then": {"properties": {"base_version": {"type": "integer"}, "payload": {"required": ["notes"], "not": {"anyOf": [{"required": ["name"]}, {"required": ["greenhouse_ids"]}]}}}}}
   ]
 }

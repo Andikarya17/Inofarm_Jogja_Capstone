@@ -33538,7 +33538,11 @@
             "type": "boolean"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
           },
           "groups": {
             "type": "array",
@@ -33612,7 +33616,11 @@
             ]
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
           },
           "closed_at": {
             "anyOf": [
@@ -33752,7 +33760,11 @@
                 ]
               },
               "status": {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed"
+                ]
               },
               "closed_at": {
                 "anyOf": [

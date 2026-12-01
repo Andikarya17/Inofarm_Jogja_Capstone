@@ -21,7 +21,7 @@ class OpenApiParityTest extends FinanceTestCase
             }
             $paths = [substr($route->uri(), strlen('api/v2'))];
             foreach ($route->wheres as $parameter => $constraint) {
-                if ($parameter === 'id' || str_contains($constraint, '[')) {
+                if ($parameter === 'id' || $parameter === 'greenhouseId') {
                     continue;
                 }
                 $expanded = [];
@@ -93,6 +93,26 @@ class OpenApiParityTest extends FinanceTestCase
             $this->assertShape($body, $schema, $spec);
             $this->assertNotEmpty($body['data'], $resource);
         }
+    }
+
+    public function test_farm_season_responses_match_published_shapes(): void
+    {
+        $spec = $this->specification();
+        $this->asUser($this->account());
+        $a = $this->createMaster('greenhouses', ['name' => 'GH Kontrak A']);
+        $b = $this->createMaster('greenhouses', ['name' => 'GH Kontrak B']);
+        $created = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim Kontrak', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => [$a['id'], $b['id']]]))->assertCreated()->json();
+        $this->assertShape($created, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
+        $id = $created['data']['id'];
+        $this->assertShape($this->getJson('/api/v2/farm-seasons')->assertOk()->json(), $spec['components']['schemas']['FarmSeasonList'], $spec);
+        $this->assertShape($this->getJson('/api/v2/farm-seasons/'.$id)->assertOk()->json(), $spec['components']['schemas']['FarmSeasonOne'], $spec);
+        $removed = $this->postJson('/api/v2/farm-seasons/'.$id.'/members/'.$b['id'].'/remove', $this->operation('farm_season', [], 'remove_member', $id, 1))->assertOk()->json();
+        $this->assertArrayHasKey('removed_greenhouse_id', $removed['data']);
+        $this->assertShape($removed, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
+        $closed = $this->postJson('/api/v2/farm-seasons/'.$id.'/close', $this->operation('farm_season', ['notes' => null], 'close', $id, $removed['data']['version']))->assertOk()->json();
+        $this->assertArrayHasKey('close_notes', $closed['data']);
+        $this->assertShape($closed, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
     }
 
     private function assertShape(mixed $value, array $schema, array $spec): void
