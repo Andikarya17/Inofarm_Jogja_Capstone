@@ -106,8 +106,7 @@ class FinanceSeasonReportTest extends FinanceTestCase
         $unknown = $this->postJson('/api/v2/season-reports/preview', [...$input, 'coverage' => ['costs' => 'unknown', 'sales' => 'unknown'], 'known_pending_count' => null])->assertOk()->json();
         $this->assertNull($unknown['metrics']['TC']['value']);
         $this->assertNull($unknown['metrics']['TR']['value']);
-        // The preview above already created the farm season's own sheet, so that is the one the report now reads.
-        $this->standardCosts('0.00', '0.00', 1, \Illuminate\Support\Facades\DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id'));
+        $this->standardCosts('0.00', '0.00');
         $zero = $this->postJson('/api/v2/season-reports/preview', $input)->assertOk()->json();
         $this->assertSame('0.00', $zero['metrics']['TC']['value']);
         $this->assertNull($zero['metrics']['RC']['value']);

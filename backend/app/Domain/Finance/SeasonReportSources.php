@@ -122,14 +122,13 @@ final class SeasonReportSources
     private function standardCosts(User $actor, object $season, array &$sources, array &$totals, array &$counts): array
     {
         // Plain query on purpose: farm_seasons rows carry no accepted snapshot (backfill and legacy paths write no audit rows).
-        $sheet = null;
-        if ($season->farm_season_id !== null) {
-            $sheet = DB::table('season_cost_sheets')->where('farm_season_id', $season->farm_season_id)->first();
-            // A numbered sheet no farm season has claimed keeps serving its own season number.
-            $sheet ??= $season->sequence !== null ? DB::table('season_cost_sheets')->where('sequence', $season->sequence)->whereNull('farm_season_id')->first() : null;
-            $sheet ??= $this->sheets->ensureForFarmSeason($season->farm_season_id, $actor);
-        } elseif ($season->sequence !== null) {
+        // Transitional until Android reads by farm season: the report and Keuangan must resolve the same row, so a numbered
+        // sheet is used (and created) as before unless the farm season has already claimed a sheet.
+        $sheet = $season->farm_season_id !== null ? DB::table('season_cost_sheets')->where('farm_season_id', $season->farm_season_id)->first() : null;
+        if ($sheet === null && $season->sequence !== null) {
             $sheet = $this->sheets->ensureFor((int) $season->sequence, $actor);
+        } elseif ($sheet === null && $season->farm_season_id !== null) {
+            $sheet = $this->sheets->ensureForFarmSeason($season->farm_season_id, $actor);
         }
         if ($sheet === null) {
             $totals['FC'] = $totals['VC'] = null;

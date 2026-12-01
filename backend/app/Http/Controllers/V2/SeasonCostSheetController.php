@@ -14,7 +14,7 @@ final class SeasonCostSheetController extends Controller
 {
     public function index(Request $request)
     {
-        $input = $request->validate(['sequence' => 'nullable|integer|min:1|max:100000', 'farm_season_id' => ['nullable', OperationInput::UUID]]);
+        $input = $request->validate(['sequence' => 'nullable|integer|min:1|max:100000|prohibits:farm_season_id', 'farm_season_id' => ['nullable', OperationInput::UUID]]);
 
         return app(ScopedRead::class)->run($request, function (User $actor) use ($input) {
             $service = app(SeasonCostSheetService::class);
