@@ -41,10 +41,11 @@ abstract class FinanceTestCase extends TestCase
     /**
      * Fills standard cost sheet n so FC and VC per greenhouse equal the given totals (first line of each class carries
      * the amount, the other required lines are zero). Season reports read costs from this sheet since 21 Nov 2026.
+     * With $farmSeasonId it fills that farm season's own sheet instead of the one for season number $sequence.
      */
-    protected function standardCosts(string $fc, string $vc, int $sequence = 1): array
+    protected function standardCosts(string $fc, string $vc, int $sequence = 1, ?string $farmSeasonId = null): array
     {
-        $sheet = $this->getJson('/api/v2/season-cost-sheets?sequence='.$sequence)->assertOk()->json('data.0');
+        $sheet = $this->getJson('/api/v2/season-cost-sheets?'.($farmSeasonId ? 'farm_season_id='.$farmSeasonId : 'sequence='.$sequence))->assertOk()->json('data.0');
         $seen = [];
         $lines = array_map(function ($line) use ($fc, $vc, &$seen) {
             $first = ! isset($seen[$line['cost_class']]);

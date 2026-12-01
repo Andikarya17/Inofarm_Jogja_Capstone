@@ -118,15 +118,25 @@ final class SeasonReportSources
             'sources_hash' => CanonicalJson::hash(['scope' => $scope, 'sources' => $sources])];
     }
 
-    /** Adds the season's standard cost sheet (sheet n for season sequence n); FC/VC stay null while a line is blank. */
+    /** Adds the season's standard cost sheet (the farm season's sheet, else sheet n for season sequence n); FC/VC stay null while a line is blank. */
     private function standardCosts(User $actor, object $season, array &$sources, array &$totals, array &$counts): array
     {
-        if ($season->sequence === null) {
+        // Plain query on purpose: farm_seasons rows carry no accepted snapshot (backfill and legacy paths write no audit rows).
+        $sheet = null;
+        if ($season->farm_season_id !== null) {
+            $sheet = DB::table('season_cost_sheets')->where('farm_season_id', $season->farm_season_id)->first();
+            // A numbered sheet no farm season has claimed keeps serving its own season number.
+            $sheet ??= $season->sequence !== null ? DB::table('season_cost_sheets')->where('sequence', $season->sequence)->whereNull('farm_season_id')->first() : null;
+            $sheet ??= $this->sheets->ensureForFarmSeason($season->farm_season_id, $actor);
+        } elseif ($season->sequence !== null) {
+            $sheet = $this->sheets->ensureFor((int) $season->sequence, $actor);
+        }
+        if ($sheet === null) {
             $totals['FC'] = $totals['VC'] = null;
 
             return ['ref' => null, 'gaps' => ['Nomor musim belum ada']];
         }
-        $public = $this->sheets->publicSheet($this->sheets->ensureFor((int) $season->sequence, $actor));
+        $public = $this->sheets->publicSheet($sheet);
         $totals['FC'] = $public['totals']['FC'];
         $totals['VC'] = $public['totals']['VC'];
         $counts['FC'] = count(array_filter($public['lines'], fn ($line) => $line['cost_class'] === 'FC'));
@@ -134,9 +144,11 @@ final class SeasonReportSources
         $gaps = array_values(array_map(fn ($line) => $line['name'], array_filter($public['lines'], fn ($line) => $line['amount'] === null)));
         $sources[] = ['kind' => 'season_cost_sheet', 'id' => $public['id'], 'version' => $public['version'], 'included' => true, 'role' => 'season_cost_basis',
             'contribution' => ['FC' => $public['totals']['FC'], 'VC' => $public['totals']['VC']],
-            'reason' => 'Biaya standar Musim '.$public['sequence'].' yang sama untuk setiap greenhouse.', 'data' => SeasonCostSheetService::reportSource($public)];
+            'reason' => 'Biaya standar '.($public['farm_season_name'] ?? 'Musim '.$public['sequence']).' yang sama untuk setiap greenhouse.', 'data' => SeasonCostSheetService::reportSource($public)];
 
-        return ['ref' => ['id' => $public['id'], 'sequence' => $public['sequence'], 'version' => $public['version']], 'gaps' => $gaps];
+        $ref = ['id' => $public['id'], 'sequence' => $public['sequence'], 'version' => $public['version']];
+
+        return ['ref' => $public['farm_season_id'] === null ? $ref : [...$ref, 'farm_season_id' => $public['farm_season_id']], 'gaps' => $gaps];
     }
 
     private function capacity(int $count): void

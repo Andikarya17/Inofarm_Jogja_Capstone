@@ -14,10 +14,16 @@ final class SeasonCostSheetController extends Controller
 {
     public function index(Request $request)
     {
-        $input = $request->validate(['sequence' => 'nullable|integer|min:1|max:100000']);
+        $input = $request->validate(['sequence' => 'nullable|integer|min:1|max:100000', 'farm_season_id' => ['nullable', OperationInput::UUID]]);
 
         return app(ScopedRead::class)->run($request, function (User $actor) use ($input) {
-            $sheets = app(SeasonCostSheetService::class)->all($actor);
+            $service = app(SeasonCostSheetService::class);
+            if (isset($input['farm_season_id'])) {
+                DB::table('farm_seasons')->where('id', $input['farm_season_id'])->exists() || abort(404);
+
+                return ['data' => [$service->publicSheet($service->ensureForFarmSeason($input['farm_season_id'], $actor))]];
+            }
+            $sheets = $service->all($actor);
             if (isset($input['sequence'])) {
                 $sheets = array_values(array_filter($sheets, fn ($sheet) => $sheet['sequence'] === (int) $input['sequence']));
             }

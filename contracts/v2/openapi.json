@@ -19386,7 +19386,7 @@
     "/season-cost-sheets": {
       "get": {
         "operationId": "list_season_cost_sheets",
-        "summary": "Lembar biaya standar per Musim ke-n untuk seluruh kebun (pengelola); lembar dibuat bila musim bernomor itu ada",
+        "summary": "Lembar biaya standar per Musim ke-n atau per musim kebun (farm_season_id) untuk seluruh kebun (pengelola); lembar dibuat bila musimnya ada",
         "parameters": [
           {
             "name": "sequence",
@@ -19395,6 +19395,15 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "farm_season_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
             }
           }
         ],
@@ -32140,6 +32149,8 @@
         "required": [
           "id",
           "sequence",
+          "farm_season_id",
+          "farm_season_name",
           "version",
           "lines",
           "totals",
@@ -32155,8 +32166,36 @@
             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
           },
           "sequence": {
-            "type": "integer",
-            "minimum": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "farm_season_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "farm_season_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version": {
             "type": "integer",
@@ -32231,7 +32270,7 @@
           },
           "locked": {
             "type": "boolean",
-            "description": "True while an active greenhouse has closed this season number; edits are refused with season_closed."
+            "description": "True while an active greenhouse has closed this season number, or the farm season is closed; edits are refused with season_closed."
           },
           "closed_greenhouse_names": {
             "type": "array",
