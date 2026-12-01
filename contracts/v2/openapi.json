@@ -1667,6 +1667,17 @@
                 1
               ]
             }
+          },
+          {
+            "name": "farm_rows",
+            "in": "query",
+            "description": "Opt-in baris tingkat kebun (greenhouse_id null, misalnya penjualan lintas greenhouse) untuk pengelola. Diabaikan untuk pekerja. Bagi pengelola mengubah scope cursor, sehingga baris yang sudah ada saat flag pertama dikirim ikut diputar ulang.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1
+              ]
+            }
           }
         ],
         "responses": {

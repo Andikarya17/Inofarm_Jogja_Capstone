@@ -18,7 +18,7 @@ final class ReceiptReviewController extends Controller
     {
         $rules = ['sync_epoch' => 'required|uuid', 'operation' => 'required|array:schema_version,sync_epoch,operation_id,entity_id,entity_type,action,base_version,payload', 'operation.schema_version' => 'required|in:2', 'operation.action' => 'required|in:create,update,cancel,complete_harvest,reopen_harvest', 'operation.base_version' => 'present|nullable|integer|min:1|max:2147483647', 'operation.payload' => 'required|array', 'operation.operation_id' => 'required|uuid', 'operation.entity_id' => 'required|uuid', 'operation.sync_epoch' => 'required|uuid',
             'operation.entity_type' => 'required|in:activity,activity_review,harvest,harvest_review,expense,cost_allocation,sale,asset,depreciation_allocation,season_report,investment_scenario,investment_report,activity_attachment,harvest_attachment,expense_attachment,planting_groups'];
-        foreach (['greenhouse_id', 'planting_group_id', 'season_id', 'expense_id', 'asset_id', 'scenario_id', 'owner_id', 'activity_id', 'harvest_id'] as $field) {
+        foreach (['greenhouse_id', 'farm_season_id', 'planting_group_id', 'season_id', 'expense_id', 'asset_id', 'scenario_id', 'owner_id', 'activity_id', 'harvest_id'] as $field) {
             $rules['operation.payload.'.$field] = ['sometimes', OperationInput::UUID];
         }
         $input = $request->validate($rules);
@@ -51,8 +51,10 @@ final class ReceiptReviewController extends Controller
             if (! $row) {
                 // Missing receipt is ambiguous after recovery. Never infer it is safe to replay.
                 $gh = $this->greenhouseForMissing($op);
-                abort_unless(is_string($gh), 404);
-                $access->require($actor, $gh);
+                if (! $this->farmSale($op, DB::table('sales')->where('id', $op['entity_id'])->value('farm_season_id') ?? $op['payload']['farm_season_id'] ?? null, $gh)) {
+                    abort_unless(is_string($gh), 404);
+                    $access->require($actor, $gh);
+                }
 
                 return $result + ['state' => 'manual_review', 'receipt' => null, 'message' => 'Tanda terima tidak ditemukan pada titik pemulihan. Bandingkan sumber/versi bersama pengelola; operasi lama tetap ditahan dan tidak dikirim ulang.'];
             }
@@ -66,8 +68,10 @@ final class ReceiptReviewController extends Controller
             if ($op['entity_type'] === 'planting_groups') {
                 $gh = $this->groupGreenhouse($op['entity_id']);
             }
-            abort_unless(is_string($gh), 404);
-            $access->require($actor, $gh);
+            if (! $this->farmSale($op, $data['farm_season_id'] ?? null, $gh)) {
+                abort_unless(is_string($gh), 404);
+                $access->require($actor, $gh);
+            }
 
             return $result + ['state' => 'receipt_found', 'receipt' => $receipt, 'message' => 'Tanda terima historis cocok. Ini mengakui penerimaan lama, bukan mengirim atau mengubah transaksi.'];
         });
@@ -114,6 +118,13 @@ final class ReceiptReviewController extends Controller
         }
 
         return $p['greenhouse_id'] ?? null;
+    }
+
+    /** A sale spanning greenhouses has no single greenhouse; its existing farm season places it, and only managers reach this point. */
+    private function farmSale(array $op, mixed $farmSeasonId, ?string $gh): bool
+    {
+        return $op['entity_type'] === 'sale' && $gh === null && is_string($farmSeasonId)
+            && DB::table('farm_seasons')->where('id', $farmSeasonId)->exists();
     }
 
     private function groupGreenhouse(string $id): ?string

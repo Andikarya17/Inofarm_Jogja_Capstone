@@ -159,6 +159,7 @@ git commit -m "feat(android-musim): repository musim kebun dengan cache offline"
 
 **Interfaces:**
 - Produces: `const val FARM_SCOPE_GREENHOUSE = "__farm__"` di `LocalFinanceStore` (companion atau top-level di berkas itu). Saat menulis `scope_access` untuk peran `MANAGER`, sentinel ini ikut disisipkan. Saat menerapkan baris feed, `greenhouse_id` JSON null disimpan sebagai `__farm__` (sekarang `getString` mengubahnya menjadi teks `"null"`). Peran `WORKER` tidak pernah mendapat sentinel.
+- Catatan server (Fase 2 Task 5): baris tingkat kebun hanya dikirim bila klien meminta. Begitu sentinel ini terpasang, Android pengelola wajib mengirim `farm_rows=1` pada `sync/changes` (seperti `activity_reviews=1`); pekerja tidak mengirimnya.
 
 - [ ] **Step 1: Tulis tes yang gagal**
 

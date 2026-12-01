@@ -382,24 +382,49 @@ class FarmSeasonSaleTest extends FinanceTestCase
         return [$rows, $cursor];
     }
 
+    /** Scope key of a cursor, read from its signed body. */
+    private function cursorScope(string $cursor): string
+    {
+        return json_decode(base64_decode(strtr(explode('.', $cursor)[0], '-_', '+/')), true)['scope'];
+    }
+
     public function test_manager_pulls_cross_greenhouse_sale_and_worker_does_not(): void
     {
         $this->fixture();
         $sale = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated()->json('data');
 
-        [$rows] = $this->pull();
+        [$rows] = $this->pull('&farm_rows=1');
         $farm = array_values(array_filter($rows, fn ($row) => $row['entity_type'] === 'sale' && $row['entity_id'] === $sale['id']));
         $this->assertCount(1, $farm);
         $this->assertNull($farm[0]['greenhouse_id']);
         $this->assertSame($this->farmId, $farm[0]['data']['farm_season_id']);
         $this->assertFalse($farm[0]['tombstone']);
 
+        // Workers never get farm rows, even when they send the flag (ignored for them like measurement_review_status for managers).
         $this->asUser($this->account('worker'));
-        foreach (['&activity_reviews=1', '&activity_reviews=1&measurement_review_status=1&harvest_reviews=1', ''] as $flags) {
+        foreach (['&activity_reviews=1', '&activity_reviews=1&measurement_review_status=1&harvest_reviews=1&farm_rows=1', '&farm_rows=1', ''] as $flags) {
             [$rows] = $this->pull($flags);
             $this->assertNotEmpty($rows);
             $this->assertSame([], array_values(array_filter($rows, fn ($row) => $row['entity_type'] === 'sale' || $row['greenhouse_id'] === null)));
         }
+    }
+
+    public function test_manager_without_farm_rows_flag_keeps_old_feed_and_scope(): void
+    {
+        $this->fixture();
+        $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated();
+        $manager = $this->account();
+        $this->asUser($manager);
+        $ids = DB::table('greenhouses')->orderBy('id')->pluck('id')->all();
+
+        [$rows, $cursor] = $this->pull('&activity_reviews=1&harvest_reviews=1');
+        $this->assertNotEmpty($rows);
+        $this->assertSame([], array_values(array_filter($rows, fn ($row) => $row['greenhouse_id'] === null)));
+        $this->assertSame(hash('sha256', 'manager|'.implode(',', $ids).'|activity_reviews|harvest_reviews'), $this->cursorScope($cursor));
+
+        [, $cursor] = $this->pull('&activity_reviews=1&harvest_reviews=1&farm_rows=1');
+        $this->assertSame(hash('sha256', 'manager|'.implode(',', $ids).'|activity_reviews|harvest_reviews|farm'), $this->cursorScope($cursor));
+        $this->getJson('/api/v2/sync/changes?farm_rows=2')->assertUnprocessable();
     }
 
     public function test_every_sale_revision_publishes_one_greenhouse_or_farm_row(): void
@@ -407,13 +432,13 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $this->fixture();
         $op = $this->sale([$this->line('gh1', '8')]);
         $this->postJson('/api/v2/sales', $op)->assertCreated();
-        [, $cursor] = $this->pull();
+        [, $cursor] = $this->pull('&farm_rows=1');
 
         $this->patchJson('/api/v2/sales/'.$op['entity_id'], $this->operation('sale', $this->payload([$this->line('gh1', '1'), $this->line('gh2', '8')]),
             'update', $op['entity_id'], 1))->assertOk();
 
         // The cursor taken before the correction delivers revision 2 as a farm row, so Android's cached copy of the sale moves to it.
-        [$rows] = $this->pull('', $cursor);
+        [$rows] = $this->pull('&farm_rows=1', $cursor);
         $sales = array_values(array_filter($rows, fn ($row) => $row['entity_type'] === 'sale'));
         $this->assertSame([[2, null]], array_map(fn ($row) => [$row['version'], $row['greenhouse_id']], $sales));
 
@@ -425,7 +450,7 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $this->assertSame([[1, $this->gh['gh1']['gh'], 0], [2, null, 0], [3, $this->gh['gh2']['gh'], 0], [4, null, 0], [5, null, 1]],
             $feed->map(fn ($row) => [(int) $row->version, $row->greenhouse_id, (int) $row->tombstone])->all());
         $this->assertSame(['manager'], $feed->pluck('audience')->unique()->values()->all());
-        [$rows] = $this->pull();
+        [$rows] = $this->pull('&farm_rows=1');
         $last = collect($rows)->where('entity_type', 'sale')->where('entity_id', $op['entity_id'])->last();
         $this->assertSame([5, null, true], [$last['version'], $last['greenhouse_id'], $last['tombstone']]);
     }
@@ -436,20 +461,65 @@ class FarmSeasonSaleTest extends FinanceTestCase
         $sale = $this->postJson('/api/v2/sales', $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]))->assertCreated()->json('data');
         $epoch = DB::table('sync_state')->where('id', 1)->value('epoch');
         $max = (int) DB::table('change_feed')->max('sequence');
-        // Cursors as the server issued them before farm rows existed: scope key without the farm marker.
+        // Cursors issued without the farm flag: scope key without the farm marker.
         $old = fn (User $actor, array $scope) => app(ChangeCursor::class)->encode($actor, $epoch, $max, null,
             hash('sha256', $actor->role.'|'.implode(',', $scope).'|activity_reviews'));
 
         $manager = $this->account();
         $this->asUser($manager);
-        [$rows, $cursor] = $this->pull('&activity_reviews=1', $old($manager, DB::table('greenhouses')->orderBy('id')->pluck('id')->all()));
+        $ids = DB::table('greenhouses')->orderBy('id')->pluck('id')->all();
+        [$rows] = $this->pull('&activity_reviews=1', $old($manager, $ids));
+        $this->assertSame([], $rows);
+        [$rows, $cursor] = $this->pull('&activity_reviews=1&farm_rows=1', $old($manager, $ids));
         $this->assertContains($sale['id'], array_column(array_filter($rows, fn ($row) => $row['greenhouse_id'] === null), 'entity_id'));
-        [$rows] = $this->pull('&activity_reviews=1', $cursor);
+        [$rows] = $this->pull('&activity_reviews=1&farm_rows=1', $cursor);
         $this->assertSame([], $rows);
 
         $worker = $this->account('worker');
         $this->asUser($worker);
-        [$rows] = $this->pull('&activity_reviews=1', $old($worker, DB::table('greenhouses')->where('active', true)->orderBy('id')->pluck('id')->all()));
+        [$rows] = $this->pull('&activity_reviews=1&farm_rows=1', $old($worker, DB::table('greenhouses')->where('active', true)->orderBy('id')->pluck('id')->all()));
         $this->assertSame([], $rows);
+    }
+
+    /** Puts the server on a new epoch, as a restore does, so old operations can only be reconciled. */
+    private function newEpoch(): string
+    {
+        $epoch = (string) Str::uuid();
+        DB::table('sync_state')->where('id', 1)->update(['epoch' => $epoch]);
+
+        return $epoch;
+    }
+
+    public function test_reconcile_finds_receipt_of_cross_greenhouse_sale(): void
+    {
+        $this->fixture();
+        $op = $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]);
+        $receipt = $this->postJson('/api/v2/sales', $op)->assertCreated()->json();
+        $epoch = $this->newEpoch();
+
+        $result = $this->postJson('/api/v2/sync/reconcile', ['sync_epoch' => $epoch, 'operation' => $op])->assertOk()->assertJsonPath('state', 'receipt_found')->json();
+
+        $this->assertSame($receipt['data']['id'], $result['receipt']['data']['id']);
+        $this->assertNull($result['receipt']['data']['greenhouse_id']);
+        $this->asUser($this->account('worker'))->postJson('/api/v2/sync/reconcile', ['sync_epoch' => $epoch, 'operation' => $op])->assertForbidden();
+    }
+
+    public function test_reconcile_of_missing_cross_greenhouse_sale_asks_for_manual_review(): void
+    {
+        $this->fixture();
+        $op = $this->sale([$this->line('gh1', '8'), $this->line('gh2', '10')]);
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+        $epoch = $this->newEpoch();
+
+        // Sale row exists, receipt of this operation does not (e.g. a later correction lost in the restore).
+        $lost = [...$op, 'operation_id' => (string) Str::uuid(), 'action' => 'update', 'base_version' => 1];
+        $this->postJson('/api/v2/sync/reconcile', ['sync_epoch' => $epoch, 'operation' => $lost])->assertOk()->assertJsonPath('state', 'manual_review')->assertJsonPath('receipt', null);
+
+        // Neither the sale nor the receipt exists; the payload's farm season places it.
+        $gone = [...$op, 'operation_id' => (string) Str::uuid(), 'entity_id' => (string) Str::uuid()];
+        $this->postJson('/api/v2/sync/reconcile', ['sync_epoch' => $epoch, 'operation' => $gone])->assertOk()->assertJsonPath('state', 'manual_review');
+
+        $unknown = [...$gone, 'operation_id' => (string) Str::uuid(), 'payload' => [...$gone['payload'], 'farm_season_id' => (string) Str::uuid()]];
+        $this->postJson('/api/v2/sync/reconcile', ['sync_epoch' => $epoch, 'operation' => $unknown])->assertNotFound();
     }
 }
