@@ -17,6 +17,9 @@ import java.time.ZoneId
 import com.inofarm.jogja.core.contracts.AttachmentContract
 import com.inofarm.jogja.core.contracts.AttachmentBytes
 
+/** greenhouse_id of farm-level rows (null on the wire, e.g. a sale spanning greenhouses). Managers only; never part of visibleGreenhouses. */
+const val FARM_SCOPE_GREENHOUSE = "__farm__"
+
 data class LocalRecord(val id: String, val kind: String, val greenhouseId: String, val revision: Long, val baseVersion: Long?, val serverVersion: Long?,
     val body: JSONObject, val serverBody: JSONObject?, val latestOperationId: String?, val syncState: SyncState, val error: JSONObject?)
 data class QueuedOperation(val id: String, val entityId: String, val revision: Long, val envelope: JSONObject, val hash: String, val state: String, val attempts: Int, val error: JSONObject?,val blobId:String?=null)
@@ -69,6 +72,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             connection.update("scope_metadata",values("epoch" to epoch,"role" to role.wire),"scope=?",arrayOf(scope))
         }
         if(role == UserRole.WORKER) {
+            connection.delete("scope_access","scope=? AND greenhouse_id=?",arrayOf(scope,FARM_SCOPE_GREENHOUSE))
             connection.delete("manager_home_cache","scope=?",arrayOf(scope))
             connection.delete("cached_records","scope=? AND kind NOT IN ('greenhouses','varieties','units','materials','grades','seasons','planting_groups','schedules','targets','activity','activity_review','harvest','harvest_review','activity_audit','harvest_audit','harvest_balance','activity_attachment','harvest_attachment','activity_attachment_policy','harvest_attachment_policy','activity_attachment_audit','harvest_attachment_audit','worker_harvest_progress')",arrayOf(scope))
             val reason=encrypt(scope,JSONObject().put("message","Peran Anda sekarang tidak bisa mengubah data ini. Catatan tetap tersimpan."))
@@ -690,13 +694,17 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             db.delete("manager_home_cache", "scope=?", arrayOf(scope))
             db.delete("cached_records", "scope=? AND kind='worker_harvest_progress'", arrayOf(scope))
         }
+        // scope_access gains the farm sentinel for managers; visible_greenhouses keeps only real greenhouse ids.
+        val manager=db.rawQuery("SELECT role FROM scope_metadata WHERE scope=?",arrayOf(scope)).use {it.moveToFirst() && it.getString(0)==UserRole.MANAGER.wire}
+        val access=if(manager) visible + FARM_SCOPE_GREENHOUSE else visible
         db.delete("scope_access","scope=?",arrayOf(scope))
-        visible.forEach { db.insertOrThrow("scope_access",null,values("scope" to scope,"greenhouse_id" to it)) }
+        access.forEach { db.insertOrThrow("scope_access",null,values("scope" to scope,"greenhouse_id" to it)) }
         db.update("scope_metadata",values("visible_greenhouses" to JSONArray(visible.toList()).toString(),"pull_cursor" to page.getString("next_cursor"),"last_synced_at" to System.currentTimeMillis()),"scope=?",arrayOf(scope))
         val rows=page.getJSONArray("data")
         for(i in 0 until rows.length()) {
-            val row=rows.getJSONObject(i);val kind=row.getString("entity_type");val id=row.getString("entity_id");val version=row.getLong("version");val gh=row.getString("greenhouse_id")
-            require(gh in visible) { "Data yang diterima di luar akses Anda. Perbarui lalu coba lagi." }
+            val row=rows.getJSONObject(i);val kind=row.getString("entity_type");val id=row.getString("entity_id");val version=row.getLong("version")
+            val gh=if(row.isNull("greenhouse_id")) FARM_SCOPE_GREENHOUSE else row.getString("greenhouse_id")
+            require(gh in access) { "Data yang diterima di luar akses Anda. Perbarui lalu coba lagi." }
             requireKind(scope,kind)
             val existing=record(scope,id)
             require(existing==null || existing.kind==kind) {"ID catatan bentrok dengan jenis data lain. Pembaruan ditahan sampai dicek."}
