@@ -27963,6 +27963,18 @@
               }
             ],
             "description": "Nomor musim ke-n di greenhouse ini; dipakai untuk biaya standar Musim n."
+          },
+          "farm_season_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Musim kebun tempat greenhouse ini ikut; kosong bila belum ikut musim kebun mana pun."
           }
         },
         "required": [
