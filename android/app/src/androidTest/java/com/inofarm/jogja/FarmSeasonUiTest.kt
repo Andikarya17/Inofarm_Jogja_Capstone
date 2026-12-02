@@ -659,6 +659,49 @@ class FarmSeasonUiTest {
 
     private fun openMembers() = listOf(member(0, "2026-10-20", "18.400000", "Golden"), member(1, "2026-10-22", "28.500000"), member(2, null, "0.000000"))
 
+    @Test fun recordSheetAsksSeasonThenGreenhouse() {
+        val seasons = listOf(FarmSeason.from(seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1, 2))),
+            FarmSeason.from(seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))))
+        val picked = mutableListOf<Pair<String, String?>>()
+        var lastSeason: String? = null
+        rule.setContent { InofarmTheme {
+            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(false),
+                worker = com.inofarm.jogja.feature.WorkerRecordTarget((0..4).map(::ghRow), ghIds[0], caption = { null },
+                    onPick = { choice, gh -> picked += choice.name to gh }, workerDetails = false,
+                    seasons = seasons, lastSeason = seasonB, onSeason = { lastSeason = it }))
+        } }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("record-season-option-$seasonB").fetchSemanticsNodes().isNotEmpty() }
+        // Season B was used last: only its greenhouse is offered, and GH1 of season A is not.
+        rule.onNodeWithTag("record-greenhouse-option-${ghIds[3]}").assertExists()
+        rule.onNodeWithTag("record-greenhouse-option-${ghIds[0]}").assertDoesNotExist()
+        rule.onNodeWithTag("record-greenhouse-option-${ghIds[4]}").assertDoesNotExist()
+        rule.onNodeWithTag("record-harvest").performScrollTo().performClick()
+        assertEquals(listOf("HARVEST" to ghIds[3]), picked)
+        assertEquals(seasonB, lastSeason)
+        // Switching to season A drops GH4 and offers GH1 to GH3.
+        rule.onNodeWithTag("record-season-option-$seasonA").performScrollTo().performClick()
+        rule.onNodeWithTag("record-greenhouse-option-${ghIds[3]}").assertDoesNotExist()
+        rule.onNodeWithTag("record-greenhouse-option-${ghIds[1]}").performScrollTo().performClick()
+        rule.onNodeWithTag("record-sale").performScrollTo().performClick()
+        assertEquals("SALE" to ghIds[1], picked.last())
+        assertEquals(seasonA, lastSeason)
+    }
+
+    @Test fun recordSheetWithoutRunningSeasonOffersCreate() {
+        var created = 0
+        rule.setContent { InofarmTheme {
+            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(false),
+                worker = com.inofarm.jogja.feature.WorkerRecordTarget((0..4).map(::ghRow), null, caption = { null },
+                    onPick = { _, _ -> }, workerDetails = false, seasons = emptyList(), onCreateSeason = { created++ }))
+        } }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("record-no-season").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Belum ada musim berjalan").assertExists()
+        rule.onNodeWithTag("record-harvest").assertDoesNotExist()
+        rule.onNodeWithTag("record-sale").assertDoesNotExist()
+        rule.onNodeWithTag("record-create-season").performClick()
+        assertEquals(1, created)
+    }
+
     @Test fun masukkanWithTwoRunningSeasonsAsksWhichSeasonFirst() {
         val a = seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1))
         val b = seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))

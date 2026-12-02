@@ -329,6 +329,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var queueOpening by remember { mutableStateOf(false) }
     var showOutbox by rememberSaveable { mutableStateOf(false) }
     var recordSheet by rememberSaveable { mutableStateOf(false) }
+    // The farm season the manager recorded under last in this session (Fase 4 default for the Catat sheet); memory only.
+    var recordFarmSeason by remember(session.scope.key) { mutableStateOf<String?>(null) }
     var moneyPick by rememberSaveable { mutableStateOf<String?>(null) }
     var historyChip by rememberSaveable { mutableStateOf("activity") }
     var historyChipFade by remember { mutableStateOf(false) }
@@ -855,7 +857,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         if (destination == "harvest") harvestVm.new(id, plantingGroup, version, companionOf(id, plantingGroup))
         else vm.newEntry(id, ready.season.getString("id"), version)
     }
-    fun startRecord(choice: RecordChoice, pickedGreenhouse: String? = null) {
+    fun startRecord(choice: RecordChoice, pickedGreenhouse: String? = null, farmSeasonId: String? = null) {
+        farmSeasonId?.let { recordFarmSeason = it }
         recordSheet = false
         if (!manager) return recordWorkerIn(pickedGreenhouse ?: gh, choice)
         val target = pickedGreenhouse ?: gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull()?.optString("id")
@@ -904,11 +907,17 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             context.greenhouses.filter { it.optBoolean("active", true) }, gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull { it.optBoolean("active", true) }?.optString("id"),
             caption = { id -> context.recordingTarget(id, workerToday).caption(manager) },
             // The greenhouse picked in the sheet applies to every choice, money included, so it is never asked twice.
-            onPick = { choice, id -> startRecord(choice, id) },
+            onPick = { choice, id -> startRecord(choice, id, recordFarmSeason) },
             onNutritionRun = if (!manager && nutritionRunTargets(context, workerToday).first.isNotEmpty()) ({ runStart() }) else null,
             notPlanted = { id -> context.recordingTarget(id, workerToday) is com.inofarm.jogja.feature.context.RecordingTarget.NotPlanted },
             onStartPlanting = if (manager) ({ id -> recordSheet = false; onStartPlanting(id) }) else null,
-            workerDetails = !manager))
+            workerDetails = !manager,
+            // Manager: season first, then its greenhouses (Fase 4). Null until the farm season list is read, so the sheet
+            // then offers every greenhouse as before instead of claiming no season runs.
+            seasons = if (manager) farmSeasons?.list?.seasons else null,
+            lastSeason = recordFarmSeason,
+            onSeason = { recordFarmSeason = it },
+            onCreateSeason = if (manager) ({ recordSheet = false; onFarmSeasonNav(farmSeasonNav.startCreate()) }) else null))
     if (showOutbox) ModalBottomSheet(
         onDismissRequest = { showOutbox = false; queueFocus = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -1524,7 +1533,8 @@ internal fun ExpiredSessionNotice() {
                 Text("Greenhouse ${run.step} dari ${run.names.size}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
                 FarmStepIndicator(run.step, run.names)
             }
-            FarmContextStrip(context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan",
+            val ghName = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
+            FarmContextStrip(if (worker) ghName else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, groupData?.optString("season_id"), ghName),
                 groupData?.optString("name"), figure?.let { (value, unit) -> "$unit $value" })
             ActivityFormBody(state, context, vm, draft, worker = worker)
         }

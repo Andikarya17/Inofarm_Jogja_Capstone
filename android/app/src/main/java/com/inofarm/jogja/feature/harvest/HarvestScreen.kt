@@ -60,7 +60,8 @@ import java.math.BigDecimal
                 else FarmFormBar("harvest-cancel", cancel, "harvest-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal",
                     total = { BarTotal(harvestWeight(draft)) }) }
         ) {
-            FarmContextStrip(context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan",
+            val ghName = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
+            FarmContextStrip(if (worker) ghName else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, group?.optString("season_id"), ghName),
                 group?.optString("name"), typedAge?.substringBefore(" · "))
             HarvestFormBody(state, context, vm, draft, group, worker = worker, typedAge = typedAge)
         }
