@@ -29,10 +29,27 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
     }
     private val entry=EntryOrigin<SaleDraft>()
     fun new(gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    /**
+     * A sale of farm season [farmSeasonId] (Fase 4): lines may come from any of its greenhouses. [gh] is the greenhouse
+     * picked in the Catat sheet, offered first.
+     */
+    fun newFarm(farmSeasonId:String,gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    /** "Ganti musim": the lines belong to the old season's stock, so a new sale starts; buyer, payment and notes are kept. */
+    fun changeFarmSeason(farmSeasonId:String) {
+        val draft=state.value.draft ?: return
+        if(draft.farmSeasonId==farmSeasonId || draft.baseVersion!=null || draft.lockedSeason) return
+        pauseAutosave()
+        entry.undo(viewModelScope,vault,draft.id,{session,ticket,id,origin -> repository.discard(session,ticket,id,origin)}) {
+            mutable.value=state.value.copy(changed=state.value.changed+1,message=it)
+        }
+        val fresh=draft.copy(id=java.util.UUID.randomUUID().toString(),farmSeasonId=farmSeasonId,seasonId="",items=emptyList(),lockedSources=emptySet(),lockedSeason=false)
+        entry.start(null,SaleDraft(id=fresh.id,greenhouseId=draft.greenhouseId,farmSeasonId=farmSeasonId,items=emptyList()))
+        mutable.value=state.value.copy(draft=fresh,errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap())
+    }
     /** The open season the form found for its greenhouse. Before the first edit it is part of the untouched form. */
     fun settleSeason(seasonId:String) {
         val draft=state.value.draft ?: return
-        if(draft.seasonId.isNotBlank() || draft.lockedSeason || draft.baseVersion!=null) return
+        if(draft.farmSeasonId.isNotBlank() || draft.seasonId.isNotBlank() || draft.lockedSeason || draft.baseVersion!=null) return
         val updated=draft.copy(seasonId=seasonId);mutable.value=state.value.copy(draft=updated)
         if(!entry.touched) entry.start(null,updated)
     }

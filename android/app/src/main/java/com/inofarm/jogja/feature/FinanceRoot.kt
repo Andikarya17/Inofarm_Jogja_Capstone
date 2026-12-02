@@ -867,9 +867,15 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             RecordChoice.EXPENSE ->
                 if (target != null) financialVm.new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE, target)
                 else moneyPick = "expense"
-            RecordChoice.SALE ->
-                if (target != null) saleVm.new(target)
+            RecordChoice.SALE -> {
+                // Fase 4: a sale belongs to a running farm season (the one picked in the sheet, else the newest); its lines may
+                // come from any member greenhouse. Before the season list is read the older one-greenhouse sale form opens.
+                val farm = com.inofarm.jogja.feature.farmseason.RecordSeasonPick.default(farmSeasons?.list?.seasons.orEmpty(), recordFarmSeason)
+                if (farm != null) saleVm.newFarm(farm.id, com.inofarm.jogja.feature.farmseason.RecordSeasonPick.keepGreenhouse(farm, target)
+                    ?: com.inofarm.jogja.feature.farmseason.RecordSeasonPick.greenhouses(farm, context.greenhouses).firstOrNull()?.optString("id").orEmpty())
+                else if (target != null) saleVm.new(target)
                 else moneyPick = "sale"
+            }
         }
     }
     moneyPick?.let { kind ->

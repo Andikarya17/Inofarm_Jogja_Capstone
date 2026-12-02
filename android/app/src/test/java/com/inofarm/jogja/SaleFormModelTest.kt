@@ -156,4 +156,61 @@ class SaleFormModelTest {
         val error = JSONObject().put("field_errors", JSONObject().put("operation.payload.lines.1.buyer_grade", JSONArray().put("Grade mitra harus A, B, atau C.")))
         assertEquals(mapOf("items.1.buyer_grade" to "Grade mitra harus A, B, atau C."), SaleErrors.fromServer(error, lines))
     }
+
+    // Fase 4: a farm-season sale with lines from two greenhouses.
+    private val gh2 = "10000000-0000-4000-8000-000000000002"
+    private val season2 = "20000000-0000-4000-8000-000000000002"
+    private val farm = "40000000-0000-4000-8000-000000000001"
+    private val golden2 = "30000000-0000-4000-8000-000000000003"
+    private val inthanon2 = "30000000-0000-4000-8000-000000000004"
+    private fun farmStock(withGolden2: Boolean) = SaleStock(
+        listOf(harvest("h1", golden, "2026-11-17T08:00:00+07:00", item("g1", layak, "9.5")),
+            harvest("h9", if (withGolden2) golden2 else inthanon2, "2026-11-18T08:00:00+07:00", item("x1", layak, "4"))),
+        emptyList(),
+        listOf(JSONObject().put("id", golden).put("season_id", season).put("variety_id", "v1"),
+            JSONObject().put("id", golden2).put("season_id", season2).put("variety_id", "v1"),
+            JSONObject().put("id", inthanon2).put("season_id", season2).put("variety_id", "v2")),
+        listOf(JSONObject().put("id", "v1").put("name", "Golden"), JSONObject().put("id", "v2").put("name", "Inthanon")),
+        listOf(JSONObject().put("id", layak).put("name", "Layak"), JSONObject().put("id", cacat).put("name", "Cacat")))
+    private val scope = SaleScope(farm, "Musim Akhir 2026", mapOf(gh to season, gh2 to season2), mapOf(gh to "GH1", gh2 to "GH2"))
+    private fun farmDraft(vararg lines: SaleLine) = SaleDraft(greenhouseId = gh, farmSeasonId = farm, buyerType = "retail", items = lines.toList())
+
+    @Test fun changingLineGreenhouseClearsUnavailableFruit() {
+        val line = SaleLine(groupId = golden, gradeId = layak, quantity = "8", price = "25000", greenhouseId = gh)
+        // GH2 has no Golden Layak: the fruit is cleared and must be picked again from GH2.
+        val cleared = SaleFormModel.changeCardGreenhouse(farmDraft(line), golden, layak, gh2, farmStock(false), scope).items.single()
+        assertEquals(gh2, cleared.greenhouseId); assertEquals("", cleared.groupId); assertEquals("", cleared.gradeId); assertEquals("8", cleared.quantity)
+        // GH2 has Golden Layak with 4 kg: the line moves there and the 8 kg is flagged before Simpan.
+        val moved = SaleFormModel.changeCardGreenhouse(farmDraft(line), golden, layak, gh2, farmStock(true), scope)
+        assertEquals(golden2, moved.items.single().groupId); assertEquals(gh2, moved.items.single().greenhouseId)
+        val card = SaleFormModel.cards(moved, farmStock(true), scope).single()
+        assertTrue(card.short); assertEquals("Sisa GH2 hanya 4 kg", card.after())
+        assertEquals(1, SaleFormModel.stockErrors(moved, farmStock(true), scope).size)
+    }
+
+    @Test fun totalsPerGreenhouse() {
+        val d = farmDraft(SaleLine(groupId = golden, gradeId = layak, quantity = "8", price = "25000", greenhouseId = gh),
+            SaleLine(groupId = golden2, gradeId = layak, quantity = "10", price = "25000", greenhouseId = gh2),
+            SaleLine(groupId = inthanon2, gradeId = layak, quantity = "2", price = "12000", greenhouseId = gh2))
+        assertEquals(listOf("GH1" to "8 kg · Rp200.000", "GH2" to "12 kg · Rp274.000"), SaleFormModel.greenhouseTotals(d, scope))
+    }
+
+    @Test fun farmOptionsNameTheirGreenhouseAndPreferTheSheetGreenhouse() {
+        val more = SaleFormModel.more(farmDraft().copy(greenhouseId = gh2), farmStock(true), scope)
+        assertEquals(listOf(gh2, gh), more.map { it.greenhouseId })
+        assertEquals("GH2 · Golden Layak", SaleFormModel.optionName(more.first(), scope))
+        val added = SaleFormModel.addLine(farmDraft(), more.first(), null)
+        assertEquals(gh2, added.items.single().greenhouseId)
+        assertEquals("Sesudah dijual sisa GH1 9,5 kg", SaleFormModel.cards(SaleFormModel.addLine(farmDraft(), more.last(), null), farmStock(true), scope).single().after())
+    }
+
+    @Test fun scopeListsOpenMembersOfTheFarmSeason() {
+        val seasons = listOf(JSONObject().put("id", season).put("greenhouse_id", gh).put("status", "open").put("farm_season_id", farm).put("farm_season_name", "Musim Akhir 2026"),
+            JSONObject().put("id", season2).put("greenhouse_id", gh2).put("status", "closed").put("farm_season_id", farm).put("farm_season_name", "Musim Akhir 2026"),
+            JSONObject().put("id", "other").put("greenhouse_id", gh2).put("status", "open").put("farm_season_id", "x").put("farm_season_name", "Lain"))
+        val greenhouses = listOf(JSONObject().put("id", gh).put("name", "GH1").put("active", true), JSONObject().put("id", gh2).put("name", "GH2").put("active", true))
+        val built = SaleScope.of(farm, seasons, greenhouses)
+        assertEquals(mapOf(gh to season), built.members); assertEquals("Musim Akhir 2026", built.name)
+        assertEquals(listOf("Lain", "Musim Akhir 2026"), SaleScope.running(seasons).map { it.second }.sorted())
+    }
 }

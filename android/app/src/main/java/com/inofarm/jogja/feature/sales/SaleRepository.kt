@@ -33,11 +33,19 @@ class SaleRepository(val vault:FinanceSessionVault,private val store:LocalFinanc
         if(queue) {
             require(existing?.serverBody?.optString("record_state") != "cancelled") {"Penjualan telah dibatalkan. Lihat riwayat sebelum membuat catatan baru."}
             // Preserve the latest raw form even if source validation or queue transaction fails next.
-            existing=store.saveDraft(session.scope.key,draft.id,draft.greenhouseId,draft.localJson(),existing?.revision,draft.baseVersion,kind="sale")
+            existing=store.saveDraft(session.scope.key,draft.id,draft.recordGreenhouse(),draft.localJson(),existing?.revision,draft.baseVersion,kind="sale")
             val errors=effective.validation(session.role!=UserRole.MANAGER);if(errors.isNotEmpty()) throw SaleValidationFailure(errors,effective.baseVersion)
-            val season=store.cachedOne(session.scope.key,"seasons",effective.seasonId) ?: error("Musim belum tersedia di perangkat. Perbarui dulu.")
-            require(season.getString("greenhouse_id")==draft.greenhouseId && season.getString("status")=="open") {"Pilih musim terbuka dari greenhouse yang sama."}
             val key=session.scope.key
+            // A farm-season sale takes each line from an open member of its season; an older sale from its one season.
+            val members=if(effective.isLegacy()) null else SaleScope.of(effective.farmSeasonId,store.cachedAll(key,"seasons"),store.cachedAll(key,"greenhouses")).members
+            if(members==null) {
+                val season=store.cachedOne(key,"seasons",effective.seasonId) ?: error("Musim belum tersedia di perangkat. Perbarui dulu.")
+                require(season.getString("greenhouse_id")==draft.greenhouseId && season.getString("status")=="open") {"Pilih musim terbuka dari greenhouse yang sama."}
+            } else {
+                require(members.isNotEmpty()) {"Musim ini sudah ditutup atau belum tersedia di perangkat. Perbarui dulu."}
+                val groupSeason=store.cachedAll(key,"planting_groups").associate {it.optString("id") to it.optString("season_id")}
+                require(effective.items.all {members[it.greenhouseId]!=null && groupSeason[it.groupId]==members[it.greenhouseId]}) {"Pilih buah dari greenhouse yang masih ikut musim ini."}
+            }
             val stock=SaleStock(store.cachedAll(key,"harvest"),store.cachedAll(key,"harvest_balance"),store.cachedAll(key,"planting_groups"),store.cachedAll(key,"varieties"),store.cachedAll(key,"grades"))
             // What this sale already holds on the server is credited back, since the balance counts it as sold.
             val own=mutableMapOf<Pair<String,String>,java.math.BigDecimal>()
@@ -45,13 +53,13 @@ class SaleRepository(val vault:FinanceSessionVault,private val store:LocalFinanc
                 body.optJSONArray("lines")?.let {rows -> (0 until rows.length()).map {rows.getJSONObject(it)}.forEach {row -> own.merge(row.optString("planting_group_id") to row.optString("grade_id"),java.math.BigDecimal(row.getString("quantity_kg")),java.math.BigDecimal::add)}}
                     ?: body.optJSONArray("items")?.let {rows -> (0 until rows.length()).map {rows.getJSONObject(it)}.forEach {row -> stock.sourceOf(row.optString("harvest_item_id"))?.let {source -> own.merge(source,java.math.BigDecimal(row.getString("quantity_kg")),java.math.BigDecimal::add)}}}
             }
-            val options=stock.options(effective.seasonId)
+            val options=if(members==null) stock.options(effective.seasonId) else members.keys.flatMap {stock.optionsFor(members,it)}
             effective.items.groupBy {it.groupId to it.gradeId}.forEach {(source,rows) ->
                 val available=(options.find {it.groupId==source.first && it.gradeId==source.second}?.availableKg ?: java.math.BigDecimal.ZERO).add(own[source] ?: java.math.BigDecimal.ZERO)
                 require(rows.fold(java.math.BigDecimal.ZERO) {sum,row -> sum.add(SaleDraft.decimal(row.quantity,true))}<=available) {"Bobot melebihi saldo terakhir. Perbarui lalu periksa buah dan grade."}
             }
             val locked=effective.copy(lockedSeason=true,lockedSources=effective.lockedSources+effective.items.map {it.id})
-            store.saveAndQueue(session.scope.key,effective.id,effective.greenhouseId,locked.localJson().put("completeness","ready"),existing?.revision,effective.baseVersion,effective.replaceValidationRejected,kind="sale",queuePayload=effective.payload())
-        } else store.saveDraft(session.scope.key,draft.id,draft.greenhouseId,draft.localJson(),existing?.revision,draft.baseVersion,kind="sale")
+            store.saveAndQueue(session.scope.key,effective.id,effective.recordGreenhouse(),locked.localJson().put("completeness","ready"),existing?.revision,effective.baseVersion,effective.replaceValidationRejected,kind="sale",queuePayload=effective.payload())
+        } else store.saveDraft(session.scope.key,draft.id,draft.recordGreenhouse(),draft.localJson(),existing?.revision,draft.baseVersion,kind="sale")
     }}
 }
