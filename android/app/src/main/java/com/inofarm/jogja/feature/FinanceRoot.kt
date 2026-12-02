@@ -343,6 +343,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     LaunchedEffect(adminPeriodRequest, manager) {
         if (manager && adminPeriodRequest != null) {
             gh = adminPeriodRequest
+            onFarmSeasonNav(farmSeasonNav.openedElsewhere())
             tab = 0
             periodReview = true
             onAdminPeriodOpened()
@@ -405,7 +406,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     // "Masukkan" on a Beranda row: the greenhouse waiting to be added to a running season.
     var addToSeason by rememberSaveable { mutableStateOf<String?>(null) }
     val seasonPageOpen = manager && tab == 0 && farmSeasonNav.pageOpen
-    val backToSeason = manager && tab == 0 && gh != null && farmSeasonNav.from != null
+    // Back on the Beranda tab: the season screens first, then a greenhouse page (which used to close the app).
+    val berandaBack = if (manager && tab == 0) com.inofarm.jogja.feature.farmseason.BerandaPlace(gh, farmSeasonNav).back() else null
     val greenhouseOpening = com.inofarm.jogja.feature.managerhome.rememberGreenhouseOpening()
     if (session.rejected || managerHome.sessionRejected) {
         LaunchedEffect(Unit) { onAccessDenied() }
@@ -423,6 +425,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     LaunchedEffect(managerHome.selectionRevoked) {
         if (managerHome.selectionRevoked) {
+            onFarmSeasonNav(farmSeasonNav.openedElsewhere())
             gh = null
             periodReview = false
         }
@@ -538,7 +541,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             if (season == null || selectedGroup == null) group = null
         }
     }
-    val backEnabled = seasonPageOpen || backToSeason || measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
+    val backEnabled = berandaBack != null || measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
     // One back action for the system Back button, the gesture and the predictive preview below.
     val handleBack: () -> Unit = {
         when {
@@ -578,8 +581,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             harvestProgressOpen -> if (manager && harvestRecapList && harvestProgressGroup != null) harvestProgressGroup = null
                 else { harvestProgressOpen = false; harvestRecapList = false }
             correctionsOpen -> correctionsOpen = false
-            seasonPageOpen -> onFarmSeasonNav(farmSeasonNav.back())
-            backToSeason -> { gh = null; periodReview = false; onFarmSeasonNav(farmSeasonNav.backFromGreenhouse()) }
+            berandaBack != null -> {
+                if (berandaBack.greenhouse == null && gh != null) { gh = null; periodReview = false }
+                onFarmSeasonNav(berandaBack.nav)
+            }
             tab == 1 && reviewActivity != null -> reviewActivity = null
             tab == 0 && !manager && selectedGreenhouse != null -> { gh = null; season = null; group = null }
             else -> tab=0
@@ -1092,13 +1097,13 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onStartPlanting = onStartPlanting,
                         onOpenGreenhouse = { id -> onFarmSeasonNav(farmSeasonNav.openGreenhouse()); gh = id; periodReview = false },
                         onOpenArchive = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) },
-                        onChanged = farmSeasonChanged)
+                        onChanged = farmSeasonChanged, revision = farmSeasonRevision)
                 // The home shortcut opens Rekap panen on this tab, so the progress screen below must win over the home list.
                 tab == 0 && manager && !harvestProgressOpen -> tabState.SaveableStateProvider("manager-home-${gh.orEmpty()}") {
                     ManagerHomeScreen(gh, managerHome, activity.queue, PaddingValues(
                         top = FarmSpace.Medium,
                         bottom = FarmSpace.Large + LocalFarmListBottomInset.current + if (translucentNavigation) (padding.calculateBottomPadding() - systemBottom).coerceAtLeast(0.dp) else 0.dp,
-                    ), periodReview, { periodReview = it }, { id -> gh = id; periodReview = false }, {
+                    ), periodReview, { periodReview = it }, { id -> gh = id; periodReview = false; onFarmSeasonNav(farmSeasonNav.openedElsewhere()) }, {
                         managerRefresh++
                         onSync()
                     }, openHomeDestination, { operation -> queueFocus = operation.id; showOutbox = true },

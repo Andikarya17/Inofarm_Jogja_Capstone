@@ -87,6 +87,8 @@ internal fun FarmSeasonPage(
     onOpenArchive: (archiveId: String) -> Unit,
     /** Called after every write the server accepted, so the Beranda reads its season list again. */
     onChanged: () -> Unit = {},
+    /** Raised by writes made elsewhere (Mulai semai in the wizard over this page), so the rows are read again. */
+    revision: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
     var season by remember(seasonId) { mutableStateOf<FarmSeason?>(null) }
@@ -104,7 +106,7 @@ internal fun FarmSeasonPage(
     var dialogError by remember { mutableStateOf<String?>(null) }
     var known by remember { mutableStateOf<List<FarmSeason>>(emptyList()) }
 
-    LaunchedEffect(seasonId, refresh) {
+    LaunchedEffect(seasonId, refresh, revision) {
         try {
             val shown = repository.show(session, ticket, seasonId)
             season = shown; loadFailure = null

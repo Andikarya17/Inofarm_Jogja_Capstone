@@ -7,6 +7,7 @@ import com.inofarm.jogja.feature.RecordChoice
 import com.inofarm.jogja.feature.WorkerDestinations
 import com.inofarm.jogja.feature.WorkerRecordChoices
 import com.inofarm.jogja.feature.WorkerScreenIds
+import com.inofarm.jogja.feature.farmseason.BerandaPlace
 import com.inofarm.jogja.feature.farmseason.FarmSeasonNav
 import com.inofarm.jogja.feature.navIndex
 import org.junit.Assert.assertEquals
@@ -93,5 +94,24 @@ class ManagerNavigationTest {
         assertEquals(page, greenhouse.backFromGreenhouse())
         // A greenhouse opened from the Beranda has no season to return to.
         assertEquals(FarmSeasonNav(), FarmSeasonNav().openGreenhouse().backFromGreenhouse())
+    }
+
+    @Test fun backFromAGreenhouseOpenedOnBerandaReturnsToBerandaNotOutOfTheApp() {
+        // Review 2 Dec 2026: Back on a manager greenhouse page used to close the app.
+        assertEquals(BerandaPlace(null, FarmSeasonNav()), BerandaPlace("gh1", FarmSeasonNav()).back())
+        assertNull(BerandaPlace(null, FarmSeasonNav()).back())
+    }
+
+    @Test fun backWalksSeasonScreensBeforeLeavingTheBeranda() {
+        val page = FarmSeasonNav().openSeason("s1")
+        assertEquals(BerandaPlace(null, page), BerandaPlace(null, page.openArchive("a1")).back())
+        assertEquals(BerandaPlace(null, FarmSeasonNav()), BerandaPlace(null, page).back())
+        assertEquals(BerandaPlace(null, page), BerandaPlace("gh1", page.openGreenhouse()).back())
+    }
+
+    @Test fun greenhouseOpenedFromElsewhereForgetsAnOldSeasonPage() {
+        val stale = FarmSeasonNav().openSeason("s1").openGreenhouse()
+        assertEquals(FarmSeasonNav(), stale.openedElsewhere())
+        assertEquals(BerandaPlace(null, FarmSeasonNav()), BerandaPlace("gh2", stale.openedElsewhere()).back())
     }
 }

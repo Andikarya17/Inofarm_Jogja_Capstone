@@ -48,6 +48,8 @@ internal data class FarmSeasonNav(
     /** Leaving for a greenhouse page: the season page closes and is remembered for the way back. */
     fun openGreenhouse() = FarmSeasonNav(from = open)
     fun backFromGreenhouse() = FarmSeasonNav(open = from)
+    /** A greenhouse page opened from anywhere but the season page has no season page to return to. */
+    fun openedElsewhere() = if (from != null) FarmSeasonNav() else this
 
     fun back(): FarmSeasonNav = when {
         create -> copy(create = false, createFor = null)
@@ -60,6 +62,16 @@ internal data class FarmSeasonNav(
             save = { listOf(it.open, it.archive, it.create.toString(), it.createFor, it.from) },
             restore = { FarmSeasonNav(it[0], it[1], it[2] == "true", it[3], it[4]) },
         )
+    }
+}
+
+/** Where the manager is on the Beranda tab: a greenhouse page ([greenhouse]) and the season screens. */
+internal data class BerandaPlace(val greenhouse: String?, val nav: FarmSeasonNav) {
+    /** System Back: a frozen copy, then the season page, then a greenhouse page; null when Back leaves the Beranda tab. */
+    fun back(): BerandaPlace? = when {
+        nav.pageOpen -> copy(nav = nav.back())
+        greenhouse != null -> BerandaPlace(null, nav.backFromGreenhouse())
+        else -> null
     }
 }
 
