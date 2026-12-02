@@ -56,3 +56,28 @@ Temuan dari uji ini yang sudah diperbaiki: nama GH yang panjang di chip kartu bu
 - Sebelum daftar musim kebun terbaca, sheet Catat memakai pilihan GH lama dan penjualan dibuka sebagai penjualan satu GH (payload lama, server tetap menerima).
 - Lembar biaya bernomor lama tidak lagi dibuka dari Keuangan; Keuangan selalu membuka lembar musim kebun.
 - Keputusan lain yang diambil saat pengerjaan tercatat di laporan akhir fase.
+
+## Tinjauan akhir seluruh branch dan perbaikannya (`4fce006`)
+
+Satu subagent meninjau seluruh branch. Hasilnya belum siap, dengan 1 temuan kritis, 1 penting dan 10 kecil. Dua yang pertama sudah diperbaiki:
+
+- **Kritis:** musim yang dimasukkan ke musim kebun oleh migration 25 mendapat `farm_season_id` lewat UPDATE biasa, tanpa versi baru dan tanpa baris feed. Akibatnya baris musim itu di ponsel tidak pernah membawa `farm_season_id`. Pada database asli, untuk musim yang sedang berjalan:
+  - form penjualan tidak menemukan stok, dan simpan gagal;
+  - chip Riwayat kosong;
+  - penjualan lama tidak muncul di daftar penjualan musim.
+
+  Perbaikan: `FarmMembership.enrich` melengkapi baris musim dari daftar musim kebun (`GET farm-seasons`, anggota dengan `season_id`), baik untuk layar maupun untuk pemeriksaan sebelum simpan. Tes `FinanceEntryUiTest#saleWorksForSeasonsBackfilledIntoAFarmSeason` dijalankan dengan pengayaan dimatikan dan gagal (form tidak mengenali musimnya); dengan perbaikan, tes itu lulus. Ditambah tes JVM `FarmMembershipTest`.
+- **Penting:** sesudah data server dipulihkan, penjualan lintas GH tidak bisa ditinjau, karena `RecoveryRepository.canReview` masih memeriksa `visibleGreenhouses`. Sekarang memakai `canAccess`. Tes `FinanceRecoveryTest#farmLevelSaleCanBeReviewedAfterRestore` gagal sebelum perbaikan dan lulus sesudahnya. `operatorBackupRequires…` di kelas yang sama juga gagal di commit dasar.
+
+Sesudah perbaikan:
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Tes JVM | 328/328 |
+| Lint | 0 error / 20 warning |
+| Tes UI `FarmSeasonUiTest`, `FinanceOverviewUiTest`, `FinanceLocalStoreTest`, `FinanceAdminUiTest` | 103/103 |
+| Tiga tes penjualan musim kebun | lulus |
+
+Sepuluh temuan kecil dicatat untuk dikerjakan nanti dan dilaporkan ke pemilik.
+
+Catatan: uji backend nyata di atas dijalankan sebelum perbaikan ini, dan fixture-nya membuat musim lewat API, jadi tidak menyentuh kasus backfill. Kasus backfill baru diuji dengan fixture UI. Uji pada data hasil migrasi menyusul di Fase 5.
