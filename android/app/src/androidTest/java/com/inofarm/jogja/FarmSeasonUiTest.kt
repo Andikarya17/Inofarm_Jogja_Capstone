@@ -702,6 +702,50 @@ class FarmSeasonUiTest {
         assertEquals(1, created)
     }
 
+    @Test fun summaryOpensFromSeasonPage() {
+        val season = seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1, 2))
+        val base = PageApi(season)
+        fun gh(index: Int, saleable: String, defective: String, vararg varieties: Triple<String, String, String>) = JSONObject().put("greenhouse_id", ghIds[index])
+            .put("name", "GH${index + 1}").put("sowing_dates", JSONArray().put("2026-10-2$index")).put("status", "open").put("saleable_kg", saleable)
+            .put("defective_kg", defective).put("unsold_saleable_kg", "2.800000").put("varieties", JSONArray(varieties.map { (name, l, c) ->
+                JSONObject().put("name", name).put("saleable_kg", l).put("defective_kg", c).put("fruit_count", JSONObject.NULL) }))
+        val api = object : FinanceApi by base {
+            override suspend fun request(base0: String, token: String?, path: String, method: String, body: JSONObject?, query: Map<String, String>): JSONObject =
+                if (path.endsWith("/harvest-summary")) JSONObject().put("data", JSONObject().put("totals", JSONObject().put("saleable_kg", "43.100000")
+                    .put("defective_kg", "3.800000").put("unknown_kg", "0.000000").put("fruit_count", JSONObject.NULL)).put("greenhouses", JSONArray(listOf(
+                    gh(0, "17.000000", "1.400000", Triple("Golden", "9.500000", "0.700000"), Triple("Inthanon", "7.500000", "0.700000")),
+                    gh(1, "26.100000", "2.400000", Triple("Golden", "14.200000", "1.400000"), Triple("Inthanon", "11.900000", "1.000000")),
+                    gh(2, "0.000000", "0.000000")))))
+                else base.request(base0, token, path, method, body, query)
+        }
+        val repository = repository(api)
+        var opened by androidx.compose.runtime.mutableStateOf<String?>(null)
+        rule.setContent { InofarmTheme {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                val id = opened
+                if (id == null) FarmSeasonPage(session, vault.generation, repository, seasonA, (0..4).map(::ghRow), {}, { opened = it }, {}, {}, {}, {})
+                else com.inofarm.jogja.feature.farmseason.FarmHarvestSummaryScreen(session, vault.generation, repository, listOf(FarmSeason.from(season)), id,
+                    onBack = { opened = null }, today = LocalDate.of(2027, 1, 4))
+            }
+        } }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-season-harvest-summary").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("farm-season-harvest-summary").performScrollTo().performClick()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-harvest-hero").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(seasonA, opened)
+        // The hero reads as one block to TalkBack, so its parts are checked in the unmerged tree.
+        rule.onNodeWithTag("farm-harvest-total", useUnmergedTree = true).assertTextEquals("46,9 kg")
+        rule.onNodeWithText("3 greenhouse · 2 sudah panen · stok belum terjual 8,4 kg", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("farm-harvest-bars").performScrollTo()
+        rule.onNode(hasContentDescription("GH2 28,5 kg", substring = true)).assertExists()
+        rule.onNodeWithTag("farm-harvest-gh-${ghIds[1]}").performScrollTo()
+        rule.onNode(hasText("Layak 14,2 kg · Cacat 1,4 kg") and hasAnyAncestor(hasTestTag("farm-harvest-gh-${ghIds[1]}")), useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("farm-harvest-gh-${ghIds[2]}").performScrollTo()
+        rule.onNode(hasText("Belum ada panen") and hasAnyAncestor(hasTestTag("farm-harvest-gh-${ghIds[2]}")), useUnmergedTree = true).assertExists()
+        shot("farm-harvest-summary.png")
+        rule.onNodeWithTag("farm-harvest-back").performClick()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-season-hero").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun masukkanWithTwoRunningSeasonsAsksWhichSeasonFirst() {
         val a = seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1))
         val b = seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))

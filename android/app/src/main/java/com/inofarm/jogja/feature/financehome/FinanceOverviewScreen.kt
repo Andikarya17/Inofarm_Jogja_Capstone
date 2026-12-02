@@ -83,13 +83,19 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     onLedgerKind: (String) -> Unit = {},
     /** A farm season to open on (Halaman musim → Keuangan musim); null lets the server pick. */
     initialFarmSeason: String? = null,
+    /** Grows with each request to open [initialFarmSeason], so asking again for the same season still switches to it. */
+    initialRequest: Int = 0,
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
     var ledgerReturn by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
     /** The farm season the manager picked; null lets the server pick the running one that started last (shown from the response). */
     var farmSeason by rememberSaveable(session.scope.key) { mutableStateOf(initialFarmSeason) }
-    LaunchedEffect(initialFarmSeason) { if (initialFarmSeason != null) farmSeason = initialFarmSeason }
+    // Only a new request switches season; coming back to this screen (e.g. from a sale detail) keeps the page and season.
+    var seenRequest by rememberSaveable(session.scope.key) { mutableIntStateOf(initialRequest) }
+    LaunchedEffect(initialRequest) {
+        if (initialRequest != seenRequest) { seenRequest = initialRequest; if (initialFarmSeason != null) farmSeason = initialFarmSeason; page = FinancePage.OVERVIEW }
+    }
     var salesFilter by remember(session.scope.key) { mutableStateOf(SalesFilter()) }
     var reload by remember { mutableIntStateOf(0) }
     // Starts from the repository's copy, so coming back from a sale detail (which replaces this screen) keeps the season.

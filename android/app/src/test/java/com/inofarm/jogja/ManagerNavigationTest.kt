@@ -114,4 +114,12 @@ class ManagerNavigationTest {
         assertEquals(FarmSeasonNav(), stale.openedElsewhere())
         assertEquals(BerandaPlace(null, FarmSeasonNav()), BerandaPlace("gh2", stale.openedElsewhere()).back())
     }
+
+    @Test fun harvestSummaryOpensOverTheSeasonPageAndBackReturnsToIt() {
+        val page = FarmSeasonNav().openSeason("s1")
+        val summary = page.openHarvest("s1")
+        assertEquals(FinanceDestination.Page("farm-harvest-summary"), summary.pageDestination)
+        assertEquals(page, summary.back())
+        assertEquals(FinanceDestination.Page("farm-season"), summary.back().pageDestination)
+    }
 }

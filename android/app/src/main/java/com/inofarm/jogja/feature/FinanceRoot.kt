@@ -331,6 +331,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var recordSheet by rememberSaveable { mutableStateOf(false) }
     // The farm season the manager recorded under last in this session (Fase 4 default for the Catat sheet); memory only.
     var recordFarmSeason by remember(session.scope.key) { mutableStateOf<String?>(null) }
+    // Halaman musim → Keuangan musim: the farm season Keuangan opens on (Fase 4); the counter repeats a request for the same one.
+    var financeFarmSeason by rememberSaveable(session.scope.key) { mutableStateOf<String?>(null) }
+    var financeFarmSeasonRequest by rememberSaveable(session.scope.key) { mutableIntStateOf(0) }
     var moneyPick by rememberSaveable { mutableStateOf<String?>(null) }
     var historyChip by rememberSaveable { mutableStateOf("activity") }
     var historyChipFade by remember { mutableStateOf(false) }
@@ -624,7 +627,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     // The verification detail keeps its own Back handling, and Back with the keyboard open only hides the keyboard.
     val previewBack = !writing && !comparing && !ime && !queueOpening && destination != FinanceDestination.Detail("verification") &&
         (destination == FinanceDestination.Page("greenhouse") || destination is FinanceDestination.Detail ||
-            destination == FinanceDestination.Page("farm-season") || destination == FinanceDestination.Page("farm-season-archive"))
+            destination == FinanceDestination.Page("farm-season") || destination == FinanceDestination.Page("farm-season-archive") ||
+            destination == FinanceDestination.Page("farm-harvest-summary"))
     var backPreview by remember { mutableFloatStateOf(0f) }
     var backFromLeft by remember { mutableStateOf(true) }
     val backScope = rememberCoroutineScope()
@@ -1097,18 +1101,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.archive != null ->
                     com.inofarm.jogja.feature.farmseason.FarmSeasonArchiveScreen(session, ticket, runtime.farmSeasons, farmSeasonNav.archive,
                         onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
+                tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.harvest != null ->
+                    com.inofarm.jogja.feature.farmseason.FarmHarvestSummaryScreen(session, ticket, runtime.farmSeasons, farmSeasons?.list?.seasons.orEmpty(),
+                        farmSeasonNav.harvest, onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.open != null ->
                     com.inofarm.jogja.feature.farmseason.FarmSeasonPage(session, ticket, runtime.farmSeasons, farmSeasonNav.open, context.greenhouses,
                         onBack = { onFarmSeasonNav(farmSeasonNav.back()) },
-                        // Until the season's own Ringkasan panen (Fase 4), the shortcut opens Rekap panen of every group.
-                        onOpenHarvestSummary = {
-                            harvestRecapList = true
-                            harvestProgressGreenhouse = null
-                            harvestProgressGroup = null
-                            harvestProgressOpen = true
-                        },
-                        // Until Keuangan per farm season (Fase 4), the shortcut opens the Keuangan tab.
-                        onOpenFinance = { tab = 4 },
+                        // Fase 4: the season's own Ringkasan panen opens over the season page.
+                        onOpenHarvestSummary = { id -> onFarmSeasonNav(farmSeasonNav.openHarvest(id)) },
+                        // Keuangan opens on this farm season's chip.
+                        onOpenFinance = { id -> financeFarmSeason = id; financeFarmSeasonRequest++; tab = 4 },
                         onStartPlanting = onStartPlanting,
                         onOpenGreenhouse = { id -> onFarmSeasonNav(farmSeasonNav.openGreenhouse()); gh = id; periodReview = false },
                         onOpenArchive = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) },
@@ -1278,7 +1280,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             saleHistoryVm.select(id) {}
                         },
                         onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot,
-                        onLedgerKind = { kind -> financeKind = kind; financeLink++ }) { onBack ->
+                        onLedgerKind = { kind -> financeKind = kind; financeLink++ },
+                        initialFarmSeason = financeFarmSeason, initialRequest = financeFarmSeasonRequest) { onBack ->
                         Column(Modifier.fillMaxSize()) {
                             // The real-cost ledger names itself in the bar; the arrow returns to the season overview.
                             rememberShellBar("Biaya nyata", "Rujukan, tidak dipakai angka musim", "Kembali ke ringkasan keuangan", onBack = onBack)

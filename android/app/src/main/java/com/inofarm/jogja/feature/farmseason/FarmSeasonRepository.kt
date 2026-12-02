@@ -105,6 +105,12 @@ class FarmSeasonRepository(
         HarvestSplit(BigDecimal(totals.getString("saleable_kg")), BigDecimal(totals.getString("defective_kg")), BigDecimal(totals.optString("unknown_kg", "0")))
     }
 
+    /** Ringkasan panen (Fase 4): the whole harvest summary of farm season [id]. Read only, needs a connection. */
+    suspend fun harvestDetail(session: FinanceSession, ticket: Long, id: String): FarmHarvestSummary = withContext(Dispatchers.IO) {
+        check(session, ticket)
+        FarmHarvestSummary.from(api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}/harvest-summary").getJSONObject("data"))
+    }
+
     /** False once another account signed in or this sign-in ended; a downloaded file is not written then. */
     fun signedIn(session: FinanceSession, ticket: Long): Boolean = vault.matches(ticket, session.scope)
 

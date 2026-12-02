@@ -26,11 +26,14 @@ internal data class FarmSeasonNav(
     val create: Boolean = false,
     val createFor: String? = null,
     val from: String? = null,
+    /** Ringkasan panen of this farm season, over the season page (Fase 4). */
+    val harvest: String? = null,
 ) {
     /** The season page or a frozen copy; these replace the Beranda inside the shell. */
     val pageDestination: FinanceDestination?
         get() = when {
             archive != null -> FinanceDestination.Page("farm-season-archive")
+            harvest != null -> FinanceDestination.Page("farm-harvest-summary")
             open != null -> FinanceDestination.Page("farm-season")
             else -> null
         }
@@ -42,6 +45,7 @@ internal data class FarmSeasonNav(
 
     fun openSeason(id: String) = FarmSeasonNav(open = id)
     fun openArchive(id: String) = copy(archive = id)
+    fun openHarvest(id: String) = copy(harvest = id)
     fun startCreate(greenhouseId: String? = null) = copy(create = true, createFor = greenhouseId)
     fun saved(seasonId: String) = FarmSeasonNav(open = seasonId)
 
@@ -54,13 +58,14 @@ internal data class FarmSeasonNav(
     fun back(): FarmSeasonNav = when {
         create -> copy(create = false, createFor = null)
         archive != null -> copy(archive = null)
+        harvest != null -> copy(harvest = null)
         else -> FarmSeasonNav()
     }
 
     companion object {
         val Saver = listSaver<FarmSeasonNav, String?>(
-            save = { listOf(it.open, it.archive, it.create.toString(), it.createFor, it.from) },
-            restore = { FarmSeasonNav(it[0], it[1], it[2] == "true", it[3], it[4]) },
+            save = { listOf(it.open, it.archive, it.create.toString(), it.createFor, it.from, it.harvest) },
+            restore = { FarmSeasonNav(it[0], it[1], it[2] == "true", it[3], it[4], it.getOrNull(5)) },
         )
     }
 }
