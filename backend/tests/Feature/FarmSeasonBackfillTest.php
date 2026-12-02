@@ -127,6 +127,19 @@ class FarmSeasonBackfillTest extends FinanceTestCase
         $this->assertSame(1, DB::table('farm_seasons')->where('name', 'Musim uji coba (2)')->count());
     }
 
+    /**
+     * Migration 25 claims farm season identities while migration 26's farm_season_archives does not exist yet (Fase 5,
+     * 2 Dec 2026: the first migrate of inofarm_finance_local stopped here). A source table that is not there yet has no rows.
+     */
+    public function test_identity_lookup_skips_a_source_table_that_does_not_exist_yet(): void
+    {
+        $a = $this->gh('GH A');
+        $sources = \App\Domain\Identity\EntityIdentity::SOURCES + ['ghost' => ['table_created_by_a_later_migration', 'id']];
+
+        $this->assertTrue(\App\Domain\Identity\EntityIdentity::entries($sources, $a)->exists());
+        $this->assertFalse(\App\Domain\Identity\EntityIdentity::entries($sources, (string) Str::uuid())->exists());
+    }
+
     public function test_backfilled_farm_seasons_are_registered_identities(): void
     {
         $a = $this->gh('GH A');

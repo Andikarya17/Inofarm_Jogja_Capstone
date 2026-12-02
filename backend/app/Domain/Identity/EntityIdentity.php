@@ -5,6 +5,7 @@ namespace App\Domain\Identity;
 use App\Domain\Contracts\DomainFailure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /** UUIDs are global across v2 records, users, inline children and live balance identities. */
 final class EntityIdentity
@@ -39,6 +40,10 @@ final class EntityIdentity
         $union = null;
         foreach ($sources as $kind => $source) {
             [$table, $column] = $source;
+            // A table a later migration creates has no rows yet; migration 25 claims identities before 26 runs.
+            if (! self::tableExists($table)) {
+                continue;
+            }
             $part = DB::table($table)->select($column.' as entity_id')->selectRaw('? as entity_type', [$kind])->whereNotNull($column)
                 ->when($id !== null, fn ($q) => $q->where($column, $id));
             foreach ($source[2] ?? [] as $field => $value) {
@@ -50,6 +55,18 @@ final class EntityIdentity
             ->when($id !== null, fn ($q) => $q->where('entity_id', $id));
 
         return DB::query()->fromSub($union->unionAll($history), 'identity_sources')->select('entity_id', 'entity_type')->distinct();
+    }
+
+    /** @var array<string, true> tables seen to exist; a missing table is asked again, since a migration may create it later */
+    private static array $existing = [];
+
+    private static function tableExists(string $table): bool
+    {
+        if (! isset(self::$existing[$table]) && Schema::hasTable($table)) {
+            self::$existing[$table] = true;
+        }
+
+        return isset(self::$existing[$table]);
     }
 
     /** Caller owns sync_state row1 FOR UPDATE; reservation rolls back with its mutation. */
