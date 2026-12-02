@@ -41,7 +41,8 @@ final class FarmSeasonService
             ->get(['seasons.id', 'seasons.greenhouse_id', 'seasons.status', 'greenhouses.name as greenhouse_name', 'greenhouses.active as greenhouse_active']);
         $seasonIds = $members->pluck('id')->all();
         $groups = DB::table('planting_groups')->join('varieties', 'varieties.id', '=', 'planting_groups.variety_id')
-            ->whereIn('planting_groups.season_id', $seasonIds)->orderBy('planting_groups.sowing_date')->orderBy('planting_groups.id')
+            // Only active groups: "sown" in the apps means an active group in the membership (owner, 2 Dec 2026).
+            ->whereIn('planting_groups.season_id', $seasonIds)->where('planting_groups.active', true)->orderBy('planting_groups.sowing_date')->orderBy('planting_groups.id')
             ->get(['planting_groups.id', 'planting_groups.season_id', 'planting_groups.sowing_date', 'varieties.name as variety_name'])->groupBy('season_id');
         $harvested = DB::table('harvest_items as item')->join('harvests as harvest', 'harvest.id', '=', 'item.harvest_id')
             ->join('planting_groups as grp', 'grp.id', '=', 'harvest.planting_group_id')->whereIn('grp.season_id', $seasonIds)
@@ -338,7 +339,7 @@ final class FarmSeasonService
         foreach ($ended as $row) {
             $groupId = json_decode($row->changes, true, flags: JSON_THROW_ON_ERROR)['before']['running_group_id'] ?? null;
             $gh = DB::table('greenhouses')->where('id', $row->entity_id)->first();
-            if ($groupId === null || $gh === null || ! $greenhouses->contains('id', $gh->id) || $gh->running_group_id !== null) {
+            if ($groupId === null || $gh === null || ! $gh->active || ! $greenhouses->contains('id', $gh->id) || $gh->running_group_id !== null) {
                 continue;
             }
             $group = DB::table('planting_groups')->where('id', $groupId)->first();

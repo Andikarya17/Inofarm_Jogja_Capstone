@@ -319,6 +319,12 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('20000.00', $data['sales_amount']);
         $this->assertSame('5.000000', $data['members'][0]['harvested_kg']);
         $this->assertSame('Varietas sintetis', $data['members'][0]['groups'][0]['variety_name']);
+
+        // Sown means an active group (owner, 2 Dec 2026): a deactivated group leaves the member list, its harvest stays.
+        DB::table('planting_groups')->where('id', $group['id'])->update(['active' => false]);
+        $data = $this->getJson('/api/v2/farm-seasons/'.$farm['id'])->assertOk()->json('data');
+        $this->assertSame([], $data['members'][0]['groups']);
+        $this->assertSame('5.000000', $data['members'][0]['harvested_kg']);
     }
 
     private function closeFarm(string $id, int $version, ?string $notes = null): \Illuminate\Testing\TestResponse
@@ -408,6 +414,25 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame($ctx['group']['id'], $ghAudit['changes']['after']['running_group_id']);
         // Manager home reads the period as running again.
         $this->assertSame(1, DB::table('audit_logs')->where('entity_type', 'greenhouses')->where('entity_id', $gh)->where('action', 'farm_reopen')->count());
+    }
+
+    public function test_reopen_does_not_restore_the_period_of_a_greenhouse_that_is_inactive_now(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $gh = $ctx['gh']['id'];
+        $this->postJson('/api/v2/greenhouses/'.$gh.'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $ctx['group']['id'], 'reason' => 'Review sintetis'], 'designate_period', $gh, 1))->assertOk();
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+        $version = (int) DB::table('farm_seasons')->where('id', $farmId)->value('version');
+        $this->closeFarm($farmId, $version)->assertOk();
+        DB::table('greenhouses')->where('id', $gh)->update(['active' => false]);
+
+        $this->reopenFarm($farmId, $version + 1)->assertOk();
+
+        $row = DB::table('greenhouses')->where('id', $gh)->first();
+        $this->assertNull($row->running_group_id);
+        $this->assertSame(3, (int) $row->version);
     }
 
     public function test_reopen_does_not_restore_a_group_that_was_deactivated_meanwhile(): void

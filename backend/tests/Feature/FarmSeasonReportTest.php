@@ -215,7 +215,8 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/close', $this->operation('farm_season', ['notes' => null], 'close', $this->farmId, (int) $farm->version))->assertOk();
         $snapshot = json_decode(DB::table('farm_season_archives')->where('farm_season_id', $this->farmId)->value('snapshot'), true);
         $this->assertSame('450000.00', $snapshot['finance']['sales']['amount']);
-        $this->assertSame(['GH 1', 'GH 2'], array_column($snapshot['sales'], 'greenhouse_name'));
+        // Lines of one sale share paid_at and created_at, so their order falls back to the random line id.
+        $this->assertEqualsCanonicalizing(['GH 1', 'GH 2'], array_column($snapshot['sales'], 'greenhouse_name'));
         $this->assertCount(3, $snapshot['harvest']['greenhouses']);
     }
 

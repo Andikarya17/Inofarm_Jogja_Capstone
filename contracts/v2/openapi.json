@@ -21217,7 +21217,7 @@
       ],
       "post": {
         "operationId": "reopen_farm_season",
-        "summary": "Buka kembali musim kebun yang ditutup (pengelola). Periode berjalan yang diakhiri penutupan terakhir dipulihkan bila kelompoknya masih aktif. Galat 422: greenhouse_in_open_season, farm_season_name_taken",
+        "summary": "Buka kembali musim kebun yang ditutup (pengelola). Periode berjalan yang diakhiri penutupan terakhir dipulihkan bila kelompok dan greenhouse-nya masih aktif. Galat 422: greenhouse_in_open_season, farm_season_name_taken",
         "requestBody": {
           "required": true,
           "content": {
@@ -34081,6 +34081,7 @@
           },
           "groups": {
             "type": "array",
+            "description": "Kelompok tanam aktif saja (active planting groups); kelompok yang dinonaktifkan tidak ikut, panennya tetap dihitung di harvested_kg.",
             "items": {
               "type": "object",
               "additionalProperties": false,
