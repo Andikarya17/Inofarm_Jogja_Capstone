@@ -1,6 +1,6 @@
 # Bukti musim kebun Fase 3 Android: Beranda, buat musim, halaman musim, tutup/buka, salinan beku (2 Desember 2026)
 
-Branch `musim-kebun-android-musim`, dibuat dari branch Fase 2 `musim-kebun-backend-keuangan` (`26393ea`, Fase 1 dan 2 belum di-merge ke main). Commit `4b51118..` sampai commit navigasi Task 8 (lihat `git log`). Belum di-push, belum ada PR. Rencana: [Fase 3](../superpowers/plans/2026-11-30-musim-kebun-fase-3-android-musim.md). Spec: [musim kebun](../superpowers/specs/2026-11-30-musim-kebun-design.md). Mockup: [20 layar](../design/musim-kebun-mockup/README.md). Bukti backend: [Fase 2](MUSIM_KEBUN_FASE_2_EVIDENCE_20261201.md).
+Branch `musim-kebun-android-musim`, dibuat dari branch Fase 2 `musim-kebun-backend-keuangan` (`26393ea`, Fase 1 dan 2 belum di-merge ke main). Commit `4b51118..d513349`. Belum di-push, belum ada PR. Rencana: [Fase 3](../superpowers/plans/2026-11-30-musim-kebun-fase-3-android-musim.md). Spec: [musim kebun](../superpowers/specs/2026-11-30-musim-kebun-design.md). Mockup: [20 layar](../design/musim-kebun-mockup/README.md). Bukti backend: [Fase 2](MUSIM_KEBUN_FASE_2_EVIDENCE_20261201.md).
 
 ## Yang dikerjakan
 
