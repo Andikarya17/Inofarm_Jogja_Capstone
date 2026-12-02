@@ -158,7 +158,9 @@ class FinanceOverviewUiTest {
         rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("finance-tc-value").assertTextEquals("Belum diisi")}.isSuccess}
         rule.onAllNodesWithText("Rp0").assertCountEquals(0)
         scrollTo("finance-cost-line-0");rule.onNodeWithTag("finance-cost-line-0").assertTextContains("Belum diisi",substring=true);shot("finance-empty-costs-1")
-        scrollTo("finance-record-sale");rule.onNodeWithText("Belum ada penjualan lunas di Pertengahan 2026.").assertExists();shot("finance-empty-costs-2")
+        scrollTo("finance-sales");rule.onNodeWithText("Belum ada penjualan lunas di Pertengahan 2026.").assertExists();shot("finance-empty-costs-2")
+        // A closed season takes no new sale, so its empty sales card offers none.
+        rule.onAllNodesWithTag("finance-record-sale").assertCountEquals(0)
     }
 
     @Test fun eyeShowsRealCostsAndExcelUsesTheSelectedSeason() {
@@ -332,6 +334,56 @@ class FinanceOverviewUiTest {
         offline=false
         rule.onNodeWithTag("finance-season-retry").performClick()
         rule.waitUntil(10000) {runCatching {rule.onNodeWithText("3 Mar sampai 28 Mei 2026").assertExists()}.isSuccess}
+    }
+
+    @Test fun recordSaleUsesTheSeasonOnScreen() {
+        // A second running season without sales: its empty card offers Catat penjualan for that season, not the newest one.
+        val quiet=object:FinanceApi by api {
+            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
+                val page=api.request(base,token,path,method,body,query)
+                if(path=="reports/season-overview" && query["farm_season_id"]==f1) page.getJSONObject("data").getJSONObject("selected")
+                    .put("weekly",JSONArray()).getJSONObject("date_range").put("running",true)
+                return page
+            }
+        }
+        val recorded=mutableListOf<String>()
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,quiet),preference,0,onRecordSale={recorded+=it},customers=CustomerRepository(vault,quiet),
+                loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
+        }}}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-record-sale").fetchSemanticsNodes().isNotEmpty()}
+        scrollTo("finance-record-sale");rule.onNodeWithTag("finance-record-sale").performClick()
+        assertEquals(listOf(f1),recorded)
+    }
+
+    @Test fun pickingAnotherSeasonDropsTheConnectionCardAtOnce() {
+        var offline=false
+        val gate=kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow=object:FinanceApi by api {
+            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
+                if(offline && path=="reports/season-overview") throw java.io.IOException("Tidak ada koneksi")
+                if(path=="reports/season-overview" && query["farm_season_id"]==f2) gate.await()
+                return api.request(base,token,path,method,body,query)
+            }
+        }
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,slow),preference,0,onRecordSale={},customers=CustomerRepository(vault,slow),
+                loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
+        }}}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
+        offline=true
+        rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-season-offline").fetchSemanticsNodes().isNotEmpty()}
+        // Back online and another season picked: while it loads, the card about Awal 2026 is already gone.
+        offline=false
+        rule.onNodeWithTag("finance-season-$f2").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("finance-season-offline").assertCountEquals(0)
+        rule.onAllNodesWithText("Butuh koneksi untuk memuat Awal 2026.").assertCountEquals(0)
+        gate.complete(Unit)
+        rule.waitUntil(10000) {runCatching {rule.onNodeWithText("8 Jun sampai 30 Agu 2026").assertExists()}.isSuccess}
     }
 
     @Test fun exportRequestsFarmSeason() {

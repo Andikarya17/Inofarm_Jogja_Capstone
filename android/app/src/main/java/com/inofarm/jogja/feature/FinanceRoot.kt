@@ -335,6 +335,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var financeFarmSeason by rememberSaveable(session.scope.key) { mutableStateOf<String?>(null) }
     var financeFarmSeasonRequest by rememberSaveable(session.scope.key) { mutableIntStateOf(0) }
     var moneyPick by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The greenhouse marked in the "Pilih greenhouse" picker: the one chosen in the Catat sheet, if any. */
+    var moneyPickFrom by rememberSaveable { mutableStateOf("") }
     var historyChip by rememberSaveable { mutableStateOf("activity") }
     var historyChipFade by remember { mutableStateOf(false) }
     val chipHaptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
@@ -874,9 +876,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         val target = pickedGreenhouse ?: gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull()?.optString("id")
         when (choice) {
             RecordChoice.ACTIVITY, RecordChoice.MEASUREMENT, RecordChoice.HARVEST -> recordManagerIn(target, choice)
+            // A cost is not filed under a farm season, so once the sheet shows seasons the greenhouse is asked from every
+            // active one (the sheet's greenhouse marked), not only the chosen season's members.
             RecordChoice.EXPENSE ->
-                if (target != null) financialVm.new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE, target)
-                else moneyPick = "expense"
+                if (target != null && farmSeasons?.list == null) financialVm.new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE, target)
+                else { moneyPickFrom = target.orEmpty(); moneyPick = "expense" }
             RecordChoice.SALE -> {
                 // Fase 4: a sale belongs to a running farm season (the one picked in the sheet, else the newest); its lines may
                 // come from any member greenhouse. Before the season list is read the older one-greenhouse sale form opens.
@@ -884,7 +888,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 if (farm != null) saleVm.newFarm(farm.id, com.inofarm.jogja.feature.farmseason.RecordSeasonPick.keepGreenhouse(farm, target)
                     ?: com.inofarm.jogja.feature.farmseason.RecordSeasonPick.greenhouses(farm, context.greenhouses).firstOrNull()?.optString("id").orEmpty())
                 else if (target != null) saleVm.new(target)
-                else moneyPick = "sale"
+                else { moneyPickFrom = ""; moneyPick = "sale" }
             }
         }
     }
@@ -892,7 +896,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         FarmPicker(
             title = "Pilih greenhouse",
             options = context.greenhouses.filter { it.optBoolean("active", true) }.map { FarmOption(it.getString("id"), it.getString("name")) },
-            selected = "",
+            selected = moneyPickFrom,
             optionTag = { "record-greenhouse-$it" },
             onDismiss = { moneyPick = null },
             onSelect = { id ->
@@ -1271,7 +1275,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     // Keuangan per musim kebun (Fase 4): standard cost and paid sales per farm season, no profit or ratios;
                     // the real-cost ledger sits behind the eye toggle; Excel opens the export sheet.
                     com.inofarm.jogja.feature.financehome.FinanceOverviewScreen(session, ticket, financeHomeRepository, financeVisibility, syncUpdates,
-                        onRecordSale = { startRecord(RecordChoice.SALE) }, customers = customerRepository, exports = runtime.seasonExports,
+                        onRecordSale = { farmSeasonId -> startRecord(RecordChoice.SALE, farmSeasonId = farmSeasonId) }, customers = customerRepository, exports = runtime.seasonExports,
                         loadSales = { farmSeasonId ->
                             // Sales from before migration 24 carry items only; the cached harvests name their varieties. A sale
                             // across greenhouses has no season_id, so the farm season is matched on the body (Fase 4).
@@ -1337,6 +1341,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             }
                             if (manager) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                                 val seasonList = farmSeasons?.list?.seasons.orEmpty()
+                                // A planting group synced after the chip was tapped joins its season's list without another tap.
+                                LaunchedEffect(context.seasons, context.groups) {
+                                    historyVm.refreshSeason(context.seasons, context.groups)
+                                    harvestHistoryVm.refreshSeason(context.seasons, context.groups)
+                                }
                                 if (seasonList.isNotEmpty()) com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
                                     historyVm.applySeason(picked, context.seasons, context.groups)
                                     harvestHistoryVm.applySeason(picked, context.seasons, context.groups)

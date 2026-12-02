@@ -734,7 +734,9 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
                     }
                     else if(version > (local.serverVersion ?: 0)) {
                         val patch=values("server_version" to version,"server_body" to encrypt(scope,body))
-                        if(local.syncState == SyncState.ACCEPTED || (local.syncState==SyncState.EPOCH_REVIEW && local.error?.optString("code")=="restore_cached_copy" && pending(scope,id).isEmpty() && WireContract.hash(local.body)==WireContract.hash(body))) {patch.put("body",encrypt(scope,body));patch.put("base_version",version);patch.put("sync_state","ACCEPTED");patch.putNull("error");patch.putAll(indexValues(body))}
+                        // An accepted copy also takes the feed row's greenhouse: a sale moved to another greenhouse (or across
+                        // greenhouses, the farm sentinel) on another phone is filed and scoped where the server now keeps it.
+                        if(local.syncState == SyncState.ACCEPTED || (local.syncState==SyncState.EPOCH_REVIEW && local.error?.optString("code")=="restore_cached_copy" && pending(scope,id).isEmpty() && WireContract.hash(local.body)==WireContract.hash(body))) {patch.put("body",encrypt(scope,body));patch.put("base_version",version);patch.put("sync_state","ACCEPTED");patch.putNull("error");patch.put("greenhouse_id",gh);patch.putAll(indexValues(body))}
                         db.update("local_records",patch,"scope=? AND entity_id=?",arrayOf(scope,id))
                     }
                 }

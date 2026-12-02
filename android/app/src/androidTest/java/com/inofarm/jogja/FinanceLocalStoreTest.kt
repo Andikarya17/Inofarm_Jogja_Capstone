@@ -547,6 +547,20 @@ class FinanceLocalStoreTest {
         assertEquals(1,store.cached("account-a","sale").size)
         assertEquals(1,store.records("account-a",kind="sale").size)
     }
+    @Test fun acceptedRecordFollowsItsNewGreenhouseFromAnotherDevice() {
+        store.initialize("account-a",epoch,UserRole.MANAGER);val id=UUID.randomUUID().toString();val gh2=UUID.randomUUID().toString()
+        val scope=JSONArray().put(JSONObject().put("id",gh)).put(JSONObject().put("id",gh2))
+        fun sale(owner:Any,version:Int)=JSONObject().put("entity_type","sale").put("entity_id",id).put("greenhouse_id",owner)
+            .put("version",version).put("tombstone",false).put("data",JSONObject().put("id",id).put("version",version).put("notes","Penjualan"))
+        store.applyPull("account-a",page(JSONArray().put(sale(gh,1)),scope))
+        assertEquals(gh,store.record("account-a",id)!!.greenhouseId)
+        // Another phone moves every line to GH2: the sale now belongs to GH2.
+        store.applyPull("account-a",page(JSONArray().put(sale(gh2,2)),scope))
+        assertEquals(gh2,store.record("account-a",id)!!.greenhouseId)
+        // Then to lines in both greenhouses: a farm-level sale.
+        store.applyPull("account-a",page(JSONArray().put(sale(JSONObject.NULL,3)),scope))
+        assertEquals(FARM_SCOPE_GREENHOUSE,store.record("account-a",id)!!.greenhouseId)
+    }
     @Test fun workerNeverSeesFarmLevelRecord() {
         val id=UUID.randomUUID().toString();val cursor=store.pullCursor("account-a")
         assertThrows(IllegalArgumentException::class.java) {store.applyPull("account-a",page(JSONArray().put(farmRow("seasons",id))).put("next_cursor","bad-cursor"))}

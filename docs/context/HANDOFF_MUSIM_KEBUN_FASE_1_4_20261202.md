@@ -82,7 +82,7 @@ Ini yang paling relevan untuk Fase 5, karena menyangkut data hasil migrasi:
 
 ## Yang sengaja ditunda (belum dikerjakan)
 
-Dari tinjauan akhir Fase 4, sepuluh temuan kecil:
+Dari tinjauan akhir Fase 4, sepuluh temuan kecil (**sudah diperbaiki 2 Desember 2026** di branch `musim-kebun-perbaikan-fase-4`, lihat [bukti](FARM_SEASON_FASE_4_FIXES_EVIDENCE_20261202.md)):
 1. Bila musim terpilih tidak punya GH aktif, Kegiatan/Panen di sheet Catat bisa jatuh ke GH terakhir dari musim lain (`ManagerSheets.kt`, `FinanceRoot.kt` `startRecord`).
 2. Biaya dari sheet Catat hanya untuk GH di musim terpilih; GH di luar musim tidak bisa dicatat biayanya dari Catat.
 3. "Catat penjualan" di Keuangan memakai musim terakhir, bukan chip yang sedang terlihat.

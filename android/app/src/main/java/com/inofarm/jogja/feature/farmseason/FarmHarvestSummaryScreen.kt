@@ -114,13 +114,16 @@ private fun SummaryHero(name: String, summary: FarmHarvestSummary) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             HeroSwatch(FarmColors.Sage, "Layak ${FarmFormat.kg(summary.saleable.toPlainString())}")
-            HeroSwatch(MaterialTheme.colorScheme.secondary, "Cacat ${FarmFormat.kg(summary.defective.toPlainString())}")
+            HeroSwatch(DefectiveAmber, "Cacat ${FarmFormat.kg(summary.defective.toPlainString())}")
             if (summary.unknown.signum() > 0) HeroSwatch(muted, "Belum dinilai ${FarmFormat.kg(summary.unknown.toPlainString())}")
         }
         Text("${summary.greenhouses.size} greenhouse · ${summary.harvestedGreenhouses} sudah panen · stok belum terjual ${FarmFormat.kg(summary.unsoldSaleable.toPlainString())}",
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
     }
 }
+
+/** Cacat in this screen, from the mockup (#DCC28C); the forest scheme's secondary. */
+private val DefectiveAmber = Color(0xFFDCC28C)
 
 @Composable
 private fun HeroSwatch(color: Color, label: String) {
@@ -135,7 +138,10 @@ private fun HeroSwatch(color: Color, label: String) {
 private fun GreenhouseBars(summary: FarmHarvestSummary) {
     if (summary.greenhouses.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    val defective = farmToneColors(FarmTone.Amber).second
+    // Mockup Ringkasan panen: Cacat is the same pale amber in the hero, the bars and the legend.
+    val defective = DefectiveAmber
+    // At large font sizes a 56 dp label cuts the greenhouse name, so the name sits above its bar instead.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     val spoken = summary.greenhouses.joinToString(", ") { gh ->
         if (gh.harvested) "${gh.name} ${FarmFormat.kg(gh.total.toPlainString())}, Layak ${FarmFormat.kg(gh.saleable.toPlainString())}, Cacat ${FarmFormat.kg(gh.defective.toPlainString())}"
         else "${gh.name} belum panen"
@@ -145,16 +151,19 @@ private fun GreenhouseBars(summary: FarmHarvestSummary) {
             Text("Hasil per greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
             Column(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 summary.greenhouses.zip(summary.barShares()).forEach { (gh, share) ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(gh.name, Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.weight(1f).height(14.dp).background(colors.surfaceVariant, RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            if (share.first > 0f) Box(Modifier.fillMaxWidth(share.first.coerceIn(0f, 1f)).fillMaxHeight().background(colors.primary, RoundedCornerShape(4.dp)))
-                            val rest = 1f - share.first
-                            if (share.second > 0f && rest > 0f) Box(Modifier.fillMaxWidth((share.second / rest).coerceIn(0f, 1f)).fillMaxHeight().background(defective, RoundedCornerShape(4.dp)))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (stacked) Text(gh.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (!stacked) Text(gh.name, Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(Modifier.weight(1f).height(14.dp).background(colors.surfaceVariant, RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                if (share.first > 0f) Box(Modifier.fillMaxWidth(share.first.coerceIn(0f, 1f)).fillMaxHeight().background(colors.primary, RoundedCornerShape(4.dp)))
+                                val rest = 1f - share.first
+                                if (share.second > 0f && rest > 0f) Box(Modifier.fillMaxWidth((share.second / rest).coerceIn(0f, 1f)).fillMaxHeight().background(defective, RoundedCornerShape(4.dp)))
+                            }
+                            Text(if (gh.harvested) FarmFormat.kg(gh.total.toPlainString()) else "Belum", Modifier.widthIn(min = 64.dp),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1)
                         }
-                        Text(if (gh.harvested) FarmFormat.kg(gh.total.toPlainString()) else "Belum", Modifier.widthIn(min = 64.dp),
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1)
                     }
                 }
             }
@@ -186,15 +195,23 @@ private fun GreenhouseCard(gh: GreenhouseHarvest, seasonOpen: Boolean, today: Lo
     val sub = listOfNotNull(sowing?.let { "Semai ${FarmFormat.dayMonth(it)}" }, state).joinToString(" · ").ifBlank { null }
     Surface(Modifier.farmCardShadow().fillMaxWidth().testTag("farm-harvest-gh-${gh.id}"), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val pill: @Composable () -> Unit = {
                 Box(Modifier.background(colors.surfaceVariant, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(gh.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Column(Modifier.weight(1f)) {
+            }
+            val figures: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
                     Text(if (gh.harvested) FarmFormat.kg(gh.total.toPlainString()) else "Belum ada panen", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold)
                     sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
                 }
+            }
+            // At large font sizes the name pill leaves the figures a sliver, so the pill sits above them instead.
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
+                Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) { pill(); figures(Modifier) }
+            else Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pill(); figures(Modifier.weight(1f))
             }
             gh.varieties.filter { it.total.signum() > 0 }.forEach { variety ->
                 HorizontalDivider(color = colors.surfaceVariant)

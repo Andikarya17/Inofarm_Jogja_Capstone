@@ -46,6 +46,12 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
         filter(state.value.filter.copy(memberSeasons=members?.first,memberGroups=members?.second),state.value.filterSeason)
         mutable.value=state.value.copy(farmSeason=farmSeasonId)
     }
+    /** Keeps the picked season's filter in step with synced seasons and groups, so new groups show without another tap. */
+    fun refreshSeason(seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>) {
+        val current=state.value
+        val next=HistorySeason.refreshed(current.farmSeason,current.filter.memberSeasons,current.filter.memberGroups,seasons,groups) ?: return
+        filter(current.filter.copy(memberSeasons=next.first,memberGroups=next.second),current.filterSeason)
+    }
     fun mine(on:Boolean) {
         count=50
         mutable.value=state.value.copy(mine=on,records=emptyList(),hasMore=false,loaded=false,loadError=null)
@@ -166,5 +172,10 @@ object HistorySeason {
         if(farmSeasonId==null) return null
         val own=seasons.filter {!it.isNull("farm_season_id") && it.optString("farm_season_id")==farmSeasonId}.map {it.optString("id")}.toSet()
         return own to groups.filter {it.optString("season_id") in own}.map {it.optString("id")}.toSet()
+    }
+    /** New members of the picked season when synced seasons or groups changed them; null when the filter is still right. */
+    fun refreshed(farmSeasonId:String?,seasons:Set<String>?,groups:Set<String>?,allSeasons:List<org.json.JSONObject>,allGroups:List<org.json.JSONObject>):Pair<Set<String>,Set<String>>? {
+        val now=members(farmSeasonId,allSeasons,allGroups) ?: return null
+        return now.takeIf {it.first!=seasons || it.second!=groups}
     }
 }

@@ -687,6 +687,27 @@ class FarmSeasonUiTest {
         assertEquals(seasonA, lastSeason)
     }
 
+    @Test fun recordSheetSeasonWithoutActiveGreenhouseOffersOnlyCosts() {
+        val seasons = listOf(FarmSeason.from(seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1, 2))),
+            FarmSeason.from(seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))))
+        // GH4, the only member of season B, is turned off.
+        val rows = (0..4).map { if (it == 3) ghRow(it).put("active", false) else ghRow(it) }
+        val picked = mutableListOf<Pair<String, String?>>()
+        rule.setContent { InofarmTheme {
+            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(true),
+                worker = com.inofarm.jogja.feature.WorkerRecordTarget(rows, ghIds[0], caption = { null },
+                    onPick = { choice, gh -> picked += choice.name to gh }, workerDetails = false, seasons = seasons, lastSeason = seasonB))
+        } }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("record-season-no-greenhouse").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Uji varietas GH4 belum punya greenhouse aktif", substring = true).assertExists()
+        // Nothing would land on GH1 of the other season: only Biaya, which is not filed under a season.
+        rule.onNodeWithTag("record-harvest").assertDoesNotExist()
+        rule.onNodeWithTag("record-activity").assertDoesNotExist()
+        rule.onNodeWithTag("record-sale").assertDoesNotExist()
+        rule.onNodeWithTag("record-expense").performScrollTo().performClick()
+        assertEquals("EXPENSE", picked.single().first)
+    }
+
     @Test fun recordSheetWithoutRunningSeasonOffersCreate() {
         var created = 0
         rule.setContent { InofarmTheme {

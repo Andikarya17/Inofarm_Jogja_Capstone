@@ -188,6 +188,18 @@ class SaleFormModelTest {
         assertEquals(1, SaleFormModel.stockErrors(moved, farmStock(true), scope).size)
     }
 
+    @Test fun movingCardOntoAnExistingCardOfThatGreenhouseIsRefused() {
+        // GH2 already sells Golden Layak; moving the GH1 Golden Layak card there would merge two cards into one repeated pair.
+        val d = farmDraft(SaleLine(groupId = golden, gradeId = layak, quantity = "8", price = "25000", greenhouseId = gh),
+            SaleLine(groupId = golden2, gradeId = layak, quantity = "2", price = "25000", greenhouseId = gh2))
+        assertEquals("GH2 sudah punya kartu Golden Layak. Tambah beratnya di kartu itu, atau hapus kartu ini.",
+            SaleFormModel.moveConflict(d, golden, layak, gh2, farmStock(true), scope))
+        assertEquals(d, SaleFormModel.changeCardGreenhouse(d, golden, layak, gh2, farmStock(true), scope))
+        // Without such a card the move is allowed.
+        val alone = farmDraft(SaleLine(groupId = golden, gradeId = layak, quantity = "8", price = "25000", greenhouseId = gh))
+        assertNull(SaleFormModel.moveConflict(alone, golden, layak, gh2, farmStock(true), scope))
+    }
+
     @Test fun totalsPerGreenhouse() {
         val d = farmDraft(SaleLine(groupId = golden, gradeId = layak, quantity = "8", price = "25000", greenhouseId = gh),
             SaleLine(groupId = golden2, gradeId = layak, quantity = "10", price = "25000", greenhouseId = gh2),
