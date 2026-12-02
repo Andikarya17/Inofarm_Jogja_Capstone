@@ -45,6 +45,19 @@ class RecordSeasonPickTest {
         assertEquals(emptyList<String>(), RecordSeasonPick.greenhouses(null, all).map { it.getString("id") })
     }
 
+    @Test fun seasonWithoutActiveGreenhouseOffersOnlyCosts() {
+        val all = com.inofarm.jogja.feature.ManagerRecordChoices
+        val expense = listOf(com.inofarm.jogja.feature.RecordChoice.EXPENSE)
+        // Every member of b is turned off: field records and sales would land on a greenhouse of another season.
+        val offOnly = listOf(gh("gh4", active = false))
+        assertEquals(expense, RecordSeasonPick.choices(all, listOf(a, b), b, offOnly))
+        assertEquals(all, RecordSeasonPick.choices(all, listOf(a, b), b, listOf(gh("gh4"))))
+        // No running season at all: costs only, as before.
+        assertEquals(expense, RecordSeasonPick.choices(all, emptyList(), null, this.all))
+        // Season list not read yet: every choice, the older greenhouse-only sheet.
+        assertEquals(all, RecordSeasonPick.choices(all, null, null, this.all))
+    }
+
     @Test fun switchingSeasonDropsForeignGreenhouse() {
         assertNull(RecordSeasonPick.keepGreenhouse(b, "gh1"))
         assertEquals("gh4", RecordSeasonPick.keepGreenhouse(b, "gh4"))

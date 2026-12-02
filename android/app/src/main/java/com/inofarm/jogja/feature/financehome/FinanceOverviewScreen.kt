@@ -68,7 +68,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
  */
 @Composable internal fun FinanceOverviewScreen(
     session: FinanceSession, ticket: Long, repository: FinanceHomeRepository, preference: FinanceVisibilityPreference,
-    refresh: Long, onRecordSale: () -> Unit, customers: com.inofarm.jogja.feature.customers.CustomerRepository,
+    refresh: Long, onRecordSale: (String) -> Unit, customers: com.inofarm.jogja.feature.customers.CustomerRepository,
     /** Cached sale bodies of one farm season (Penjualan <musim>). */
     loadSales: suspend (String) -> List<JSONObject> = { emptyList() },
     /** Opens one sale's detail in the ledger. */
@@ -143,7 +143,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             loadSales, onBack = { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, onOpen = openSale, onExcel = onExcel,
             filter = salesFilter, onFilter = { salesFilter = it }, refresh = refresh,
             seasonLoading = overview == null && error == null, seasonError = error.takeIf { overview == null }, onRetry = { reload++ })
-        FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSeason = { farmSeason = it }, onRetry = { reload++ },
+        FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSeason = { if (it != farmSeason) unreadable = null; farmSeason = it }, onRetry = { reload++ },
             unreadable = unreadable, stale = stale,
             onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it },
             openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER })
@@ -153,7 +153,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
 
 @Composable private fun Overview(
     session: FinanceSession, preference: FinanceVisibilityPreference, overview: SeasonOverview?, error: String?, loading: Boolean,
-    onSeason: (String) -> Unit, onRetry: () -> Unit, onRecordSale: () -> Unit, onExcel: ((String?) -> Unit)?, open: (FinancePage) -> Unit,
+    onSeason: (String) -> Unit, onRetry: () -> Unit, onRecordSale: (String) -> Unit, onExcel: ((String?) -> Unit)?, open: (FinancePage) -> Unit,
     openLedger: (String) -> Unit = { open(FinancePage.LEDGER) }, unreadable: String? = null, stale: Boolean = false,
 ) {
     var showReal by remember(session.scope.key) { mutableStateOf(preference.showRealCosts(session.scope.key)) }
@@ -389,7 +389,7 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     }
 }
 
-@Composable private fun SalesSection(overview: SeasonOverview, detail: SeasonDetail, onRecordSale: () -> Unit, onAll: () -> Unit, onBuyers: () -> Unit) {
+@Composable private fun SalesSection(overview: SeasonOverview, detail: SeasonDetail, onRecordSale: (String) -> Unit, onAll: () -> Unit, onBuyers: () -> Unit) {
     val dark = LocalFarmTheme.current.dark
     val sales = detail.sales
     FinanceCard(Modifier.testTag("finance-sales")) {
@@ -408,7 +408,9 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
         val bars = overview.weeklyBars()
         if (bars.isEmpty()) {
             Text("Belum ada penjualan lunas di ${detail.name}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onRecordSale, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-record-sale")) { Text("Catat penjualan") }
+            // The sale goes into the season on screen; a closed season takes no new sale.
+            if (detail.running) OutlinedButton({ onRecordSale(detail.farmSeasonId) }, shape = FarmShape.Control,
+                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-record-sale")) { Text("Catat penjualan") }
         } else {
             val untyped = bars.any { it.unspecified.signum() > 0 }
             // Mockup: no legend over the chart; the panel under it names each buyer type with its colour.
@@ -437,7 +439,7 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
                         Text(rupiah(gh.sales.amount), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
                     }
                     ShareBar(if (largest.signum() > 0) gh.sales.amount.divide(largest, 4, java.math.RoundingMode.HALF_UP).toFloat() else 0f,
-                        MaterialTheme.colorScheme.primary, if (dark) FarmColors.ForestPill else FinanceChart.SalesTrack)
+                        FinanceChart.Partner, if (dark) FarmColors.ForestPill else FinanceChart.SalesTrack)
                     Text("${kgLabel(gh.sales.kg)} terjual · ${gh.sales.count} transaksi", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

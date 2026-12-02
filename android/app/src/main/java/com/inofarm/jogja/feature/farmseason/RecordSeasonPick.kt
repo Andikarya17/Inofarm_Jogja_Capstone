@@ -18,6 +18,17 @@ object RecordSeasonPick {
             .sortedBy { it.optString("name").lowercase() }
     }
 
+    /**
+     * What the Catat sheet offers. Before the season list is read ([seasons] null) everything, as the older sheet did.
+     * Field records and sales need an active greenhouse of the chosen season; without one only Biaya stays, which is
+     * not filed under a season.
+     */
+    internal fun choices(all: List<com.inofarm.jogja.feature.RecordChoice>, seasons: List<FarmSeason>?, season: FarmSeason?,
+        greenhouses: List<JSONObject>): List<com.inofarm.jogja.feature.RecordChoice> {
+        if (seasons == null || greenhouses(season, greenhouses).isNotEmpty()) return all
+        return all.filter { it == com.inofarm.jogja.feature.RecordChoice.EXPENSE }
+    }
+
     /** [greenhouseId] when it is an open member of [season]; null otherwise, so a season switch drops it. */
     fun keepGreenhouse(season: FarmSeason?, greenhouseId: String?): String? =
         greenhouseId?.takeIf { id -> season?.members.orEmpty().any { it.open && it.greenhouseId == id } }

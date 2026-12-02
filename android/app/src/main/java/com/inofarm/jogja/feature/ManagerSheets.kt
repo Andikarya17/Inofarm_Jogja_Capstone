@@ -107,10 +107,11 @@ internal fun RecordSheet(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 Spacer(Modifier.height(FarmSpace.Tiny))
-                // Without a running season the manager can record only what is not filed under a season (Biaya).
-                val noSeason = seasons != null && seasonRow == null
-                val field = if (noSeason) emptyList() else choices.filter { it in FieldChoices }
-                val money = choices.filterNot { it in FieldChoices || noSeason && it == RecordChoice.SALE }
+                // Without a running season, or with a season whose greenhouses are all turned off, the manager can record
+                // only what is not filed under a season (Biaya).
+                val offered = if (worker != null) pickSeason.choices(choices, seasons, seasonRow, worker.greenhouses) else choices
+                val field = offered.filter { it in FieldChoices }
+                val money = offered.filterNot { it in FieldChoices }
                 if (seasons != null && seasons.isEmpty()) NoRunningSeason(worker.onCreateSeason)
                 if (!seasons.isNullOrEmpty()) {
                     val options = seasons.sortedWith(compareByDescending<com.inofarm.jogja.feature.farmseason.FarmSeason> { it.startDate }.thenBy { it.name })
@@ -122,6 +123,10 @@ internal fun RecordSheet(
                         chosen = pickSeason.keepGreenhouse(next, chosen) ?: pickSeason.greenhouses(next, worker.greenhouses).firstOrNull()?.optString("id")
                     }
                 }
+                if (seasonRow != null && greenhouses.isEmpty()) Text(
+                    "${seasonRow.name} belum punya greenhouse aktif. Tambahkan greenhouse di halaman musim untuk mencatat kegiatan, panen atau penjualan.",
+                    Modifier.testTag("record-season-no-greenhouse"), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (worker != null && greenhouses.isNotEmpty()) {
                     FarmChoiceChips("Greenhouse", chosen, greenhouses, "record-greenhouse", scroll = true) { chosen = it }
                     worker.caption(chosen)?.let {

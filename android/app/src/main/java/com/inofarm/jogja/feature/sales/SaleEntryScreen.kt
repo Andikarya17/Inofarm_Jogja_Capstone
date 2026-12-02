@@ -232,6 +232,8 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
     val farm = SaleFormModel.farm(draft)
     val options = SaleFormModel.options(draft, stock, scope)
     var moveCard by remember { mutableStateOf<Pair<String, String>?>(null) }
+    /** Why the last "Pindah ke greenhouse" was refused, shown under the fruit until the next move. */
+    var moveNotice by remember { mutableStateOf<String?>(null) }
     val byKey = options.associateBy { it.groupId to it.gradeId }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The stock line wraps under the heading instead of squeezing it into one word per line (U8).
@@ -357,11 +359,16 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
                 action = onChangeGreenhouse?.let { (if (farm) "Ganti musim" else "Ganti GH") to it })
         }
         if (!(cards.isEmpty() && more.isEmpty() && (farm || draft.seasonId.isNotBlank()))) errors["items"]?.let { FieldError(it) }
+        moveNotice?.let { Box(Modifier.testTag("sale-move-conflict")) { FieldError(it) } }
         moveCard?.let { (group, grade) ->
             val from = cards.find { it.groupId == group && it.gradeId == grade }?.greenhouseId
             FarmPicker(title = "Pindah ke greenhouse", options = scope.names.entries.sortedBy { it.value.lowercase() }.map { FarmOption(it.key, it.value) },
                 selected = from.orEmpty(), optionTag = { "sale-line-gh-option-$it" }, onDismiss = { moveCard = null },
-                onSelect = { id -> moveCard = null; if (id != from) vm.edit { SaleFormModel.changeCardGreenhouse(it, group, grade, id, stock, scope) } }, sheet = true)
+                onSelect = { id ->
+                    moveCard = null
+                    moveNotice = if (id == from) null else SaleFormModel.moveConflict(draft, group, grade, id, stock, scope)
+                    if (id != from && moveNotice == null) vm.edit { SaleFormModel.changeCardGreenhouse(it, group, grade, id, stock, scope) }
+                }, sheet = true)
         }
     }
 }

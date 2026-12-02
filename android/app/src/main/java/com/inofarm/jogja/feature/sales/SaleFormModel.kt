@@ -154,13 +154,29 @@ object SaleFormModel {
      * it (kg kept, so a shortfall shows at once); otherwise the fruit is cleared and must be picked again from the new stock.
      */
     fun changeCardGreenhouse(draft: SaleDraft, groupId: String, gradeId: String, greenhouseId: String, stock: SaleStock, scope: SaleScope): SaleDraft {
-        val current = options(draft, stock, scope).find { it.groupId == groupId && it.gradeId == gradeId }
-        val target = current?.let { from -> stock.optionsFor(scope.members, greenhouseId).find {
-            SalePricing.key(it.varietyName) == SalePricing.key(from.varietyName) && it.quality == from.quality } }
+        if (moveConflict(draft, groupId, gradeId, greenhouseId, stock, scope) != null) return draft
+        val target = moveTarget(draft, groupId, gradeId, greenhouseId, stock, scope)
         return draft.copy(items = draft.items.map { line ->
             if (line.groupId != groupId || line.gradeId != gradeId) line
             else line.copy(greenhouseId = greenhouseId, groupId = target?.groupId.orEmpty(), gradeId = target?.gradeId.orEmpty())
         })
+    }
+
+    /** The same variety and quality in [greenhouseId], which a moved card takes over; null when that greenhouse has none. */
+    private fun moveTarget(draft: SaleDraft, groupId: String, gradeId: String, greenhouseId: String, stock: SaleStock, scope: SaleScope): StockOption? {
+        val from = options(draft, stock, scope).find { it.groupId == groupId && it.gradeId == gradeId } ?: return null
+        return stock.optionsFor(scope.members, greenhouseId).find {
+            SalePricing.key(it.varietyName) == SalePricing.key(from.varietyName) && it.quality == from.quality }
+    }
+
+    /**
+     * Why a card cannot move to [greenhouseId]: that greenhouse already has a card of the same variety and quality, and
+     * merging the two would repeat the pair. Null when the move is fine.
+     */
+    fun moveConflict(draft: SaleDraft, groupId: String, gradeId: String, greenhouseId: String, stock: SaleStock, scope: SaleScope): String? {
+        val target = moveTarget(draft, groupId, gradeId, greenhouseId, stock, scope) ?: return null
+        if (draft.items.none { it.groupId == target.groupId && it.gradeId == target.gradeId }) return null
+        return "${scope.greenhouseName(greenhouseId)} sudah punya kartu ${optionName(target)}. Tambah beratnya di kartu itu, atau hapus kartu ini."
     }
 
     /** "Dari GHn" rows of a farm-season sale: kg and money per greenhouse, each greenhouse rounded once like the server. */

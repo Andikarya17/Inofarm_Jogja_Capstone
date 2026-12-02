@@ -17,4 +17,15 @@ class HistorySeasonTest {
         assertEquals(emptySet<String>() to emptySet<String>(), HistorySeason.members("unknown", seasons, groups))
         assertNull(HistorySeason.members(null, seasons, groups))
     }
+
+    @Test fun pickedSeasonPicksUpGroupsSyncedAfterTheTap() {
+        val picked = HistorySeason.members("f1", seasons, groups)!!
+        // Nothing new: no reload.
+        assertNull(HistorySeason.refreshed("f1", picked.first, picked.second, seasons, groups))
+        // A planting group of s2 arrives later: the chip's filter grows without another tap.
+        val more = groups + JSONObject().put("id", "g4").put("season_id", "s2")
+        assertEquals(setOf("s1", "s2") to setOf("g1", "g3", "g4"), HistorySeason.refreshed("f1", picked.first, picked.second, seasons, more))
+        // Semua musim never filters.
+        assertNull(HistorySeason.refreshed(null, null, null, seasons, more))
+    }
 }
