@@ -85,6 +85,8 @@ internal fun FarmSeasonPage(
     onStartPlanting: (greenhouseId: String) -> Unit,
     onOpenGreenhouse: (String) -> Unit,
     onOpenArchive: (archiveId: String) -> Unit,
+    /** Called after every write the server accepted, so the Beranda reads its season list again. */
+    onChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var season by remember(seasonId) { mutableStateOf<FarmSeason?>(null) }
@@ -132,6 +134,7 @@ internal fun FarmSeasonPage(
                 season = block()
                 dialog = PageDialog.None; removing = null; notice = null
                 refresh++
+                onChanged()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -176,7 +179,9 @@ internal fun FarmSeasonPage(
 
     Column(Modifier.fillMaxWidth().testTag("farm-season-page")) {
         if (!inBar) PageHeader(current?.name ?: "Musim", subtitle, editAction, onBack)
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = FarmSpace.Page).padding(top = FarmSpace.Tiny, bottom = FarmSpace.Section),
+        // Inside the shell the content area already has the page gutter.
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (inBar) 0.dp else FarmSpace.Page)
+            .padding(top = FarmSpace.Tiny, bottom = FarmSpace.Section),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             notice?.let { Box(Modifier.testTag("farm-season-notice")) { Notice(it, true) } }
             when {
@@ -200,9 +205,9 @@ internal fun FarmSeasonPage(
             onSave = { name, start, notes -> write { repository.update(session, ticket, current, name, start, notes) } },
             onRemove = { dialogError = null; removing = it })
         PageDialog.Add -> AddGreenhouseSheet(current, remember(greenhouses, known, current) { FarmSeasonRules.choices(greenhouses, known, current) },
-            busy, dialogError, onDismiss = { if (!busy) dialog = PageDialog.None }) { ids ->
+            busy, dialogError, onDismiss = { if (!busy) dialog = PageDialog.None }, onSave = { ids ->
             write { repository.addMembers(session, ticket, current, ids.toList()) }
-        }
+        })
         is PageDialog.Close -> CloseFarmSeasonDialog(current.name, shown.check, busy, dialogError, onDismiss = { if (!busy) dialog = PageDialog.None }) { notes ->
             write { repository.close(session, ticket, current, notes) }
         }
@@ -220,6 +225,7 @@ internal fun FarmSeasonPage(
                 try {
                     season = repository.removeMember(session, ticket, current, member.greenhouseId)
                     removing = null; refresh++
+                    onChanged()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {

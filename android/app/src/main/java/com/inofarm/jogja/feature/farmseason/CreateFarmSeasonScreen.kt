@@ -305,8 +305,10 @@ internal fun AddGreenhouseSheet(
     error: String?,
     onDismiss: () -> Unit,
     onSave: (Set<String>) -> Unit,
+    /** Greenhouses ticked when the sheet opens, such as the one whose "Masukkan" opened it. */
+    initial: Set<String> = emptySet(),
 ) {
-    var selected by rememberSaveable(season.id) { mutableStateOf(emptyList<String>()) }
+    var selected by rememberSaveable(season.id) { mutableStateOf(choices.filter { it.enabled && it.id in initial }.map { it.id }) }
     var problem by remember { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
     // A swipe cannot close the sheet while the request runs.

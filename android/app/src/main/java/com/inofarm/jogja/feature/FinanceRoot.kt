@@ -230,6 +230,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var wizardOpen by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<String?>(null) }
     var wizardTarget by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var adminEdit by rememberSaveable(authState.session?.scope?.key) { mutableStateOf(false) }
+    // The farm season screens: the page and frozen copy live in the Beranda tab, Buat musim also opens from the wizard.
+    var farmSeasonNav by rememberSaveable(authState.session?.scope?.key, stateSaver = com.inofarm.jogja.feature.farmseason.FarmSeasonNav.Saver) {
+        mutableStateOf(com.inofarm.jogja.feature.farmseason.FarmSeasonNav()) }
+    // Raised after any farm season write, so the Beranda reads its season list and manager-home again.
+    var farmSeasonRevision by remember { mutableIntStateOf(0) }
     val openAdmin: (AdminResource) -> Unit = { adminGreenhouse = null; adminEdit = false; adminEntry = it }
     BackHandler(authState.loading && authState.session!=null) { /* Wait for the bounded local persistence boundary. */ }
     // The email is remembered only after the server accepted the login, never the password.
@@ -264,7 +269,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     sales, saleHistoryState, saleHistory, assetWorkspace, reportWorkspace,
                                     investmentWorkspace, openAdmin, { adminEntry = null },
                                     adminPeriodRequest, { adminPeriodRequest = null }, { id, edit -> adminGreenhouse = id; adminEdit = edit },
-                                    { wizardOpen = "" }, wizardTarget, { wizardTarget = null }, { id -> wizardOpen = id }, adminEntry != null)
+                                    { wizardOpen = "" }, wizardTarget, { wizardTarget = null }, { id -> wizardOpen = id }, adminEntry != null,
+                                    farmSeasonNav = farmSeasonNav, onFarmSeasonNav = { farmSeasonNav = it },
+                                    farmSeasonRevision = farmSeasonRevision, onFarmSeasonChanged = { farmSeasonRevision++ })
                             }
                         }
                     }
@@ -293,10 +300,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             contextState.greenhouses.find { it.optString("id") == id }?.let { row ->
                 com.inofarm.jogja.feature.admin.WizardRules.plantIn(row, contextState.seasons)
             } }
-        com.inofarm.jogja.feature.admin.GreenhouseWizardHost(adminSession, runtime.admin, context::refresh,
-            onOpenGreenhouse = { id -> wizardTarget = id to false; wizardOpen = null },
-            onRecord = { id -> wizardTarget = id to true; wizardOpen = null },
-            onClose = { wizardOpen = null }, plantIn = plantIn, farmSeasons = runtime.farmSeasons)
+        com.inofarm.jogja.feature.admin.GreenhouseWizardHost(adminSession, runtime.admin, { context.refresh(); farmSeasonRevision++ },
+            // A season page under the wizard (its Mulai semai) is where Back from the greenhouse page returns.
+            onOpenGreenhouse = { id -> farmSeasonNav = farmSeasonNav.openGreenhouse(); wizardTarget = id to false; wizardOpen = null },
+            onRecord = { id -> farmSeasonNav = farmSeasonNav.openGreenhouse(); wizardTarget = id to true; wizardOpen = null },
+            onClose = { wizardOpen = null }, plantIn = plantIn, farmSeasons = runtime.farmSeasons,
+            onCreateSeason = { id -> wizardOpen = null; farmSeasonNav = farmSeasonNav.startCreate(id) })
     }
     if(authState.session!=null && !authState.loading && authState.error!=null) AlertDialog(onDismissRequest=auth::clearError,title={Text("Belum keluar")},text={Text(authState.error!!)},confirmButton={TextButton(onClick=auth::clearError) {Text("Kembali ke isian")}})
 }
@@ -307,7 +316,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     expenseHistory:HistoryUiState,expenseHistoryVm:HistoryViewModel,allocationHistory:HistoryUiState,allocationHistoryVm:HistoryViewModel,attachment:AttachmentUiState,attachmentVm:AttachmentViewModel,ticket:Long,sale:SaleEntryState,saleVm:SaleEntryViewModel,saleHistory:HistoryUiState,saleHistoryVm:HistoryViewModel,asset:AssetWorkspace,reports:SeasonReportWorkspace,investments:InvestmentWorkspace,onAdmin:(AdminResource)->Unit,onAccessDenied:()->Unit,
     adminPeriodRequest: String?, onAdminPeriodOpened: () -> Unit, onAdminGreenhouse: (String?, Boolean) -> Unit,
     onAddGreenhouse: () -> Unit, wizardTarget: Pair<String, Boolean>?, onWizardTargetUsed: () -> Unit,
-    onStartPlanting: (String) -> Unit, adminOpen: Boolean = false) {
+    onStartPlanting: (String) -> Unit, adminOpen: Boolean = false,
+    farmSeasonNav: com.inofarm.jogja.feature.farmseason.FarmSeasonNav = com.inofarm.jogja.feature.farmseason.FarmSeasonNav(),
+    onFarmSeasonNav: (com.inofarm.jogja.feature.farmseason.FarmSeasonNav) -> Unit = {},
+    farmSeasonRevision: Int = 0, onFarmSeasonChanged: () -> Unit = {}) {
     val runtime:FinanceRuntime=viewModel()
     val tabState = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableStateOf(0) };var gh by rememberSaveable { mutableStateOf<String?>(null) };var season by rememberSaveable { mutableStateOf<String?>(null) };var group by rememberSaveable { mutableStateOf<String?>(null) }
@@ -387,6 +399,13 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     // with no copy on the device leaves the plain greenhouse list.
     val farmSeasons = if (manager) com.inofarm.jogja.feature.farmseason.rememberFarmSeasons(runtime.farmSeasons, session, ticket,
         syncUpdates, managerRefresh) else null
+    // A farm season write (page, Buat musim, Masukkan, wizard) changes seasons and running periods on the Beranda.
+    LaunchedEffect(farmSeasonRevision) { if (manager && farmSeasonRevision > 0) managerRefresh++ }
+    val farmSeasonChanged: () -> Unit = { onSync(); onFarmSeasonChanged() }
+    // "Masukkan" on a Beranda row: the greenhouse waiting to be added to a running season.
+    var addToSeason by rememberSaveable { mutableStateOf<String?>(null) }
+    val seasonPageOpen = manager && tab == 0 && farmSeasonNav.pageOpen
+    val backToSeason = manager && tab == 0 && gh != null && farmSeasonNav.from != null
     val greenhouseOpening = com.inofarm.jogja.feature.managerhome.rememberGreenhouseOpening()
     if (session.rejected || managerHome.sessionRejected) {
         LaunchedEffect(Unit) { onAccessDenied() }
@@ -519,7 +538,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             if (season == null || selectedGroup == null) group = null
         }
     }
-    val backEnabled = measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
+    val backEnabled = seasonPageOpen || backToSeason || measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
     // One back action for the system Back button, the gesture and the predictive preview below.
     val handleBack: () -> Unit = {
         when {
@@ -559,6 +578,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             harvestProgressOpen -> if (manager && harvestRecapList && harvestProgressGroup != null) harvestProgressGroup = null
                 else { harvestProgressOpen = false; harvestRecapList = false }
             correctionsOpen -> correctionsOpen = false
+            seasonPageOpen -> onFarmSeasonNav(farmSeasonNav.back())
+            backToSeason -> { gh = null; periodReview = false; onFarmSeasonNav(farmSeasonNav.backFromGreenhouse()) }
             tab == 1 && reviewActivity != null -> reviewActivity = null
             tab == 0 && !manager && selectedGreenhouse != null -> { gh = null; season = null; group = null }
             else -> tab=0
@@ -583,7 +604,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         manager && allocationHistory.selected != null -> FinanceDestination.Detail("allocation")
         history.selected != null -> FinanceDestination.Detail("activity")
         harvestHistory.selected != null -> FinanceDestination.Detail("harvest")
-        tab == 0 && manager && !harvestProgressOpen -> FinanceDestination.Tab(0)
+        tab == 0 && manager && !harvestProgressOpen -> farmSeasonNav.pageDestination ?: FinanceDestination.Tab(0)
         tab == 0 && correctionsOpen -> FinanceDestination.Page("corrections")
         tab == 0 && !harvestProgressOpen -> if (selectedGreenhouse != null) FinanceDestination.Page("greenhouse") else FinanceDestination.Tab(0)
         harvestProgressOpen -> FinanceDestination.Page("harvest-progress")
@@ -595,7 +616,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         expenseHistory.comparison != null || allocationHistory.comparison != null || asset.history.comparison != null || asset.depreciation.comparison != null
     // The verification detail keeps its own Back handling, and Back with the keyboard open only hides the keyboard.
     val previewBack = !writing && !comparing && !ime && !queueOpening && destination != FinanceDestination.Detail("verification") &&
-        (destination == FinanceDestination.Page("greenhouse") || destination is FinanceDestination.Detail)
+        (destination == FinanceDestination.Page("greenhouse") || destination is FinanceDestination.Detail ||
+            destination == FinanceDestination.Page("farm-season") || destination == FinanceDestination.Page("farm-season-archive"))
     var backPreview by remember { mutableFloatStateOf(0f) }
     var backFromLeft by remember { mutableStateOf(true) }
     val backScope = rememberCoroutineScope()
@@ -633,7 +655,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val managerFormOpen = manager && (activity.draft != null || activity.entry != null || harvest.draft != null || sale.draft != null ||
         financial.draft != null || asset.entry.draft != null || reports.state.draft != null ||
         investments.state.scenarioDraft != null || investments.state.reportDraft != null)
-    val showNavigation = !financePageOpen && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
+    val showNavigation = !financePageOpen && !seasonPageOpen && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
     val sessionExpired = session.expired()
     val detailOpen = history.selected != null || harvestHistory.selected != null
     val formOpen = activity.draft != null || activity.entry != null || harvest.draft != null
@@ -856,6 +878,21 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             sheet = true
         )
     }
+    // Buat musim draws edge to edge with its own insets, as the greenhouse wizard does, so it is a full-screen dialog.
+    if (manager && farmSeasonNav.create) com.inofarm.jogja.core.design.FarmFullScreenDialog(onDismissRequest = {}) {
+        com.inofarm.jogja.feature.farmseason.CreateFarmSeasonScreen(session, ticket, runtime.farmSeasons, context.greenhouses,
+            farmSeasons?.list?.seasons.orEmpty(), setOfNotNull(farmSeasonNav.createFor),
+            onClose = { onFarmSeasonNav(farmSeasonNav.back()) },
+            onSaved = { saved ->
+                tab = 0; gh = null; periodReview = false
+                onFarmSeasonNav(farmSeasonNav.saved(saved.id))
+                farmSeasonChanged()
+            })
+    }
+    addToSeason?.let { id ->
+        if (manager) com.inofarm.jogja.feature.farmseason.AddToSeasonFlow(session, ticket, runtime.farmSeasons, id,
+            farmSeasons?.list?.seasons.orEmpty(), context.greenhouses, onDismiss = { addToSeason = null }, onChanged = farmSeasonChanged)
+    }
     if (recordSheet) RecordSheet(::startRecord,
         { recordSheet = false }, if (manager) managerRecordChoices(financeVisibility.showRealCosts(session.scope.key)) else WorkerRecordChoices,
         worker = WorkerRecordTarget(
@@ -891,7 +928,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             val card = homeSnapshot?.selected ?: greenhouseOpening.card(gh)
             val active = card?.optBoolean("active", true) != false
             ManagerBar(card?.text("name") ?: "Greenhouse", card?.optJSONObject("period")?.text("variety"),
-                onBack = { gh = null; periodReview = false }, badge = if (active) "Aktif" to FarmTone.Good else "Nonaktif" to FarmTone.Neutral)
+                onBack = { gh = null; periodReview = false; if (farmSeasonNav.from != null) onFarmSeasonNav(farmSeasonNav.backFromGreenhouse()) },
+                badge = if (active) "Aktif" to FarmTone.Good else "Nonaktif" to FarmTone.Neutral)
         }
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
         tab == 5 -> ManagerBar("Riwayat", null, null)
@@ -962,7 +1000,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     if (target != tab) { showOutbox = false; reviewActivity = null }
                     // Tapping the tab you are on returns it to its first page (UI audit 28 Nov 2026, U1).
                     else if (manager) when (target) {
-                        0 -> { gh = null; periodReview = false }
+                        0 -> { gh = null; periodReview = false; onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav()) }
                         4 -> financeRoot++
                     }
                     correctionsOpen = false
@@ -1036,6 +1074,25 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     com.inofarm.jogja.feature.activities.trendCards(context), context.targets, syncUpdates, measurementFocus,
                     onFocus = { measurementFocus = it }, onBack = { measurementOpen = false; measurementFocus = null },
                     focusFromList = measurementFromList)
+                tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.archive != null ->
+                    com.inofarm.jogja.feature.farmseason.FarmSeasonArchiveScreen(session, ticket, runtime.farmSeasons, farmSeasonNav.archive,
+                        onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
+                tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.open != null ->
+                    com.inofarm.jogja.feature.farmseason.FarmSeasonPage(session, ticket, runtime.farmSeasons, farmSeasonNav.open, context.greenhouses,
+                        onBack = { onFarmSeasonNav(farmSeasonNav.back()) },
+                        // Until the season's own Ringkasan panen (Fase 4), the shortcut opens Rekap panen of every group.
+                        onOpenHarvestSummary = {
+                            harvestRecapList = true
+                            harvestProgressGreenhouse = null
+                            harvestProgressGroup = null
+                            harvestProgressOpen = true
+                        },
+                        // Until Keuangan per farm season (Fase 4), the shortcut opens the Keuangan tab.
+                        onOpenFinance = { tab = 4 },
+                        onStartPlanting = onStartPlanting,
+                        onOpenGreenhouse = { id -> onFarmSeasonNav(farmSeasonNav.openGreenhouse()); gh = id; periodReview = false },
+                        onOpenArchive = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) },
+                        onChanged = farmSeasonChanged)
                 // The home shortcut opens Rekap panen on this tab, so the progress screen below must win over the home list.
                 tab == 0 && manager && !harvestProgressOpen -> tabState.SaveableStateProvider("manager-home-${gh.orEmpty()}") {
                     ManagerHomeScreen(gh, managerHome, activity.queue, PaddingValues(
@@ -1075,8 +1132,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         opening = greenhouseOpening,
                         harvestPattern = { ghId -> HarvestPatternSection(ghId, context, harvest.records) },
                         farmSeasons = farmSeasons,
-                        // Until the farm season pages are wired, Mulai semai opens the greenhouse page, as its card did.
-                        onStartPlanting = { id -> gh = id; periodReview = false })
+                        onOpenFarmSeason = { id -> onFarmSeasonNav(farmSeasonNav.openSeason(id)) },
+                        onCreateFarmSeason = { onFarmSeasonNav(farmSeasonNav.startCreate()) },
+                        onStartPlanting = onStartPlanting,
+                        onAddToFarmSeason = { id -> addToSeason = id })
                 }
                 tab==0 && correctionsOpen -> WorkerCorrectionsScreen(workerCorrections, context, onOpen = { row ->
                     if (row.kind == "harvest") harvestHistoryVm.select(row.id) else historyVm.select(row.id)

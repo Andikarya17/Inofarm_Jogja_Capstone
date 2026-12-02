@@ -180,7 +180,9 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
                     maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = FarmSpace.Page).padding(top = FarmSpace.Tiny, bottom = FarmSpace.Section),
+        // Inside the shell the content area already has the page gutter.
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (inBar) 0.dp else FarmSpace.Page)
+            .padding(top = FarmSpace.Tiny, bottom = FarmSpace.Section),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val shown = view
             when {

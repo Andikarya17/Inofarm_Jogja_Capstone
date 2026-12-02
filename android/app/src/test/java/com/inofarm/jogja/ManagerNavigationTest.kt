@@ -1,13 +1,17 @@
 package com.inofarm.jogja
 
+import com.inofarm.jogja.feature.FinanceDestination
 import com.inofarm.jogja.feature.ManagerDestinations
 import com.inofarm.jogja.feature.ManagerScreenIds
 import com.inofarm.jogja.feature.RecordChoice
 import com.inofarm.jogja.feature.WorkerDestinations
 import com.inofarm.jogja.feature.WorkerRecordChoices
 import com.inofarm.jogja.feature.WorkerScreenIds
+import com.inofarm.jogja.feature.farmseason.FarmSeasonNav
 import com.inofarm.jogja.feature.navIndex
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,5 +45,53 @@ class ManagerNavigationTest {
         // One "Kegiatan" form holds readings too (17 Nov 2026), so Pengukuran is no longer its own tile.
         assertEquals(listOf("Kegiatan", "Panen"), WorkerRecordChoices.map { it.label })
         assertEquals(listOf("Kegiatan", "Panen", "Biaya", "Penjualan"), com.inofarm.jogja.feature.ManagerRecordChoices.map { it.label })
+    }
+
+    @Test fun farmSeasonPageOpensFromBerandaAndBackReturnsToTheTab() {
+        val home = FarmSeasonNav()
+        assertNull(home.destination)
+        val page = home.openSeason("s1")
+        assertEquals(FinanceDestination.Page("farm-season"), page.destination)
+        assertEquals(FinanceDestination.Page("farm-season"), page.pageDestination)
+        assertTrue(page.pageOpen)
+        // Back leaves the page, and the shell is on the Beranda tab again.
+        val back = page.back()
+        assertNull(back.destination)
+        assertEquals(FinanceDestination.Tab(0), back.destination ?: FinanceDestination.Tab(0))
+    }
+
+    @Test fun frozenCopyOpensOverTheSeasonPageAndBackReturnsToIt() {
+        val page = FarmSeasonNav().openSeason("s1")
+        val archive = page.openArchive("a1")
+        assertEquals(FinanceDestination.Page("farm-season-archive"), archive.destination)
+        assertEquals(page, archive.back())
+    }
+
+    @Test fun buatMusimOpensTheFormAndBackClosesOnlyTheForm() {
+        val create = FarmSeasonNav().startCreate()
+        assertEquals(FinanceDestination.Form("farm-season"), create.destination)
+        // The form is a full-screen dialog over the shell: the page underneath keeps its own place.
+        assertNull(create.pageDestination)
+        assertEquals(FarmSeasonNav(), create.back())
+        val fromWizard = FarmSeasonNav().startCreate("gh5")
+        assertEquals("gh5", fromWizard.createFor)
+        val overPage = FarmSeasonNav().openSeason("s1").startCreate()
+        assertEquals(FarmSeasonNav().openSeason("s1"), overPage.back())
+    }
+
+    @Test fun savedSeasonOpensItsPage() {
+        val saved = FarmSeasonNav().startCreate("gh5").saved("s9")
+        assertEquals(FarmSeasonNav().openSeason("s9"), saved)
+        assertFalse(saved.create)
+    }
+
+    @Test fun greenhouseOpenedFromTheSeasonPageReturnsToIt() {
+        val page = FarmSeasonNav().openSeason("s1")
+        val greenhouse = page.openGreenhouse()
+        assertFalse(greenhouse.pageOpen)
+        assertEquals("s1", greenhouse.from)
+        assertEquals(page, greenhouse.backFromGreenhouse())
+        // A greenhouse opened from the Beranda has no season to return to.
+        assertEquals(FarmSeasonNav(), FarmSeasonNav().openGreenhouse().backFromGreenhouse())
     }
 }
