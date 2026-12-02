@@ -32,19 +32,29 @@ Branch `musim-kebun-android-musim`, dibuat dari branch Fase 2 `musim-kebun-backe
 - **Fixture uji nyata (`6c835fd`)**: cleanup juga menghapus baris feed tingkat kebun (musim, salinan, lembar dan baris biaya standar) dan gagal bila masih ada baris feed fixture.
 - **Rencana Fase 4**: catatan helper `canAccess` untuk record tingkat kebun di jalur store dan repository, plus tes draf penjualan tingkat kebun.
 
+## Gelombang akhir 2 Desember 2026 (review seluruh branch)
+
+- **Anggota musim hanya memuat kelompok aktif (backend, `967774f`)**: `members[].groups` di `farm-seasons` kini hanya kelompok tanam aktif. Beranda dan halaman musim tidak lagi menganggap GH yang hanya punya kelompok nonaktif sebagai sudah semai; panen kelompok nonaktif tetap dihitung di `harvested_kg`. Android tidak berubah (membaca `groups[]`). Deskripsi OpenAPI `FarmSeasonMember.groups` diperbarui.
+- **Buka kembali melewati GH nonaktif (backend, `967774f`)**: periode berjalan GH yang sekarang nonaktif tidak dipulihkan. Ringkasan OpenAPI reopen menyebutnya. Tes baru `test_reopen_does_not_restore_the_period_of_a_greenhouse_that_is_inactive_now`, dan tes jumlah penjualan kini juga memeriksa kelompok yang dinonaktifkan keluar dari `groups`. RED dengan baris service dikembalikan: 2 tes ini gagal.
+- **Tes salinan beku tidak lagi bergantung pada urutan acak (`967774f`)**: `test_inactive_greenhouses_leave_farm_season_finance` gagal sekali-sekali karena dua baris satu penjualan punya `paid_at` dan `created_at` sama sehingga urutannya jatuh ke id acak. Pernyataannya kini tanpa urutan (`assertEqualsCanonicalizing`); kode tidak diubah.
+- **Kelola menamai GH yang sudah semai (`e8ff2ad`)**: GH dengan kelompok aktif di musim terbukanya tetapi tanpa periode berjalan kini menampilkan varietas seperti Beranda: baris daftar "Yellow hami · 1 pekerja", pahlawan pengaturan GH "Yellow hami" dengan "semai <tanggal>", bukan "Belum mulai semai". Nama varietas dibaca dari daftar `varieties` (Kelola membaca satu daftar lagi secara paralel). Tata letak lain tidak berubah. Tangkapan di `outputs/musim-kebun-fase-3/final-wave/` (tidak di-commit).
+- **Ingatan kirim ulang (`e8ff2ad`)**: KDoc `FarmSeasonRepository` diperbaiki (kirim ulang isi yang sama memakai `operation_id` dan amplop yang sama, isi berubah mendapat yang baru, amplop dibuang saat sukses atau 4xx). Amplop yang disimpan dibuang saat keluar (`clear()` di alur logout) dan saat generasi sesi berganti, sehingga sesi berikutnya tidak mengirim ulang amplop lama. Tes `newSessionDoesNotResendTheEnvelopeOfTheOldOne` (RED tanpa perbaikan: `operation_id` sama).
+- **Batas tunggu `FarmSeasonUiTest` 15 detik** di semua `waitUntil` yang sebelumnya 5 detik.
+- **Rencana Fase 5**: catatan runbook pemutaran ulang feed satu kali di HP pengelola, aturan pemulihan periode saat buka kembali, dan pemeriksaan `.env.testing` serta penanda `leaveApksInstalledAfterRun` sebelum uji perangkat.
+
 ## Hasil tes
 
-| Pemeriksaan | Baseline (1 Desember, `26393ea`) | Sesudah Task 8 |
-|---|---|---|
-| Backend `test-backend.ps1` (MySQL `inofarm_test`) | 374 tes, 11.039 assertion (Fase 2) | guard 4/4; 376 tes, 11.067 assertion, lulus |
-| `check-finance-contracts.py` | lulus | lulus |
-| `build-android.ps1` (assemble, JVM, lint) | JVM 276, lint 0 error / 20 peringatan | JVM 305/305, lint 0 error / 20 peringatan / 3 hint |
-| `ManagerNavigationTest` (JVM) | 6 | 14 (8 baru untuk navigasi musim dan Kembali) |
-| `FarmSeasonUiTest` (emulator, fixture) | 0 (kelas baru), 36 di Task 7 | 39/39 |
-| `FinanceLocalStoreTest` (emulator) | 30/30 | 33/33 (3 tes baru Task 3) |
-| `FinanceAdminUiTest` (emulator) | 11/11 | 11/11 |
-| `FinanceOverviewUiTest` (emulator) | 7/7 | 7/7 |
-| `FarmSeasonBackendDeviceTest` (emulator, backend nyata) | tidak ada | 1/1, 9 langkah lulus |
+| Pemeriksaan | Baseline (1 Desember, `26393ea`) | Sesudah Task 8 | Gelombang akhir |
+|---|---|---|---|
+| Backend `test-backend.ps1` (MySQL `inofarm_test`) | 374 tes, 11.039 assertion (Fase 2) | guard 4/4; 376 tes, 11.067 assertion, lulus | guard 4/4; 377 tes, 11.079 assertion, lulus |
+| `check-finance-contracts.py` | lulus | lulus | lulus |
+| `build-android.ps1` (assemble, JVM, lint) | JVM 276, lint 0 error / 20 peringatan | JVM 305/305, lint 0 error / 20 peringatan / 3 hint | JVM 305/305, lint 0 error / 20 peringatan / 3 hint |
+| `ManagerNavigationTest` (JVM) | 6 | 14 (8 baru untuk navigasi musim dan Kembali) | 14 (bagian dari JVM 305) |
+| `FarmSeasonUiTest` (emulator, fixture) | 0 (kelas baru), 36 di Task 7 | 39/39 | 40/40, tiga kali berturut-turut |
+| `FinanceLocalStoreTest` (emulator) | 30/30 | 33/33 (3 tes baru Task 3) | tidak dijalankan ulang |
+| `FinanceAdminUiTest` (emulator) | 11/11 | 11/11 | 13/13 (2 tes GH sudah semai) |
+| `FinanceOverviewUiTest` (emulator) | 7/7 | 7/7 | tidak dijalankan ulang |
+| `FarmSeasonBackendDeviceTest` (emulator, backend nyata) | tidak ada | 1/1, 9 langkah lulus | tidak dijalankan ulang (alur data tidak berubah) |
 
 Semua jalankan `connectedDebugAndroidTest` memakai `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true`; aplikasi tetap terpasang sesudahnya. Tes UI di atas memakai fixture `FinanceApi` di dalam tes, bukan database.
 
@@ -98,7 +108,7 @@ Di emulator dengan data nyata `inofarm_test` sesudah tes di atas, tangkapan laya
 - `FarmSeasonPage` mendapat parameter `onChanged` dan `revision`, dan halaman musim serta salinan tidak menambah tepi 16 dp lagi saat berada di shell (sebelumnya terhitung dua kali).
 - Pilihan "mockup di atas brief" dari Task 4–7 (tercatat di ledger): kartu "belum masuk musim" di wizard dengan dua tombol; "Masukkan ke musim berjalan" memilih musim di dalam wizard; baris GH di luar musim mengikuti mockup, bukan kartu GH lama; "Ikut musim sejak" diganti "Musim mulai <tanggal>" karena tanggal ikut tidak ada di model; Keluarkan GH di sheet Ubah musim (kemudian dipindah ke baris GH atas keputusan pemilik); "Lewati langkah ini" dihapus dan diganti "Nanti saja" (disetujui pemilik).
 - Kalimat petunjuk di bawah daftar GH halaman musim: kalimat pertama sama dengan mockup, kalimat kedua menyebut "tombol pilihan di barisnya", bukan "lewat halaman greenhouse itu", karena Keluarkan kini ada di baris GH dan halaman GH tidak diubah.
-- Di Kelola, GH yang sudah semai tanpa periode berjalan tidak lagi berlabel "Belum mulai semai" di daftar (barisnya menampilkan jumlah pekerja), dan halaman pengaturannya tidak menampilkan tombol Mulai semai. Teks pahlawan halaman pengaturan tidak diubah.
+- Di Kelola, GH yang sudah semai tanpa periode berjalan tidak lagi berlabel "Belum mulai semai" di daftar, dan halaman pengaturannya tidak menampilkan tombol Mulai semai. Sejak gelombang akhir baris dan pahlawan pengaturan menampilkan varietasnya seperti Beranda.
 
 ## Batas
 
@@ -108,7 +118,7 @@ Di emulator dengan data nyata `inofarm_test` sesudah tes di atas, tangkapan laya
 - Insiden 2 Desember: jalan tes UI sebelum penanda `leaveApksInstalledAfterRun` ditambahkan meng-uninstall aplikasi di emulator, sehingga data lokal aplikasi di emulator hilang. Sejak itu semua jalan memakai penanda tersebut.
 - Jalur pemilih musim Masukkan (lebih dari satu musim berjalan) hanya diuji dengan fixture (`masukkanWithTwoRunningSeasonsAsksWhichSeasonFirst`); di `inofarm_test` hanya ada satu musim berjalan saat uji nyata.
 - `FarmSeasonUiTest.closeDialogListsWarningsAndStillCloses` sekali gagal karena menunggu 5 detik halaman tertutup di swiftshader; batas tunggu dinaikkan ke 15 detik, lalu kelas lulus 39/39.
-- Aturan "sudah semai" di Beranda dan halaman musim memakai daftar kelompok dari server, yang tidak membedakan kelompok aktif dan nonaktif; GH yang hanya punya kelompok nonaktif juga tidak ditawari Mulai semai di sana (lebih ketat dari Kelola).
+- Aturan "sudah semai" kini sama di Beranda, halaman musim dan Kelola: kelompok aktif di musim terbuka GH (server hanya mengirim kelompok aktif sejak gelombang akhir).
 - Form Catat dan Keuangan masih memakai alur lama (pilih GH; Keuangan per nomor) sampai Fase 4.
 - `inofarm_finance_local` belum dimigrasi (Fase 5).
 

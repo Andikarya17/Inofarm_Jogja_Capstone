@@ -129,6 +129,14 @@ Pemeriksaan tambahan sesudah migrate (hasil review akhir Fase 2, semua hanya bac
 
 ---
 
+### Catatan runbook dari Fase 3 Android (gelombang akhir 2 Desember 2026)
+
+- **Pemutaran ulang feed satu kali di HP pengelola.** Sesudah aplikasi baru terpasang, HP pengelola mengirim `farm_rows=1` pada `sync/changes`. Penanda itu mengubah kunci cakupan di server, sehingga kursor lama tidak cocok dan feed diputar ulang dari awal satu kali. Baru sesudah itu baris tingkat kebun (musim kebun, salinan beku, lembar dan baris biaya standar tingkat kebun) masuk ke HP. Pemutaran ulang aman (baris disimpan dengan upsert per versi), tetapi bisa butuh waktu pada data besar. Tunggu sinkron pertama selesai di setiap HP pengelola sebelum memeriksa layar musim. HP pekerja tidak mengirim penanda itu dan tidak berubah.
+- **Buka kembali musim kebun hanya memulihkan periode berjalan yang diakhiri oleh penutupan musim kebun itu sendiri** (baris audit `farm_close` milik penutupan terakhir). Tidak dipulihkan: penutupan lama satu GH lewat `seasons/{id}/close`, GH yang sekarang nonaktif, kelompok yang sudah dinonaktifkan, GH yang sudah punya periode berjalan lain, dan GH yang sudah masuk musim lain. Untuk GH seperti itu pengelola menetapkan tanam saat ini sendiri dari Kelola.
+- **Sebelum uji perangkat terhadap backend nyata** (bukan database aplikasi): baca `backend/.env.testing` dan pastikan `DB_DATABASE=inofarm_test`; bila bukan, berhenti. Setiap jalan `connectedDebugAndroidTest` wajib memakai `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true`. Tanpa penanda itu Gradle meng-uninstall aplikasi sesudah tes dan data lokal aplikasi di emulator hilang (insiden 2 Desember 2026). Jangan meng-uninstall aplikasi; pasang dengan `adb install -r`.
+
+---
+
 ### Task 4: Coba aplikasi terhadap database asli (tanpa menyimpan data)
 
 - [ ] **Step 1:** Jalankan backend aplikasi lokal seperti biasa (`./scripts/start-backend.ps1`), `adb reverse` port yang dipakai, `adb install -r` APK debug dari main terbaru ke `Inofarm_Botanical_API30`.
