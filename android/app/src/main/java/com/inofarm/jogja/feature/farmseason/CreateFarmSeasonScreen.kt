@@ -117,11 +117,13 @@ internal fun CreateFarmSeasonScreen(
         if (problems.isEmpty()) { serverError = null; step = 2 }
     }
 
-    suspend fun reload() {
-        val fresh = runCatching { repository.list(session, ticket) }.getOrNull() ?: return
+    /** False when the list could not be read; the form then says so instead of changing nothing in silence. */
+    suspend fun reload(): Boolean {
+        val fresh = runCatching { repository.list(session, ticket) }.getOrNull() ?: return false
         known = fresh.seasons
         val open = FarmSeasonRules.choices(greenhouses, fresh.seasons).filter { it.enabled }.map { it.id }.toSet()
         selected = selected.filter { it in open }
+        return true
     }
 
     fun save() {
@@ -145,7 +147,12 @@ internal fun CreateFarmSeasonScreen(
                 serverError = OFFLINE
             } catch (failure: Exception) {
                 when {
-                    FarmSeasonErrors.greenhouseConflict(failure) -> { reload(); serverError = FarmSeasonErrors.message(failure) }
+                    // Under the list's own key, so tapping the error bar scrolls to the greenhouses.
+                    FarmSeasonErrors.greenhouseConflict(failure) -> {
+                        val read = reload()
+                        fieldErrors = mapOf("greenhouses" to FarmSeasonErrors.message(failure))
+                        if (!read) serverError = "Daftar musim belum terbaca. Coba lagi."
+                    }
                     FarmSeasonErrors.nameTaken(failure) -> { reload(); step = 1; fieldErrors = mapOf("name" to FarmSeasonErrors.message(failure)) }
                     else -> serverError = FarmSeasonErrors.message(failure)
                 }
@@ -259,7 +266,7 @@ private fun GreenhouseChecklist(choices: List<GreenhouseChoice>, selected: Set<S
                     .testTag("farm-season-gh-${choice.id}")
                     .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = FarmSpace.Medium),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    Checkbox(checked = on, onCheckedChange = null, enabled = choice.enabled,
+                    Checkbox(checked = on, onCheckedChange = null, enabled = enabled && choice.enabled,
                         colors = CheckboxDefaults.colors(checkedColor = colors.primary))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(choice.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold,
@@ -333,8 +340,9 @@ internal fun AddGreenhouseSheet(
                         onToggle = { gh -> selected = if (gh in selected) selected - gh else selected + gh; problem = null },
                         onSelectAll = { selected = choices.filter { it.enabled }.map { it.id }; problem = null })
                 }
-                error?.let { Notice(it, true) }
             }
+            // Outside the scroll, right above the buttons, so the reason is seen without scrolling the list.
+            error?.let { Box(Modifier.testTag("farm-season-add-error")) { Notice(it, true) } }
             Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onDismiss, Modifier.weight(1f).heightIn(min = 52.dp).testTag("farm-season-add-cancel"), enabled = !busy,
                     shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colors.outline)) {
