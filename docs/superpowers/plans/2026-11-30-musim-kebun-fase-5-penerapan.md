@@ -12,6 +12,8 @@
 
 **Prasyarat:** Fase 1–4 sudah di-merge ke main, dan branch kerja fase ini dibuat dari main terbaru.
 
+**Mulai dari:** [serah terima Fase 1 sampai 4](../../context/HANDOFF_MUSIM_KEBUN_FASE_1_4_20261202.md): hasil, beda dengan rencana, temuan, yang ditunda dan yang wajib diuji di Task 4.
+
 ## Global Constraints
 
 - Database pengguna (`inofarm_finance_local`, `inofarm_local`) **tidak pernah** dikenai `migrate:fresh`, `migrate:reset`, `db:seed`, `local-database.ps1`, restore atau purge dalam fase ini.
