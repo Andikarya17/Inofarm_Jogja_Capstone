@@ -1,7 +1,6 @@
 package com.inofarm.jogja.feature.admin
 
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.alpha
 import com.inofarm.jogja.feature.FarmFormBar
 import com.inofarm.jogja.feature.FarmFormSection
@@ -36,6 +35,8 @@ import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 import com.inofarm.jogja.feature.auth.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
@@ -167,9 +168,11 @@ fun GreenhouseWizardHost(
     val operations = remember { mutableMapOf<String, JSONObject>() }
 
     // Running farm seasons for the chips; only read while the greenhouse still needs a season.
-    LaunchedEffect(reloadSeasons, seasonId == null) {
-        if (seasonId != null) return@LaunchedEffect
-        val repository = farmSeasons ?: run { running = emptyList(); return@LaunchedEffect }
+    // The state writes stay on the main thread: a test's effect dispatcher can resume on the IO thread, and a write from
+    // there may not schedule a recomposition.
+    LaunchedEffect(reloadSeasons, seasonId == null) { withContext(Dispatchers.Main.immediate) {
+        if (seasonId != null) return@withContext
+        val repository = farmSeasons ?: run { running = emptyList(); return@withContext }
         seasonsFailed = false
         val list = try { repository.list(session, ticket).seasons.filter { it.open } }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -177,7 +180,7 @@ fun GreenhouseWizardHost(
         running = list.orEmpty()
         if (chosen == null || (chosen != LATER && running.orEmpty().none { it.id == chosen }))
             chosen = running.orEmpty().firstOrNull()?.id ?: if (plantIn == null) LATER else null
-    }
+    } }
 
     // An operation is reused only while its payload is identical (a lost-response retry); edited fields get a fresh one.
     suspend fun send(form: AdminForm, password: String = ""): JSONObject? {
@@ -193,7 +196,7 @@ fun GreenhouseWizardHost(
     fun run(label: String, work: suspend () -> Unit) {
         if (busy) return
         busy = true; error = null; progress = label
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             try { work() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: JoinFailure) { error = failure.text }
@@ -236,10 +239,12 @@ fun GreenhouseWizardHost(
     }
 
     fun savePlanting() {
+        // Only "Nanti saja" saves without sowing; anything typed is never dropped while the season list is still loading.
+        if (seasonId == null && plantIn == null && chosen == LATER) { finished = true; return }
         val target = running.orEmpty().firstOrNull { it.id == chosen }
-        if (seasonId == null && plantIn == null && target == null) { finished = true; return }
         val problems = WizardRules.plantingErrors((0 until count).map { names[it] to populations[it] }, sowing, transplant) +
-            (if (seasonId == null && target == null) mapOf("season" to "Pilih musim untuk greenhouse ini.") else emptyMap())
+            (if (seasonId == null && target == null) mapOf("season" to if (running == null) "Daftar musim masih dimuat. Tunggu sebentar lalu simpan lagi."
+                else "Pilih musim untuk greenhouse ini.") else emptyMap())
         fieldErrors = problems
         if (problems.isNotEmpty()) return
         run("Menyimpan semai…") {
@@ -346,8 +351,8 @@ fun GreenhouseWizardHost(
                                         Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                             FarmIconTile(FarmIcon.AlertTriangle, tone = FarmTone.Amber, size = 52.dp)
                                             Text("Greenhouse ini belum masuk musim", Modifier.semantics { heading() },
-                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            Text("Masukkan ke musim berjalan atau buat musim baru.", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                                                style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                            Text("Masukkan ke musim berjalan atau buat musim baru.", style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             if (running.orEmpty().isNotEmpty()) Button(onClick = { joining = true; if (chosen == null) chosen = running!!.first().id },
                                                 shape = FarmShape.Control, modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-join-season")) {
@@ -431,7 +436,7 @@ fun GreenhouseWizardHost(
                 }
                 if (!finished && !(step == 2 && plantIn != null && seasonId == null && !joining)) FarmFormBar("wizard-back", { if (step > 1 && plantIn == null) step-- else close() }, "wizard-next", if (step == 2) "Simpan dan selesai" else "Simpan dan lanjut",
                     { if (step == 1) saveGreenhouse() else savePlanting() },
-                    enabled = !busy, busy = busy, saveLabel = if (step == 1 || plantIn != null) "Batal" else "Kembali", showSave = true)
+                    enabled = !busy && !(step == 2 && seasonId == null && running == null), busy = busy, saveLabel = if (step == 1 || plantIn != null) "Batal" else "Kembali", showSave = true)
             }
             }
         }
