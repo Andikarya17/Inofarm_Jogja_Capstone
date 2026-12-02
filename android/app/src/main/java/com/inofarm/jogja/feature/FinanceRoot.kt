@@ -1329,7 +1329,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     }
                                 }
                             }
-                            if (manager) com.inofarm.jogja.feature.history.CanopyTypeChips(historyChip, choose)
+                            if (manager) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                                val seasonList = farmSeasons?.list?.seasons.orEmpty()
+                                if (seasonList.isNotEmpty()) com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
+                                    historyVm.applySeason(picked, context.seasons, context.groups)
+                                    harvestHistoryVm.applySeason(picked, context.seasons, context.groups)
+                                }
+                                com.inofarm.jogja.feature.history.CanopyTypeChips(historyChip, choose)
+                            }
                             else Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                                 RecordTypeChips(historyChip, manager, history.mine, choose)
                                 com.inofarm.jogja.feature.history.WorkerGreenhouseChips(context, history.filter.greenhouseId) { picked ->

@@ -25,7 +25,9 @@ data class LocalRecord(val id: String, val kind: String, val greenhouseId: Strin
 data class QueuedOperation(val id: String, val entityId: String, val revision: Long, val envelope: JSONObject, val hash: String, val state: String, val attempts: Int, val error: JSONObject?,val blobId:String?=null)
 /** [groupSeasons]: with a group filter, also keep greenhouse-level records (no group) of these seasons (17 Nov 2026). */
 data class LocalHistoryFilter(val groupId:String?=null,val type:String?=null,val from:String?=null,val until:String?=null,val recordState:String?=null,val greenhouseId:String?=null,val groups:Set<String>?=null,val seasonId:String?=null,val expenseId:String?=null,val ownerId:String?=null,val scenarioId:String?=null,
-    val groupSeasons:Set<String>?=null,val entryBatchId:String?=null)
+    val groupSeasons:Set<String>?=null,val entryBatchId:String?=null,
+    /** Fase 4 Riwayat per musim: records of these memberships (greenhouse-level rows) or of these planting groups. */
+    val memberSeasons:Set<String>?=null,val memberGroups:Set<String>?=null)
 /** One record of a multi-record entry: [body] is stored on the device, [payload] is sent. */
 data class QueuedSection(val id:String,val body:JSONObject,val payload:JSONObject)
 data class LocalBlob(val id:String,val entityId:String,val kind:String,val greenhouseId:String,val state:String,val body:JSONObject)
@@ -232,6 +234,13 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             require(groups.size<=1000)
             if(groups.isEmpty() && seasons.isEmpty()) where.append(" AND 0=1")
             else {where.append(" AND (group_id IN (${(groups.ifEmpty { setOf("") }).joinToString(",") {"?"}})${greenhouseLevel()})");args.addAll(groups.ifEmpty { setOf("") });args.addAll(seasons)}
+        }
+        if(filter.memberSeasons!=null || filter.memberGroups!=null) {
+            val members=filter.memberSeasons.orEmpty().toList();val memberGroups=filter.memberGroups.orEmpty().toList()
+            require(members.size+memberGroups.size<=1000)
+            val parts=listOfNotNull(members.takeIf {it.isNotEmpty()}?.let {"season_id IN (${it.joinToString(",") {"?"}})"},
+                memberGroups.takeIf {it.isNotEmpty()}?.let {"group_id IN (${it.joinToString(",") {"?"}})"})
+            if(parts.isEmpty()) where.append(" AND 0=1") else {where.append(" AND (${parts.joinToString(" OR ")})");args.addAll(members);args.addAll(memberGroups)}
         }
         filter.from?.let {LocalDate.parse(it);where.append(" AND occurred_date>=?");args.add(it)}
         filter.until?.let {LocalDate.parse(it);where.append(" AND occurred_date<=?");args.add(it)}

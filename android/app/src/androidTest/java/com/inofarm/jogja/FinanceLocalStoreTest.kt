@@ -589,4 +589,23 @@ class FinanceLocalStoreTest {
         assertFalse(store.canAccess("account-a",FARM_SCOPE_GREENHOUSE))
         assertTrue(store.canAccess("account-a",gh))
     }
+    @Test fun seasonFilterIncludesGreenhouseLevelAndGroupRecords() {
+        store.initialize("account-a",epoch,UserRole.MANAGER)
+        val s1=UUID.randomUUID().toString();val s2=UUID.randomUUID().toString();val g1=UUID.randomUUID().toString();val g2=UUID.randomUUID().toString()
+        fun row(kind:String,id:String,data:JSONObject)=JSONObject().put("entity_type",kind).put("entity_id",id).put("greenhouse_id",gh).put("version",1).put("tombstone",false)
+            .put("data",data.put("id",id).put("version",1).put("record_state","active").put("occurred_at","2026-11-20T08:00:00+07:00"))
+        val measureIn=UUID.randomUUID().toString();val measureOut=UUID.randomUUID().toString();val sprayIn=UUID.randomUUID().toString();val harvestIn=UUID.randomUUID().toString();val harvestOut=UUID.randomUUID().toString()
+        store.applyPull("account-a",page(JSONArray()
+            .put(row("activity",measureIn,JSONObject().put("season_id",s1).put("planting_group_id",JSONObject.NULL).put("activity_type","measurement")))
+            .put(row("activity",measureOut,JSONObject().put("season_id",s2).put("planting_group_id",JSONObject.NULL).put("activity_type","measurement")))
+            .put(row("activity",sprayIn,JSONObject().put("season_id",s1).put("planting_group_id",g1).put("activity_type","spray")))
+            .put(row("harvest",harvestIn,JSONObject().put("planting_group_id",g1).put("items",JSONArray())))
+            .put(row("harvest",harvestOut,JSONObject().put("planting_group_id",g2).put("items",JSONArray())))))
+        val filter=LocalHistoryFilter(memberSeasons=setOf(s1),memberGroups=setOf(g1))
+        assertEquals(setOf(measureIn,sprayIn),store.records("account-a",kind="activity",filter=filter).map {it.id}.toSet())
+        assertEquals(setOf(harvestIn),store.records("account-a",kind="harvest",filter=filter).map {it.id}.toSet())
+        // A farm season with no membership on this device shows nothing, not everything.
+        assertTrue(store.records("account-a",kind="activity",filter=LocalHistoryFilter(memberSeasons=emptySet(),memberGroups=emptySet())).isEmpty())
+        assertEquals(3,store.records("account-a",kind="activity").size)
+    }
 }

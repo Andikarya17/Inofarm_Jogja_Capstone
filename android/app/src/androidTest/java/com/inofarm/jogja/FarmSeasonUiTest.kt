@@ -746,6 +746,24 @@ class FarmSeasonUiTest {
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-season-hero").fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun historySeasonChipsPickAFarmSeason() {
+        val seasons = listOf(FarmSeason.from(seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1))),
+            FarmSeason.from(seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))))
+        var picked by androidx.compose.runtime.mutableStateOf<String?>(null)
+        val calls = mutableListOf<String?>()
+        rule.setContent { InofarmTheme {
+            com.inofarm.jogja.feature.history.HistorySeasonChips(seasons, picked) { calls += it; picked = it }
+        } }
+        rule.onNodeWithTag("history-season-all").assertIsSelected().assertTextEquals("Semua musim")
+        val left = { tag: String -> rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x }
+        // Newest start first, after Semua musim.
+        assertTrue(left("history-season-$seasonB") < left("history-season-$seasonA"))
+        rule.onNodeWithTag("history-season-$seasonA").performScrollTo().performClick()
+        rule.onNodeWithTag("history-season-$seasonA").assertIsSelected()
+        rule.onNodeWithTag("history-season-all").performScrollTo().performClick()
+        assertEquals(listOf(seasonA, null), calls)
+    }
+
     @Test fun masukkanWithTwoRunningSeasonsAsksWhichSeasonFirst() {
         val a = seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1))
         val b = seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))
