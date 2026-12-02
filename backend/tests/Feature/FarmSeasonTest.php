@@ -380,6 +380,55 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('open', DB::table('seasons')->where('id', $ctx['season']['id'])->value('status'));
     }
 
+    public function test_reopen_restores_the_running_period_the_close_ended(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $gh = $ctx['gh']['id'];
+        $this->postJson('/api/v2/greenhouses/'.$gh.'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $ctx['group']['id'], 'reason' => 'Review sintetis'], 'designate_period', $gh, 1))->assertOk();
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+        $version = (int) DB::table('farm_seasons')->where('id', $farmId)->value('version');
+        $this->closeFarm($farmId, $version)->assertOk();
+        $this->assertNull(DB::table('greenhouses')->where('id', $gh)->value('running_group_id'));
+
+        $this->reopenFarm($farmId, $version + 1)->assertOk();
+
+        $row = DB::table('greenhouses')->where('id', $gh)->first();
+        $this->assertSame($ctx['group']['id'], $row->running_group_id);
+        $this->assertTrue((bool) $row->running_period_reviewed);
+        $this->assertSame(4, (int) $row->version);
+        $feed = DB::table('change_feed')->where('entity_type', 'greenhouses')->where('entity_id', $gh)->orderByDesc('sequence')->first();
+        $this->assertSame(4, (int) $feed->version);
+        $this->assertSame($ctx['group']['id'], json_decode($feed->body, true)['running_group_id']);
+        $ghAudit = collect($this->getJson('/api/v2/greenhouses/'.$gh.'/audit')->assertOk()->json('data'))->last();
+        $this->assertSame('farm_reopen', $ghAudit['action']);
+        $this->assertSame(4, $ghAudit['version']);
+        $this->assertNull($ghAudit['changes']['before']['running_group_id']);
+        $this->assertSame($ctx['group']['id'], $ghAudit['changes']['after']['running_group_id']);
+        // Manager home reads the period as running again.
+        $this->assertSame(1, DB::table('audit_logs')->where('entity_type', 'greenhouses')->where('entity_id', $gh)->where('action', 'farm_reopen')->count());
+    }
+
+    public function test_reopen_does_not_restore_a_group_that_was_deactivated_meanwhile(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $gh = $ctx['gh']['id'];
+        $this->postJson('/api/v2/greenhouses/'.$gh.'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $ctx['group']['id'], 'reason' => 'Review sintetis'], 'designate_period', $gh, 1))->assertOk();
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+        $version = (int) DB::table('farm_seasons')->where('id', $farmId)->value('version');
+        $this->closeFarm($farmId, $version)->assertOk();
+        DB::table('planting_groups')->where('id', $ctx['group']['id'])->update(['active' => false]);
+
+        $this->reopenFarm($farmId, $version + 1)->assertOk();
+
+        $row = DB::table('greenhouses')->where('id', $gh)->first();
+        $this->assertNull($row->running_group_id);
+        $this->assertSame(3, (int) $row->version);
+    }
+
     public function test_close_leaves_a_running_group_from_another_season_untouched(): void
     {
         $ctx = $this->context($this->account());

@@ -313,6 +313,44 @@ final class FarmSeasonService
                     $this->masters->publicRow('greenhouses', DB::table('greenhouses')->where('id', $gh->id)->first()));
             }
         }
+        if ($status === 'open') {
+            $feed = [...$feed, ...$this->restorePeriods($current, $op, $farm, $greenhouses, $members->pluck('id')->all(), $now)];
+        }
+
+        return $feed;
+    }
+
+    /**
+     * Reopening undoes what the latest close did to running periods (owner decision 2 Dec 2026): each greenhouse whose
+     * period that close ended gets the same group back, read from the close's own greenhouse audit row, when the group is
+     * still active in this season and the greenhouse has no period of its own meanwhile. The legacy close of one member
+     * never ends a period (RunningPeriod::guardMasterChange refuses it), so the legacy reopen has nothing to restore.
+     */
+    private function restorePeriods(User $current, array $op, object $farm, $greenhouses, array $seasonIds, $now): array
+    {
+        $close = DB::table('audit_logs')->whereIn('entity_type', ['farm_season', 'farm_seasons'])->where('entity_id', $farm->id)
+            ->where('action', 'close')->orderByDesc('id')->value('operation_id');
+        if ($close === null) {
+            return [];
+        }
+        $feed = [];
+        $ended = DB::table('audit_logs')->where('operation_id', $close)->where('entity_type', 'greenhouses')->where('action', 'farm_close')->get();
+        foreach ($ended as $row) {
+            $groupId = json_decode($row->changes, true, flags: JSON_THROW_ON_ERROR)['before']['running_group_id'] ?? null;
+            $gh = DB::table('greenhouses')->where('id', $row->entity_id)->first();
+            if ($groupId === null || $gh === null || ! $greenhouses->contains('id', $gh->id) || $gh->running_group_id !== null) {
+                continue;
+            }
+            $group = DB::table('planting_groups')->where('id', $groupId)->first();
+            if ($group === null || ! $group->active || ! in_array($group->season_id, $seasonIds, true)) {
+                continue;
+            }
+            $ghBefore = $this->masters->publicRow('greenhouses', $gh);
+            DB::table('greenhouses')->where('id', $gh->id)->update(['running_group_id' => $groupId, 'running_period_reviewed' => true,
+                'version' => $gh->version + 1, 'updated_at' => $now]);
+            $feed[] = $this->touched($current, $op, 'greenhouses', $gh->id, $ghBefore,
+                $this->masters->publicRow('greenhouses', DB::table('greenhouses')->where('id', $gh->id)->first()));
+        }
 
         return $feed;
     }
