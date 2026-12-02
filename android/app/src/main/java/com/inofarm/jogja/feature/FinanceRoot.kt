@@ -1260,17 +1260,17 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 }
                 tab==4 && manager -> tabState.SaveableStateProvider(4) {
                     FarmPullRefresh(context.loading, onSync) {
-                    // Keuangan per Musim ke-n (25 Nov 2026): standard cost and paid sales per season number, no profit or ratios;
+                    // Keuangan per musim kebun (Fase 4): standard cost and paid sales per farm season, no profit or ratios;
                     // the real-cost ledger sits behind the eye toggle; Excel opens the export sheet.
                     com.inofarm.jogja.feature.financehome.FinanceOverviewScreen(session, ticket, financeHomeRepository, financeVisibility, syncUpdates,
                         onRecordSale = { startRecord(RecordChoice.SALE) }, customers = customerRepository, exports = runtime.seasonExports,
-                        loadSales = { n ->
-                            // Sales from before migration 24 carry items only; the cached harvests name their varieties.
+                        loadSales = { farmSeasonId ->
+                            // Sales from before migration 24 carry items only; the cached harvests name their varieties. A sale
+                            // across greenhouses has no season_id, so the farm season is matched on the body (Fase 4).
                             val stock = com.inofarm.jogja.feature.sales.saleStock(context)
-                            com.inofarm.jogja.feature.financehome.SeasonSequence.seasonsFor(context.seasons, n).flatMap { season ->
-                                runtime.saleHistory.records(session, com.inofarm.jogja.core.database.LocalHistoryFilter(seasonId = season.optString("id")), 5000)
-                                    .mapNotNull { it.serverBody ?: it.body.takeUnless { body -> body.has("_local_form") } }.map(stock::withLines)
-                            }
+                            val bodies = runtime.saleHistory.records(session, com.inofarm.jogja.core.database.LocalHistoryFilter(), 5000)
+                                .mapNotNull { it.serverBody ?: it.body.takeUnless { body -> body.has("_local_form") } }
+                            com.inofarm.jogja.feature.financehome.salesOfFarmSeason(bodies, farmSeasonId, context.seasons).map(stock::withLines)
                         },
                         onOpenSale = { id ->
                             financeKind = OperationalKind.SALE.wire

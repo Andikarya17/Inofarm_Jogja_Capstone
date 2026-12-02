@@ -69,8 +69,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
 @Composable internal fun FinanceOverviewScreen(
     session: FinanceSession, ticket: Long, repository: FinanceHomeRepository, preference: FinanceVisibilityPreference,
     refresh: Long, onRecordSale: () -> Unit, customers: com.inofarm.jogja.feature.customers.CustomerRepository,
-    /** Cached sale bodies of every season with this number (Penjualan Musim n). */
-    loadSales: suspend (Int) -> List<JSONObject> = { emptyList() },
+    /** Cached sale bodies of one farm season (Penjualan <musim>). */
+    loadSales: suspend (String) -> List<JSONObject> = { emptyList() },
     /** Opens one sale's detail in the ledger. */
     onOpenSale: ((String) -> Unit)? = null,
     /** Opens the "Unduh Excel" sheet; without it the Excel buttons stay hidden. */
@@ -81,27 +81,38 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     rootRequest: Int = 0,
     /** Picks the record kind the real-cost ledger opens on (the four buttons on the Biaya nyata card). */
     onLedgerKind: (String) -> Unit = {},
+    /** A farm season to open on (Halaman musim → Keuangan musim); null lets the server pick. */
+    initialFarmSeason: String? = null,
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
     var ledgerReturn by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
-    /** The season number the manager picked; -1 lets the server pick the largest running one (shown from the response). */
-    var sequence by rememberSaveable(session.scope.key) { mutableIntStateOf(-1) }
+    /** The farm season the manager picked; null lets the server pick the running one that started last (shown from the response). */
+    var farmSeason by rememberSaveable(session.scope.key) { mutableStateOf(initialFarmSeason) }
+    LaunchedEffect(initialFarmSeason) { if (initialFarmSeason != null) farmSeason = initialFarmSeason }
     var salesFilter by remember(session.scope.key) { mutableStateOf(SalesFilter()) }
     var reload by remember { mutableIntStateOf(0) }
     // Starts from the repository's copy, so coming back from a sale detail (which replaces this screen) keeps the season.
-    var overview by remember(session.scope.key) { mutableStateOf(repository.cachedOverview(session, ticket, sequence.takeIf { it > 0 })) }
+    var overview by remember(session.scope.key) { mutableStateOf(repository.cachedOverview(session, ticket, farmSeason)) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    /** A picked season that could not be read and has no copy here: its chip stays picked, the numbers are not shown. */
+    var unreadable by remember { mutableStateOf<String?>(null) }
+    /** The overview on screen is the copy read earlier, because this read failed. */
+    var stale by remember { mutableStateOf(false) }
     var exportOpen by rememberSaveable { mutableStateOf(false) }
-    val onExcel: ((Int?) -> Unit)? = exports?.let { { _: Int? -> exportOpen = true } }
-    LaunchedEffect(sequence, refresh, session.scope.key, reload) {
+    val onExcel: ((String?) -> Unit)? = exports?.let { { _: String? -> exportOpen = true } }
+    LaunchedEffect(farmSeason, refresh, session.scope.key, reload) {
         loading = true; error = null
-        runCatching { repository.seasonOverview(session, ticket, sequence.takeIf { it > 0 }) }
-            .onSuccess { overview = it }
+        runCatching { repository.seasonOverview(session, ticket, farmSeason) }
+            .onSuccess { overview = it; unreadable = null; stale = false }
             .onFailure {
-                // A picked season number that no longer exists (its greenhouses were turned off) falls back to the server's choice.
-                if (it is com.inofarm.jogja.core.network.FinanceApiFailure && it.status == 404 && sequence > 0) sequence = -1 else error = userMessage(it)
+                // A picked farm season that no longer exists falls back to the server's choice.
+                if (it is com.inofarm.jogja.core.network.FinanceApiFailure && it.status == 404 && farmSeason != null) { farmSeason = null; return@onFailure }
+                val copy = repository.cachedOverview(session, ticket, farmSeason)
+                if (copy != null) { overview = copy; stale = true; unreadable = null }
+                else if (overview != null && farmSeason != null && overview?.selected?.farmSeasonId != farmSeason) unreadable = farmSeason
+                else error = userMessage(it)
             }
         loading = false
     }
@@ -117,26 +128,27 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     // The root shows the sale detail over this screen, so the page stays where it is and Back returns to the list.
     val openSale: ((String) -> Unit)? = onOpenSale
     when (page) {
-        FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, initialSequence = overview?.selected?.sequence) {
+        FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, farmSeasonId = overview?.selected?.farmSeasonId) {
             page = FinancePage.OVERVIEW; reload++
         }
         FinancePage.LEDGER -> ledger { page = ledgerReturn }
         FinancePage.CUSTOMERS -> com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customers) { page = FinancePage.OVERVIEW }
-        FinancePage.SALES -> SeasonSalesScreen(overview?.selected, overview?.sequences?.find { it.sequence == overview?.selected?.sequence }?.greenhouseCount,
+        FinancePage.SALES -> SeasonSalesScreen(overview?.selected, overview?.totals(overview?.selected?.farmSeasonId)?.greenhouseCount,
             loadSales, onBack = { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, onOpen = openSale, onExcel = onExcel,
             filter = salesFilter, onFilter = { salesFilter = it }, refresh = refresh,
             seasonLoading = overview == null && error == null, seasonError = error.takeIf { overview == null }, onRetry = { reload++ })
-        FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSequence = { sequence = it }, onRetry = { reload++ },
+        FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSeason = { farmSeason = it }, onRetry = { reload++ },
+            unreadable = unreadable, stale = stale,
             onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it },
             openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER })
     }
-    if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.sequences.orEmpty(), overview?.selected?.sequence) { exportOpen = false }
+    if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.seasons.orEmpty(), overview?.selected?.farmSeasonId) { exportOpen = false }
 }
 
 @Composable private fun Overview(
     session: FinanceSession, preference: FinanceVisibilityPreference, overview: SeasonOverview?, error: String?, loading: Boolean,
-    onSequence: (Int) -> Unit, onRetry: () -> Unit, onRecordSale: () -> Unit, onExcel: ((Int?) -> Unit)?, open: (FinancePage) -> Unit,
-    openLedger: (String) -> Unit = { open(FinancePage.LEDGER) },
+    onSeason: (String) -> Unit, onRetry: () -> Unit, onRecordSale: () -> Unit, onExcel: ((String?) -> Unit)?, open: (FinancePage) -> Unit,
+    openLedger: (String) -> Unit = { open(FinancePage.LEDGER) }, unreadable: String? = null, stale: Boolean = false,
 ) {
     var showReal by remember(session.scope.key) { mutableStateOf(preference.showRealCosts(session.scope.key)) }
     val selected = overview?.selected
@@ -155,7 +167,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                     FarmControlIcon(if (showReal) FarmIcon.Eye else FarmIcon.EyeOff, if (showReal) "Sembunyikan biaya nyata" else "Tampilkan biaya nyata")
                 }
             }
-            if (onExcel != null) Button({ onExcel(selected?.sequence) }, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-excel"),
+            if (onExcel != null) Button({ onExcel(selected?.farmSeasonId) }, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-excel"),
                 shape = RoundedCornerShape(24.dp), contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
                 FarmControlIcon(FarmIcon.Download, null)
                 Spacer(Modifier.width(6.dp))
@@ -173,16 +185,26 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             }
             overview != null && selected == null -> FinanceCard {
                 Text("Belum ada musim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Text("Mulai semai di satu greenhouse dulu. Biaya standar dan penjualan Musim 1 muncul di sini.",
+                Text("Buat musim dan masukkan greenhouse dulu. Biaya standar dan penjualan musim itu muncul di sini.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            overview != null && selected != null && unreadable != null -> {
+                SeasonChips(overview, unreadable, loading, onSeason)
+                // Review Focus 4: a season never read on this device asks for a connection instead of showing zeros.
+                FinanceCard(Modifier.testTag("finance-season-offline")) {
+                    Text("Butuh koneksi untuk memuat ${overview.totals(unreadable)?.name ?: "musim ini"}.", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onRetry, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-season-retry")) { Text("Coba lagi") }
+                }
+            }
             overview != null && selected != null -> {
-                SeasonChips(overview.sequences, selected.sequence, loading, onSequence)
-                val totals = overview.sequences.find { it.sequence == selected.sequence }
+                SeasonChips(overview, selected.farmSeasonId, loading, onSeason)
+                if (stale) Text("Angka dari pembukaan terakhir. Belum bisa diperbarui karena tidak ada koneksi.", Modifier.testTag("finance-stale"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val totals = overview.totals(selected.farmSeasonId)
                 TcCard(selected, totals?.greenhouseCount ?: 0)
                 CostDetail(selected.costs) { open(FinancePage.COSTS) }
                 SalesSection(overview, selected, onRecordSale, onAll = { open(FinancePage.SALES) }, onBuyers = { open(FinancePage.CUSTOMERS) })
-                if (overview.sequences.isNotEmpty()) CompareSection(overview.compareBars(), excel = onExcel != null)
+                if (overview.seasons.isNotEmpty()) CompareSection(overview.compareBars(), excel = onExcel != null)
             }
         }
         // Mockup Biaya nyata: a reference card with a dashed edge, a neutral tile and a "Rujukan" chip.
@@ -235,26 +257,23 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     }
 }
 
-/** Up to three seasons share the width; more scroll sideways so each chip keeps its two lines. */
-@Composable private fun SeasonChips(sequences: List<SeasonTotals>, selected: Int, loading: Boolean, onSelect: (Int) -> Unit) {
-    val ordered = sequences.sortedBy { it.sequence }
-    val scroll = ordered.size > 3
-    Row(Modifier.fillMaxWidth().then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        ordered.forEach { season ->
-            val on = season.sequence == selected
+/**
+ * Farm season chips (mockup KeuanganMusim): the season's name, newest start first, "· selesai" once closed. They scroll
+ * sideways and each keeps its whole name up to 240 dp.
+ */
+@Composable private fun SeasonChips(overview: SeasonOverview, selected: String, loading: Boolean, onSelect: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        overview.chips().forEach { (id, label) ->
+            val on = id == selected
             // Mockup Keuangan: cream lifted buttons for the seasons, the chosen one brand.
-            Surface({ if (!on) onSelect(season.sequence) }, (if (scroll) Modifier.width(112.dp) else Modifier.weight(1f))
+            Surface({ if (!on) onSelect(id) }, Modifier.widthIn(max = 240.dp)
                 .then(if (on) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp)))
-                .heightIn(min = 56.dp).semantics { this.selected = on }.testTag("finance-season-${season.sequence}"),
+                .heightIn(min = FarmSpace.Touch).semantics { this.selected = on }.testTag("finance-season-$id"),
                 shape = RoundedCornerShape(16.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Musim ${season.sequence}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(if (on && loading) "Memuat…" else if (season.running) "Berjalan" else "Selesai", style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (season.running && !on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
-                        color = when { on -> if (LocalFarmTheme.current.dark) FarmColors.Ink else FarmColors.Sage; season.running -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant })
+                Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(if (on && loading) "$label · memuat…" else label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -266,7 +285,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     FarmHeroCard(Modifier.testTag("finance-tc").animateContentSize(tween(FarmMotion.State)), motifAlpha = 0.14f) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Biaya total (TC) Musim ${detail.sequence} · $greenhouses GH", style = MaterialTheme.typography.labelLarge, color = muted,
+            Text("Biaya total (TC) · ${detail.name} · $greenhouses GH", style = MaterialTheme.typography.labelLarge, color = muted,
                 modifier = Modifier.semantics { heading() })
             Text(moneyOrBlank(farm.tc), style = (if (farm.tc == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge)
                 .copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, modifier = Modifier.testTag("finance-tc-value"))
@@ -369,7 +388,7 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     val sales = detail.sales
     FinanceCard(Modifier.testTag("finance-sales")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Penjualan Musim ${detail.sequence}", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Penjualan ${detail.name}", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             TextButton(onBuyers, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-customers")) { Text("Daftar pembeli", fontWeight = FontWeight.SemiBold) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -382,13 +401,13 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
         }
         val bars = overview.weeklyBars()
         if (bars.isEmpty()) {
-            Text("Belum ada penjualan lunas di Musim ${detail.sequence}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Belum ada penjualan lunas di ${detail.name}.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onRecordSale, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-record-sale")) { Text("Catat penjualan") }
         } else {
             val untyped = bars.any { it.unspecified.signum() > 0 }
             // Mockup: no legend over the chart; the panel under it names each buyer type with its colour.
             Text("Per minggu · ketuk batang", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            var picked by rememberSaveable(detail.sequence) { mutableIntStateOf(-1) }
+            var picked by rememberSaveable(detail.farmSeasonId) { mutableIntStateOf(-1) }
             // The latest week with a sale opens selected, not an empty current week (UI audit 28 Nov 2026, U7).
             val index = if (picked in bars.indices) picked else bars.indexOfLast { it.total().signum() > 0 }.takeIf { it >= 0 } ?: bars.lastIndex
             WeeklyChart(bars, index) { picked = it }
@@ -397,12 +416,14 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     }
     // Mockup KeuGrafik: the greenhouse split is a card of its own, with the link to every sale of the season.
     FinanceCard(Modifier.testTag("finance-sales-gh")) {
-        Text("Penjualan Musim ${detail.sequence} per GH", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+        Text("Penjualan ${detail.name} per GH", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
             fontWeight = FontWeight.Bold)
-        if (detail.byGreenhouse.isNotEmpty()) {
-            val largest = detail.byGreenhouse.maxOf { it.sales.amount }
+        // Only active members count in the season's sales (Fase 2), so a turned-off greenhouse gets no bar.
+        val counted = detail.byGreenhouse.filter { it.active }
+        if (counted.isNotEmpty()) {
+            val largest = counted.maxOf { it.sales.amount }
             // Greenhouses without a sale this season share one line instead of a column of empty bars (U7).
-            val (selling, idle) = detail.byGreenhouse.partition { it.sales.amount.signum() > 0 || it.sales.count > 0 }
+            val (selling, idle) = counted.partition { it.sales.amount.signum() > 0 || it.sales.count > 0 }
             selling.forEach { gh ->
                 Column(Modifier.testTag("finance-gh-${gh.id}").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
@@ -410,7 +431,7 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
                         Text(rupiah(gh.sales.amount), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
                     }
                     ShareBar(if (largest.signum() > 0) gh.sales.amount.divide(largest, 4, java.math.RoundingMode.HALF_UP).toFloat() else 0f,
-                        FinanceChart.Partner, if (dark) FarmColors.ForestPill else FinanceChart.SalesTrack)
+                        MaterialTheme.colorScheme.primary, if (dark) FarmColors.ForestPill else FinanceChart.SalesTrack)
                     Text("${kgLabel(gh.sales.kg)} terjual · ${gh.sales.count} transaksi", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -422,7 +443,7 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
         Surface(onAll, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("finance-season-sales"), shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
             Row(Modifier.padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Medium), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text("Lihat semua penjualan Musim ${detail.sequence}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("Lihat semua penjualan ${detail.name}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(4.dp))
                 FarmControlIcon(FarmIcon.ChevronRight, null)
             }

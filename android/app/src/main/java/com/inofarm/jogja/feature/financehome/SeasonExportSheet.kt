@@ -66,11 +66,12 @@ class PendingExportSlot {
 class SeasonExportRepository(private val context: Context, private val vault: FinanceSessionVault, private val api: FinanceApi) {
     private val slot = PendingExportSlot()
 
-    suspend fun fetch(session: FinanceSession, ticket: Long, sequence: String, parts: Set<String>): ExportFile = withContext(Dispatchers.IO) {
+    /** [target]: a farm season id, or "all" for one row per farm season. */
+    suspend fun fetch(session: FinanceSession, ticket: Long, target: String, parts: Set<String>): ExportFile = withContext(Dispatchers.IO) {
         check(vault.matches(ticket, session.scope)) { "Akun yang masuk berubah. Buka kembali Keuangan." }
         require(session.role == UserRole.MANAGER) { "Excel keuangan hanya untuk pengelola." }
         slot.clear()
-        val file = api.exportSeason(session.scope.server, session.token, sequence, parts)
+        val file = api.exportSeason(session.scope.server, session.token, target, parts)
         check(vault.matches(ticket, session.scope)) { "Akun yang masuk berubah. Buka kembali Keuangan." }
         file.also { slot.put(it, session.scope, ticket) }
     }
@@ -107,15 +108,18 @@ internal val EXPORT_PARTS = listOf(
 )
 
 /** "inofarm-keuangan-musim-3-20261125.xlsx", the name the server will also send (shown before downloading). */
-internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta"))): String =
-    "inofarm-keuangan-musim-${if (sequence == "all") "semua" else sequence}-${"%04d%02d%02d".format(today.year, today.monthValue, today.dayOfMonth)}.xlsx"
+/** "inofarm-keuangan-musim-akhir-2026-20270104.xlsx" from the season's name (mockup UnduhExcel); null = every season. */
+internal fun exportFileName(seasonName: String?, today: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta"))): String {
+    val slug = seasonName?.lowercase()?.replace(Regex("[^a-z0-9]+"), "-")?.trim('-')?.take(60)?.trim('-')?.ifBlank { null } ?: "musim-semua"
+    return "inofarm-keuangan-$slug-${"%04d%02d%02d".format(today.year, today.monthValue, today.dayOfMonth)}.xlsx"
+}
 
 /**
  * The "Unduh Excel" flow (artboard EksporExcel): a sheet to pick the season and contents, and a dialog with the result.
  * [defaultSequence] is the season open on the screen.
  */
 @Composable internal fun SeasonExportFlow(
-    session: FinanceSession, ticket: Long, repository: SeasonExportRepository, sequences: List<SeasonTotals>, defaultSequence: Int?, onClose: () -> Unit,
+    session: FinanceSession, ticket: Long, repository: SeasonExportRepository, sequences: List<FarmSeasonTotals>, defaultSequence: String?, onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -152,10 +156,11 @@ internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(Z
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun SeasonExportSheet(
-    sequences: List<SeasonTotals>, defaultSequence: Int?, busy: Boolean, failure: String?, onDismiss: () -> Unit, onDownload: (sequence: String, parts: Set<String>) -> Unit,
+    sequences: List<FarmSeasonTotals>, defaultSequence: String?, busy: Boolean, failure: String?, onDismiss: () -> Unit, onDownload: (target: String, parts: Set<String>) -> Unit,
 ) {
-    val options = remember(sequences) { sequences.sortedByDescending { it.sequence } }
-    var choice by rememberSaveable { mutableStateOf(defaultSequence?.toString() ?: options.firstOrNull()?.sequence?.toString() ?: "all") }
+    // Fase 4: farm seasons by name, newest start first; the one picked on Keuangan is chosen.
+    val options = remember(sequences) { sequences.sortedWith(compareByDescending<FarmSeasonTotals> { it.start }.thenBy { it.name }) }
+    var choice by rememberSaveable { mutableStateOf(defaultSequence ?: options.firstOrNull()?.id ?: "all") }
     var chosen by rememberSaveable { mutableStateOf(EXPORT_PARTS.map { it.wire }) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface, shape = FarmShape.Sheet,
@@ -172,7 +177,7 @@ internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(Z
             }
             SheetLabel("Musim")
             // Two season cards per row; the chosen one is sage with a brand edge.
-            val cards = options.map { Triple(it.sequence.toString(), "Musim ${it.sequence}", if (it.running) "Berjalan" else "Selesai") } +
+            val cards = options.map { Triple(it.id, it.name, if (it.running) "Berjalan" else "Selesai") } +
                 Triple("all", "Semua musim", "Satu baris per musim")
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 cards.chunked(2).forEach { pair ->
@@ -192,7 +197,8 @@ internal fun exportFileName(sequence: String, today: LocalDate = LocalDate.now(Z
                     PartRow(part, part.wire in chosen) { on -> chosen = if (on) chosen + part.wire else chosen - part.wire }
                 }
             }
-            Text(exportFileName(choice), Modifier.testTag("season-export-file").semantics { contentDescription = "Nama file ${exportFileName(choice)}" },
+            val fileName = exportFileName(options.find { it.id == choice }?.name)
+            Text(fileName, Modifier.testTag("season-export-file").semantics { contentDescription = "Nama file $fileName" },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (chosen.isEmpty()) Text("Pilih minimal satu isi file.", Modifier.testTag("season-export-empty"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             failure?.let { Notice("Excel belum bisa diunduh. $it", true) }

@@ -21,9 +21,12 @@ class FinanceHomeRepository(private val vault: FinanceSessionVault, private val 
         require(session.role == UserRole.MANAGER) { "Keuangan hanya untuk pengelola." }
     }
 
-    suspend fun sheets(session: FinanceSession, ticket: Long): List<CostSheet> = withContext(Dispatchers.IO) {
+    /** The standard cost sheet of farm season [farmSeasonId] (made or linked on first read), or every numbered sheet when null. */
+    suspend fun sheets(session: FinanceSession, ticket: Long, farmSeasonId: String? = null): List<CostSheet> = withContext(Dispatchers.IO) {
         check(session, ticket)
-        val data = api.request(session.scope.server, session.token, "season-cost-sheets").getJSONArray("data")
+        farmSeasonId?.let(WireContract::uuid)
+        val data = api.request(session.scope.server, session.token, "season-cost-sheets",
+            query = farmSeasonId?.let { mapOf("farm_season_id" to it) } ?: emptyMap()).getJSONArray("data")
         (0 until data.length()).map { CostSheet.from(data.getJSONObject(it)) }
     }
 
@@ -38,30 +41,34 @@ class FinanceHomeRepository(private val vault: FinanceSessionVault, private val 
     }
 
     /**
-     * Last overview per account and season number, in memory only. Opening a sale from "Penjualan Musim n" takes the
-     * Keuangan screen out of composition; on Back it shows this copy at once instead of "Musim belum dimuat".
+     * Last overview per account and farm season, in memory only. Opening a sale from "Penjualan <musim>" takes the
+     * Keuangan screen out of composition; on Back it shows this copy at once, and offline it is the last copy read.
      */
     private var cacheOwner: Pair<String, Long>? = null
-    private val overviews = mutableMapOf<Int, SeasonOverview>()
+    private val overviews = mutableMapOf<String, SeasonOverview>()
 
-    /** The overview last read for [sequence] (null or -1 = the server's pick) by this account and sign-in, or null. */
-    fun cachedOverview(session: FinanceSession, ticket: Long, sequence: Int?): SeasonOverview? = synchronized(overviews) {
-        if (cacheOwner != (session.scope.key to ticket) || !vault.matches(ticket, session.scope)) null else overviews[sequence ?: -1]
+    /** The overview last read for [farmSeasonId] (null = the server's pick) by this account and sign-in, or null. */
+    fun cachedOverview(session: FinanceSession, ticket: Long, farmSeasonId: String?): SeasonOverview? = synchronized(overviews) {
+        if (cacheOwner != (session.scope.key to ticket) || !vault.matches(ticket, session.scope)) null else overviews[farmSeasonId.orEmpty()]
     }
 
-    private fun store(session: FinanceSession, ticket: Long, sequence: Int?, overview: SeasonOverview) = synchronized(overviews) {
+    private fun store(session: FinanceSession, ticket: Long, farmSeasonId: String?, overview: SeasonOverview) = synchronized(overviews) {
         // Another account or a new sign-in starts an empty cache.
         if (cacheOwner != (session.scope.key to ticket)) { overviews.clear(); cacheOwner = session.scope.key to ticket }
-        overviews[sequence ?: -1] = overview
-        overview.selected?.sequence?.let { overviews[it] = overview }
+        overviews[farmSeasonId.orEmpty()] = overview
+        overview.selected?.farmSeasonId?.let { overviews[it] = overview }
     }
 
-    /** GET reports/season-overview; without [sequence] the server picks the largest running season number. */
-    suspend fun seasonOverview(session: FinanceSession, ticket: Long, sequence: Int?): SeasonOverview = withContext(Dispatchers.IO) {
+    /**
+     * GET reports/season-overview per farm season (Fase 4): `farm_season_id`, or `view=farm` to let the server pick the
+     * running farm season that started last. The older `?sequence=` view misses sales across greenhouses.
+     */
+    suspend fun seasonOverview(session: FinanceSession, ticket: Long, farmSeasonId: String?): SeasonOverview = withContext(Dispatchers.IO) {
         check(session, ticket)
+        farmSeasonId?.let(WireContract::uuid)
         val body = api.request(session.scope.server, session.token, "reports/season-overview",
-            query = sequence?.let { mapOf("sequence" to it.toString()) } ?: emptyMap())
-        SeasonOverview.from(body.getJSONObject("data")).also { store(session, ticket, sequence, it) }
+            query = farmSeasonId?.let { mapOf("farm_season_id" to it) } ?: mapOf("view" to "farm"))
+        SeasonOverview.from(body.getJSONObject("data")).also { store(session, ticket, farmSeasonId, it) }
     }
 
     companion object {

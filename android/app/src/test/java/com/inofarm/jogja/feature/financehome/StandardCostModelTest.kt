@@ -68,4 +68,13 @@ class StandardCostModelTest {
         val sheet = CostSheet.from(wire(inofarm)).withAmount("00000000-0000-4000-8000-000000000001", null)
         assertEquals(JSONObject.NULL, sheet.payloadLines().getJSONObject(1).get("amount"))
     }
+
+    @Test fun farm_season_sheet_has_no_number() {
+        val sheet = CostSheet.from(wire(inofarm).put("sequence", JSONObject.NULL).put("farm_season_id", "f0000000-0000-4000-8000-000000000003")
+            .put("farm_season_name", "Musim Akhir 2026"))
+        assertEquals(null, sheet.sequence)
+        assertEquals("f0000000-0000-4000-8000-000000000003", sheet.farmSeasonId)
+        assertEquals("Musim Akhir 2026", sheet.title())
+        assertEquals("Musim 2", CostSheet.from(wire(inofarm)).title())
+    }
 }

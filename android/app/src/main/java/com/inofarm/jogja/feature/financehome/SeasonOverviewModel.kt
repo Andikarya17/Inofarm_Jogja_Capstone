@@ -60,15 +60,19 @@ data class SeasonCosts(val sheetId: String, val version: Int, val lines: List<Ov
     }
 }
 
-/** One row of the season chips and the cross-season chart: farm totals of every greenhouse running that season number. */
-data class SeasonTotals(val sequence: Int, val running: Boolean, val greenhouseCount: Int, val fc: BigDecimal?, val vc: BigDecimal?,
-                        val tc: BigDecimal?, val salesAmount: BigDecimal, val salesKg: BigDecimal)
+/** One row of the season chips and the cross-season chart: a farm season (musim kebun) and its active member greenhouses. */
+data class FarmSeasonTotals(val id: String, val name: String, val start: LocalDate, val running: Boolean, val greenhouseCount: Int,
+                            val fc: BigDecimal?, val vc: BigDecimal?, val tc: BigDecimal?, val salesAmount: BigDecimal, val salesKg: BigDecimal) {
+    /** Chip label (mockup KeuanganMusim): the season's name, "· selesai" once closed. */
+    fun label() = if (running) name else "$name · selesai"
+}
 
-data class GreenhouseSales(val id: String, val name: String, val sales: SalesSlot)
+/** Paid sales of one greenhouse in the season, from the sale lines (a sale across greenhouses counts in each). */
+data class GreenhouseSales(val id: String, val name: String, val sales: SalesSlot, val active: Boolean = true)
 
 data class SeasonWeek(val key: String, val label: String, val sales: SalesByType)
 
-data class SeasonDetail(val sequence: Int, val from: LocalDate?, val until: LocalDate?, val running: Boolean, val costs: SeasonCosts,
+data class SeasonDetail(val farmSeasonId: String, val name: String, val from: LocalDate?, val until: LocalDate?, val running: Boolean, val costs: SeasonCosts,
                         val sales: SalesByType, val byGreenhouse: List<GreenhouseSales>, val weekly: List<SeasonWeek>) {
     /** "8 Sep 2026 sampai sekarang", "3 Mar sampai 28 Mei 2026". */
     fun dateLabel(): String {
@@ -92,7 +96,13 @@ data class WeekBar(val key: String, val label: String, val partner: BigDecimal, 
 data class CompareBar(val name: String, val fc: Float, val vc: Float, val sales: Float, val selected: Boolean,
                       val tc: BigDecimal?, val salesAmount: BigDecimal)
 
-data class SeasonOverview(val sequences: List<SeasonTotals>, val selected: SeasonDetail?) {
+data class SeasonOverview(val seasons: List<FarmSeasonTotals>, val selected: SeasonDetail?) {
+    /** Chips newest start first: id and label. */
+    fun chips(): List<Pair<String, String>> = seasons.sortedWith(compareByDescending<FarmSeasonTotals> { it.start }.thenBy { it.name })
+        .map { it.id to it.label() }
+
+    fun totals(id: String?): FarmSeasonTotals? = seasons.find { it.id == id }
+
     fun weeklyBars(): List<WeekBar> = selected?.weekly.orEmpty().map {
         WeekBar(it.key, it.label, it.sales.partner.amount, it.sales.retail.amount, it.sales.consumer.amount, it.sales.unspecified.amount,
             listOf(it.sales.partner.kg, it.sales.retail.kg, it.sales.consumer.kg, it.sales.unspecified.kg))
@@ -100,23 +110,25 @@ data class SeasonOverview(val sequences: List<SeasonTotals>, val selected: Seaso
 
     /** Oldest season on the left. A blank FC or VC draws no bar for that part. */
     fun compareBars(): List<CompareBar> {
-        val ordered = sequences.sortedBy { it.sequence }
+        val ordered = seasons.sortedWith(compareBy<FarmSeasonTotals> { it.start }.thenBy { it.name })
         val largest = ordered.flatMap { listOf((it.fc ?: BigDecimal.ZERO) + (it.vc ?: BigDecimal.ZERO), it.salesAmount) }.maxOrNull()
         fun share(value: BigDecimal?): Float = if (value == null || largest == null || largest.signum() <= 0) 0f
             else value.divide(largest, 6, RoundingMode.HALF_UP).toFloat()
-        return ordered.map { CompareBar("Musim ${it.sequence}", share(it.fc), share(it.vc), share(it.salesAmount), it.sequence == selected?.sequence, it.tc, it.salesAmount) }
+        return ordered.map { CompareBar(it.name, share(it.fc), share(it.vc), share(it.salesAmount), it.id == selected?.farmSeasonId, it.tc, it.salesAmount) }
     }
 
     companion object {
         fun from(data: JSONObject): SeasonOverview {
-            val rows = data.getJSONArray("sequences")
-            val sequences = (0 until rows.length()).map { index ->
+            // reports/season-overview?farm_season_id= (or view=farm): one row per farm season.
+            val rows = data.getJSONArray("farm_seasons")
+            val seasons = (0 until rows.length()).map { index ->
                 val row = rows.getJSONObject(index)
-                SeasonTotals(row.getInt("sequence"), row.optString("status") == "running", row.optInt("greenhouse_count", 0),
-                    row.nullableMoney("fc"), row.nullableMoney("vc"), row.nullableMoney("tc"), row.decimal("sales_amount"), row.decimal("sales_kg"))
+                FarmSeasonTotals(row.getString("id"), row.getString("name"), LocalDate.parse(row.getString("start_date")), row.optString("status") == "running",
+                    row.optInt("greenhouse_count", 0), row.nullableMoney("fc"), row.nullableMoney("vc"), row.nullableMoney("tc"),
+                    row.decimal("sales_amount"), row.decimal("sales_kg"))
             }
             val selected = if (!data.has("selected") || data.isNull("selected")) null else detail(data.getJSONObject("selected"))
-            return SeasonOverview(sequences, selected)
+            return SeasonOverview(seasons, selected)
         }
 
         private fun detail(body: JSONObject): SeasonDetail {
@@ -134,14 +146,14 @@ data class SeasonOverview(val sequences: List<SeasonTotals>, val selected: Seaso
             val ghRows = body.optJSONArray("by_greenhouse")
             val byGreenhouse = (0 until (ghRows?.length() ?: 0)).map { index ->
                 val row = ghRows!!.getJSONObject(index)
-                GreenhouseSales(row.getString("greenhouse_id"), row.optString("name"), SalesSlot.from(row))
+                GreenhouseSales(row.getString("greenhouse_id"), row.optString("name"), SalesSlot.from(row), row.optBoolean("active", true))
             }
             val weekRows = body.optJSONArray("weekly")
             val weekly = (0 until (weekRows?.length() ?: 0)).map { index ->
                 val row = weekRows!!.getJSONObject(index)
                 SeasonWeek(row.getString("key"), row.getString("label"), SalesByType.from(SalesSlot.from(row), row.optJSONObject("by_type")))
             }
-            return SeasonDetail(body.getInt("sequence"), date("from"), date("until"), range?.optBoolean("running") ?: false, costs,
+            return SeasonDetail(body.getString("farm_season_id"), body.optString("name"), date("from"), date("until"), range?.optBoolean("running") ?: false, costs,
                 SalesByType.from(SalesSlot.from(sales), sales.optJSONObject("by_type")), byGreenhouse, weekly)
         }
     }
@@ -157,9 +169,21 @@ fun stackHeights(bars: List<WeekBar>, maxPx: Float): List<List<Float>> {
 /** Buyer type label for wire values; null or unknown is an older sale without a type. */
 fun buyerTypeLabel(type: String?): String = when (type) { "consumer" -> "Perorangan"; "retail" -> "Retail"; "partner" -> "Mitra"; else -> "Tanpa tipe" }
 
-/** One paid sale in "Penjualan Musim n", from the cached server body. */
+/**
+ * Cached sale bodies of farm season [farmSeasonId]. A sale last revised before Fase 2 has no `farm_season_id` in its
+ * snapshot: its season row (cached `seasons`) says which farm season it belongs to.
+ */
+fun salesOfFarmSeason(sales: List<JSONObject>, farmSeasonId: String, seasons: List<JSONObject>): List<JSONObject> {
+    val memberships = seasons.filter { !it.isNull("farm_season_id") && it.optString("farm_season_id") == farmSeasonId }.map { it.optString("id") }.toSet()
+    return sales.filter { body ->
+        val own = body.optString("farm_season_id").takeUnless { body.isNull("farm_season_id") || it.isBlank() }
+        if (own != null) own == farmSeasonId else body.optString("season_id") in memberships
+    }
+}
+
+/** One paid sale in "Penjualan <musim>", from the cached server body. A sale across greenhouses names each of them. */
 data class SeasonSaleRow(val id: String, val date: LocalDate, val paidAt: OffsetDateTime, val type: String?, val name: String,
-                         val greenhouseId: String, val greenhouseName: String, val varieties: List<Pair<String, BigDecimal>>,
+                         val greenhouseIds: List<String>, val greenhouseName: String, val varieties: List<Pair<String, BigDecimal>>,
                          val amount: BigDecimal, val kg: BigDecimal) {
     fun meta(): String {
         val fruit = varieties.joinToString(", ") { (name, kg) -> "$name ${kgLabel(kg)}" }.ifBlank { kgLabel(kg) }
@@ -168,8 +192,8 @@ data class SeasonSaleRow(val id: String, val date: LocalDate, val paidAt: Offset
 
     companion object {
         /**
-         * Active, paid sales of the greenhouses in [greenhouseNames] only (the active greenhouses the overview counts, so the
-         * rows add up to its totals), newest first. Bodies that cannot be read are skipped.
+         * Active, paid sales with a line in a greenhouse of [greenhouseNames] (the active greenhouses the overview counts),
+         * newest first. Lines without a greenhouse (sales from before musim kebun) take the sale's own. Unreadable bodies are skipped.
          */
         fun list(bodies: List<JSONObject>, greenhouseNames: Map<String, String>): List<SeasonSaleRow> = bodies.mapNotNull { body ->
             runCatching {
@@ -178,16 +202,20 @@ data class SeasonSaleRow(val id: String, val date: LocalDate, val paidAt: Offset
                 val type = body.optString("customer_type").takeUnless { body.isNull("customer_type") || it.isBlank() }
                 val lines = body.optJSONArray("lines") ?: body.optJSONArray("items")
                 val varieties = linkedMapOf<String, BigDecimal>()
+                val own = body.optString("greenhouse_id").takeUnless { body.isNull("greenhouse_id") || it.isBlank() }
+                val ghs = linkedSetOf<String>()
                 for (index in 0 until (lines?.length() ?: 0)) {
                     val line = lines!!.getJSONObject(index)
+                    (line.optString("greenhouse_id").takeUnless { line.isNull("greenhouse_id") || it.isBlank() } ?: own)?.let(ghs::add)
                     val variety = line.optString("variety_name").takeUnless { line.isNull("variety_name") || it.isBlank() } ?: continue
                     val kg = line.decimal("quantity_kg")
                     varieties[variety] = (varieties[variety] ?: BigDecimal.ZERO) + kg
                 }
-                val gh = body.getString("greenhouse_id")
-                if (gh !in greenhouseNames) return@runCatching null
+                if (ghs.isEmpty()) own?.let(ghs::add)
+                val counted = ghs.filter { it in greenhouseNames }
+                if (counted.isEmpty()) return@runCatching null
                 SeasonSaleRow(body.getString("id"), paid.atZoneSameInstant(WIB).toLocalDate(), paid, type,
-                    body.optString("customer_name").trim().ifBlank { "Tanpa nama" }, gh, greenhouseNames[gh].orEmpty(),
+                    body.optString("customer_name").trim().ifBlank { "Tanpa nama" }, counted, counted.joinToString(", ") { greenhouseNames[it].orEmpty() },
                     varieties.toList(), BigDecimal(body.getString("total_amount")), body.decimal("total_weight_kg"))
             }.getOrNull()
         }.sortedWith(compareByDescending<SeasonSaleRow> { it.paidAt.toInstant() }.thenBy { it.id })
@@ -206,7 +234,7 @@ fun filterSales(rows: List<SeasonSaleRow>, query: String, type: String?, greenho
     return rows.filter { row ->
         (text.isEmpty() || row.name.lowercase().contains(text)) &&
             (type == null || (row.type ?: "unspecified") == type) &&
-            (greenhouse == null || row.greenhouseId == greenhouse)
+            (greenhouse == null || greenhouse in row.greenhouseIds)
     }
 }
 
