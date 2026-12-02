@@ -188,6 +188,7 @@ internal fun FarmSeasonPage(
                 current != null -> SeasonBody(current, split, preview, archives, archivesFailed, busy, checking,
                     onOpenHarvestSummary = { onOpenHarvestSummary(current.id) }, onOpenFinance = { onOpenFinance(current.id) },
                     onAdd = { open(PageDialog.Add) }, onStartPlanting = onStartPlanting, onOpenGreenhouse = onOpenGreenhouse,
+                    onRemove = { dialogError = null; removing = it },
                     onClose = ::startClose, onReopen = { open(PageDialog.Reopen) }, onOpenArchive = onOpenArchive)
                 loadFailure != null -> FarmEmptyState(FarmIcon.Calendar, "Musim belum bisa dibuka", loadFailure.orEmpty(), tone = FarmTone.Amber,
                     action = "Coba lagi" to { loadFailure = null; refresh++ }, actionTag = "farm-season-retry")
@@ -199,11 +200,9 @@ internal fun FarmSeasonPage(
     if (current == null) return
     when (val shown = dialog) {
         PageDialog.Edit -> EditFarmSeasonSheet(current, known,
-            removable = if (current.open && current.members.size > 1) current.members.filter { it.groups.isEmpty() } else emptyList(),
-            busy = busy && removing == null, error = dialogError.takeIf { removing == null },
+            busy = busy, error = dialogError.takeIf { removing == null },
             onDismiss = { if (!busy) dialog = PageDialog.None },
-            onSave = { name, start, notes -> write { repository.update(session, ticket, current, name, start, notes) } },
-            onRemove = { dialogError = null; removing = it })
+            onSave = { name, start, notes -> write { repository.update(session, ticket, current, name, start, notes) } })
         PageDialog.Add -> AddGreenhouseSheet(current, remember(greenhouses, known, current) { FarmSeasonRules.choices(greenhouses, known, current) },
             busy, dialogError, onDismiss = { if (!busy) dialog = PageDialog.None }, onSave = { ids ->
             write { repository.addMembers(session, ticket, current, ids.toList()) }
@@ -257,7 +256,7 @@ private fun PageHeader(title: String, subtitle: String?, action: BarAction?, onB
 private fun SeasonBody(
     season: FarmSeason, split: HarvestSplit?, preview: CloseCheck?, archives: List<ArchiveRow>?, archivesFailed: Boolean, busy: Boolean, checking: Boolean,
     onOpenHarvestSummary: () -> Unit, onOpenFinance: () -> Unit, onAdd: () -> Unit, onStartPlanting: (String) -> Unit,
-    onOpenGreenhouse: (String) -> Unit, onClose: () -> Unit, onReopen: () -> Unit, onOpenArchive: (String) -> Unit,
+    onOpenGreenhouse: (String) -> Unit, onRemove: (FarmSeasonMember) -> Unit, onClose: () -> Unit, onReopen: () -> Unit, onOpenArchive: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     if (!season.open) LockNote()
@@ -290,13 +289,15 @@ private fun SeasonBody(
         val today = LocalDate.now(WIB)
         season.members.forEachIndexed { index, member ->
             if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
-            PageMemberRow(season, member, today, onStartPlanting, onOpenGreenhouse)
+            // Keluarkan sits on the row (owner decision 2 Dec 2026); the last member cannot leave, so it gets no menu.
+            PageMemberRow(season, member, today, onStartPlanting, onOpenGreenhouse,
+                onRemove.takeIf { season.open && season.members.size > 1 && !busy })
         }
     }
     if (season.open) {
-        val removable = season.members.size > 1 && season.members.any { it.groups.isEmpty() }
+        val removable = season.members.size > 1
         Text("Ketuk greenhouse untuk Mulai semai, catatan kegiatan dan Tandai panen selesai." +
-            if (removable) " Greenhouse yang belum semai bisa dikeluarkan lewat ikon ubah di atas." else "",
+            if (removable) " Greenhouse yang belum punya catatan bisa dikeluarkan dari musim lewat tombol pilihan di barisnya." else "",
             Modifier.padding(horizontal = FarmSpace.Tiny), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
             color = colors.onSurfaceVariant)
         Spacer(Modifier.height(FarmSpace.Tiny))
@@ -423,7 +424,8 @@ private fun WideButton(label: String, tag: String, enabled: Boolean, onClick: ()
 }
 
 @Composable
-private fun PageMemberRow(season: FarmSeason, member: FarmSeasonMember, today: LocalDate, onStartPlanting: (String) -> Unit, onOpenGreenhouse: (String) -> Unit) {
+private fun PageMemberRow(season: FarmSeason, member: FarmSeasonMember, today: LocalDate, onStartPlanting: (String) -> Unit, onOpenGreenhouse: (String) -> Unit,
+                          onRemove: ((FarmSeasonMember) -> Unit)?) {
     val colors = MaterialTheme.colorScheme
     val name = member.greenhouseName
     val varieties = member.groups.map { it.varietyName }.filter { it.isNotBlank() }.distinct().joinToString(" · ")
@@ -441,11 +443,29 @@ private fun PageMemberRow(season: FarmSeason, member: FarmSeasonMember, today: L
     }
     GreenhouseRow(Modifier.testTag("farm-season-page-member-${member.greenhouseId}"), name, { CodeTile(name) }, title, detail,
         onClick = { onOpenGreenhouse(member.greenhouseId) }) {
-        when {
-            season.open && !planted && member.greenhouseActive -> RowButton("Mulai semai") { onStartPlanting(member.greenhouseId) }
-            harvesting -> Text(FarmFormat.kg(member.harvestedKg.toPlainString()),
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-            planted -> Text("Belum panen", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                season.open && !planted && member.greenhouseActive -> RowButton("Mulai semai") { onStartPlanting(member.greenhouseId) }
+                harvesting -> Text(FarmFormat.kg(member.harvestedKg.toPlainString()),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                planted -> Text("Belum panen", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+            }
+            if (onRemove != null) MemberMenu(member.greenhouseId, name) { onRemove(member) }
+        }
+    }
+}
+
+/** The row's own small menu, so the greenhouse page itself stays as it is. */
+@Composable
+private fun MemberMenu(id: String, name: String, onRemove: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }, Modifier.testTag("farm-season-member-menu-$id")) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { FarmControlIcon(FarmIcon.More, "Pilihan untuk $name") }
+        }
+        DropdownMenu(open, { open = false }, containerColor = MaterialTheme.colorScheme.surface) {
+            DropdownMenuItem({ Text("Keluarkan dari musim", color = MaterialTheme.colorScheme.error) }, { open = false; onRemove() },
+                Modifier.heightIn(min = FarmSpace.Touch).testTag("farm-season-remove-$id"))
         }
     }
 }

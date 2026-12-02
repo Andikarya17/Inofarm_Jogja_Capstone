@@ -215,7 +215,7 @@ internal fun KelolaHome(
 private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: () -> Unit, onStart: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val amber = farmToneColors(FarmTone.Amber).second
-    val notPlanted = gh.active && gh.periodState == "no_active_period"
+    val notPlanted = gh.offersStartPlanting
     val (detail, warn) = when {
         !gh.active -> "Nonaktif · riwayat tetap ada" to false
         gh.periodState == "ready" -> listOfNotNull(gh.variety ?: gh.groupName, "${gh.workers} pekerja").joinToString(" · ") to false
@@ -379,7 +379,7 @@ internal fun ColumnScope.GreenhouseSettingsPage(
             return@KelolaPageList
         }
         val period = settings.period
-        item("hero") { PeriodHero(id, period, active, enabled, onReviewPeriod, onStartPlanting) }
+        item("hero") { PeriodHero(id, period, active, enabled, onReviewPeriod, onStartPlanting, sown = settings.activeGroups > 0) }
         item("grow-title") { KelolaGroupTitle("Budidaya") }
         item("grow") {
             KelolaCard {
@@ -430,7 +430,7 @@ internal fun ColumnScope.GreenhouseSettingsPage(
 
 @Composable
 private fun PeriodHero(id: String, period: JSONObject?, active: Boolean, enabled: Boolean,
-                       onReviewPeriod: ((String) -> Unit)?, onStartPlanting: ((String) -> Unit)?) {
+                       onReviewPeriod: ((String) -> Unit)?, onStartPlanting: ((String) -> Unit)?, sown: Boolean = false) {
     fun text(key: String) = period?.optString(key)?.takeIf { !period.isNull(key) && it.isNotBlank() }
     val stateName = period?.optString("state")
     FarmHeroCard(motif = false) {
@@ -451,7 +451,8 @@ private fun PeriodHero(id: String, period: JSONObject?, active: Boolean, enabled
             if (active && stateName in setOf("ready", "needs_review") && onReviewPeriod != null)
                 com.inofarm.jogja.feature.managerhome.HeroPill(if (stateName == "ready") "Ganti" else "Tetapkan", { if (enabled) onReviewPeriod(id) },
                     Modifier.testTag("admin-setup-period"))
-            else if (active && stateName == "no_active_period" && onStartPlanting != null)
+            // Sown in the open season without a running period: Mulai semai would start a second group (2 Dec 2026).
+            else if (active && stateName == "no_active_period" && !sown && onStartPlanting != null)
                 Button(onClick = { onStartPlanting(id) }, enabled = enabled, shape = FarmShape.Control,
                     modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("gh-start-planting")) { Text("Mulai semai") }
         }

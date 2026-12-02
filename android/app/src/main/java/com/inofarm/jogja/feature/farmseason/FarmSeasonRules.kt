@@ -23,6 +23,16 @@ object FarmSeasonRules {
         return if (taken) "Nama ini sudah dipakai musim lain." else null
     }
 
+    /**
+     * Sown means an active planting group in the greenhouse's open season, whatever the running period says
+     * (owner decision 2 Dec 2026): Mulai semai is then not offered, so a second group is never started by mistake.
+     */
+    fun sownInOpenSeason(greenhouseId: String, seasons: List<JSONObject>, groups: List<JSONObject>): Boolean {
+        val open = seasons.filter { it.optString("greenhouse_id") == greenhouseId && it.optString("status") == "open" }
+            .map { it.optString("id") }.toSet()
+        return open.isNotEmpty() && groups.any { it.optBoolean("active", true) && it.optString("season_id") in open }
+    }
+
     fun startError(date: String): String? =
         if (runCatching { LocalDate.parse(date.trim()) }.isSuccess) null else "Pilih tanggal mulai dari kalender."
 

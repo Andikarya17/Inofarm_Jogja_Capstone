@@ -12,7 +12,11 @@ data class KelolaGreenhouse(
     val workers: Int,
     /** False when the running planting group has no active EC/PPM/pH target. Null when nothing is planted. */
     val hasTargets: Boolean?,
-)
+    /** An active planting group in the open season, even without a running period. */
+    val sown: Boolean = false,
+) {
+    val offersStartPlanting: Boolean get() = active && periodState == "no_active_period" && !sown
+}
 
 data class KelolaOverview(val greenhouses: List<KelolaGreenhouse>, val managers: Int, val workers: Int, val inactiveAccounts: Int)
 
@@ -37,6 +41,7 @@ internal fun workerAssignment(row: JSONObject, users: List<JSONObject>): Boolean
 internal fun buildKelolaOverview(
     greenhouses: List<JSONObject>, periods: Map<String, JSONObject>, assignments: List<JSONObject>,
     targets: List<JSONObject>, users: List<JSONObject>, now: Instant = Instant.now(),
+    seasons: List<JSONObject> = emptyList(), groups: List<JSONObject> = emptyList(),
 ): KelolaOverview {
     val workerCount = assignments.filter { assignmentCurrent(it, now) && workerAssignment(it, users) }.groupingBy { it.optString("greenhouse_id") }.eachCount()
     val targetGroups = targets.filter { it.optBoolean("active", true) }.map { it.optString("planting_group_id") }.toSet()
@@ -48,7 +53,8 @@ internal fun buildKelolaOverview(
         KelolaGreenhouse(id, row.optString("name"), row.optBoolean("active", true), state,
             period?.optString("variety")?.takeIf { group != null && it.isNotBlank() && it != "null" },
             period?.optString("group_name")?.takeIf { group != null && it.isNotBlank() && it != "null" },
-            workerCount[id] ?: 0, group?.let { it in targetGroups })
+            workerCount[id] ?: 0, group?.let { it in targetGroups },
+            com.inofarm.jogja.feature.farmseason.FarmSeasonRules.sownInOpenSeason(id, seasons, groups))
     }.sortedWith(compareBy({ !it.active }, { it.name.lowercase() }))
     val activeUsers = users.filter { it.optBoolean("active", true) }
     return KelolaOverview(rows, activeUsers.count { it.optString("role") == "manager" },

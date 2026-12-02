@@ -80,4 +80,19 @@ class FarmSeasonRulesTest {
         assertEquals("Pilih sedikitnya satu greenhouse.", FarmSeasonRules.selectionError(emptySet()))
         assertNull(FarmSeasonRules.selectionError(setOf("g1")))
     }
+
+    @Test fun greenhouseWithAnActiveGroupInItsOpenSeasonCountsAsSown() {
+        val seasons = listOf(JSONObject().put("id", "s1").put("greenhouse_id", "g1").put("status", "open"),
+            JSONObject().put("id", "s0").put("greenhouse_id", "g2").put("status", "closed"),
+            JSONObject().put("id", "s2").put("greenhouse_id", "g2").put("status", "open"),
+            JSONObject().put("id", "s3").put("greenhouse_id", "g3").put("status", "open"))
+        val groups = listOf(JSONObject().put("id", "p1").put("season_id", "s1").put("active", true),
+            JSONObject().put("id", "p0").put("season_id", "s0").put("active", true),
+            JSONObject().put("id", "p3").put("season_id", "s3").put("active", false))
+        // Sown regardless of the running period: only the open membership and the active group count.
+        assertTrue(FarmSeasonRules.sownInOpenSeason("g1", seasons, groups))
+        assertFalse(FarmSeasonRules.sownInOpenSeason("g2", seasons, groups))
+        assertFalse(FarmSeasonRules.sownInOpenSeason("g3", seasons, groups))
+        assertFalse(FarmSeasonRules.sownInOpenSeason("g9", seasons, groups))
+    }
 }

@@ -84,20 +84,17 @@ private fun SheetButtons(cancelTag: String, confirmTag: String, confirm: String,
 }
 
 /**
- * Ubah musim: name, start date and notes, checked by the same rules as Buat musim. [removable] are the greenhouses that
- * have not started sowing; each can be taken out of the season here ([onRemove] asks first). Simpan waits for the server;
- * the caller closes the sheet on success.
+ * Ubah musim: name, start date and notes, checked by the same rules as Buat musim. Simpan waits for the server; the caller
+ * closes the sheet on success. Keluarkan greenhouse lives on the greenhouse row of the season page (owner, 2 Dec 2026).
  */
 @Composable
 internal fun EditFarmSeasonSheet(
     season: FarmSeason,
     seasons: List<FarmSeason>,
-    removable: List<FarmSeasonMember>,
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
     onSave: (name: String, start: LocalDate, notes: String?) -> Unit,
-    onRemove: (FarmSeasonMember) -> Unit,
 ) {
     var name by rememberSaveable(season.id) { mutableStateOf(season.name) }
     var start by rememberSaveable(season.id) { mutableStateOf(season.startDate.toString()) }
@@ -113,21 +110,6 @@ internal fun EditFarmSeasonSheet(
             FinanceDateField("Tanggal mulai", start, { start = it; problems = problems - "start" }, "farm-season-edit-start", problems["start"],
                 hint = "Musim diurutkan menurut tanggal ini di Keuangan, grafik dan Excel.", enabled = !busy)
             FinanceField("Catatan musim (opsional)", notes, { notes = it }, "farm-season-edit-notes", singleLine = false, enabled = !busy)
-            if (removable.isNotEmpty()) {
-                Text("Greenhouse belum semai", Modifier.padding(top = FarmSpace.Small).semantics { heading() },
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Greenhouse yang belum punya catatan bisa dikeluarkan dari musim ini.", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                removable.forEach { member ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch), verticalAlignment = Alignment.CenterVertically) {
-                        Text(member.greenhouseName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
-                        TextButton({ onRemove(member) }, Modifier.heightIn(min = FarmSpace.Touch).testTag("farm-season-remove-${member.greenhouseId}"), enabled = !busy,
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            Text("Keluarkan", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
             error?.let { Notice(it, true) }
         }
         SheetButtons("farm-season-edit-cancel", "farm-season-edit-save", "Simpan", "Menyimpan…", busy, onCancel = cancel) {

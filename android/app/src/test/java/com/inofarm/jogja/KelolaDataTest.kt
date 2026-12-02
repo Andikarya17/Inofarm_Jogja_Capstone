@@ -33,6 +33,16 @@ class KelolaDataTest {
         assertEquals(1, overview.managers); assertEquals(1, overview.workers); assertEquals(1, overview.inactiveAccounts)
     }
 
+    @Test fun greenhouseSownInItsOpenSeasonIsNotOfferedMulaiSemaiWithoutARunningPeriod() {
+        val seasons = listOf(JSONObject().put("id", "s1").put("greenhouse_id", "a").put("status", "open"))
+        val groups = listOf(JSONObject().put("id", "p1").put("season_id", "s1").put("active", true))
+        val overview = buildKelolaOverview(listOf(gh("a", "GH1"), gh("c", "GH3")),
+            mapOf("a" to period("no_active_period"), "c" to period("no_active_period")), emptyList(), emptyList(), emptyList(), now, seasons, groups)
+        val (a, c) = overview.greenhouses
+        assertTrue(a.sown); assertFalse(a.offersStartPlanting)
+        assertFalse(c.sown); assertTrue(c.offersStartPlanting)
+    }
+
     @Test fun routesRoundTripAndStartFromTheRightPage() {
         assertEquals("people", initialRoute(AdminResource.USER, null))
         assertEquals("gh:x", initialRoute(AdminResource.GREENHOUSE, "x"))

@@ -89,11 +89,13 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
         val assignments = async { options(session, ticket, "assignments", null) }
         val targets = async { options(session, ticket, "targets", null) }
         val periods = async { periods(session, ticket) }
+        val seasons = async { options(session, ticket, "seasons", null) }
+        val groups = async { options(session, ticket, "planting-groups", null) }
         val greenhouses = options(session, ticket, "greenhouses", null)
         val placement = (greenhouses.firstOrNull { it.optBoolean("active", true) } ?: greenhouses.firstOrNull())?.getString("id")
         val users = placement?.let { options(session, ticket, "users", it) }.orEmpty()
         buildKelolaOverview(greenhouses, if (greenhouses.isEmpty()) emptyMap() else periods.await(),
-            assignments.await(), targets.await(), users)
+            assignments.await(), targets.await(), users, seasons = seasons.await(), groups = groups.await())
     }
     /** Counts for the settings page of one greenhouse; each list is read whole so the numbers are exact. */
     suspend fun settings(session: FinanceSession, ticket: Long, greenhouse: String): GreenhouseSettings = coroutineScope {
