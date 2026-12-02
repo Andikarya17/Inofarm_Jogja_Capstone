@@ -414,8 +414,8 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame('1.400000', $gh1['defective_kg']);
         $this->assertSame('13.000000', $gh1['unsold_saleable_kg']);
         $this->assertSame([
-            ['name' => 'Golden', 'saleable_kg' => '9.500000', 'defective_kg' => '0.700000', 'fruit_count' => 22],
-            ['name' => 'Inthanon', 'saleable_kg' => '7.500000', 'defective_kg' => '0.700000', 'fruit_count' => null],
+            ['name' => 'Golden', 'saleable_kg' => '9.500000', 'defective_kg' => '0.700000', 'unknown_kg' => '0.000000', 'fruit_count' => 22],
+            ['name' => 'Inthanon', 'saleable_kg' => '7.500000', 'defective_kg' => '0.700000', 'unknown_kg' => '0.000000', 'fruit_count' => null],
         ], $gh1['varieties']);
         $this->assertSame('3.000000', $gh2['saleable_kg']);
         $this->assertSame('2.000000', $gh2['unsold_saleable_kg']);
@@ -438,5 +438,23 @@ class FarmSeasonReportTest extends FinanceTestCase
         $totals = $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/harvest-summary')->assertOk()->json('data.totals');
 
         $this->assertSame(['saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '2.000000', 'fruit_count' => null], $totals);
+    }
+
+    /**
+     * Fase 5 on the app database (2 Dec 2026): a greenhouse whose only harvest has no quality showed "Belum ada panen",
+     * because unknown kg reached the season total but not the greenhouse row.
+     */
+    public function test_harvest_summary_keeps_unclassified_kg_on_its_greenhouse_and_variety(): void
+    {
+        $this->fixture(1);
+        $this->harvest('gh1', 'Golden', [['saleable', '2', null]]);
+        DB::table('harvest_items')->where('id', $this->groups['gh1:Golden']['items']['saleable'])->update(['quality' => null, 'grade_name' => 'Grade A']);
+
+        $gh1 = $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/harvest-summary')->assertOk()->json('data.greenhouses.0');
+
+        $this->assertSame('0.000000', $gh1['saleable_kg']);
+        $this->assertSame('2.000000', $gh1['unknown_kg']);
+        $this->assertSame([['name' => 'Golden', 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '2.000000', 'fruit_count' => null]],
+            $gh1['varieties']);
     }
 }

@@ -36,6 +36,25 @@ class FarmHarvestSummaryTest {
         assertEquals(2, summary.harvestedGreenhouses)
     }
 
+    @Test fun unclassifiedHarvestCountsOnItsGreenhouse() {
+        // Fase 5 on the app database: a greenhouse whose only harvest predates Layak/Cacat (9,05 kg) is harvested, not "Belum".
+        val old = gh("g4", "UJI", "0.000000", "0.000000", "0.000000",
+            variety("Varietas UJI", "0.000000", "0.000000").put("unknown_kg", "9.050000")).put("unknown_kg", "9.050000")
+        val summary = FarmHarvestSummary.from(JSONObject().put("totals", JSONObject().put("unknown_kg", "9.050000"))
+            .put("greenhouses", JSONArray(listOf(old, gh("g5", "GH5", "4.000000", "0.000000", "0.000000")))))
+        val uji = summary.greenhouses[0]
+        assertTrue(uji.harvested)
+        assertEquals(0, BigDecimal("9.05").compareTo(uji.total))
+        assertEquals(0, BigDecimal("9.05").compareTo(uji.varieties.single().unknown))
+        assertEquals(0, BigDecimal("9.05").compareTo(uji.varieties.single().total))
+        assertEquals(2, summary.harvestedGreenhouses)
+        // The bar of the largest greenhouse is all unknown; GH5's Layak is 4 / 9,05 of it.
+        assertEquals(1f, summary.barShares()[0].third, 0.0001f)
+        assertEquals(4f / 9.05f, summary.barShares()[1].first, 0.001f)
+        // A frozen copy from before 2 Dec 2026 has no unknown_kg on its rows: zero, as before.
+        assertEquals(0, BigDecimal.ZERO.compareTo(FarmHarvestSummary.from(body).greenhouses[0].unknown))
+    }
+
     @Test fun barSharesRelativeToLargest() {
         val shares = FarmHarvestSummary.from(body).barShares()
         assertEquals(1f, shares[1].first + shares[1].second, 0.0001f)

@@ -6,16 +6,18 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 
-data class VarietyHarvest(val name: String, val saleable: BigDecimal, val defective: BigDecimal, val fruitCount: Int?) {
-    val total: BigDecimal get() = saleable + defective
+/** [unknown] is harvest from before Layak/Cacat was recorded (zero in frozen copies made before 2 Dec 2026). */
+data class VarietyHarvest(val name: String, val saleable: BigDecimal, val defective: BigDecimal, val fruitCount: Int?, val unknown: BigDecimal = BigDecimal.ZERO) {
+    val total: BigDecimal get() = saleable + defective + unknown
 }
 
-/** One member greenhouse in Ringkasan panen: its Layak and Cacat kg, the Layak kg not sold yet and each variety. */
+/** One member greenhouse in Ringkasan panen: its Layak, Cacat and not-yet-graded kg, the Layak kg not sold yet and each variety. */
 data class GreenhouseHarvest(
     val id: String, val name: String, val status: String, val sowingDates: List<LocalDate>,
     val saleable: BigDecimal, val defective: BigDecimal, val unsoldSaleable: BigDecimal, val varieties: List<VarietyHarvest>,
+    val unknown: BigDecimal = BigDecimal.ZERO,
 ) {
-    val total: BigDecimal get() = saleable + defective
+    val total: BigDecimal get() = saleable + defective + unknown
     val harvested: Boolean get() = total.signum() > 0
 }
 
@@ -25,11 +27,11 @@ data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecima
     val unsoldSaleable: BigDecimal get() = greenhouses.fold(BigDecimal.ZERO) { sum, gh -> sum + gh.unsoldSaleable }
     val harvestedGreenhouses: Int get() = greenhouses.count { it.harvested }
 
-    /** Layak and Cacat width of each greenhouse's bar as a share of the greenhouse with the most kg. */
-    fun barShares(): List<Pair<Float, Float>> {
-        val largest = greenhouses.maxOfOrNull { it.total }?.takeIf { it.signum() > 0 } ?: return greenhouses.map { 0f to 0f }
+    /** Layak, Cacat and not-yet-graded width of each greenhouse's bar as a share of the greenhouse with the most kg. */
+    fun barShares(): List<Triple<Float, Float, Float>> {
+        val largest = greenhouses.maxOfOrNull { it.total }?.takeIf { it.signum() > 0 } ?: return greenhouses.map { Triple(0f, 0f, 0f) }
         fun share(value: BigDecimal) = value.divide(largest, 6, RoundingMode.HALF_UP).toFloat()
-        return greenhouses.map { share(it.saleable) to share(it.defective) }
+        return greenhouses.map { Triple(share(it.saleable), share(it.defective), share(it.unknown)) }
     }
 
     companion object {
@@ -41,7 +43,8 @@ data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecima
                         (gh.optJSONArray("sowing_dates") ?: JSONArray()).let { dates -> (0 until dates.length()).mapNotNull { runCatching { LocalDate.parse(dates.getString(it)) }.getOrNull() } }.sorted(),
                         gh.kg("saleable_kg"), gh.kg("defective_kg"), gh.kg("unsold_saleable_kg"),
                         gh.optJSONArray("varieties").objects().map { VarietyHarvest(it.optString("name"), it.kg("saleable_kg"), it.kg("defective_kg"),
-                            if (it.isNull("fruit_count") || !it.has("fruit_count")) null else it.optInt("fruit_count")) })
+                            if (it.isNull("fruit_count") || !it.has("fruit_count")) null else it.optInt("fruit_count"), it.kg("unknown_kg")) },
+                        gh.kg("unknown_kg"))
                 })
         }
 

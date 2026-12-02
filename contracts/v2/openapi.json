@@ -35064,6 +35064,11 @@
                   "type": "string",
                   "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
                 },
+                "unknown_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "description": "Kg panen tanpa kualitas Layak/Cacat di greenhouse ini (catatan lama). Tidak ada pada salinan beku sebelum 2 Desember 2026."
+                },
                 "unsold_saleable_kg": {
                   "type": "string",
                   "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
@@ -35090,6 +35095,11 @@
                       "defective_kg": {
                         "type": "string",
                         "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                      },
+                      "unknown_kg": {
+                        "type": "string",
+                        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                        "description": "Kg panen tanpa kualitas Layak/Cacat untuk varietas ini. Tidak ada pada salinan beku sebelum 2 Desember 2026."
                       },
                       "fruit_count": {
                         "anyOf": [
