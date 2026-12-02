@@ -29,3 +29,20 @@ object RecordSeasonPick {
         return if (name == null) greenhouse else "$name · $greenhouse"
     }
 }
+
+/**
+ * Seasons that migration 25 put into a farm season got `farm_season_id` by a plain UPDATE, without a new version or feed
+ * row, so their cached rows on the phone never carry it. The farm season list (GET farm-seasons, members with season_id)
+ * is the source: this fills `farm_season_id` and `farm_season_name` on copies of the cached rows.
+ */
+object FarmMembership {
+    fun enrich(seasons: List<JSONObject>, farms: List<FarmSeason>): List<JSONObject> {
+        if (farms.isEmpty()) return seasons
+        val owner = farms.flatMap { farm -> farm.members.map { it.seasonId to farm } }.toMap()
+        return seasons.map { row ->
+            val farm = owner[row.optString("id")] ?: return@map row
+            if (row.optString("farm_season_id") == farm.id && row.optString("farm_season_name") == farm.name) row
+            else JSONObject(row.toString()).put("farm_season_id", farm.id).put("farm_season_name", farm.name)
+        }
+    }
+}

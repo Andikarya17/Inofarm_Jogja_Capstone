@@ -10,7 +10,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class SaleValidationFailure(val fields:Map<String,String>,val baseVersion:Long?):IllegalArgumentException(fields.values.joinToString("\n"))
-class SaleRepository(val vault:FinanceSessionVault,private val store:LocalFinanceStore) {
+class SaleRepository(val vault:FinanceSessionVault,private val store:LocalFinanceStore,
+    /** The farm season list on the device; seasons backfilled by migration 25 are members only there (no farm_season_id in the feed). */
+    private val farmSeasons:suspend (FinanceSession,Long)->List<com.inofarm.jogja.feature.farmseason.FarmSeason> = {_,_ -> emptyList()}) {
     private val writes=Mutex()
     suspend fun flush(session:FinanceSession,ticket:Long,draft:SaleDraft)=save(session,ticket,draft,false,true)
     /** Sales the server sent to this device, for the last price paid by a retail buyer. */
@@ -37,7 +39,8 @@ class SaleRepository(val vault:FinanceSessionVault,private val store:LocalFinanc
             val errors=effective.validation(session.role!=UserRole.MANAGER);if(errors.isNotEmpty()) throw SaleValidationFailure(errors,effective.baseVersion)
             val key=session.scope.key
             // A farm-season sale takes each line from an open member of its season; an older sale from its one season.
-            val members=if(effective.isLegacy()) null else SaleScope.of(effective.farmSeasonId,store.cachedAll(key,"seasons"),store.cachedAll(key,"greenhouses")).members
+            val seasonRows=com.inofarm.jogja.feature.farmseason.FarmMembership.enrich(store.cachedAll(key,"seasons"),runCatching {farmSeasons(session,ticket)}.getOrDefault(emptyList()))
+            val members=if(effective.isLegacy()) null else SaleScope.of(effective.farmSeasonId,seasonRows,store.cachedAll(key,"greenhouses")).members
             if(members==null) {
                 val season=store.cachedOne(key,"seasons",effective.seasonId) ?: error("Musim belum tersedia di perangkat. Perbarui dulu.")
                 require(season.getString("greenhouse_id")==draft.greenhouseId && season.getString("status")=="open") {"Pilih musim terbuka dari greenhouse yang sama."}

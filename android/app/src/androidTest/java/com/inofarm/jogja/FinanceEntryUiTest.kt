@@ -96,7 +96,13 @@ class FinanceEntryUiTest {
     /** Fase 4: both greenhouses' seasons belong to one farm season, and the second greenhouse has Golden Layak in stock. */
     private val farmSale=AtomicBoolean(false)
     private val farmSaleId=UUID.randomUUID().toString();private val farmSaleHarvest=UUID.randomUUID().toString();private val farmSaleItem=UUID.randomUUID().toString()
-    private fun JSONObject.inFarmSale()=apply {if(farmSale.get()) put("farm_season_id",farmSaleId).put("farm_season_name","Musim penjualan sintetis")}
+    /** Migration 25 backfill: the feed rows carry no farm_season_id; only GET farm-seasons lists the memberships. */
+    private val farmSaleBackfilled=AtomicBoolean(false)
+    private fun JSONObject.inFarmSale()=apply {if(farmSale.get() && !farmSaleBackfilled.get()) put("farm_season_id",farmSaleId).put("farm_season_name","Musim penjualan sintetis")}
+    private fun farmSaleSeason()=JSONObject().put("id",farmSaleId).put("name","Musim penjualan sintetis").put("start_date","2026-09-01").put("notes",JSONObject.NULL)
+        .put("status","open").put("closed_at",JSONObject.NULL).put("closed_by_name",JSONObject.NULL).put("version",1).put("sales_amount","0.00")
+        .put("members",JSONArray(listOf(gh to season,gh2 to season2).map {(id,s) -> JSONObject().put("season_id",s).put("greenhouse_id",id).put("greenhouse_name",id)
+            .put("greenhouse_active",true).put("status","open").put("groups",JSONArray()).put("harvested_kg","0.000000")}))
     /** An earlier sale of Golden to the retail buyer, for the last-price hint. */
     private val pastRetailSale=AtomicBoolean(false)
     private val goldenGroup=UUID.randomUUID().toString();private val inthanonGroup=UUID.randomUUID().toString()
@@ -184,7 +190,9 @@ class FinanceEntryUiTest {
                         response.setBody(JSONObject().put("operation_id",op.getString("operation_id")).put("entity_id",season).put("version",version)
                             .put("data",JSONObject().put("id",season).put("version",version).put("greenhouse_id",gh).put("name","Musim UI sintetis").put("status",seasonState.get())).toString())
                     }
-                    else -> if (farmSeasonFixture.get() && request.method == "GET" && path == "farm-seasons") {
+                    else -> if (farmSaleBackfilled.get() && request.method == "GET" && path == "farm-seasons") {
+                        response.setBody(JSONObject().put("data", JSONArray().put(farmSaleSeason())).toString())
+                    } else if (farmSeasonFixture.get() && request.method == "GET" && path == "farm-seasons") {
                         response.setBody(JSONObject().put("data", JSONArray().put(fixtureFarmSeason(1, null))).toString())
                     } else if (farmSeasonFixture.get() && request.method == "POST" && path == "farm-seasons/$farmSeasonId/members") {
                         val op = JSONObject(request.body.readUtf8())
@@ -2094,8 +2102,18 @@ class FinanceEntryUiTest {
         readyNode("sale-buyer-change")
     }
     /** Fase 4 Review Focus: one sale with lines from two greenhouses of a farm season is sent once, with farm_season_id. */
-    @Test fun saleWithTwoGreenhousesIsSentOnce() {
-        saleStockFixture.set(true);secondGreenhouse.set(true);farmSale.set(true);managerLogin()
+    @Test fun saleWithTwoGreenhousesIsSentOnce() = sellAcrossTwoGreenhouses()
+    /** Final review Fase 4: seasons backfilled by migration 25 have no farm_season_id on the phone; the sale still works. */
+    @Test fun saleWorksForSeasonsBackfilledIntoAFarmSeason() { farmSaleBackfilled.set(true); sellAcrossTwoGreenhouses() }
+    private fun sellAcrossTwoGreenhouses() {
+        saleStockFixture.set(true);secondGreenhouse.set(true);farmSale.set(true)
+        if (farmSaleBackfilled.get()) {
+            // The farm season list groups the greenhouses into its card on the Beranda, so wait for the sync and the list instead.
+            rule.logoutFromAccount();rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
+            login("manager@example.invalid", waitForSync = false)
+            rule.waitUntil(15_000) { runtime().store.lastSyncedAt(runtime().vault.current!!.scope.key) != null }
+            rule.waitUntil(15_000) { runCatching { rule.onNodeWithTag("finance-home-list").performScrollToNode(hasTestTag("farm-season-card-$farmSaleId")) }.isSuccess }
+        } else managerLogin()
         rule.waitUntil(15000) {runtime().vault.current?.role==com.inofarm.jogja.core.contracts.UserRole.MANAGER && rule.onAllNodesWithTag("finance-tab-2").fetchSemanticsNodes().isNotEmpty()}
         rule.waitUntil(20000) {runtime().vault.current?.let {runtime().store.cachedOne(it.scope.key,"harvest_balance",farmSaleItem)}!=null}
         val editor=saleEditor();rule.runOnIdle {editor.newFarm(farmSaleId,gh2)}

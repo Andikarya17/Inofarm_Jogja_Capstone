@@ -407,6 +407,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         syncUpdates, managerRefresh) else null
     // A farm season write (page, Buat musim, Masukkan, wizard) changes seasons and running periods on the Beranda.
     LaunchedEffect(farmSeasonRevision) { if (manager && farmSeasonRevision > 0) managerRefresh++ }
+    // Fase 4: cached season rows of seasons backfilled into a farm season (migration 25) carry no farm_season_id; the farm
+    // season list fills it, so the sale form, Riwayat and Keuangan see those memberships too. Shadows the parameter on purpose.
+    @Suppress("NAME_SHADOWING")
+    val context = if (manager) remember(context, farmSeasons?.list?.seasons) {
+        context.copy(seasons = com.inofarm.jogja.feature.farmseason.FarmMembership.enrich(context.seasons, farmSeasons?.list?.seasons.orEmpty()))
+    } else context
     val farmSeasonChanged: () -> Unit = { onSync(); onFarmSeasonChanged() }
     // "Masukkan" on a Beranda row: the greenhouse waiting to be added to a running season.
     var addToSeason by rememberSaveable { mutableStateOf<String?>(null) }

@@ -52,7 +52,7 @@ class FinanceDependencies(application:Application) {
     val assets=com.inofarm.jogja.feature.assets.AssetRepository(vault,store)
     val assetHistory=HistoryRepository(vault,store,api,OperationalKind.ASSET)
     val depreciationHistory=HistoryRepository(vault,store,api,OperationalKind.DEPRECIATION)
-    val sales=com.inofarm.jogja.feature.sales.SaleRepository(vault,store)
+    val sales=com.inofarm.jogja.feature.sales.SaleRepository(vault,store) {session,ticket -> farmSeasons.cached(session,ticket)?.seasons.orEmpty()}
     val saleHistory=HistoryRepository(vault,store,api,OperationalKind.SALE)
     val financialEntry=FinancialEntryRepository(vault,store)
     val expenseHistory=HistoryRepository(vault,store,api,OperationalKind.EXPENSE)
