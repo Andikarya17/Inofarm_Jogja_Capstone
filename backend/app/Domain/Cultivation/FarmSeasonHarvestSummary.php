@@ -34,23 +34,21 @@ final class FarmSeasonHarvestSummary
         foreach ($members as $member) {
             $gh = ['greenhouse_id' => $member->greenhouse_id, 'name' => $member->name,
                 'sowing_dates' => ($groups[$member->id] ?? collect())->pluck('sowing_date')->filter()->unique()->sort()->values()->all(),
-                'status' => $member->status, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unsold_saleable_kg' => '0.000000'];
+                'status' => $member->status, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '0.000000', 'unsold_saleable_kg' => '0.000000'];
             $varieties = [];
             foreach (($groups[$member->id] ?? collect())->pluck('name')->unique()->sort() as $name) {
-                $varieties[$name] = ['name' => $name, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'fruit_count' => null];
+                $varieties[$name] = ['name' => $name, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '0.000000', 'fruit_count' => null];
             }
             foreach ($items[$member->id] ?? [] as $item) {
                 $quality = self::quality($item);
                 $kg = (string) $item->weight_kg;
-                $varieties[$item->variety] ??= ['name' => $item->variety, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'fruit_count' => null];
+                $varieties[$item->variety] ??= ['name' => $item->variety, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '0.000000', 'fruit_count' => null];
                 $totals[$quality.'_kg'] = bcadd($totals[$quality.'_kg'], $kg, 6);
                 if ($item->fruit_count !== null) {
                     $totals['fruit_count'] = ($totals['fruit_count'] ?? 0) + (int) $item->fruit_count;
                     $varieties[$item->variety]['fruit_count'] = ($varieties[$item->variety]['fruit_count'] ?? 0) + (int) $item->fruit_count;
                 }
-                if ($quality === 'unknown') {
-                    continue;
-                }
+                // Rows from before quality was recorded stay on their greenhouse and variety as unknown kg (Fase 5, 2 Dec 2026).
                 $gh[$quality.'_kg'] = bcadd($gh[$quality.'_kg'], $kg, 6);
                 $varieties[$item->variety][$quality.'_kg'] = bcadd($varieties[$item->variety][$quality.'_kg'], $kg, 6);
                 if ($quality === 'saleable') {

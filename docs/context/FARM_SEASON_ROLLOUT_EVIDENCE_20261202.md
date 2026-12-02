@@ -50,7 +50,7 @@ Backend aplikasi `scripts/start-backend.ps1` (port 8000, `inofarm_finance_local`
 |---|---|
 | Beranda | "Musim berjalan · 1": Musim 1, mulai 1 Okt 2026, 6 greenhouse, 22,75 kg dipanen, Rp350.000 terjual; baris tiap GH (GH UJI AUDIT "Greenhouse tidak aktif"); GH5 di "Belum ikut musim" dengan Masukkan |
 | Halaman musim | Panen 22,75 kg (Layak 12,5, Cacat 1,2), terjual Rp350.000, Greenhouse · 6 |
-| Ringkasan panen | Total 22,75 kg, belum dinilai 9,05 kg; lihat temuan di bawah |
+| Ringkasan panen | Total 22,75 kg, belum dinilai 9,05 kg; sesudah perbaikan di bawah: "2 sudah panen", UJI Pemulihan 9,05 kg dengan batang abu-abu "Belum dinilai" |
 | Keuangan | TC Rp22.500.000 · Musim 1 · 5 GH, FC/VC dan per GH sama dengan SQL; penjualan Rp350.000, Mitra 10 kg; per GH: GH2 Rp350.000 |
 | Daftar penjualan Musim 1 | Penjualan lama 21 Nov 2026 Rp350.000 tampil (kekhawatiran serah terima tidak terjadi) |
 | Riwayat, chip Musim 1 | Berisi catatan GH2 (kegiatan dan pengukuran), tidak kosong |
@@ -59,9 +59,11 @@ Backend aplikasi `scripts/start-backend.ps1` (port 8000, `inofarm_finance_local`
 
 Antrean lama di HP (Task 4 Step 3): tidak berlaku, akun pengelola baru masuk di emulator ini tanpa antrean.
 
-## Temuan terbuka
+## Temuan saat uji layar dan perbaikannya
 
-- **Ringkasan panen tidak menghitung panen "belum dinilai" per GH.** Server (`FarmSeasonHarvestSummary`) memasukkan panen tanpa Layak/Cacat ke total musim, tetapi tidak ke baris GH. Pada data asli, UJI Pemulihan WR 09 Nov (9,05 kg, panen lama tanpa kualitas) tampil "Belum ada panen" dan ringkasan menulis "1 sudah panen", padahal Beranda menulis 9,05 kg. Angka tersimpan benar; ini tampilan Fase 4 yang baru terlihat dengan data asli.
+**Ringkasan panen tidak menghitung panen "belum dinilai" per GH.** Server (`FarmSeasonHarvestSummary`) memasukkan panen tanpa Layak/Cacat ke total musim, tetapi tidak ke baris GH. Pada data asli, UJI Pemulihan WR 09 Nov (9,05 kg, panen lama tanpa kualitas) tampil "Belum ada panen" dan ringkasan menulis "1 sudah panen", padahal Beranda menulis 9,05 kg. Angka tersimpan benar.
+
+Perbaikan: server menambah `unknown_kg` pada setiap GH dan varietas di `harvest-summary` (OpenAPI: properti opsional, karena salinan beku sebelum 2 Desember tidak memuatnya). Android menghitungnya ke total GH dan varietas, batang GH mendapat bagian abu-abu "Belum dinilai" dengan warna yang sama di hero, batang dan legenda, dan baris varietas menyebut "Belum dinilai" bila ada. Tes: backend `test_harvest_summary_keeps_unclassified_kg_on_its_greenhouse_and_variety` (gagal lalu lulus), JVM `unclassifiedHarvestCountsOnItsGreenhouse` (gagal lalu lulus). Backend 385 tes, JVM 332, lint 0 error, `FarmSeasonUiTest` 45/45, kontrak dan parity lulus. Dilihat ulang di layar terhadap `inofarm_finance_local`: "2 sudah panen", UJI Pemulihan 9,05 kg, "Layak 0 kg · Cacat 0 kg · Belum dinilai 9,05 kg".
 
 ## Batas
 

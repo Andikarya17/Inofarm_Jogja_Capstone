@@ -115,7 +115,7 @@ private fun SummaryHero(name: String, summary: FarmHarvestSummary) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             HeroSwatch(FarmColors.Sage, "Layak ${FarmFormat.kg(summary.saleable.toPlainString())}")
             HeroSwatch(DefectiveAmber, "Cacat ${FarmFormat.kg(summary.defective.toPlainString())}")
-            if (summary.unknown.signum() > 0) HeroSwatch(muted, "Belum dinilai ${FarmFormat.kg(summary.unknown.toPlainString())}")
+            if (summary.unknown.signum() > 0) HeroSwatch(UngradedGrey, "Belum dinilai ${FarmFormat.kg(summary.unknown.toPlainString())}")
         }
         Text("${summary.greenhouses.size} greenhouse · ${summary.harvestedGreenhouses} sudah panen · stok belum terjual ${FarmFormat.kg(summary.unsoldSaleable.toPlainString())}",
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
@@ -124,6 +124,9 @@ private fun SummaryHero(name: String, summary: FarmHarvestSummary) {
 
 /** Cacat in this screen, from the mockup (#DCC28C); the forest scheme's secondary. */
 private val DefectiveAmber = Color(0xFFDCC28C)
+
+/** Harvest from before Layak/Cacat was recorded: one grey that reads on the forest hero and on the light card alike. */
+private val UngradedGrey = Color(0xFF9DA89A)
 
 @Composable
 private fun HeroSwatch(color: Color, label: String) {
@@ -143,7 +146,8 @@ private fun GreenhouseBars(summary: FarmHarvestSummary) {
     // At large font sizes a 56 dp label cuts the greenhouse name, so the name sits above its bar instead.
     val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     val spoken = summary.greenhouses.joinToString(", ") { gh ->
-        if (gh.harvested) "${gh.name} ${FarmFormat.kg(gh.total.toPlainString())}, Layak ${FarmFormat.kg(gh.saleable.toPlainString())}, Cacat ${FarmFormat.kg(gh.defective.toPlainString())}"
+        if (gh.harvested) "${gh.name} ${FarmFormat.kg(gh.total.toPlainString())}, Layak ${FarmFormat.kg(gh.saleable.toPlainString())}, Cacat ${FarmFormat.kg(gh.defective.toPlainString())}" +
+            (if (gh.unknown.signum() > 0) ", belum dinilai ${FarmFormat.kg(gh.unknown.toPlainString())}" else "")
         else "${gh.name} belum panen"
     }
     Surface(Modifier.farmCardShadow().fillMaxWidth().testTag("farm-harvest-bars"), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
@@ -159,6 +163,8 @@ private fun GreenhouseBars(summary: FarmHarvestSummary) {
                                 if (share.first > 0f) Box(Modifier.fillMaxWidth(share.first.coerceIn(0f, 1f)).fillMaxHeight().background(colors.primary, RoundedCornerShape(4.dp)))
                                 val rest = 1f - share.first
                                 if (share.second > 0f && rest > 0f) Box(Modifier.fillMaxWidth((share.second / rest).coerceIn(0f, 1f)).fillMaxHeight().background(defective, RoundedCornerShape(4.dp)))
+                                val left = 1f - share.first - share.second
+                                if (share.third > 0f && left > 0f) Box(Modifier.fillMaxWidth((share.third / left).coerceIn(0f, 1f)).fillMaxHeight().background(UngradedGrey, RoundedCornerShape(4.dp)))
                             }
                             Text(if (gh.harvested) FarmFormat.kg(gh.total.toPlainString()) else "Belum", Modifier.widthIn(min = 64.dp),
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant,
@@ -169,6 +175,7 @@ private fun GreenhouseBars(summary: FarmHarvestSummary) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
                 LegendDot(colors.primary, "Layak"); LegendDot(defective, "Cacat")
+                if (summary.unknown.signum() > 0) LegendDot(UngradedGrey, "Belum dinilai")
             }
         }
     }
@@ -218,7 +225,8 @@ private fun GreenhouseCard(gh: GreenhouseHarvest, seasonOpen: Boolean, today: Lo
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(variety.name.ifBlank { "Varietas belum tercatat" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        Text("Layak ${FarmFormat.kg(variety.saleable.toPlainString())} · Cacat ${FarmFormat.kg(variety.defective.toPlainString())}",
+                        Text("Layak ${FarmFormat.kg(variety.saleable.toPlainString())} · Cacat ${FarmFormat.kg(variety.defective.toPlainString())}" +
+                            (if (variety.unknown.signum() > 0) " · Belum dinilai ${FarmFormat.kg(variety.unknown.toPlainString())}" else ""),
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant)
                     }
                     Text(FarmFormat.kg(variety.total.toPlainString()), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
