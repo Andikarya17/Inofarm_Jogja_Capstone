@@ -7,6 +7,11 @@ import org.json.JSONObject
 
 data class GreenhouseChoice(val id: String, val name: String, val enabled: Boolean, val reason: String?)
 
+/** A sown greenhouse as Beranda names it: variety names (may be blank) and the earliest sowing date. */
+data class SownSummary(val varieties: String, val sowingDate: String?) {
+    val title: String get() = varieties.ifBlank { "Varietas belum tercatat" }
+}
+
 data class HomeSections(val running: List<FarmSeason>, val outside: List<JSONObject>)
 
 object FarmSeasonRules {
@@ -31,6 +36,21 @@ object FarmSeasonRules {
         val open = seasons.filter { it.optString("greenhouse_id") == greenhouseId && it.optString("status") == "open" }
             .map { it.optString("id") }.toSet()
         return open.isNotEmpty() && groups.any { it.optBoolean("active", true) && it.optString("season_id") in open }
+    }
+
+    /**
+     * What Beranda shows for a sown greenhouse, built from the master lists: the distinct variety names of the active
+     * groups in its open season (blank when none is known) and the earliest sowing date. Null when not sown.
+     */
+    fun sownSummary(greenhouseId: String, seasons: List<JSONObject>, groups: List<JSONObject>, varieties: List<JSONObject>): SownSummary? {
+        if (!sownInOpenSeason(greenhouseId, seasons, groups)) return null
+        val open = seasons.filter { it.optString("greenhouse_id") == greenhouseId && it.optString("status") == "open" }
+            .map { it.optString("id") }.toSet()
+        val active = groups.filter { it.optBoolean("active", true) && it.optString("season_id") in open }
+        val names = varieties.associate { it.optString("id") to it.optString("name").trim() }
+        val text = active.mapNotNull { names[it.optString("variety_id")]?.takeIf(String::isNotBlank) }.distinct().joinToString(" · ")
+        val sowing = active.mapNotNull { row -> row.optString("sowing_date").takeIf { !row.isNull("sowing_date") && it.isNotBlank() } }.minOrNull()
+        return SownSummary(text, sowing)
     }
 
     fun startError(date: String): String? =

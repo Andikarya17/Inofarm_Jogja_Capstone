@@ -91,11 +91,12 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
         val periods = async { periods(session, ticket) }
         val seasons = async { options(session, ticket, "seasons", null) }
         val groups = async { options(session, ticket, "planting-groups", null) }
+        val varieties = async { options(session, ticket, "varieties", null) }
         val greenhouses = options(session, ticket, "greenhouses", null)
         val placement = (greenhouses.firstOrNull { it.optBoolean("active", true) } ?: greenhouses.firstOrNull())?.getString("id")
         val users = placement?.let { options(session, ticket, "users", it) }.orEmpty()
         buildKelolaOverview(greenhouses, if (greenhouses.isEmpty()) emptyMap() else periods.await(),
-            assignments.await(), targets.await(), users, seasons = seasons.await(), groups = groups.await())
+            assignments.await(), targets.await(), users, seasons = seasons.await(), groups = groups.await(), varieties = varieties.await())
     }
     /** Counts for the settings page of one greenhouse; each list is read whole so the numbers are exact. */
     suspend fun settings(session: FinanceSession, ticket: Long, greenhouse: String): GreenhouseSettings = coroutineScope {
@@ -122,7 +123,8 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
             units.filter { it.optBoolean("active", true) }.map { it.optString("name") },
             grades.filter { it.optBoolean("active", true) }.map { it.optString("name") },
             categories.count { it.optBoolean("active", true) },
-            assignments.count { assignmentCurrent(it, now) && workerAssignment(it, reads.getValue("users").await()) }, period.await())
+            assignments.count { assignmentCurrent(it, now) && workerAssignment(it, reads.getValue("users").await()) }, period.await(),
+            com.inofarm.jogja.feature.farmseason.FarmSeasonRules.sownSummary(greenhouse, seasons, groups, varieties))
     }
     suspend fun greenhousePeriod(session: FinanceSession, ticket: Long, greenhouse: String): JSONObject = withContext(Dispatchers.IO) {
         current(session, ticket)

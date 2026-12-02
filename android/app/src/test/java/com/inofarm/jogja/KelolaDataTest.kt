@@ -35,12 +35,19 @@ class KelolaDataTest {
 
     @Test fun greenhouseSownInItsOpenSeasonIsNotOfferedMulaiSemaiWithoutARunningPeriod() {
         val seasons = listOf(JSONObject().put("id", "s1").put("greenhouse_id", "a").put("status", "open"))
-        val groups = listOf(JSONObject().put("id", "p1").put("season_id", "s1").put("active", true))
+        val groups = listOf(JSONObject().put("id", "p1").put("season_id", "s1").put("variety_id", "v1").put("sowing_date", "2026-11-03").put("active", true),
+            JSONObject().put("id", "p2").put("season_id", "s1").put("variety_id", "v2").put("sowing_date", "2026-11-01").put("active", false))
+        val varieties = listOf(JSONObject().put("id", "v1").put("name", "Golden"), JSONObject().put("id", "v2").put("name", "Lama"))
         val overview = buildKelolaOverview(listOf(gh("a", "GH1"), gh("c", "GH3")),
-            mapOf("a" to period("no_active_period"), "c" to period("no_active_period")), emptyList(), emptyList(), emptyList(), now, seasons, groups)
+            mapOf("a" to period("no_active_period"), "c" to period("no_active_period")), emptyList(), emptyList(), emptyList(), now, seasons, groups, varieties)
         val (a, c) = overview.greenhouses
         assertTrue(a.sown); assertFalse(a.offersStartPlanting)
-        assertFalse(c.sown); assertTrue(c.offersStartPlanting)
+        // Named as Beranda names it: only the active group's variety and its sowing date.
+        assertEquals("Golden", a.sownAs?.title); assertEquals("2026-11-03", a.sownAs?.sowingDate)
+        assertFalse(c.sown); assertTrue(c.offersStartPlanting); assertNull(c.sownAs)
+        // Without a known variety the title says so, as on Beranda.
+        val unnamed = buildKelolaOverview(listOf(gh("a", "GH1")), mapOf("a" to period("no_active_period")), emptyList(), emptyList(), emptyList(), now, seasons, groups)
+        assertEquals("Varietas belum tercatat", unnamed.greenhouses.single().sownAs?.title)
     }
 
     @Test fun routesRoundTripAndStartFromTheRightPage() {

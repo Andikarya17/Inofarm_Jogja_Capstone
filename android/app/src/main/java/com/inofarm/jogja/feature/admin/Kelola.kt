@@ -221,6 +221,8 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
         gh.periodState == "ready" -> listOfNotNull(gh.variety ?: gh.groupName, "${gh.workers} pekerja").joinToString(" · ") to false
         gh.periodState == "needs_review" -> "Tanam saat ini perlu ditetapkan" to true
         notPlanted -> "Belum mulai semai" to true
+        // Sown in the open season without a running period: name it as Beranda does (2 Dec 2026).
+        gh.periodState == "no_active_period" && gh.sownAs != null -> "${gh.sownAs.title} · ${gh.workers} pekerja" to false
         else -> "${gh.workers} pekerja" to false
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).farmRowFocus().clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
@@ -379,7 +381,7 @@ internal fun ColumnScope.GreenhouseSettingsPage(
             return@KelolaPageList
         }
         val period = settings.period
-        item("hero") { PeriodHero(id, period, active, enabled, onReviewPeriod, onStartPlanting, sown = settings.activeGroups > 0) }
+        item("hero") { PeriodHero(id, period, active, enabled, onReviewPeriod, onStartPlanting, sown = settings.activeGroups > 0, sownAs = settings.sownAs) }
         item("grow-title") { KelolaGroupTitle("Budidaya") }
         item("grow") {
             KelolaCard {
@@ -430,7 +432,8 @@ internal fun ColumnScope.GreenhouseSettingsPage(
 
 @Composable
 private fun PeriodHero(id: String, period: JSONObject?, active: Boolean, enabled: Boolean,
-                       onReviewPeriod: ((String) -> Unit)?, onStartPlanting: ((String) -> Unit)?, sown: Boolean = false) {
+                       onReviewPeriod: ((String) -> Unit)?, onStartPlanting: ((String) -> Unit)?, sown: Boolean = false,
+                       sownAs: com.inofarm.jogja.feature.farmseason.SownSummary? = null) {
     fun text(key: String) = period?.optString(key)?.takeIf { !period.isNull(key) && it.isNotBlank() }
     val stateName = period?.optString("state")
     FarmHeroCard(motif = false) {
@@ -445,6 +448,13 @@ private fun PeriodHero(id: String, period: JSONObject?, active: Boolean, enabled
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     stateName == "needs_review" -> Text("Perlu ditetapkan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    // Sown in the open season without a running period: the varieties Beranda shows, not "Belum mulai semai".
+                    sownAs != null -> {
+                        Text(sownAs.title, Modifier.testTag("gh-sown-varieties"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        sownAs.sowingDate?.let {
+                            Text("semai ${com.inofarm.jogja.core.design.FarmFormat.date(it)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     else -> Text("Belum mulai semai", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
             }

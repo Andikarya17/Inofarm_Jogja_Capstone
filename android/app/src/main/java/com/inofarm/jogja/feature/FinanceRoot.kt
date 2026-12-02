@@ -218,7 +218,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 assetDraft?.let {runtime.assets.flush(session,ticket,it)}
                 reportDraft?.let {runtime.reports.flush(session,ticket,it)}
                 investments.flush(session,ticket,investmentSnapshot)
-                runtime.viewer.clearViews()
+                runtime.viewer.clearViews();runtime.farmSeasons.clear()
                 check(runtime.vault.matches(ticket,session.scope)) {"Sesi berubah selama penyimpanan."}
             }
         }

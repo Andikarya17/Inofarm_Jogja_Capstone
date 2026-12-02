@@ -35,7 +35,8 @@ data class ArchiveRow(val id: String, val closedVersion: Int, val closedAt: Stri
 
 /**
  * Online reads and writes for farm seasons. The list keeps a copy on the device for reading offline; every write
- * needs the server, like other admin writes, and a new `operation_id` is made per attempt.
+ * needs the server, like other admin writes. A retry of an unchanged payload sends the same `operation_id` and
+ * envelope, a changed payload gets a new one, and the kept envelope is dropped on success or on a 4xx answer.
  */
 class FarmSeasonRepository(
     private val vault: FinanceSessionVault,
@@ -145,6 +146,16 @@ class FarmSeasonRepository(
     /** The envelope of a write that has not succeeded yet, kept so a retry sends the very same operation. */
     private class Pending(val fingerprint: String, val operationId: String, val epoch: String)
     private val pending = mutableMapOf<String, Pending>()
+    /** The vault generation the kept envelopes belong to; a sign-out or new sign-in starts with none. */
+    private var pendingGeneration = -1L
+
+    /** Forgets every kept envelope; called on sign-out so the next session never resends one. */
+    fun clear() = synchronized(pending) { pending.clear() }
+
+    private fun kept(ticket: Long, key: String, fingerprint: String): Pending? = synchronized(pending) {
+        if (pendingGeneration != ticket) { pending.clear(); pendingGeneration = ticket }
+        pending[key]?.takeIf { it.fingerprint == fingerprint }
+    }
 
     private fun uuid(value: String) = WireContract.uuid(value)
 
@@ -160,7 +171,7 @@ class FarmSeasonRepository(
             payload.optJSONArray("greenhouse_ids")?.let { ids -> for (i in 0 until ids.length()) uuid(ids.getString(i)) }
             val key = listOf(session.scope.key, method, path, action, entityId).joinToString("|")
             val fingerprint = "$baseVersion|$payload"
-            val previous = synchronized(pending) { pending[key]?.takeIf { it.fingerprint == fingerprint } }
+            val previous = kept(ticket, key, fingerprint)
             val epoch = previous?.epoch ?: api.request(session.scope.server, session.token, "sync/status").getString("sync_epoch").also { uuid(it) }
             val attempt = previous ?: Pending(fingerprint, UUID.randomUUID().toString(), epoch)
             synchronized(pending) { pending[key] = attempt }
