@@ -120,7 +120,8 @@ DB::transaction(function () use ($manager, $greenhouses, $farmIds) {
     $registry = [...$registry, ...$sheets, ...$lines];
     DB::table('season_cost_lines')->whereIn('id', $lines)->delete();
     DB::table('season_cost_sheets')->whereIn('id', $sheets)->delete();
-    DB::table('change_feed')->whereIn('entity_id', [...$farmIds, ...$archives])->delete();
+    // Farm-level feed rows (greenhouse_id null): the season, its archives and its cost sheet and lines.
+    DB::table('change_feed')->whereIn('entity_id', [...$farmIds, ...$archives, ...$sheets, ...$lines])->delete();
     DB::table('change_feed')->whereIn('greenhouse_id', $greenhouses)->delete();
     DB::table('farm_seasons')->whereIn('id', $farmIds)->delete();
     foreach (['varieties', 'units', 'materials', 'grades', 'expense_categories', 'greenhouse_assignments'] as $table) {
@@ -133,6 +134,11 @@ DB::transaction(function () use ($manager, $greenhouses, $farmIds) {
     DB::table('entity_identities')->whereIn('entity_id', array_values(array_unique($registry)))->delete();
     $manager->tokens()->delete();
     $manager->delete();
+    $left = DB::table('change_feed')->where(fn ($q) => $q->whereIn('entity_id', array_values(array_unique($registry)))->orWhereIn('greenhouse_id', $greenhouses))->count();
+    if ($left !== 0) {
+        throw new RuntimeException("change_feed still holds $left fixture rows; cleanup rolled back.");
+    }
+    echo 'change_feed rows left for this fixture: 0'.PHP_EOL;
 });
 unlink($path);
 echo 'Only this synthetic farm season fixture (manager, 3 greenhouses, their seasons, groups and archives) removed from inofarm_test.'.PHP_EOL;

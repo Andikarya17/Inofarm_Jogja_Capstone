@@ -158,6 +158,19 @@ class FarmSeasonBackendDeviceTest {
                 Espresso.pressBack()
                 scrollHome("farm-season-card-$seasonId")
             }
+
+            // Owner decision 2 Dec 2026: reopening restores the running period the close ended, and Kelola shows GH A as sown.
+            step("9-periode-pulih-dan-kelola") {
+                val period = read("manager-home", mapOf("greenhouse_id" to gh[0])).getJSONArray("greenhouses").getJSONObject(0).getJSONObject("period")
+                assertEquals("ready", period.getString("state"))
+                proof.put("restored_period", JSONObject().put("state", period.getString("state")).put("variety", period.optString("variety")))
+                readyNode("finance-tab-3").performClick()
+                rule.waitUntil(30_000) { runCatching { rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasTestTag("manage-gh-${gh[0]}")) }.isSuccess }
+                rule.waitUntil(30_000) { exists("manage-start-${gh[1]}") }
+                assertFalse("GH A is sown, Kelola must not offer Mulai semai", exists("manage-start-${gh[0]}"))
+                capture("fs-real-kelola-after-reopen")
+                readyNode("finance-tab-0").performClick()
+            }
         } finally {
             runCatching { File(evidence(), "farm-season-proof.json").writeText(proof.toString(2)) }
         }
@@ -203,9 +216,9 @@ class FarmSeasonBackendDeviceTest {
         rule.runOnIdle { runtime = ViewModelProvider(rule.activity)[FinanceRuntime::class.java] }
         return runtime
     }
-    private fun read(path: String): JSONObject {
+    private fun read(path: String, query: Map<String, String> = emptyMap()): JSONObject {
         val model = runtime(); val session = model.vault.current!!
-        return runBlocking { model.api.request(session.scope.server, session.token, path) }
+        return runBlocking { model.api.request(session.scope.server, session.token, path, query = query) }
     }
     private fun season(name: String): JSONObject {
         val rows = read("farm-seasons").getJSONArray("data")
