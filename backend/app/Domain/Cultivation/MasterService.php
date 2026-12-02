@@ -61,6 +61,8 @@ final class MasterService
         }
         if ($table === 'seasons') {
             $value['sequence'] = $row->sequence === null ? null : (int) $row->sequence;
+            $value['farm_season_id'] = $row->farm_season_id ?? null;
+            $value['farm_season_name'] = $value['farm_season_id'] === null ? null : DB::table('farm_seasons')->where('id', $value['farm_season_id'])->value('name');
         }
         if ($table === 'planting_groups') {
             $value['harvest_target'] = HarvestProgress::decode($row->harvest_target);
@@ -116,6 +118,7 @@ final class MasterService
             unset($data['reason'], $data['sequence']);
             if ($table === 'seasons' && $action === 'create') {
                 $data['sequence'] = (int) DB::table('seasons')->where('greenhouse_id', $gh)->lockForUpdate()->max('sequence') + 1;
+                $data['farm_season_id'] = app(FarmSeasonService::class)->createForLegacySeason($gh, $data['name'], $data['start_date']);
             }
             if (isset($before['dimension'])) {
                 abort_if($data['dimension'] !== $before['dimension'], 422, 'Dimensi satuan/bahan tidak dapat diubah; buat master baru.');
@@ -125,8 +128,14 @@ final class MasterService
             } elseif (in_array($action, ['close', 'reopen'], true)) {
                 $newStatus = $action === 'close' ? 'closed' : 'open';
                 abort_if($before['status'] === $newStatus, 422, 'Status musim sudah sesuai permintaan.');
+                // A shared farm season keeps all members on one status, so only the farm season page may change it.
+                if ($row->farm_season_id !== null && app(FarmSeasonService::class)->memberCount($row->farm_season_id) > 1) {
+                    throw new DomainFailure('use_farm_season', 'Tutup atau buka musim ini dari halaman musim kebun.', 422);
+                }
                 if ($action === 'close') {
                     $this->assertSoldOut($id, $payload['reason'] ?? null);
+                } else {
+                    FarmSeasonService::assertNoOpenSeason([$gh]);
                 }
                 $data = ['status' => $newStatus];
             } elseif ($table === 'planting_groups') {
@@ -160,6 +169,11 @@ final class MasterService
                     throw new DomainFailure('season_closed', 'Buka kembali musim sebelum mengoreksi data musim.');
                 }
                 abort_if(($data['end_date'] ?? null) !== null && $data['end_date'] < $data['start_date'], 422, 'Tanggal akhir tidak boleh sebelum mulai.');
+                // Name and start date of a shared farm season change only from the farm season page.
+                if ($action === 'update' && $row->farm_season_id !== null && ($data['name'] !== $row->name || $data['start_date'] !== $row->start_date)
+                    && app(FarmSeasonService::class)->memberCount($row->farm_season_id) > 1) {
+                    throw new DomainFailure('use_farm_season', 'Ubah nama atau tanggal mulai musim ini dari halaman musim kebun.', 422);
+                }
             } elseif ($table === 'greenhouse_assignments') {
                 if ($action === 'create') {
                     $user = $this->access->manageableUsers($current)->where('public_id', $data['user_id'])->where('role', 'worker')->where('active', true)->first() ?? abort(422, 'Pilih akun pekerja aktif untuk ditambahkan ke greenhouse ini.');
@@ -192,6 +206,15 @@ final class MasterService
                 }
             } else {
                 DB::table($table)->where('id', $id)->update($data);
+                if (in_array($action, ['close', 'reopen'], true) && $row->farm_season_id !== null) {
+                    app(FarmSeasonService::class)->mirrorLegacyStatus($row->farm_season_id, $data['status'], $current, $payload['reason'] ?? null);
+                } elseif ($table === 'seasons' && $action === 'update' && $row->farm_season_id !== null
+                    && ($data['name'] !== $row->name || $data['start_date'] !== $row->start_date)
+                    && app(FarmSeasonService::class)->memberCount($row->farm_season_id) === 1) {
+                    // Old Kelola sends the whole form; a backfilled "Musim n" keeps its name unless the member name changed.
+                    app(FarmSeasonService::class)->mirrorLegacyDetails($row->farm_season_id,
+                        $data['name'] !== $row->name ? $data['name'] : null, $data['start_date'] !== $row->start_date ? $data['start_date'] : null);
+                }
             }
             $after = $this->publicRow($table, DB::table($table)->where('id', $id)->first());
 

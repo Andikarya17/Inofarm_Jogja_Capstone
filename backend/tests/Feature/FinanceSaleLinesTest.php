@@ -319,8 +319,11 @@ class FinanceSaleLinesTest extends FinanceTestCase
     public function test_line_group_outside_sale_season_rejected(): void
     {
         [$ctx, $first] = $this->threeHarvests();
-        $otherSeason = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim lain', 'start_date' => '2026-10-01', 'end_date' => null]);
-        $otherGroup = $this->createMaster('planting_groups', ['season_id' => $otherSeason['id'], 'variety_id' => $ctx['variety']['id'],
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        $otherGh = $this->createMaster('greenhouses', ['name' => 'GH lain']);
+        $otherVariety = $this->createMaster('varieties', ['greenhouse_id' => $otherGh['id'], 'name' => 'Varietas lain']);
+        $otherSeason = $this->createMaster('seasons', ['greenhouse_id' => $otherGh['id'], 'name' => 'Musim lain', 'start_date' => '2026-10-01', 'end_date' => null]);
+        $otherGroup = $this->createMaster('planting_groups', ['season_id' => $otherSeason['id'], 'variety_id' => $otherVariety['id'],
             'name' => 'Kelompok lain', 'population' => 100, 'sowing_date' => '2026-10-01', 'transplant_date' => null]);
         $this->harvest($ctx, '2026-11-17', '10', $otherGroup['id']);
         $this->postJson('/api/v2/sales', $this->operation('sale', $this->salePayload($ctx, [$this->line($otherGroup['id'], $first[2], '1')])))

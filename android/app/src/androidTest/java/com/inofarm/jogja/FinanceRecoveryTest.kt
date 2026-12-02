@@ -60,6 +60,16 @@ class FinanceRecoveryTest {
         repository.acknowledge(store.outbox(session.scope.key).single(),review)
         assertEquals("ACCEPTED",store.outbox(session.scope.key).single().state);val after=store.record(session.scope.key,op.entityId)!!;assertEquals("New raw edit",after.body.getString("notes"));assertEquals(SyncState.LOCAL,after.syncState);assertEquals(1L,after.serverVersion);assertNull(store.next(session.scope.key))
     }
+    /** Fase 4 review: a sale spanning greenhouses (farm level, no visible greenhouse) is reviewed and acknowledged after a restore too. */
+    @Test fun farmLevelSaleCanBeReviewedAfterRestore():Unit=runBlocking {
+        val id=UUID.randomUUID().toString();val sale=JSONObject().put("farm_season_id",UUID.randomUUID().toString()).put("notes","Dua GH")
+        store.saveAndQueue(session.scope.key,id,com.inofarm.jogja.core.database.FARM_SCOPE_GREENHOUSE,sale,kind="sale")
+        restored()
+        val held=store.outbox(session.scope.key).single {it.entityId==id}
+        assertTrue(repository.canReview(held))
+        val review=repository.inspect(held);repository.acknowledge(store.outbox(session.scope.key).single {it.entityId==id},review)
+        assertEquals("ACCEPTED",store.outbox(session.scope.key).single {it.entityId==id}.state)
+    }
     @Test fun wrongReceiptHashCannotChangeLocalAcceptance():Unit=runBlocking {
         queued();restored();wrongHash.set(true)
         try{repository.inspect(store.outbox(session.scope.key).single());fail("Wrong hash accepted")}catch(_:IllegalArgumentException){}

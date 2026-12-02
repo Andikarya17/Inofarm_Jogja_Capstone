@@ -1,0 +1,51 @@
+package com.inofarm.jogja.feature.farmseason
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+
+data class VarietyHarvest(val name: String, val saleable: BigDecimal, val defective: BigDecimal, val fruitCount: Int?) {
+    val total: BigDecimal get() = saleable + defective
+}
+
+/** One member greenhouse in Ringkasan panen: its Layak and Cacat kg, the Layak kg not sold yet and each variety. */
+data class GreenhouseHarvest(
+    val id: String, val name: String, val status: String, val sowingDates: List<LocalDate>,
+    val saleable: BigDecimal, val defective: BigDecimal, val unsoldSaleable: BigDecimal, val varieties: List<VarietyHarvest>,
+) {
+    val total: BigDecimal get() = saleable + defective
+    val harvested: Boolean get() = total.signum() > 0
+}
+
+/** GET farm-seasons/{id}/harvest-summary (Fase 4 Ringkasan panen): active harvests of a farm season by quality and greenhouse. */
+data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecimal, val unknown: BigDecimal, val greenhouses: List<GreenhouseHarvest>) {
+    val total: BigDecimal get() = saleable + defective + unknown
+    val unsoldSaleable: BigDecimal get() = greenhouses.fold(BigDecimal.ZERO) { sum, gh -> sum + gh.unsoldSaleable }
+    val harvestedGreenhouses: Int get() = greenhouses.count { it.harvested }
+
+    /** Layak and Cacat width of each greenhouse's bar as a share of the greenhouse with the most kg. */
+    fun barShares(): List<Pair<Float, Float>> {
+        val largest = greenhouses.maxOfOrNull { it.total }?.takeIf { it.signum() > 0 } ?: return greenhouses.map { 0f to 0f }
+        fun share(value: BigDecimal) = value.divide(largest, 6, RoundingMode.HALF_UP).toFloat()
+        return greenhouses.map { share(it.saleable) to share(it.defective) }
+    }
+
+    companion object {
+        fun from(json: JSONObject): FarmHarvestSummary {
+            val totals = json.optJSONObject("totals") ?: JSONObject()
+            return FarmHarvestSummary(totals.kg("saleable_kg"), totals.kg("defective_kg"), totals.kg("unknown_kg"),
+                json.optJSONArray("greenhouses").objects().map { gh ->
+                    GreenhouseHarvest(gh.getString("greenhouse_id"), gh.optString("name"), gh.optString("status"),
+                        (gh.optJSONArray("sowing_dates") ?: JSONArray()).let { dates -> (0 until dates.length()).mapNotNull { runCatching { LocalDate.parse(dates.getString(it)) }.getOrNull() } }.sorted(),
+                        gh.kg("saleable_kg"), gh.kg("defective_kg"), gh.kg("unsold_saleable_kg"),
+                        gh.optJSONArray("varieties").objects().map { VarietyHarvest(it.optString("name"), it.kg("saleable_kg"), it.kg("defective_kg"),
+                            if (it.isNull("fruit_count") || !it.has("fruit_count")) null else it.optInt("fruit_count")) })
+                })
+        }
+
+        private fun JSONObject.kg(key: String): BigDecimal = if (!has(key) || isNull(key)) BigDecimal.ZERO else runCatching { BigDecimal(getString(key)) }.getOrDefault(BigDecimal.ZERO)
+        private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else List(length()) { getJSONObject(it) }
+    }
+}

@@ -13,11 +13,16 @@ import java.time.OffsetDateTime
 data class SaleCard(
     val groupId: String, val gradeId: String, val varietyName: String, val quality: String?, val availableKg: BigDecimal,
     val lines: List<SaleLine>, val afterKg: BigDecimal, val short: Boolean, val takes: List<FifoTake>, val canAddGrade: Boolean,
+    /** Farm-season sale only: the card's greenhouse, named in its stock lines ("sisa GH1 9,5 kg"). Blank for an older sale. */
+    val greenhouseId: String = "", val greenhouseName: String = "",
 ) {
     val soldKg: BigDecimal get() = lines.fold(BigDecimal.ZERO) { sum, line -> sum.add(SaleFormModel.kgOf(line)) }
 
     /** "Sesudah dijual sisa 290 kg", or what is left when the lines ask for more than the stock. */
-    fun after() = if (short) "Sisa hanya ${SaleFormModel.kg(availableKg)} kg" else "Sesudah dijual sisa ${SaleFormModel.kg(afterKg)} kg"
+    fun after(): String {
+        val where = if (greenhouseName.isBlank()) "" else " $greenhouseName"
+        return if (short) "Sisa$where hanya ${SaleFormModel.kg(availableKg)} kg" else "Sesudah dijual sisa$where ${SaleFormModel.kg(afterKg)} kg"
+    }
 
     /** "50 kg · 38 buah"; the fruit count only when every line has one. */
     fun sum() = SaleFormModel.amountLine(lines)
@@ -37,8 +42,48 @@ data class SaleTotals(val total: BigDecimal?, val kg: BigDecimal, val fruit: Int
     fun meta() = listOfNotNull("${SaleFormModel.kg(kg)} kg", fruit?.let { "$it buah" }, "$varieties varietas").joinToString(" · ")
 }
 
+/**
+ * Where a farm-season sale takes its fruit from (Fase 4): the open memberships of [farmSeasonId], greenhouse id to its
+ * season id, and the greenhouse names. [NONE] is a sale recorded before musim kebun: one greenhouse, one season.
+ */
+data class SaleScope(val farmSeasonId: String, val name: String, val members: Map<String, String>, val names: Map<String, String>) {
+    fun greenhouseName(id: String) = names[id]?.ifBlank { null } ?: "Greenhouse"
+
+    companion object {
+        val NONE = SaleScope("", "", emptyMap(), emptyMap())
+
+        /** Open memberships of [farmSeasonId] in active greenhouses, read from the cached season rows. */
+        fun of(farmSeasonId: String, seasons: List<JSONObject>, greenhouses: List<JSONObject>): SaleScope {
+            if (farmSeasonId.isBlank()) return NONE
+            val active = greenhouses.filter { it.optBoolean("active", true) }.associate { it.optString("id") to it.optString("name") }
+            val rows = seasons.filter { it.optString("farm_season_id") == farmSeasonId && !it.isNull("farm_season_id") }
+            val members = rows.filter { it.optString("status") == "open" && it.optString("greenhouse_id") in active }
+                .associate { it.optString("greenhouse_id") to it.optString("id") }
+            val name = rows.firstNotNullOfOrNull { row -> row.optString("farm_season_name").takeIf { !row.isNull("farm_season_name") && it.isNotBlank() } }.orEmpty()
+            return SaleScope(farmSeasonId, name, members, active.filterKeys { it in members })
+        }
+
+        /** Running farm seasons (id to name) that have an open membership, for "Ganti musim". */
+        fun running(seasons: List<JSONObject>): List<Pair<String, String>> = seasons
+            .filter { it.optString("status") == "open" && !it.isNull("farm_season_id") && it.optString("farm_season_id").isNotBlank() }
+            .map { it.optString("farm_season_id") to it.optString("farm_season_name").takeIf { name -> name.isNotBlank() && name != "null" }.orEmpty() }
+            .distinctBy { it.first }
+    }
+}
+
 object SaleFormModel {
     val PARTNER_GRADES = listOf("A", "B", "C")
+
+    /** A farm-season sale (lines may come from several greenhouses), as opposed to one recorded before musim kebun. */
+    fun farm(draft: SaleDraft) = !draft.isLegacy() && draft.farmSeasonId.isNotBlank()
+
+    /** The stock the form offers: every open member of the farm season, or the one season of an older sale. */
+    fun options(draft: SaleDraft, stock: SaleStock, scope: SaleScope): List<StockOption> =
+        if (farm(draft)) scope.members.keys.flatMap { stock.optionsFor(scope.members, it) }
+        else stock.options(draft.seasonId).map { it.copy(greenhouseId = draft.greenhouseId) }
+
+    private fun preview(draft: SaleDraft, stock: SaleStock, scope: SaleScope) =
+        if (farm(draft)) stock.fifoPreview(draft.items, scope.members) else stock.fifoPreview(draft.seasonId, draft.items)
 
     fun kgOf(line: SaleLine): BigDecimal = runCatching { SaleDraft.decimal(line.quantity, true) }.getOrDefault(BigDecimal.ZERO)
     private fun priceOf(line: SaleLine): BigDecimal? = runCatching { SaleDraft.decimal(line.price, false) }.getOrNull()
@@ -55,6 +100,10 @@ object SaleFormModel {
     }.getOrDefault(at)
 
     fun qualityLabel(quality: String?) = when (quality) { "saleable" -> "Layak"; "defective" -> "Cacat"; else -> "" }
+    /** "GH2 · Golden Layak" for a farm-season sale, "Golden Layak" otherwise. */
+    fun optionName(option: StockOption, scope: SaleScope) =
+        if (scope.members.isEmpty() || option.greenhouseId.isBlank()) optionName(option) else "${scope.greenhouseName(option.greenhouseId)} · ${optionName(option)}"
+
     fun optionName(option: StockOption) = listOf(option.varietyName.ifBlank { "Buah" }, qualityLabel(option.quality).ifBlank { option.gradeName }).filter { it.isNotBlank() }.joinToString(" ")
 
     /** The mitra grades only Layak fruit; Cacat goes as one ungraded line. */
@@ -72,12 +121,13 @@ object SaleFormModel {
         .maxByOrNull { it.optString("start_date") }?.optString("id")
 
     /** A card selling more than its stock blocks Simpan in the form itself, not after the Ringkasan (QA 28 Nov 2026). */
-    fun stockErrors(draft: SaleDraft, stock: SaleStock): Map<String, String> = cards(draft, stock).filter { it.short }
+    fun stockErrors(draft: SaleDraft, stock: SaleStock, scope: SaleScope = SaleScope.NONE): Map<String, String> = cards(draft, stock, scope).filter { it.short }
         .associate { card -> "stock.${card.groupId}.${card.gradeId}" to "${listOf(card.varietyName, qualityLabel(card.quality)).filter { it.isNotBlank() }.joinToString(" ")}: ${card.after()}, kurangi bobotnya." }
 
-    fun cards(draft: SaleDraft, stock: SaleStock): List<SaleCard> {
-        val options = stock.options(draft.seasonId).associateBy { it.groupId to it.gradeId }
-        val after = stock.fifoPreview(draft.seasonId, draft.items).associateBy { it.lineId }
+    fun cards(draft: SaleDraft, stock: SaleStock, scope: SaleScope = SaleScope.NONE): List<SaleCard> {
+        val options = options(draft, stock, scope).associateBy { it.groupId to it.gradeId }
+        val after = preview(draft, stock, scope).associateBy { it.lineId }
+        val farm = farm(draft)
         return draft.items.filter { it.groupId.isNotBlank() && it.gradeId.isNotBlank() }.groupBy { it.groupId to it.gradeId }.map { (key, lines) ->
             val option = options[key]
             val previews = lines.mapNotNull { after[it.id] }
@@ -85,16 +135,39 @@ object SaleFormModel {
             val short = previews.any { it.shortfallKg.signum() > 0 }
             SaleCard(key.first, key.second, option?.varietyName.orEmpty(), option?.quality, available, lines,
                 previews.lastOrNull()?.remainingKg ?: available, short, previews.flatMap { it.takes },
-                graded(draft.buyerType, option?.quality) && lines.size < PARTNER_GRADES.size)
+                graded(draft.buyerType, option?.quality) && lines.size < PARTNER_GRADES.size,
+                if (farm) lines.first().greenhouseId else "", if (farm) scope.greenhouseName(lines.first().greenhouseId) else "")
         }
     }
 
     /** Fruit of the season that has stock and no card yet: the "Tambah buah lain" chips. */
-    fun more(draft: SaleDraft, stock: SaleStock): List<StockOption> {
+    fun more(draft: SaleDraft, stock: SaleStock, scope: SaleScope = SaleScope.NONE): List<StockOption> {
         val used = draft.items.map { it.groupId to it.gradeId }.toSet()
-        return stock.options(draft.seasonId).filter { (it.groupId to it.gradeId) !in used }
-            .sortedWith(compareBy<StockOption>({ it.quality == "defective" }, { it.varietyName.lowercase() }))
+        // A farm-season sale lists the greenhouse picked in the Catat sheet first, then the others by name.
+        return options(draft, stock, scope).filter { (it.groupId to it.gradeId) !in used }
+            .sortedWith(compareBy<StockOption>({ it.greenhouseId != draft.greenhouseId }, { scope.greenhouseName(it.greenhouseId).lowercase() },
+                { it.quality == "defective" }, { it.varietyName.lowercase() }))
     }
+
+    /**
+     * Moves a card to greenhouse [greenhouseId]: its lines take the same variety and quality there when that greenhouse has
+     * it (kg kept, so a shortfall shows at once); otherwise the fruit is cleared and must be picked again from the new stock.
+     */
+    fun changeCardGreenhouse(draft: SaleDraft, groupId: String, gradeId: String, greenhouseId: String, stock: SaleStock, scope: SaleScope): SaleDraft {
+        val current = options(draft, stock, scope).find { it.groupId == groupId && it.gradeId == gradeId }
+        val target = current?.let { from -> stock.optionsFor(scope.members, greenhouseId).find {
+            SalePricing.key(it.varietyName) == SalePricing.key(from.varietyName) && it.quality == from.quality } }
+        return draft.copy(items = draft.items.map { line ->
+            if (line.groupId != groupId || line.gradeId != gradeId) line
+            else line.copy(greenhouseId = greenhouseId, groupId = target?.groupId.orEmpty(), gradeId = target?.gradeId.orEmpty())
+        })
+    }
+
+    /** "Dari GHn" rows of a farm-season sale: kg and money per greenhouse, each greenhouse rounded once like the server. */
+    fun greenhouseTotals(draft: SaleDraft, scope: SaleScope): List<Pair<String, String>> =
+        SaleStock.perGreenhouse(draft.items.filter { it.greenhouseId.isNotBlank() }).map { (gh, quote) ->
+            scope.greenhouseName(gh) to "${kg(quote.weightKg)} kg · ${money(quote.total)}"
+        }
 
     /** Stored price "34000.00" as the form text "34000". */
     fun priceInput(wire: String): String = runCatching { kg(BigDecimal(wire)) }.getOrDefault("")
@@ -104,14 +177,15 @@ object SaleFormModel {
 
     fun addLine(draft: SaleDraft, option: StockOption, price: String?): SaleDraft =
         draft.copy(items = draft.items + SaleLine(groupId = option.groupId, gradeId = option.gradeId,
-            buyerGrade = if (graded(draft.buyerType, option.quality)) "A" else "", price = price.orEmpty()))
+            buyerGrade = if (graded(draft.buyerType, option.quality)) "A" else "", price = price.orEmpty(),
+            greenhouseId = if (farm(draft)) option.greenhouseId else ""))
 
     /** Adds the next mitra grade not used yet on this card (A, then B, then C). */
     fun addGrade(draft: SaleDraft, groupId: String, gradeId: String): SaleDraft {
         val lines = draft.items.filter { it.groupId == groupId && it.gradeId == gradeId }
         val next = PARTNER_GRADES.firstOrNull { grade -> lines.none { it.buyerGrade == grade } } ?: return draft
         val at = draft.items.indexOfLast { it.groupId == groupId && it.gradeId == gradeId } + 1
-        return draft.copy(items = draft.items.toMutableList().apply { add(at, SaleLine(groupId = groupId, gradeId = gradeId, buyerGrade = next)) })
+        return draft.copy(items = draft.items.toMutableList().apply { add(at, SaleLine(groupId = groupId, gradeId = gradeId, buyerGrade = next, greenhouseId = lines.firstOrNull()?.greenhouseId.orEmpty())) })
     }
 
     fun removeCard(draft: SaleDraft, groupId: String, gradeId: String) = draft.copy(items = draft.items.filterNot { it.groupId == groupId && it.gradeId == gradeId })
@@ -120,13 +194,13 @@ object SaleFormModel {
      * New buyer type: other buyers get one ungraded line per fruit (the first of the mitra lines), a mitra gets grade A
      * on Layak lines, and Perorangan fills empty prices from the price list. The chosen buyer is cleared.
      */
-    fun switchType(draft: SaleDraft, type: String, stock: SaleStock, prices: List<JSONObject>): SaleDraft {
-        val options = stock.options(draft.seasonId).associateBy { it.groupId to it.gradeId }
+    fun switchType(draft: SaleDraft, type: String, stock: SaleStock, prices: List<JSONObject>, scope: SaleScope = SaleScope.NONE): SaleDraft {
+        val options = options(draft, stock, scope).associateBy { it.groupId to it.gradeId }
         val lines = if (type == "partner") draft.items.map { line ->
             if (line.buyerGrade.isBlank() && graded(type, options[line.groupId to line.gradeId]?.quality)) line.copy(buyerGrade = "A") else line
         } else draft.items.filterIndexed { index, line -> keptOnSwitch(draft, index, line) }.map { it.copy(buyerGrade = "") }
         val switched = draft.copy(buyerType = type, buyerId = "", buyerExisting = false, customer = "", buyerWhatsapp = "", items = lines)
-        return fillConsumerPrices(switched, stock, prices) ?: switched
+        return fillConsumerPrices(switched, stock, prices, scope) ?: switched
     }
 
     private fun keptOnSwitch(draft: SaleDraft, index: Int, line: SaleLine) =
@@ -143,9 +217,9 @@ object SaleFormModel {
     }
 
     /** Perorangan lines with no price yet take the price list's price; null when nothing changes. */
-    fun fillConsumerPrices(draft: SaleDraft, stock: SaleStock, prices: List<JSONObject>): SaleDraft? {
+    fun fillConsumerPrices(draft: SaleDraft, stock: SaleStock, prices: List<JSONObject>, scope: SaleScope = SaleScope.NONE): SaleDraft? {
         if (draft.buyerType != "consumer" || prices.isEmpty()) return null
-        val options = stock.options(draft.seasonId).associateBy { it.groupId to it.gradeId }
+        val options = options(draft, stock, scope).associateBy { it.groupId to it.gradeId }
         var changed = false
         val lines = draft.items.map { line ->
             val price = if (line.price.isBlank()) consumerPrice(prices, options[line.groupId to line.gradeId]) else null
@@ -188,12 +262,12 @@ object SaleFormModel {
     }
 
     /** Running total over the lines whose kg and price are filled in; the server's total is final. */
-    fun totals(draft: SaleDraft, stock: SaleStock): SaleTotals {
+    fun totals(draft: SaleDraft, stock: SaleStock, scope: SaleScope = SaleScope.NONE): SaleTotals {
         val ready = draft.items.filter { runCatching { SaleDraft.decimal(it.quantity, true) }.isSuccess && priceOf(it) != null }
         val total = ready.takeIf { it.isNotEmpty() }?.fold(BigDecimal.ZERO) { sum, line -> sum.add(kgOf(line).multiply(priceOf(line)!!)) }?.setScale(2, RoundingMode.HALF_UP)
         val kg = draft.items.fold(BigDecimal.ZERO) { sum, line -> sum.add(kgOf(line)) }
         val fruits = draft.items.map { it.fruitCount.trim().toIntOrNull() }
-        val names = stock.options(draft.seasonId).associateBy { it.groupId to it.gradeId }
+        val names = options(draft, stock, scope).associateBy { it.groupId to it.gradeId }
         val varieties = draft.items.filter { it.groupId.isNotBlank() }.map { names[it.groupId to it.gradeId]?.varietyName?.let(SalePricing::key) ?: it.groupId }.distinct().size
         val average = if (total != null && kg.signum() > 0 && ready.size == draft.items.size) total.divide(kg, 0, RoundingMode.HALF_UP) else null
         return SaleTotals(total, kg, if (fruits.isNotEmpty() && fruits.all { it != null }) fruits.sumOf { it!! } else null, varieties, average)

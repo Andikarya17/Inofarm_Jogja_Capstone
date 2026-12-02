@@ -82,4 +82,12 @@ class AdminFormTest {
         assertFalse(AdminViewModel.sameTarget(create,AdminForm(AdminResource.SEASON)))
         assertFalse(AdminViewModel.sameTarget(edit,AdminForm.edit(AdminResource.GREENHOUSE,row,"close")))
     }
+
+    // Musim kebun: Kelola's season form says where a multi-greenhouse season is changed, not the raw server text.
+    @Test fun useFarmSeasonRefusalPointsToTheSeasonPage() {
+        val refusal=FinanceApiFailure(422,JSONObject().put("code","use_farm_season").put("message","Tutup atau buka musim ini dari halaman musim kebun."))
+        assertEquals("Ubah atau tutup musim ini dari halaman musim kebun.",com.inofarm.jogja.feature.admin.adminFailureMessage(refusal))
+        val other=FinanceApiFailure(422,JSONObject().put("code","validation_failed").put("message","Nama wajib diisi."))
+        assertEquals("Nama wajib diisi.",com.inofarm.jogja.feature.admin.adminFailureMessage(other))
+    }
 }

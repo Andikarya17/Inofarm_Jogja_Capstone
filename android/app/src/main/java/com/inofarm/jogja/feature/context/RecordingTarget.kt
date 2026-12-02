@@ -14,7 +14,7 @@ internal sealed interface RecordingTarget {
     data class Ready(override val greenhouse: JSONObject, val season: JSONObject, val group: JSONObject,
                      val groups: List<JSONObject>, val varieties: List<String>) : RecordingTarget
 
-    /** No open season, or an open season without an active planting. A manager can start planting. */
+    /** No open season ([season] null: the greenhouse is in no running farm season), or an open season without an active planting. */
     data class NotPlanted(override val greenhouse: JSONObject, val season: JSONObject?) : RecordingTarget
 
     /** Planted, but nothing is sown yet; recording starts on [sowing]. */
@@ -48,9 +48,16 @@ internal fun CultivationUiState.recordingTarget(greenhouse: JSONObject, today: L
 /** One line under the greenhouse choice: what the record will be filed under, or why it cannot be yet. */
 internal fun RecordingTarget?.caption(manager: Boolean): String? = when (this) {
     null -> null
-    is RecordingTarget.Ready -> "${season.optString("name")} · ${varieties.joinToString(" dan ")}"
-    is RecordingTarget.NotPlanted -> if (manager) "Belum mulai semai. Mulai semai dulu untuk mencatat."
-        else "Belum mulai semai. Minta pengelola memulai semai di greenhouse ini."
+    // The farm season's name when the feed has one (musim kebun); an older row keeps its own name.
+    is RecordingTarget.Ready -> "${season.optString("farm_season_name").takeUnless { season.isNull("farm_season_name") || it.isBlank() }
+        ?: season.optString("name")} · ${varieties.joinToString(" dan ")}"
+    // No open season means the greenhouse is outside every running farm season: only the manager can put it in one.
+    is RecordingTarget.NotPlanted -> when {
+        season == null && manager -> "Greenhouse ini belum masuk musim. Masukkan ke musim dulu."
+        season == null -> "Greenhouse ini belum masuk musim. Hubungi pengelola."
+        manager -> "Belum mulai semai. Mulai semai dulu untuk mencatat."
+        else -> "Belum mulai semai. Minta pengelola memulai semai di greenhouse ini."
+    }
     is RecordingTarget.NotSown -> "Semai dimulai ${sowing.dayOfMonth} ${java.time.format.DateTimeFormatter.ofPattern("MMM yyyy",
         java.util.Locale.forLanguageTag("id-ID")).format(sowing)}. Catatan bisa dibuat mulai tanggal itu."
 }

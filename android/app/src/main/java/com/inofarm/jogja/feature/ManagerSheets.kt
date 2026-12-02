@@ -49,6 +49,14 @@ internal class WorkerRecordTarget(
     val onPick: (RecordChoice, String?) -> Unit, val onNutritionRun: (() -> Unit)? = null,
     val notPlanted: (String?) -> Boolean = { false }, val onStartPlanting: ((String) -> Unit)? = null,
     val workerDetails: Boolean = true,
+    /**
+     * Manager only (Fase 4): running farm seasons, asked before the greenhouse. The greenhouse chips then list only open
+     * members of the chosen season. [lastSeason] is the season used last in this session; [onSeason] gets the season of a pick.
+     */
+    val seasons: List<com.inofarm.jogja.feature.farmseason.FarmSeason>? = null,
+    val lastSeason: String? = null,
+    val onSeason: (String) -> Unit = {},
+    val onCreateSeason: (() -> Unit)? = null,
 )
 
 private val WorkerRecordDetails = mapOf(
@@ -73,7 +81,16 @@ internal fun RecordSheet(
     contextLine: String? = null,
     worker: WorkerRecordTarget? = null,
 ) {
-    var chosen by remember { mutableStateOf(worker?.chosen) }
+    val pickSeason = com.inofarm.jogja.feature.farmseason.RecordSeasonPick
+    val seasons = worker?.seasons?.filter { it.open }
+    // Keyed on the season ids: the list may arrive after the sheet opened.
+    val seasonKey = seasons?.map { it.id }
+    var season by remember(seasonKey) { mutableStateOf(seasons?.let { pickSeason.default(it, worker.lastSeason) }?.id) }
+    val seasonRow = seasons?.find { it.id == season }
+    // With seasons the greenhouse chips are the chosen season's members; a greenhouse of another season is never offered.
+    val greenhouses = if (seasons != null) pickSeason.greenhouses(seasonRow, worker.greenhouses) else worker?.greenhouses.orEmpty()
+    var chosen by remember(seasonKey) { mutableStateOf(if (seasons != null) pickSeason.keepGreenhouse(seasonRow, worker.chosen)
+        ?: greenhouses.firstOrNull()?.optString("id") else worker?.chosen) }
     var askStart by remember { mutableStateOf<String?>(null) }
     askStart?.let { ghId ->
         StartSowingDialog(onNo = { askStart = null }, onContinue = { askStart = null; worker?.onStartPlanting?.invoke(ghId) })
@@ -90,10 +107,23 @@ internal fun RecordSheet(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 Spacer(Modifier.height(FarmSpace.Tiny))
-                val field = choices.filter { it in FieldChoices }
-                val money = choices.filterNot { it in FieldChoices }
-                if (worker != null && worker.greenhouses.isNotEmpty()) {
-                    FarmChoiceChips("Greenhouse", chosen, worker.greenhouses, "record-greenhouse", scroll = true) { chosen = it }
+                // Without a running season the manager can record only what is not filed under a season (Biaya).
+                val noSeason = seasons != null && seasonRow == null
+                val field = if (noSeason) emptyList() else choices.filter { it in FieldChoices }
+                val money = choices.filterNot { it in FieldChoices || noSeason && it == RecordChoice.SALE }
+                if (seasons != null && seasons.isEmpty()) NoRunningSeason(worker.onCreateSeason)
+                if (!seasons.isNullOrEmpty()) {
+                    val options = seasons.sortedWith(compareByDescending<com.inofarm.jogja.feature.farmseason.FarmSeason> { it.startDate }.thenBy { it.name })
+                        .map { org.json.JSONObject().put("id", it.id).put("name", it.name) }
+                    FarmChoiceChips("Musim", season, options, "record-season", scroll = true) { id ->
+                        season = id
+                        val next = seasons.find { it.id == id }
+                        // Switching season drops a greenhouse that is not its member and falls to the season's first one.
+                        chosen = pickSeason.keepGreenhouse(next, chosen) ?: pickSeason.greenhouses(next, worker.greenhouses).firstOrNull()?.optString("id")
+                    }
+                }
+                if (worker != null && greenhouses.isNotEmpty()) {
+                    FarmChoiceChips("Greenhouse", chosen, greenhouses, "record-greenhouse", scroll = true) { chosen = it }
                     worker.caption(chosen)?.let {
                         Text(it, Modifier.testTag("record-greenhouse-caption"), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -106,7 +136,10 @@ internal fun RecordSheet(
                     // Inofarm 20 Nov 2026: a manager recording on a greenhouse not yet sown is asked to start sowing first.
                     val ghId = chosen
                     if (worker.onStartPlanting != null && ghId != null && choice in FieldChoices && worker.notPlanted(ghId)) askStart = ghId
-                    else worker.onPick(choice, chosen)
+                    else {
+                        season?.let(worker.onSeason)
+                        worker.onPick(choice, chosen)
+                    }
                 } else onPick
                 if (field.isNotEmpty()) RecordGroup("Budidaya", field, 2, 0, pick,
                     if (worker?.workerDetails == true) WorkerRecordDetails else emptyMap())
@@ -115,6 +148,22 @@ internal fun RecordSheet(
                 if (money.isNotEmpty() && worker == null) Text(
                     "Greenhouse lain? Pilih dulu di Beranda, atau biaya dan penjualan akan menanyakan greenhouse-nya.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The manager's Catat sheet when no farm season is running: recording needs one first. */
+@Composable
+private fun NoRunningSeason(onCreate: (() -> Unit)?) {
+    Column(Modifier.fillMaxWidth().clip(FarmShape.Card).background(MaterialTheme.colorScheme.surfaceVariant)
+        .padding(FarmSpace.Medium).testTag("record-no-season"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        Text("Belum ada musim berjalan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Buat musim dan masukkan greenhouse sebelum mencatat kegiatan, panen atau penjualan.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        onCreate?.let {
+            Button(onClick = it, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("record-create-season")) {
+                Text("Buat musim")
             }
         }
     }

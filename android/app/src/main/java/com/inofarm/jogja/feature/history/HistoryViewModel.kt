@@ -19,6 +19,8 @@ data class HistoryUiState(val records:List<LocalRecord> = emptyList(),val filter
     val selected:LocalRecord?=null,val comparison:LocalRecord?=null,val audit:AuditPage?=null,val archives:List<JSONObject> = emptyList(),val auditLoading:Boolean=false,
     val message:String?=null,val busy:Boolean=false,val changed:Long=0,val pending:List<QueuedOperation> = emptyList(),
     val loaded:Boolean=false,val loadError:String?=null,val filterSeason:String?=null,
+    /** The farm season chip picked on the manager's Riwayat (Fase 4); null = Semua musim. */
+    val farmSeason:String?=null,
     val mine:Boolean=false,val checks:Map<String,String> = emptyMap())
 
 class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
@@ -34,6 +36,15 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
         count=50
         mutable.value=state.value.copy(filter=filter,filterSeason=season,records=emptyList(),hasMore=false,loaded=false,loadError=null)
         reload()
+    }
+    /**
+     * Riwayat per musim (Fase 4, manager): [farmSeasonId] null shows every season; otherwise only records of its memberships
+     * (greenhouse-level rows such as measurements) or of its planting groups (spray, harvest).
+     */
+    fun applySeason(farmSeasonId:String?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>) {
+        val members=HistorySeason.members(farmSeasonId,seasons,groups)
+        filter(state.value.filter.copy(memberSeasons=members?.first,memberGroups=members?.second),state.value.filterSeason)
+        mutable.value=state.value.copy(farmSeason=farmSeasonId)
     }
     fun mine(on:Boolean) {
         count=50
@@ -147,4 +158,13 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
     fun season(reviewed:JSONObject,reason:String)=mutate {session,ticket -> repository.season(session,ticket,reviewed,reason)}
     fun retryClosed() {val reviewed=state.value.selected ?: return;mutate {session,ticket -> repository.retryClosed(session,ticket,reviewed)}}
     fun discardRejected() {val reviewed=state.value.selected ?: return;mutate("Isian yang ditolak sudah dibuang.") {session,ticket -> repository.discardRejected(session,ticket,reviewed)}}
+}
+
+/** Which cached seasons and planting groups belong to a farm season, for the Riwayat season chip. */
+object HistorySeason {
+    fun members(farmSeasonId:String?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>):Pair<Set<String>,Set<String>>? {
+        if(farmSeasonId==null) return null
+        val own=seasons.filter {!it.isNull("farm_season_id") && it.optString("farm_season_id")==farmSeasonId}.map {it.optString("id")}.toSet()
+        return own to groups.filter {it.optString("season_id") in own}.map {it.optString("id")}.toSet()
+    }
 }

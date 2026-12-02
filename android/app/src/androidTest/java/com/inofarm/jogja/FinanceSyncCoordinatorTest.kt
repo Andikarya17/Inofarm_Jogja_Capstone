@@ -124,6 +124,22 @@ class FinanceSyncCoordinatorTest {
         vault.save(vault.generation,vault.current!!.copy(role=UserRole.MANAGER));store.initialize(scope.key,epoch,UserRole.MANAGER)
         assertNotNull(store.record(scope.key,id))
     }
+    @Test fun onlyManagerPullAsksForFarmRows()=runBlocking {
+        val queries=mutableListOf<Map<String,String>>()
+        fun api(role:String)=object:FinanceApi {
+            override fun validateBase(base:String)=base
+            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject=when(path) {
+                "sync/status" -> JSONObject().put("schema_version","2").put("sync_epoch",epoch).put("user",JSONObject().put("id",scope.accountId).put("name","Sintetis").put("role",role))
+                "sync/changes" -> {queries+=query;page()}
+                else -> error("No mutation expected")
+            }
+        }
+        FinanceSyncCoordinator(api("worker"),vault,store).run()
+        assertEquals("1",queries.single()["activity_reviews"]);assertFalse("farm_rows" in queries.single())
+        queries.clear();FinanceSyncCoordinator(api("manager"),vault,store).run()
+        assertEquals(UserRole.MANAGER,vault.current!!.role)
+        assertEquals("1",queries.single()["farm_rows"]);assertEquals("1",queries.single()["activity_reviews"])
+    }
     @Test fun foreignProfileCannotChangeLocalRoleOrSendTheQueue()=runBlocking {
         queue();var pulls=0
         val api=object:FinanceApi {

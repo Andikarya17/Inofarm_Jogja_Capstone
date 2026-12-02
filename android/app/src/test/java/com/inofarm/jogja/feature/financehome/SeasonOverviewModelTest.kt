@@ -15,7 +15,9 @@ class SeasonOverviewModelTest {
     private fun byType(consumer: String = "0.00", retail: String = "0.00", partner: String = "0.00", unspecified: String = "0.00") = JSONObject()
         .put("consumer", slot(consumer)).put("retail", slot(retail)).put("partner", slot(partner)).put("unspecified", slot(unspecified))
     private fun money(value: String?): Any = value ?: JSONObject.NULL
-    private fun sequence(n: Int, status: String, fc: String?, vc: String?, tc: String?, sales: String) = JSONObject().put("sequence", n).put("status", status)
+    private fun farmId(n: Int) = "f0000000-0000-4000-8000-00000000000$n"
+    private fun sequence(n: Int, status: String, fc: String?, vc: String?, tc: String?, sales: String, name: String = "Musim $n",
+                         start: String = "2026-0$n-01") = JSONObject().put("id", farmId(n)).put("name", name).put("start_date", start).put("status", status)
         .put("greenhouse_count", 4).put("fc", money(fc)).put("vc", money(vc)).put("tc", money(tc)).put("sales_amount", sales).put("sales_kg", "10.000000")
     private fun line(name: String, costClass: String, amount: String?) = JSONObject().put("name", name).put("cost_class", costClass)
         .put("amount", money(amount)).put("is_required", true)
@@ -25,20 +27,22 @@ class SeasonOverviewModelTest {
 
     private fun body(lines: List<JSONObject>, perGh: Triple<String?, String?, String?>, weeks: List<JSONObject> = emptyList(),
                      sequences: List<JSONObject> = listOf(sequence(3, "running", perGh.first, perGh.second, perGh.third, "41200000.00"))) = JSONObject()
-        .put("sequences", JSONArray(sequences))
-        .put("selected", JSONObject().put("sequence", 3)
+        .put("farm_seasons", JSONArray(sequences))
+        .put("selected", JSONObject().put("farm_season_id", farmId(3)).put("name", "Musim 3")
             .put("date_range", JSONObject().put("from", "2026-09-08").put("until", "2026-11-25").put("running", true))
             .put("cost_sheet", JSONObject().put("id", "c0000000-0000-4000-8000-000000000001").put("version", 2).put("lines", JSONArray(lines))
                 .put("per_greenhouse", JSONObject().put("fc", money(perGh.first)).put("vc", money(perGh.second)).put("tc", money(perGh.third)))
                 .put("farm", JSONObject().put("fc", money(perGh.first)).put("vc", money(perGh.second)).put("tc", money(perGh.third))))
             .put("sales", slot("41200000.00", "1573.000000", 47).put("by_type", byType(consumer = "9500000.00", partner = "31700000.00")))
-            .put("by_greenhouse", JSONArray(listOf(JSONObject().put("greenhouse_id", "g1").put("name", "GH A").put("amount", "1000.00").put("kg", "1.000000").put("count", 1))))
+            .put("by_greenhouse", JSONArray(listOf(JSONObject().put("greenhouse_id", "g1").put("name", "GH A").put("active", true).put("amount", "1000.00").put("kg", "1.000000").put("count", 1))))
             .put("weekly", JSONArray(weeks)))
 
     @Test fun parsesOverviewWithNullCosts() {
         val overview = SeasonOverview.from(body(listOf(line("Sewa tanah", "FC", "275000.00"), line("Benih", "VC", null)), Triple("275000.00", null, null)))
         val selected = overview.selected!!
-        assertEquals(3, selected.sequence)
+        assertEquals(farmId(3), selected.farmSeasonId)
+        assertEquals("Musim 3", selected.name)
+        assertTrue(selected.byGreenhouse.single().active)
         assertTrue(selected.running)
         assertEquals(LocalDate.parse("2026-09-08"), selected.from)
         assertNull(selected.costs.perGreenhouse.tc)
@@ -46,14 +50,14 @@ class SeasonOverviewModelTest {
         assertEquals("Belum diisi", moneyOrBlank(selected.costs.perGreenhouse.tc))
         assertEquals("Belum diisi", moneyOrBlank(selected.costs.lines[1].amount))
         assertEquals("Rp275.000", moneyOrBlank(selected.costs.lines[0].amount))
-        assertNull(overview.sequences.single().tc)
+        assertNull(overview.seasons.single().tc)
         assertEquals(BigDecimal("31700000.00"), selected.sales.partner.amount)
         assertEquals(47, selected.sales.total.count)
         assertEquals("8 Sep 2026 sampai sekarang", selected.dateLabel())
     }
 
     @Test fun selectedMayBeMissing() {
-        val overview = SeasonOverview.from(JSONObject().put("sequences", JSONArray()).put("selected", JSONObject.NULL))
+        val overview = SeasonOverview.from(JSONObject().put("farm_seasons", JSONArray()).put("selected", JSONObject.NULL))
         assertNull(overview.selected)
         assertTrue(overview.compareBars().isEmpty())
     }
@@ -79,11 +83,12 @@ class SeasonOverviewModelTest {
 
     @Test fun compareBarsScaleToLargestValue() {
         val overview = SeasonOverview.from(body(emptyList(), Triple("100.00", "100.00", "200.00"), sequences = listOf(
-            sequence(3, "running", "100.00", "100.00", "200.00", "100.00"),
-            sequence(2, "closed", "100.00", "300.00", "400.00", "800.00"),
-            sequence(1, "closed", null, "50.00", null, "200.00"))))
+            sequence(3, "running", "100.00", "100.00", "200.00", "100.00", "Akhir 2026"),
+            sequence(2, "closed", "100.00", "300.00", "400.00", "800.00", "Pertengahan 2026"),
+            sequence(1, "closed", null, "50.00", null, "200.00", "Awal 2026"))))
         val bars = overview.compareBars()
-        assertEquals(listOf("Musim 1", "Musim 2", "Musim 3"), bars.map { it.name })
+        // Oldest start on the left, each bar named after its farm season.
+        assertEquals(listOf("Awal 2026", "Pertengahan 2026", "Akhir 2026"), bars.map { it.name })
         assertEquals(listOf(false, false, true), bars.map { it.selected })
         // Musim 2 sales (800) is the largest value, so it is the full height.
         assertEquals(1f, bars[1].sales, 0.0001f)
@@ -106,7 +111,7 @@ class SeasonOverviewModelTest {
 
     @Test fun noRatioFieldsInModel() {
         val forbidden = setOf("rc", "bc", "bep", "bepkg", "bepprice", "profit", "tr", "laba")
-        for (type in listOf(SeasonOverview::class.java, SeasonTotals::class.java, SeasonDetail::class.java, SeasonCosts::class.java,
+        for (type in listOf(SeasonOverview::class.java, FarmSeasonTotals::class.java, SeasonDetail::class.java, SeasonCosts::class.java,
             CostTriple::class.java, WeekBar::class.java, CompareBar::class.java, SalesSlot::class.java, SalesByType::class.java)) {
             val names = type.declaredFields.map { it.name.lowercase().replace("_", "") }
             assertFalse("${type.simpleName} has $names", names.any { it in forbidden })
@@ -117,6 +122,40 @@ class SeasonOverviewModelTest {
                      state: String = "active") = JSONObject().put("id", id).put("paid_at", paidAt).put("customer_type", type).put("customer_name", name)
         .put("greenhouse_id", gh).put("total_amount", amount).put("total_weight_kg", kg).put("record_state", state).put("payment_status", "paid")
         .put("lines", JSONArray(listOf(JSONObject().put("variety_name", variety).put("quantity_kg", kg))))
+
+    @Test fun chipsUseSeasonNamesNewestFirst() {
+        val overview = SeasonOverview.from(body(emptyList(), Triple(null, null, null), sequences = listOf(
+            sequence(1, "closed", null, null, null, "0.00", "Pertengahan 2026", "2026-05-01"),
+            sequence(3, "running", null, null, null, "0.00", "Musim Akhir 2026", "2026-10-20"),
+            sequence(2, "running", null, null, null, "0.00", "Uji varietas GH4", "2026-12-28"))))
+        assertEquals(listOf("Uji varietas GH4", "Musim Akhir 2026", "Pertengahan 2026 · selesai"), overview.chips().map { it.second })
+        assertEquals(listOf(farmId(2), farmId(3), farmId(1)), overview.chips().map { it.first })
+        assertEquals(4, overview.seasons.first { it.id == farmId(3) }.greenhouseCount)
+    }
+
+    private fun crossSale(id: String, farm: Any, season: Any, gh: Any, vararg lines: Pair<String, String>) = JSONObject().put("id", id)
+        .put("paid_at", "2026-11-24T02:00:00Z").put("customer_type", "retail").put("customer_name", "Toko").put("greenhouse_id", gh)
+        .put("farm_season_id", farm).put("season_id", season).put("total_amount", "300.00").put("total_weight_kg", "3.000000")
+        .put("record_state", "active").put("payment_status", "paid")
+        .put("lines", JSONArray(lines.map { (lineGh, kg) -> JSONObject().put("variety_name", "Golden").put("quantity_kg", kg).apply { if (lineGh.isNotBlank()) put("greenhouse_id", lineGh) } }))
+
+    @Test fun salesOfFarmSeasonKeepSalesFromBeforeFase2() {
+        val seasons = listOf(JSONObject().put("id", "s1").put("greenhouse_id", "g1").put("farm_season_id", farmId(3)),
+            JSONObject().put("id", "s9").put("greenhouse_id", "g2").put("farm_season_id", farmId(1)))
+        val bodies = listOf(
+            crossSale("new", farmId(3), JSONObject.NULL, JSONObject.NULL, "g1" to "1.000000", "g2" to "2.000000"),
+            // Revised before Fase 2: no farm_season_id and no greenhouse on its lines; its season row says which farm season.
+            crossSale("old", JSONObject.NULL, "s1", "g1", "" to "3.000000").apply { remove("farm_season_id") },
+            crossSale("other", JSONObject.NULL, "s9", "g2", "" to "1.000000"))
+        assertEquals(listOf("new", "old"), salesOfFarmSeason(bodies, farmId(3), seasons).map { it.getString("id") })
+        val rows = SeasonSaleRow.list(salesOfFarmSeason(bodies, farmId(3), seasons), mapOf("g1" to "GH A", "g2" to "GH B"))
+        val cross = rows.single { it.id == "new" }
+        assertEquals(listOf("g1", "g2"), cross.greenhouseIds)
+        assertEquals("Retail · GH A, GH B · Golden 3 kg", cross.meta())
+        assertEquals(listOf("g1"), rows.single { it.id == "old" }.greenhouseIds)
+        assertEquals(setOf("new"), filterSales(rows, "", null, "g2").map { it.id }.toSet())
+        assertEquals(setOf("new", "old"), filterSales(rows, "", null, "g1").map { it.id }.toSet())
+    }
 
     @Test fun seasonSalesSkipGreenhousesTheOverviewDoesNotCount() {
         val rows = SeasonSaleRow.list(listOf(sale("a", "2026-11-18T03:00:00Z", "consumer", "Aktif", "g1", "100.00", "1.000000"),

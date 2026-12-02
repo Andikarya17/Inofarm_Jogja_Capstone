@@ -12,10 +12,28 @@ import org.junit.Test
 class GreenhouseWizardRulesTest {
     private val id = "11111111-1111-4111-8111-111111111111"
 
-    @Test fun seasonNameFollowsGreenhouseAndCountsUp() {
-        assertEquals("GH1 Musim 1", WizardRules.seasonName(" GH1 ", emptyList()))
-        assertEquals("GH1 Musim 3", WizardRules.seasonName("GH1", listOf("GH1 Musim 1", "Musim lama")))
-        assertEquals("GH1 Musim 4", WizardRules.seasonName("GH1", listOf("gh1 musim 3", "x", "y")))
+    private val gh = org.json.JSONObject().put("id", id).put("name", "GH4")
+    private fun season(status: String, farm: String? = "Uji varietas GH4") = org.json.JSONObject().put("id", "s-$status")
+        .put("greenhouse_id", id).put("status", status).put("name", "GH4 Musim 1").put("start_date", "2026-12-28")
+        .put("farm_season_id", if (farm == null) org.json.JSONObject.NULL else "f1").put("farm_season_name", farm ?: org.json.JSONObject.NULL)
+
+    // Musim kebun (Task 7): Mulai semai files the planting under the greenhouse's open membership and never makes a season.
+    @Test fun plantInUsesTheOpenMembershipOfTheGreenhouse() {
+        val plant = WizardRules.plantIn(gh, listOf(season("closed"), season("open")))
+        assertEquals("s-open", plant.seasonId)
+        assertEquals("Uji varietas GH4", plant.seasonName)
+        assertEquals("2026-12-28", plant.seasonStart)
+        assertEquals("GH4", plant.name)
+    }
+
+    @Test fun plantInWithoutOpenMembershipHasNoSeason() {
+        val plant = WizardRules.plantIn(gh, listOf(season("closed")))
+        assertNull(plant.seasonId)
+        assertEquals("", plant.seasonName)
+    }
+
+    @Test fun plantInFallsBackToTheSeasonNameWithoutAFarmSeason() {
+        assertEquals("GH4 Musim 1", WizardRules.plantIn(gh, listOf(season("open", farm = null))).seasonName)
     }
 
     @Test fun greenhouseNameMustBeFilledAndNotTooLong() {
@@ -25,22 +43,22 @@ class GreenhouseWizardRulesTest {
     }
 
     @Test fun completePlantingWithOneOrTwoVarietiesHasNoErrors() {
-        assertTrue(WizardRules.plantingErrors("Musim 1", "2026-11-10", listOf("Inthanon" to "120"), "2026-11-10", "").isEmpty())
-        assertTrue(WizardRules.plantingErrors("Musim 1", "2026-11-10", listOf("Inthanon" to "120", "Sweetnet" to "80"), "2026-11-10", "2026-11-20").isEmpty())
+        assertTrue(WizardRules.plantingErrors(listOf("Inthanon" to "120"), "2026-11-10", "").isEmpty())
+        assertTrue(WizardRules.plantingErrors(listOf("Inthanon" to "120", "Sweetnet" to "80"), "2026-11-10", "2026-11-20").isEmpty())
     }
 
     @Test fun eachPlantingFieldReportsItsOwnErrorPerVariety() {
-        val errors = WizardRules.plantingErrors("", "10-11-2026", listOf("" to "-3", " " to "x"), "salah", "")
-        assertEquals(setOf("season", "start", "variety0", "population0", "variety1", "population1", "sowing"), errors.keys)
+        val errors = WizardRules.plantingErrors(listOf("" to "-3", " " to "x"), "salah", "")
+        assertEquals(setOf("variety0", "population0", "variety1", "population1", "sowing"), errors.keys)
     }
 
     @Test fun secondVarietyMustDifferIgnoringCaseAndSpaces() {
-        val errors = WizardRules.plantingErrors("M", "2026-11-10", listOf("Inthanon" to "10", " inthanon " to "10"), "2026-11-10", "")
+        val errors = WizardRules.plantingErrors(listOf("Inthanon" to "10", " inthanon " to "10"), "2026-11-10", "")
         assertEquals(setOf("variety1"), errors.keys)
     }
 
     @Test fun transplantMayNotBeBeforeSowing() {
-        val errors = WizardRules.plantingErrors("M", "2026-11-10", listOf("V" to "10"), "2026-11-10", "2026-11-09")
+        val errors = WizardRules.plantingErrors(listOf("V" to "10"), "2026-11-10", "2026-11-09")
         assertEquals(setOf("transplant"), errors.keys)
     }
 

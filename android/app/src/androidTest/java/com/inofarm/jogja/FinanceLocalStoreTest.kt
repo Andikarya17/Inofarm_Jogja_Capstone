@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.inofarm.jogja.core.contracts.SyncState
 import com.inofarm.jogja.core.contracts.UserRole
+import com.inofarm.jogja.core.database.FARM_SCOPE_GREENHOUSE
 import com.inofarm.jogja.core.database.FinanceDatabase
 import com.inofarm.jogja.core.database.LocalFinanceStore
 import com.inofarm.jogja.core.database.LocalHistoryFilter
@@ -529,5 +530,82 @@ class FinanceLocalStoreTest {
             assertEquals("Arsip v3 utuh",migrated.archived("migrate",id).single().getString("notes"))
             assertEquals(listOf(id,older),migrated.records("migrate").map {it.id})
         } finally {upgraded.close();context.deleteDatabase(migrationName)}
+    }
+
+    private fun farmRow(kind:String,id:String,version:Int=1)=JSONObject().put("entity_type",kind).put("entity_id",id).put("greenhouse_id",JSONObject.NULL)
+        .put("version",version).put("tombstone",false).put("data",JSONObject().put("id",id).put("version",version).put("notes","Tingkat kebun"))
+    @Test fun managerKeepsFarmLevelRecordFromFeed() {
+        store.initialize("account-a",epoch,UserRole.MANAGER);val id=UUID.randomUUID().toString()
+        store.applyPull("account-a",page(JSONArray().put(farmRow("sale",id))).put("next_cursor","farm-cursor"))
+        assertEquals("Tingkat kebun",store.cachedOne("account-a","sale",id)!!.getString("notes"))
+        assertEquals(1,store.cached("account-a","sale").size)
+        assertEquals(FARM_SCOPE_GREENHOUSE,store.record("account-a",id)!!.greenhouseId)
+        assertEquals(SyncState.ACCEPTED,store.record("account-a",id)!!.syncState)
+        assertEquals("farm-cursor",store.pullCursor("account-a"))
+        // Replaying the feed after the scope key changes (farm_rows=1) upserts instead of duplicating.
+        store.applyPull("account-a",page(JSONArray().put(farmRow("sale",id))))
+        assertEquals(1,store.cached("account-a","sale").size)
+        assertEquals(1,store.records("account-a",kind="sale").size)
+    }
+    @Test fun workerNeverSeesFarmLevelRecord() {
+        val id=UUID.randomUUID().toString();val cursor=store.pullCursor("account-a")
+        assertThrows(IllegalArgumentException::class.java) {store.applyPull("account-a",page(JSONArray().put(farmRow("seasons",id))).put("next_cursor","bad-cursor"))}
+        assertNull(store.cachedOne("account-a","seasons",id));assertEquals(cursor,store.pullCursor("account-a"))
+        // A manager demoted to worker loses farm rows right away, before the next pull.
+        store.initialize("account-a",epoch,UserRole.MANAGER)
+        store.applyPull("account-a",page(JSONArray().put(farmRow("seasons",id))))
+        assertNotNull(store.cachedOne("account-a","seasons",id))
+        store.initialize("account-a",epoch,UserRole.WORKER)
+        assertNull(store.cachedOne("account-a","seasons",id))
+        assertTrue(store.cached("account-a","seasons").isEmpty())
+    }
+    @Test fun managerVisibleGreenhousesNeverContainFarmSentinel() {
+        store.initialize("account-a",epoch,UserRole.MANAGER)
+        store.applyPull("account-a",page(JSONArray().put(farmRow("sale",UUID.randomUUID().toString()))))
+        assertEquals(setOf(gh),store.visibleGreenhouses("account-a"))
+        assertFalse(FARM_SCOPE_GREENHOUSE in store.visibleGreenhouses("account-a"))
+        val snapshot=JSONObject().put("test","beranda")
+        store.cacheManagerHome("account-a",gh,"2026-12",snapshot,epoch,setOf(gh))
+        store.applyPull("account-a",page(JSONArray().put(farmRow("sale",UUID.randomUUID().toString()))))
+        assertEquals("beranda",store.managerHomeCache("account-a",gh,"2026-12")?.getString("test"))
+    }
+    @Test fun managerSavesQueuesAndSendsFarmLevelSaleDraft() {
+        store.initialize("account-a",epoch,UserRole.MANAGER);store.applyPull("account-a",page())
+        val id=UUID.randomUUID().toString();val sale=JSONObject().put("farm_season_id",UUID.randomUUID().toString()).put("notes","Dua GH")
+        val draft=store.saveDraft("account-a",id,FARM_SCOPE_GREENHOUSE,sale,kind="sale")
+        assertEquals(FARM_SCOPE_GREENHOUSE,draft.greenhouseId)
+        val queued=store.saveAndQueue("account-a",id,FARM_SCOPE_GREENHOUSE,sale,draft.revision,kind="sale")
+        val op=store.next("account-a")!!;assertEquals(id,op.entityId)
+        store.acknowledge("account-a",op.id,JSONObject().put("operation_id",op.id).put("entity_id",id).put("version",1).put("data",JSONObject(sale.toString()).put("id",id).put("version",1)))
+        assertEquals(SyncState.ACCEPTED,store.record("account-a",id)!!.syncState);assertEquals(1L,queued.revision.let {store.record("account-a",id)!!.serverVersion})
+        assertTrue(store.canAccess("account-a",FARM_SCOPE_GREENHOUSE))
+        // A correction that leaves one greenhouse moves the sale from farm level to that greenhouse; an activity never moves.
+        val moved=store.saveDraft("account-a",id,gh,sale,store.record("account-a",id)!!.revision,1,kind="sale")
+        assertEquals(gh,moved.greenhouseId)
+        val activity=UUID.randomUUID().toString();store.saveDraft("account-a",activity,gh,body())
+        assertThrows(IllegalArgumentException::class.java) {store.saveDraft("account-a",activity,FARM_SCOPE_GREENHOUSE,body(),store.record("account-a",activity)!!.revision)}
+        // A worker never gets the farm scope, so the same draft cannot be queued.
+        store.initialize("account-a",epoch,UserRole.WORKER)
+        assertFalse(store.canAccess("account-a",FARM_SCOPE_GREENHOUSE))
+        assertTrue(store.canAccess("account-a",gh))
+    }
+    @Test fun seasonFilterIncludesGreenhouseLevelAndGroupRecords() {
+        store.initialize("account-a",epoch,UserRole.MANAGER)
+        val s1=UUID.randomUUID().toString();val s2=UUID.randomUUID().toString();val g1=UUID.randomUUID().toString();val g2=UUID.randomUUID().toString()
+        fun row(kind:String,id:String,data:JSONObject)=JSONObject().put("entity_type",kind).put("entity_id",id).put("greenhouse_id",gh).put("version",1).put("tombstone",false)
+            .put("data",data.put("id",id).put("version",1).put("record_state","active").put("occurred_at","2026-11-20T08:00:00+07:00"))
+        val measureIn=UUID.randomUUID().toString();val measureOut=UUID.randomUUID().toString();val sprayIn=UUID.randomUUID().toString();val harvestIn=UUID.randomUUID().toString();val harvestOut=UUID.randomUUID().toString()
+        store.applyPull("account-a",page(JSONArray()
+            .put(row("activity",measureIn,JSONObject().put("season_id",s1).put("planting_group_id",JSONObject.NULL).put("activity_type","measurement")))
+            .put(row("activity",measureOut,JSONObject().put("season_id",s2).put("planting_group_id",JSONObject.NULL).put("activity_type","measurement")))
+            .put(row("activity",sprayIn,JSONObject().put("season_id",s1).put("planting_group_id",g1).put("activity_type","spray")))
+            .put(row("harvest",harvestIn,JSONObject().put("planting_group_id",g1).put("items",JSONArray())))
+            .put(row("harvest",harvestOut,JSONObject().put("planting_group_id",g2).put("items",JSONArray())))))
+        val filter=LocalHistoryFilter(memberSeasons=setOf(s1),memberGroups=setOf(g1))
+        assertEquals(setOf(measureIn,sprayIn),store.records("account-a",kind="activity",filter=filter).map {it.id}.toSet())
+        assertEquals(setOf(harvestIn),store.records("account-a",kind="harvest",filter=filter).map {it.id}.toSet())
+        // A farm season with no membership on this device shows nothing, not everything.
+        assertTrue(store.records("account-a",kind="activity",filter=LocalHistoryFilter(memberSeasons=emptySet(),memberGroups=emptySet())).isEmpty())
+        assertEquals(3,store.records("account-a",kind="activity").size)
     }
 }

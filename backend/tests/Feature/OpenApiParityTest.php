@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\FinanceTestCase;
 
 class OpenApiParityTest extends FinanceTestCase
@@ -21,7 +23,7 @@ class OpenApiParityTest extends FinanceTestCase
             }
             $paths = [substr($route->uri(), strlen('api/v2'))];
             foreach ($route->wheres as $parameter => $constraint) {
-                if ($parameter === 'id') {
+                if ($parameter === 'id' || $parameter === 'greenhouseId') {
                     continue;
                 }
                 $expanded = [];
@@ -47,7 +49,7 @@ class OpenApiParityTest extends FinanceTestCase
                 foreach (str_contains($path, '{format}') ? ['pdf', 'csv'] : [''] as $format) {
                     $expanded = str_replace('{format}', $format, $path);
                     $published[] = strtoupper($method).' '.$expanded;
-                    $url = '/api/v2'.str_replace('{id}', '11111111-1111-4111-8111-111111111111', $expanded);
+                    $url = '/api/v2'.str_replace(['{id}', '{greenhouseId}'], ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'], $expanded);
                     $matched = app('router')->getRoutes()->match(Request::create($url, strtoupper($method)));
                     $this->assertContains('api', $matched->gatherMiddleware());
                 }
@@ -93,6 +95,80 @@ class OpenApiParityTest extends FinanceTestCase
             $this->assertShape($body, $schema, $spec);
             $this->assertNotEmpty($body['data'], $resource);
         }
+    }
+
+    public function test_farm_season_responses_match_published_shapes(): void
+    {
+        $spec = $this->specification();
+        $this->asUser($this->account());
+        $a = $this->createMaster('greenhouses', ['name' => 'GH Kontrak A']);
+        $b = $this->createMaster('greenhouses', ['name' => 'GH Kontrak B']);
+        $created = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim Kontrak', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => [$a['id'], $b['id']]]))->assertCreated()->json();
+        $this->assertShape($created, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
+        $id = $created['data']['id'];
+        $this->assertShape($this->getJson('/api/v2/farm-seasons')->assertOk()->json(), $spec['components']['schemas']['FarmSeasonList'], $spec);
+        $this->assertShape($this->getJson('/api/v2/farm-seasons/'.$id)->assertOk()->json(), $spec['components']['schemas']['FarmSeasonOne'], $spec);
+        $removed = $this->postJson('/api/v2/farm-seasons/'.$id.'/members/'.$b['id'].'/remove', $this->operation('farm_season', [], 'remove_member', $id, 1))->assertOk()->json();
+        $this->assertArrayHasKey('removed_greenhouse_id', $removed['data']);
+        $this->assertShape($removed, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
+        $closed = $this->postJson('/api/v2/farm-seasons/'.$id.'/close', $this->operation('farm_season', ['notes' => null], 'close', $id, $removed['data']['version']))->assertOk()->json();
+        $this->assertArrayHasKey('close_notes', $closed['data']);
+        $this->assertShape($closed, $spec['components']['schemas']['FarmSeasonReceipt'], $spec);
+    }
+
+    public function test_cross_greenhouse_sale_matches_published_shape(): void
+    {
+        $spec = $this->specification();
+        $this->asUser($this->account());
+        $groups = [];
+        foreach (['GH Kontrak A', 'GH Kontrak B'] as $name) {
+            $groups[] = $this->createMaster('greenhouses', ['name' => $name]);
+        }
+        $farm = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim Kontrak', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => array_column($groups, 'id')]))->assertCreated()->json('data');
+        $lines = [];
+        foreach ($farm['members'] as $member) {
+            $variety = $this->createMaster('varieties', ['greenhouse_id' => $member['greenhouse_id'], 'name' => 'Golden']);
+            $group = $this->createMaster('planting_groups', ['season_id' => $member['season_id'], 'variety_id' => $variety['id'],
+                'name' => 'Golden', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => '2026-10-25']);
+            $item = (string) Str::uuid();
+            $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $group['id'], 'occurred_at' => '2026-11-20T12:00:00+07:00', 'notes' => '',
+                'items' => [['id' => $item, 'quality' => 'saleable', 'fruit_count' => null, 'weight_kg' => '5']]]))->assertCreated();
+            $lines[] = ['id' => (string) Str::uuid(), 'planting_group_id' => $group['id'],
+                'grade_id' => DB::table('harvest_items')->where('id', $item)->value('grade_id'),
+                'quantity_kg' => '1', 'fruit_count' => null, 'price_per_kg' => '30000', 'buyer_grade' => null];
+        }
+        $created = $this->postJson('/api/v2/sales', $this->operation('sale', ['farm_season_id' => $farm['id'], 'paid_at' => '2026-11-21T10:00:00+07:00',
+            'payment_status' => 'paid', 'customer_type' => 'retail', 'customer_name' => 'Toko Sari', 'notes' => '', 'lines' => $lines]))->assertCreated()->json();
+        $this->assertNull($created['data']['greenhouse_id']);
+        $this->assertShape($created, $spec['components']['schemas']['SaleReceipt'], $spec);
+        $this->assertShape($this->getJson('/api/v2/sales?farm_season_id='.$farm['id'])->assertOk()->json(),
+            $spec['paths']['/sales']['get']['responses']['200']['content']['application/json']['schema'], $spec);
+
+        // Musim kebun reports: the live shapes of the Fase 2 routes and response variants.
+        $schemas = $spec['components']['schemas'];
+        $overview = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farm['id'])->assertOk()->json();
+        $this->assertShape($overview, $schemas['FarmSeasonOverviewReport'], $spec);
+        $this->assertNotNull($overview['data']['selected']);
+        $this->assertShape($this->getJson('/api/v2/reports/season-overview?view=farm')->assertOk()->json(), $schemas['FarmSeasonOverviewReport'], $spec);
+        $this->assertShape($this->getJson('/api/v2/reports/season-overview?sequence=1')->assertOk()->json(), $schemas['SeasonOverviewReport'], $spec);
+        $anyOf = $spec['paths']['/reports/season-overview']['get']['responses']['200']['content']['application/json']['schema']['anyOf'];
+        $this->assertSame(['#/components/schemas/SeasonOverviewReport', '#/components/schemas/FarmSeasonOverviewReport'], array_column($anyOf, '$ref'));
+        $this->assertShape($this->getJson('/api/v2/farm-seasons/'.$farm['id'].'/harvest-summary')->assertOk()->json(), $schemas['FarmSeasonHarvestSummaryOne'], $spec);
+        $this->assertShape($this->getJson('/api/v2/farm-seasons/'.$farm['id'].'/close-check')->assertOk()->json(), $schemas['FarmSeasonCloseCheckOne'], $spec);
+        $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => null], 'close', $farm['id'], $farm['version']))->assertOk();
+        $list = $this->getJson('/api/v2/farm-seasons/'.$farm['id'].'/archives')->assertOk()->json();
+        $this->assertShape($list, $schemas['FarmSeasonArchiveList'], $spec);
+        $this->assertCount(1, $list['data']);
+        $archive = $this->getJson('/api/v2/farm-season-archives/'.$list['data'][0]['id'])->assertOk()->json();
+        $this->assertShape($archive, $schemas['FarmSeasonArchiveOne'], $spec);
+        $this->assertNotEmpty($archive['data']['snapshot']['sales']);
+        $xlsx = $this->get('/api/v2/farm-season-archives/'.$list['data'][0]['id'].'/xlsx')->assertOk();
+        $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $xlsx->headers->get('Content-Type'));
+        $this->assertSame(hash('sha256', $xlsx->getContent()), $xlsx->headers->get('X-Content-SHA256'));
+        $this->assertArrayHasKey('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $spec['paths']['/farm-season-archives/{id}/xlsx']['get']['responses']['200']['content']);
     }
 
     private function assertShape(mixed $value, array $schema, array $spec): void

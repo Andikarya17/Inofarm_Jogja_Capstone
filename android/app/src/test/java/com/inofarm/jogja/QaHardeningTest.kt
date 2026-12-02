@@ -59,6 +59,8 @@ class QaHardeningTest {
 
     @Test fun serverNumbersAndDatesReadLikeAPerson() {
         assertEquals("16 Nov 2026", FarmFormat.date("2026-11-16"))
+        assertEquals("20 Okt", FarmFormat.dayMonth(java.time.LocalDate.of(2026, 10, 20)))
+        assertEquals("1 Jan", FarmFormat.dayMonth(java.time.LocalDate.of(2027, 1, 1)))
         assertEquals("29 Nov 2026 07:00 WIB", FarmFormat.dateTime("2026-11-29T00:00:00.000000Z"))
         assertEquals("−Rp52.592,04", FarmFormat.money("-52592.04"))
         assertEquals("Rp15.000", FarmFormat.money(BigDecimal("15000.00")))

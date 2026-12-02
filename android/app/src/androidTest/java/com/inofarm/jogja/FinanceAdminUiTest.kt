@@ -145,8 +145,10 @@ class FinanceAdminUiTest {
                     "greenhouses" -> if(gh!=null) page(greenhouse(gh)) else page(greenhouse("G1"),greenhouse("G2"))
                     "manager-home" -> JSONObject().put("greenhouse_id",gh ?: JSONObject.NULL).put("greenhouses",org.json.JSONArray(
                         (if(gh!=null) listOf(gh) else listOf("G1","G2")).map {JSONObject().put("id",it).put("period",period(it))}))
-                    "seasons" -> if(gh=="G1") page(JSONObject().put("id","S1").put("name","Musim 1").put("status","open").put("start_date","2026-11-01").put("version",1)) else page()
-                    "planting-groups" -> if(gh=="G1") page(JSONObject().put("id","grp1").put("name","Kelompok A").put("season_id","S1").put("active",true).put("version",1)) else page()
+                    "seasons" -> if(gh=="G1" || gh==null) page(JSONObject().put("id","S1").put("greenhouse_id","G1").put("name","Musim 1").put("status","open").put("start_date","2026-11-01").put("version",1)) else page()
+                    "planting-groups" -> if(gh=="G1" || gh==null) page(JSONObject().put("id","grp1").put("name","Kelompok A").put("season_id","S1").put("variety_id","V1")
+                        .put("sowing_date","2026-11-01").put("active",true).put("version",1)) else page()
+                    "varieties" -> if(gh=="G1" || gh==null) page(JSONObject().put("id","V1").put("greenhouse_id","G1").put("name","Yellow hami").put("active",true).put("version",1)) else page()
                     "materials" -> if(gh=="G1") page(JSONObject().put("id","M1").put("greenhouse_id","G1").put("name","Daconil").put("dimension","mass").put("purpose","spray").put("active",true).put("version",2),
                         JSONObject().put("id","M2").put("greenhouse_id","G1").put("name","Lama").put("dimension","mass").put("active",false).put("version",1)) else page()
                     "units" -> if(gh=="G1") page(JSONObject().put("id","U1").put("name","gram").put("dimension","mass").put("active",true).put("version",1)) else page()
@@ -229,6 +231,24 @@ class FinanceAdminUiTest {
         rule.onNodeWithText("1 pengelola · 1 pekerja").assertExists();shot("kelola-home")
         rule.onNodeWithTag("manage-start-G2").performClick();assertEquals("G2",planted)
         rule.onNodeWithTag("manage-gh-G1").performClick();assertEquals("G1",opened)
+    }
+
+    @Test fun aSownGreenhouseWithoutARunningPeriodShowsItsVarietyInsteadOfBelumMulaiSemai() {
+        // grp1 is active in the open season of G1 but no running period is set: Beranda names the variety, so Kelola does too.
+        val server=KelolaServer().apply {running=null}
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {KelolaHome(session,server.repository(),0,true,{},{},{},{},{})}}
+        rule.waitUntil(15000) {rule.onAllNodesWithTag("manage-gh-G1").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithText("Yellow hami · 1 pekerja").assertExists()
+        rule.onAllNodesWithTag("manage-start-G1").assertCountEquals(0)
+        rule.onAllNodesWithTag("manage-start-G2").assertCountEquals(1);shot("kelola-home-sown-no-period")
+    }
+    @Test fun theSettingsHeroOfASownGreenhouseWithoutARunningPeriodNamesTheVariety() {
+        val server=KelolaServer().apply {running=null}
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.GREENHOUSE,onClose={},initialGreenhouse="G1")}}
+        rule.waitUntil(15000) {rule.onAllNodesWithTag("gh-materials").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("gh-sown-varieties").assertTextEquals("Yellow hami")
+        rule.onAllNodesWithText("Belum mulai semai").assertCountEquals(0)
+        rule.onAllNodesWithTag("gh-start-planting").assertCountEquals(0);shot("kelola-gh-sown-no-period")
     }
 
     /** Consumer prices and varieties for the "Harga perorangan" page; writes are recorded and answered like the server does. */

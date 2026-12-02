@@ -10,8 +10,13 @@ data class CostLine(val id: String, val name: String, val costClass: String, val
 
 /** Standard cost sheet for season number [sequence], the same for every greenhouse (Inofarm, 20-21 Nov 2026). */
 /** [locked] while an active greenhouse has closed season [sequence]; [closedGreenhouses] names them so the screen can say so before editing. */
-data class CostSheet(val id: String, val sequence: Int, val version: Int, val lines: List<CostLine>, val greenhouseCount: Int,
-    val locked: Boolean = false, val closedGreenhouses: List<String> = emptyList()) {
+data class CostSheet(val id: String, val sequence: Int?, val version: Int, val lines: List<CostLine>, val greenhouseCount: Int,
+    val locked: Boolean = false, val closedGreenhouses: List<String> = emptyList(),
+    /** Fase 4: the sheet of a farm season; [sequence] is null for a farm season created after musim kebun. */
+    val farmSeasonId: String? = null, val farmSeasonName: String? = null) {
+    /** "Musim Akhir 2026" for a farm season's sheet, "Musim 2" for an older numbered one. */
+    fun title(): String = farmSeasonName?.takeIf { it.isNotBlank() } ?: "Musim ${sequence ?: ""}".trim()
+
     /** Per-greenhouse total of one class, or null while any of its lines is blank. */
     fun total(costClass: String): BigDecimal? {
         val own = lines.filter { it.costClass == costClass }
@@ -62,8 +67,10 @@ data class CostSheet(val id: String, val sequence: Int, val version: Int, val li
                     if (line.isNull("amount")) null else BigDecimal(line.getString("amount")), line.getBoolean("is_required"), line.optInt("sort_order", index))
             }
             val closed = body.optJSONArray("closed_greenhouse_names")
-            return CostSheet(body.getString("id"), body.getInt("sequence"), body.getInt("version"), lines, body.optInt("greenhouse_count", 0),
-                body.optBoolean("locked", false), closed?.let { names -> (0 until names.length()).map { names.getString(it) } }.orEmpty())
+            fun text(key: String) = body.optString(key).takeUnless { body.isNull(key) || it.isBlank() }
+            return CostSheet(body.getString("id"), if (body.isNull("sequence") || !body.has("sequence")) null else body.getInt("sequence"), body.getInt("version"),
+                lines, body.optInt("greenhouse_count", 0), body.optBoolean("locked", false),
+                closed?.let { names -> (0 until names.length()).map { names.getString(it) } }.orEmpty(), text("farm_season_id"), text("farm_season_name"))
         }
     }
 }

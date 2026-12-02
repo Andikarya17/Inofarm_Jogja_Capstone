@@ -12,6 +12,8 @@ class FinanceStandardCostTest extends FinanceTestCase
     public function test_sequence_backfill_breaks_ties_by_id(): void
     {
         $ctx = $this->context($this->account());
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
         $second = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim kembar', 'start_date' => '2026-10-01', 'end_date' => null]);
         DB::table('seasons')->update(['sequence' => null]);
 
@@ -115,6 +117,8 @@ class FinanceStandardCostTest extends FinanceTestCase
         $ctx = $this->context($this->account());
         $sheet = $this->sheet();
         $this->save($sheet, $this->lines($sheet))->assertOk();
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
         $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim lanjut', 'start_date' => '2027-01-01', 'end_date' => null]);
 
         $second = $this->sheet(2);
@@ -259,6 +263,8 @@ class FinanceStandardCostTest extends FinanceTestCase
     {
         $ctx = $this->context($this->account());
         $this->assertSame(1, $ctx['season']['sequence']);
+        // Satu GH hanya boleh punya satu musim terbuka sejak musim kebun (30 Nov 2026).
+        DB::table('seasons')->where('id', $ctx['season']['id'])->update(['status' => 'closed']);
         $next = $this->createMaster('seasons', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Musim lanjut', 'start_date' => '2027-01-01', 'end_date' => null]);
 
         $this->assertSame(2, $next['sequence']);
@@ -285,5 +291,184 @@ class FinanceStandardCostTest extends FinanceTestCase
         $this->assertSame(1, DB::table('season_cost_sheets')->where('sequence', 7)->count());
         $this->assertSame(0, DB::table('season_cost_lines')->where('sheet_id', $competing)->count());
         $this->assertSame(0, DB::table('audit_logs')->where('entity_type', 'season_cost_sheet')->where('entity_id', $competing)->count());
+    }
+
+    private function farmSheet(string $farmId): array
+    {
+        return $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farmId)->assertOk()->json('data.0');
+    }
+
+    private function newFarm(array $ghIds, string $name, string $start): array
+    {
+        return $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => $name, 'start_date' => $start, 'notes' => null, 'greenhouse_ids' => $ghIds]))->assertCreated()->json('data');
+    }
+
+    public function test_farm_season_sheet_counts_active_member_greenhouses(): void
+    {
+        $this->asUser($this->account());
+        $ids = array_map(fn ($name) => $this->createMaster('greenhouses', ['name' => $name])['id'], ['GH A', 'GH B', 'GH C']);
+        $farm = $this->newFarm($ids, 'Musim Gabungan', '2026-10-20');
+        DB::table('greenhouses')->where('id', $ids[2])->update(['active' => false]);
+
+        $sheet = $this->farmSheet($farm['id']);
+
+        // Owner ruling 1 Dec 2026: only active greenhouses count, as on the numbered sheet; GH C stays a member.
+        $this->assertSame(2, $sheet['greenhouse_count']);
+        $this->assertSame($farm['id'], $sheet['farm_season_id']);
+        $this->assertSame('Musim Gabungan', $sheet['farm_season_name']);
+        // Sheet 1 did not exist yet, so it is created and becomes this farm season's sheet (Task 6 fix round 1).
+        $this->assertSame(1, $sheet['sequence']);
+        $this->assertFalse($sheet['locked']);
+        $this->assertSame(['GH A', 'GH B'], $sheet['open_greenhouse_names']);
+        $this->assertSame(3, DB::table('seasons')->where('farm_season_id', $farm['id'])->count());
+        $this->assertCount(7, $sheet['lines']);
+        $this->assertSame($sheet['id'], $this->farmSheet($farm['id'])['id']);
+    }
+
+    public function test_new_farm_season_copies_previous_sheet_lines(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->createMaster('greenhouses', ['name' => 'GH A']);
+        $b = $this->createMaster('greenhouses', ['name' => 'GH B']);
+        $first = $this->newFarm([$a['id']], 'Musim Lama', '2026-06-01');
+        $sheet = $this->farmSheet($first['id']);
+        $extra = ['id' => (string) Str::uuid(), 'name' => 'Biaya tambahan', 'cost_class' => 'VC', 'amount' => '100000.00', 'is_required' => false];
+        $this->save($sheet, [...$this->lines($sheet), $extra])->assertOk();
+        $this->newFarm([$b['id']], 'Musim Tengah', '2026-08-01');
+
+        // Musim Tengah punya lembar kosong yang dibuat setelah Musim Lama; hanya yang terakhir sebelum Musim Baru yang disalin.
+        $middle = $this->farmSheet(DB::table('farm_seasons')->where('name', 'Musim Tengah')->value('id'));
+        $this->assertCount(8, $middle['lines']);
+        $c = $this->createMaster('greenhouses', ['name' => 'GH C']);
+
+        $copy = $this->farmSheet($this->newFarm([$c['id']], 'Musim Baru', '2026-12-01')['id']);
+
+        $this->assertCount(8, $copy['lines']);
+        $this->assertSame('11111100.00', $copy['totals']['TC']);
+        $this->assertSame(array_column($this->farmSheet($first['id'])['lines'], 'name'), array_column($copy['lines'], 'name'));
+        $this->assertSame(array_column($this->farmSheet($first['id'])['lines'], 'amount'), array_column($copy['lines'], 'amount'));
+        $this->assertNotSame($first['id'], $copy['farm_season_id']);
+    }
+
+    public function test_closed_farm_season_sheet_is_locked(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->createMaster('greenhouses', ['name' => 'GH A']);
+        $farm = $this->newFarm([$a['id']], 'Musim Tutup', '2026-10-20');
+        $sheet = $this->farmSheet($farm['id']);
+        $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => null], 'close', $farm['id'], $farm['version']))->assertOk();
+
+        $locked = $this->farmSheet($farm['id']);
+        $this->assertTrue($locked['locked']);
+        $this->assertSame(['GH A'], $locked['closed_greenhouse_names']);
+        $this->save($sheet, $this->lines($sheet))->assertStatus(409)->assertJsonPath('code', 'season_closed');
+    }
+
+    public function test_season_report_uses_farm_season_sheet(): void
+    {
+        $ctx = $this->context($this->account());
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+        $sheet = $this->farmSheet($farmId);
+        $saved = $this->save($sheet, $this->lines($sheet))->assertOk()->json('data');
+
+        $preview = $this->postJson('/api/v2/season-reports/preview', ['season_id' => $ctx['season']['id'], 'coverage' => ['costs' => 'complete', 'sales' => 'complete'],
+            'known_pending_count' => 0, 'requested_state' => 'provisional', 'review_note' => 'Tinjauan sintetis'])->assertOk()->json();
+
+        $this->assertSame('11011100.00', $preview['metrics']['TC']['value']);
+        // The farm season's sheet is sheet 1 itself, so the report and `?sequence=1` read one row.
+        $this->assertSame(['id' => $saved['id'], 'sequence' => 1, 'version' => $saved['version'], 'farm_season_id' => $farmId], $preview['cost_sheet']);
+        $this->assertSame(1, DB::table('season_cost_sheets')->count());
+    }
+
+    public function test_preview_first_then_numbered_fill_is_what_the_report_reads(): void
+    {
+        $ctx = $this->context($this->account());
+        $input = ['season_id' => $ctx['season']['id'], 'coverage' => ['costs' => 'complete', 'sales' => 'complete'],
+            'known_pending_count' => 0, 'requested_state' => 'provisional', 'review_note' => 'Tinjauan sintetis'];
+        $this->postJson('/api/v2/season-reports/preview', $input)->assertOk();
+        $sheet = $this->sheet();
+        $this->save($sheet, $this->lines($sheet))->assertOk();
+
+        $preview = $this->postJson('/api/v2/season-reports/preview', $input)->assertOk()->json();
+
+        $this->assertSame('11011100.00', $preview['metrics']['TC']['value']);
+        $this->assertSame($sheet['id'], $preview['cost_sheet']['id']);
+        $this->assertSame(0, DB::table('season_cost_sheets')->whereNull('sequence')->count());
+    }
+
+    public function test_farm_season_read_links_the_unlinked_numbered_sheet(): void
+    {
+        $ctx = $this->context($this->account());
+        $numbered = $this->sheet();
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+
+        $byFarm = $this->farmSheet($farmId);
+
+        $this->assertSame($numbered['id'], $byFarm['id']);
+        $this->assertSame($farmId, $byFarm['farm_season_id']);
+        $this->assertSame(1, $byFarm['sequence']);
+        $this->assertSame($numbered['version'] + 1, $byFarm['version']);
+        $this->assertSame($byFarm['id'], $this->sheet()['id']);
+        $this->assertSame(1, DB::table('season_cost_sheets')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('entity_type', 'season_cost_sheet')->where('entity_id', $numbered['id'])->where('action', 'update')->count());
+    }
+
+    public function test_unfiltered_list_omits_farm_only_sheets(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->createMaster('greenhouses', ['name' => 'GH A']);
+        $b = $this->createMaster('greenhouses', ['name' => 'GH B']);
+        $first = $this->newFarm([$a['id']], 'Musim Bernomor', '2026-10-20');
+        $this->assertSame(1, $this->farmSheet($first['id'])['sequence']);
+        // Sheet 1 is already held by the first farm season, so the second one gets a farm-only copy.
+        $farm = $this->newFarm([$b['id']], 'Musim Tanpa Nomor', '2026-10-20');
+
+        $this->assertNull($this->farmSheet($farm['id'])['sequence']);
+
+        $list = $this->getJson('/api/v2/season-cost-sheets')->assertOk()->json('data');
+        $this->assertNotEmpty($list);
+        foreach ($list as $row) {
+            $this->assertIsInt($row['sequence']);
+        }
+        $this->assertSame(1, DB::table('season_cost_sheets')->whereNull('sequence')->count());
+    }
+
+    public function test_number_rule_still_locks_a_linked_sheet_while_farm_season_is_open(): void
+    {
+        $ctx = $this->context($this->account());
+        $farmId = DB::table('seasons')->where('id', $ctx['season']['id'])->value('farm_season_id');
+        $this->sheet();
+        $sheet = $this->farmSheet($farmId);
+        $this->assertSame(1, $sheet['sequence']);
+        $this->assertFalse($sheet['locked']);
+        // Another active greenhouse's season with the same number is closed; the farm season itself stays open.
+        $other = $this->createMaster('greenhouses', ['name' => 'GH Lain']);
+        $this->newFarm([$other['id']], 'Musim Lain', '2026-10-21');
+        DB::table('seasons')->where('greenhouse_id', $other['id'])->update(['sequence' => $sheet['sequence'], 'status' => 'closed']);
+
+        $this->assertTrue($this->farmSheet($farmId)['locked']);
+        $this->save($sheet, $this->lines($sheet))->assertStatus(409)->assertJsonPath('code', 'season_closed')
+            ->assertJsonPath('message', 'Ada greenhouse yang sudah menutup musim ini. Buka kembali musimnya sebelum mengubah biaya standar.');
+    }
+
+    public function test_closed_farm_season_uses_its_own_lock_message(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->createMaster('greenhouses', ['name' => 'GH A']);
+        $farm = $this->newFarm([$a['id']], 'Musim Tutup', '2026-10-20');
+        $sheet = $this->farmSheet($farm['id']);
+        $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => null], 'close', $farm['id'], $farm['version']))->assertOk();
+        // The farm season holds sheet 1; a closed farm season names itself in the message, before the numbered rule.
+        $this->assertSame($farm['id'], $sheet['farm_season_id']);
+
+        $this->save($sheet, $this->lines($sheet))->assertStatus(409)->assertJsonPath('code', 'season_closed')
+            ->assertJsonPath('message', 'Musim ini sudah ditutup. Buka kembali musim untuk mengubah biaya standar.');
+    }
+
+    public function test_sequence_and_farm_season_id_together_are_rejected(): void
+    {
+        $this->asUser($this->account());
+        $this->getJson('/api/v2/season-cost-sheets?sequence=1&farm_season_id='.Str::uuid())->assertUnprocessable();
     }
 }

@@ -21,12 +21,18 @@ final class SaleService
     public function scope(User $actor)
     {
         $this->access->manager($actor);
-        return DB::table('sales')->whereIn('greenhouse_id', $this->access->ids($actor));
+        $ids = $this->access->ids($actor);
+        // A sale spanning greenhouses (greenhouse_id null) is in scope when every line's greenhouse is.
+        return DB::table('sales')->where(fn ($q) => $q->whereIn('sales.greenhouse_id', $ids)->orWhere(fn ($cross) => $cross->whereNull('sales.greenhouse_id')
+            ->whereNotExists(fn ($lines) => $lines->from('sale_lines')->whereColumn('sale_lines.sale_id', 'sales.id')
+                ->where(fn ($out) => $out->whereNull('sale_lines.greenhouse_id')->orWhereNotIn('sale_lines.greenhouse_id', clone $ids)))));
     }
 
     public function publicRow(object $row): array
     {
         $data = (array) $row;$data['recorded_by'] = User::findOrFail($row->recorded_by)->public_id;
+        $data['farm_season_name'] = $row->farm_season_id === null ? null : DB::table('farm_seasons')->where('id', $row->farm_season_id)->value('name');
+        $greenhouses = DB::table('greenhouses')->whereIn('id', DB::table('sale_lines')->where('sale_id', $row->id)->select('greenhouse_id'))->pluck('name', 'id');
         foreach (['paid_at', 'created_at', 'updated_at'] as $key) {$data[$key] = CarbonImmutable::parse($data[$key], 'UTC')->toISOString();}
         $data['items'] = DB::table('sale_items')->where('sale_id', $row->id)->where('active', true)->orderBy('id')->get()->map(fn ($line) => [...(array) $line, 'active' => (bool) $line->active])->all();
         $allocations = DB::table('sale_items as si')->join('harvests as h', 'h.id', '=', 'si.harvest_id')->where('si.sale_id', $row->id)->where('si.active', true)
@@ -36,29 +42,42 @@ final class SaleService
             'id' => $line->id, 'planting_group_id' => $line->planting_group_id, 'grade_id' => $line->grade_id, 'grade_name' => $line->grade_name,
             'variety_name' => $line->variety_name, 'quality' => $qualities[mb_strtolower(trim($line->grade_name))] ?? null, 'buyer_grade' => $line->buyer_grade,
             'quantity_kg' => $line->quantity_kg, 'fruit_count' => $line->fruit_count === null ? null : (int) $line->fruit_count, 'price_per_kg' => $line->price_per_kg,
-            'exact_amount' => $line->exact_amount,
+            'exact_amount' => $line->exact_amount, 'greenhouse_id' => $line->greenhouse_id, 'greenhouse_name' => $greenhouses[$line->greenhouse_id] ?? null,
             'allocations' => ($allocations[$line->id] ?? collect())->map(fn ($a) => ['harvest_item_id' => $a->harvest_item_id, 'harvest_id' => $a->harvest_id, 'quantity_kg' => $a->quantity_kg])->values()->all(),
         ])->all();
         return $data;
     }
 
+    /**
+     * A sale belongs to one farm season (musim kebun, 1 Dec 2026) and its lines may come from any member greenhouse.
+     * A legacy payload names one greenhouse season instead and keeps its old rules. When every line comes from one
+     * member, the sale keeps that member's greenhouse and season; otherwise both stay null. All lines are checked and
+     * allocated before anything is written, so one bad line rejects the whole sale.
+     */
     public function mutate(User $actor, array $op): array
     {
         return $this->ledger->run($actor, $op, function (User $current) use ($op) {
             $this->access->manager($current);
-            if ($op['action'] === 'create') {$this->masters->scope($current, 'seasons')->where('id', $op['payload']['season_id'])->first() ?? abort(404);}
-            else {$this->scope($current)->where('id', $op['entity_id'])->first() ?? abort(404);}
+            if ($op['action'] !== 'create') {$this->scope($current)->where('id', $op['entity_id'])->first() ?? abort(404);}
+            elseif (isset($op['payload']['season_id'])) {$this->masters->scope($current, 'seasons')->where('id', $op['payload']['season_id'])->first() ?? abort(404);}
+            else {DB::table('farm_seasons')->where('id', $op['payload']['farm_season_id'])->first() ?? abort(404, 'Data tidak ditemukan.');}
         }, function (User $current) use ($op) {
             $row = $op['action'] === 'create' ? null : ($this->scope($current)->where('id', $op['entity_id'])->lockForUpdate()->first() ?? abort(404));
             $before = $row ? $this->publicRow($row) : null;
             if ($row) {$this->ledger->version($row, $op['base_version'], $before);abort_unless($row->record_state === 'active', 422, 'Penjualan telah dibatalkan.');}
-            $p = $op['payload'];$seasonId = $row->season_id ?? $p['season_id'];
-            abort_if($row && $op['action'] !== 'cancel' && $p['season_id'] !== $seasonId, 422, 'Musim penjualan tidak dapat dipindah.');
-            $season = $this->masters->scope($current, 'seasons')->where('id', $seasonId)->lockForUpdate()->first() ?? abort(404);
-            abort_unless($this->access->require($current, $season->greenhouse_id)->active, 422, 'Greenhouse tidak aktif.');
-            if ($season->status !== 'open') {throw new DomainFailure('season_closed', 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah penjualan.');}
+            $p = $op['payload'];$legacy = isset($p['season_id']);
+            if ($row && $op['action'] !== 'cancel') {
+                $moved = $legacy ? $p['season_id'] !== $row->season_id : $p['farm_season_id'] !== $row->farm_season_id;
+                abort_if($moved, 422, 'Musim penjualan tidak dapat dipindah.');
+            }
+            // Members known before the new lines are read (the legacy season, the sale's own, its active lines') are locked and checked first.
+            $oldGroups = DB::table('sale_lines')->where('sale_id', $op['entity_id'])->where('active', true)->pluck('planting_group_id')->all();
+            $known = array_merge($legacy ? [$p['season_id']] : [], $row && $row->season_id ? [$row->season_id] : [], $this->groupSeasons($oldGroups));
+            $seasons = $this->openMembers($current, $known, $legacy ? $p['season_id'] : null);
+            $farmId = $row->farm_season_id ?? ($legacy ? $seasons[$p['season_id']]->farm_season_id : $p['farm_season_id']);
             $old = DB::table('sale_items')->where('sale_id', $op['entity_id'])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $oldLines = DB::table('sale_lines')->where('sale_id', $op['entity_id'])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $used = [];
             if ($op['action'] === 'cancel') {
                 // Lines and allocations stay as they were; the cancelled state alone releases the stock.
                 $quote = null;$lines = [];$allocations = [];
@@ -67,7 +86,13 @@ final class SaleService
                 $lines = isset($p['lines']) ? $this->checkedLines($p['lines'], $oldLines, $old) : $this->legacyLines($p['items']);
                 $quote = SaleMath::quote($lines, isset($p['lines']) ? 'lines' : 'items');
                 $lines = $quote['items'];
-                $allocations = SaleAllocator::allocate($seasonId, $lines, $old);
+                $members = $legacy ? [$p['season_id']] : DB::table('seasons')->where('farm_season_id', $farmId)->pluck('id')->all();
+                // Lines outside the members are refused by the allocator; every member a line uses must be open with an active greenhouse.
+                $used = array_values(array_intersect($this->groupSeasons(array_column($lines, 'planting_group_id')), $members));
+                $seasons += $this->openMembers($current, array_diff($used, array_keys($seasons)));
+                $allocations = $legacy
+                    ? SaleAllocator::allocate($members, $lines, $old, 'Seluruh baris harus berasal dari kelompok tanam di musim penjualan yang sama.')
+                    : SaleAllocator::allocate($members, $lines, $old);
             }
             // Every harvest item this sale used before or uses now gets its counter recomputed.
             $prior = [];$next = [];
@@ -88,8 +113,7 @@ final class SaleService
             if ($quote === null) {$data = ['record_state' => 'cancelled'];}
             else {
                 abort_unless(($p['payment_status'] ?? null) === 'paid', 422, 'Model awal mencatat penjualan yang telah lunas.');
-                $data = ['season_id' => $seasonId, 'greenhouse_id' => $season->greenhouse_id, 'season_name' => $row->season_name ?? $season->name,
-                    'season_version' => $row->season_version ?? $season->version, 'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'),
+                $data = ['farm_season_id' => $farmId, ...$this->target($row, $used, $seasons, $farmId), 'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'),
                     'payment_status' => 'paid', 'customer_name' => $p['customer_name'], 'notes' => $p['notes'], ...collect($quote)->except('items')->all()];
                 // Older clients omit these keys; an update from them keeps the stored values instead of clearing them.
                 foreach (['payment_method', 'payment_reference', 'customer_type'] as $key) {
@@ -119,11 +143,66 @@ final class SaleService
             foreach ($locked as [$source, $harvest, $sold]) {
                 if (bccomp($sold, $source->sold_weight_kg, 6) !== 0) {
                     DB::table('harvest_items')->where('id', $source->id)->update(['sold_weight_kg' => $sold, 'balance_version' => $source->balance_version + 1]);
-                    $this->balances->publish($season->greenhouse_id, DB::table('harvest_items')->where('id', $source->id)->first(), $harvest);
+                    // The balance belongs to the harvest's greenhouse, which may differ from the sale's or the sale may have none.
+                    $this->balances->publish($this->groupGreenhouse($harvest->planting_group_id), DB::table('harvest_items')->where('id', $source->id)->first(), $harvest);
                 }
             }
-            return ['before' => $before, 'after' => $this->publicRow(DB::table('sales')->where('id', $op['entity_id'])->first()), 'greenhouse_id' => $season->greenhouse_id, 'audience' => 'manager'];
+            $saved = DB::table('sales')->where('id', $op['entity_id'])->first();
+
+            // farm_feed marks a sale spanning greenhouses; the ledger publishes it as a manager-only farm feed row.
+            return ['before' => $before, 'after' => $this->publicRow($saved), 'greenhouse_id' => $saved->greenhouse_id, 'audience' => 'manager',
+                'farm_feed' => $saved->greenhouse_id === null];
         });
+    }
+
+    /** @return list<string> distinct season ids of the given planting groups */
+    private function groupSeasons(array $groupIds): array
+    {
+        return $groupIds === [] ? [] : DB::table('planting_groups')->whereIn('id', array_unique($groupIds))->distinct()->pluck('season_id')->all();
+    }
+
+    private function groupGreenhouse(string $groupId): string
+    {
+        return DB::table('planting_groups as pg')->join('seasons as s', 's.id', '=', 'pg.season_id')->where('pg.id', $groupId)->value('s.greenhouse_id');
+    }
+
+    /**
+     * Locks member seasons in id order and refuses an inactive greenhouse or a closed season, as for a one-greenhouse sale.
+     * A missing $required season (the legacy payload's) is 404.
+     *
+     * @return array<string, object> keyed by season id
+     */
+    private function openMembers(User $current, array $seasonIds, ?string $required = null): array
+    {
+        $ids = array_values(array_unique($seasonIds));
+        $seasons = $ids === [] ? collect() : $this->masters->scope($current, 'seasons')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        if ($required !== null && ! $seasons->has($required)) {abort(404);}
+        foreach ($seasons as $season) {
+            abort_unless($this->access->require($current, $season->greenhouse_id)->active, 422, 'Greenhouse tidak aktif.');
+            if ($season->status !== 'open') {throw new DomainFailure('season_closed', 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah penjualan.');}
+        }
+
+        return $seasons->all();
+    }
+
+    /**
+     * Sale columns naming where it was sold: the one member season when every line comes from it, else the farm season
+     * (greenhouse and season null). Names and versions are copied when the target changes and kept otherwise.
+     */
+    private function target(?object $row, array $used, array $seasons, string $farmId): array
+    {
+        if (count($used) === 1) {
+            $season = $seasons[$used[0]];
+            $same = $row && $row->season_id === $season->id;
+
+            return ['season_id' => $season->id, 'greenhouse_id' => $season->greenhouse_id, 'season_name' => $same ? $row->season_name : $season->name,
+                'season_version' => $same ? $row->season_version : $season->version];
+        }
+        $same = $row && $row->season_id === null;
+        $farm = DB::table('farm_seasons')->where('id', $farmId)->first();
+
+        return ['season_id' => null, 'greenhouse_id' => null, 'season_name' => $same ? $row->season_name : $farm->name,
+            'season_version' => $same ? $row->season_version : $farm->version];
     }
 
     /**
@@ -179,7 +258,8 @@ final class SaleService
             $names = $same ? ['grade_name' => $previous->grade_name, 'variety_name' => $previous->variety_name] : [
                 'grade_name' => DB::table('grades')->where('id', $line['grade_id'])->value('name') ?? abort(422, 'Kualitas tidak tersedia.'),
                 'variety_name' => DB::table('planting_groups as pg')->join('varieties as v', 'v.id', '=', 'pg.variety_id')->where('pg.id', $line['planting_group_id'])->value('v.name')];
-            $saved = ['sale_id' => $saleId, 'planting_group_id' => $line['planting_group_id'], 'grade_id' => $line['grade_id'], ...$names,
+            $saved = ['sale_id' => $saleId, 'planting_group_id' => $line['planting_group_id'], 'greenhouse_id' => $this->groupGreenhouse($line['planting_group_id']),
+                'grade_id' => $line['grade_id'], ...$names,
                 'buyer_grade' => $line['buyer_grade'], 'quantity_kg' => $line['quantity_kg'], 'fruit_count' => $line['fruit_count'],
                 'price_per_kg' => $line['price_per_kg'], 'exact_amount' => $line['exact_amount'], 'active' => true, 'updated_at' => now()];
             if ($previous) {DB::table('sale_lines')->where('id', $line['id'])->update($saved);}

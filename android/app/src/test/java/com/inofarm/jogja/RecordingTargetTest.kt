@@ -42,11 +42,33 @@ class RecordingTargetTest {
     @Test fun noOpenSeasonOrNoPlantingAsksToStartPlanting() {
         val closed = CultivationUiState(greenhouses = listOf(gh), seasons = listOf(season("s1", "closed")), groups = listOf(group("a", "v1")))
         assertTrue(closed.recordingTarget("gh", today) is RecordingTarget.NotPlanted)
+        // An open season of the greenhouse without a planting still asks to start sowing, for both roles.
         val empty = CultivationUiState(greenhouses = listOf(gh), seasons = listOf(season("s1")))
         val target = empty.recordingTarget("gh", today) as RecordingTarget.NotPlanted
         assertEquals("s1", target.season?.getString("id"))
         assertEquals("Belum mulai semai. Mulai semai dulu untuk mencatat.", target.caption(manager = true))
         assertEquals("Belum mulai semai. Minta pengelola memulai semai di greenhouse ini.", target.caption(manager = false))
+    }
+
+    // Musim kebun (Task 7): a greenhouse outside every running season says so, not "Minta pengelola memulai semai".
+    @Test fun workerSeesNotInSeasonMessage() {
+        val data = CultivationUiState(greenhouses = listOf(gh), seasons = listOf(season("s1", "closed")))
+        val target = data.recordingTarget("gh", today) as RecordingTarget.NotPlanted
+        assertNull(target.season)
+        assertEquals("Greenhouse ini belum masuk musim. Hubungi pengelola.", target.caption(manager = false))
+    }
+
+    @Test fun managerSeesNotInSeasonMessage() {
+        val target = CultivationUiState(greenhouses = listOf(gh)).recordingTarget("gh", today)
+        assertEquals("Greenhouse ini belum masuk musim. Masukkan ke musim dulu.", target.caption(manager = true))
+    }
+
+    @Test fun readyCaptionUsesFarmSeasonName() {
+        val farm = season("s1").put("farm_season_id", "f1").put("farm_season_name", "Musim Akhir 2026")
+        val data = CultivationUiState(greenhouses = listOf(gh), seasons = listOf(farm), varieties = varieties, groups = listOf(group("a", "v1")))
+        assertTrue(data.recordingTarget("gh", today).caption(manager = false)!!.startsWith("Musim Akhir 2026 · "))
+        farm.put("farm_season_name", JSONObject.NULL)
+        assertEquals("Musim s1 · Inthanon", data.recordingTarget("gh", today).caption(manager = false))
     }
 
     @Test fun plantingNotYetSownWaitsForItsSowingDate() {

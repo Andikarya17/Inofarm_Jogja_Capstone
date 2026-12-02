@@ -102,6 +102,7 @@ git commit -m "feat(android-musim): Catat pengelola memilih musim lalu greenhous
   - Payload baru: `farm_season_id` + `lines[]` (bentuk baris tidak berubah; server mengisi GH dari kelompok). Payload lama (draf dengan `seasonId` dan `baseVersion` dari penjualan sebelum musim kebun): tidak berubah.
   - `SaleDraft.isLegacy(): Boolean` = `farmSeasonId.isBlank() && seasonId.isNotBlank()`.
   - `SaleDraft.recordGreenhouse(): String` = GH tunggal bila semua baris satu GH, selain itu `FARM_SCOPE_GREENHOUSE`. Dipakai sebagai `greenhouse_id` record lokal.
+  - **Catatan dari review Fase 3 (2 Desember 2026):** jalur record yang sekarang dijaga dengan `greenhouseId in visibleGreenhouses()` akan menolak record tingkat kebun (`FARM_SCOPE_GREENHOUSE`). Tambahkan helper store `canAccess(scope, gh) = gh in visibleGreenhouses(scope) || (gh == FARM_SCOPE_GREENHOUSE && role pengelola)` dan pakai di semua jalur itu: `LocalFinanceStore` simpan draf, antrean dan pembatalan (sekitar baris 488, 516, 521, 573, 605, 622, 628), `blobsFor` (sekitar 283), kirim ulang lampiran (sekitar 344), `HistoryRepository` baris 55, `AttachmentRepository` baris 29 dan `RecoveryRepository` baris 36. Tambahkan tes yang menyimpan, mengantrekan dan mengirim draf penjualan tingkat kebun.
   - `SaleStock.options(seasonId: String)` tetap; tambah `fun optionsFor(memberSeasonIds: Map<String, String>, greenhouseId: String): List<StockOption>` (peta GH → id keanggotaan open) dan `fun fifoPreview(lines: List<SaleLine>, memberSeasonIds: Map<String, String>): List<StockAfter>` yang menghitung per GH baris.
   - `fun perGreenhouse(lines: List<SaleLine>): List<Pair<String, SaleAmounts>>` untuk total per GH (Rp dan kg), memakai `SaleAmounts` yang ada.
 
@@ -167,6 +168,8 @@ git commit -m "feat(android-musim): form penjualan dengan baris per greenhouse"
 
 ### Task 4: Keuangan per musim kebun
 
+**Catatan dari review akhir Fase 2:** tampilan `?sequence=` (ringkasan, Excel, lembar biaya) tidak memuat penjualan lintas GH, karena penjualan itu tidak punya `season_id`. Klien baru harus memakai tampilan `farm_season_id` (atau `view=farm`) di semua layar Keuangan. Klien pengelola juga harus mengirim `farm_rows=1` pada `sync/changes` (catatan Fase 3); tanpa itu penjualan lintas GH tidak pernah sampai ke perangkat.
+
 **Files:**
 - Modify: `.../feature/financehome/FinanceHomeRepository.kt`, `SeasonOverviewModel.kt`, `FinanceOverviewScreen.kt:239-264` (`SeasonChips`), `SeasonSalesScreen.kt`, `StandardCostScreen.kt`, `StandardCostModel.kt`, `SeasonExportSheet.kt`
 - Modify: `.../core/network/FinanceApi.kt:33,39`, `SeasonExportTransport.kt`
@@ -183,6 +186,7 @@ git commit -m "feat(android-musim): form penjualan dengan baris per greenhouse"
   - `FinanceApi.exportSeason(base, token, target: String, parts)` dengan `target` = id musim kebun atau `all`; transport mengirim `farm_season_id`.
   - `StandardCostScreen` membuka lembar `season-cost-sheets?farm_season_id=`; judul "Biaya standar <nama musim>".
   - `SeasonSalesScreen` ("Penjualan <nama musim>") memfilter penjualan cache per `farm_season_id` dan menampilkan GH per penjualan ("GH1, GH2" untuk lintas GH).
+  - Catatan (Fase 2 Task 3, review): `GET sales`, `sales/{id}` dan feed mengirim snapshot audit, jadi penjualan yang terakhir direvisi sebelum Fase 2 tidak punya `farm_season_id`, `farm_season_name`, serta `greenhouse_id`/`greenhouse_name` di baris. Penjualan lama selalu satu GH, jadi Android memakai cadangan: `farm_season_id` dari musim cache (`seasons[season_id].farm_season_id`), GH baris dari `greenhouse_id` penjualan. Tanpa cadangan ini semua penjualan hasil migrasi hilang dari layar. Wajib ada tes dengan fixture penjualan sebelum Fase 2 (tanpa `farm_season_id` dan tanpa `greenhouse_id` di baris) yang tetap tampil di musimnya.
   - Bila offline dan musim belum pernah dimuat: kartu "Butuh koneksi untuk memuat <nama musim>." dengan tombol "Coba lagi".
 
 - [ ] **Step 1: Tulis tes yang gagal**: sesuaikan fixture `FinanceOverviewUiTest` ke bentuk `farm_seasons`/`selected.farm_season_id` dan tambahkan:

@@ -17,12 +17,17 @@ import java.time.ZoneId
 import com.inofarm.jogja.core.contracts.AttachmentContract
 import com.inofarm.jogja.core.contracts.AttachmentBytes
 
+/** greenhouse_id of farm-level rows (null on the wire, e.g. a sale spanning greenhouses). Managers only; never part of visibleGreenhouses. */
+const val FARM_SCOPE_GREENHOUSE = "__farm__"
+
 data class LocalRecord(val id: String, val kind: String, val greenhouseId: String, val revision: Long, val baseVersion: Long?, val serverVersion: Long?,
     val body: JSONObject, val serverBody: JSONObject?, val latestOperationId: String?, val syncState: SyncState, val error: JSONObject?)
 data class QueuedOperation(val id: String, val entityId: String, val revision: Long, val envelope: JSONObject, val hash: String, val state: String, val attempts: Int, val error: JSONObject?,val blobId:String?=null)
 /** [groupSeasons]: with a group filter, also keep greenhouse-level records (no group) of these seasons (17 Nov 2026). */
 data class LocalHistoryFilter(val groupId:String?=null,val type:String?=null,val from:String?=null,val until:String?=null,val recordState:String?=null,val greenhouseId:String?=null,val groups:Set<String>?=null,val seasonId:String?=null,val expenseId:String?=null,val ownerId:String?=null,val scenarioId:String?=null,
-    val groupSeasons:Set<String>?=null,val entryBatchId:String?=null)
+    val groupSeasons:Set<String>?=null,val entryBatchId:String?=null,
+    /** Fase 4 Riwayat per musim: records of these memberships (greenhouse-level rows) or of these planting groups. */
+    val memberSeasons:Set<String>?=null,val memberGroups:Set<String>?=null)
 /** One record of a multi-record entry: [body] is stored on the device, [payload] is sent. */
 data class QueuedSection(val id:String,val body:JSONObject,val payload:JSONObject)
 data class LocalBlob(val id:String,val entityId:String,val kind:String,val greenhouseId:String,val state:String,val body:JSONObject)
@@ -69,6 +74,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             connection.update("scope_metadata",values("epoch" to epoch,"role" to role.wire),"scope=?",arrayOf(scope))
         }
         if(role == UserRole.WORKER) {
+            connection.delete("scope_access","scope=? AND greenhouse_id=?",arrayOf(scope,FARM_SCOPE_GREENHOUSE))
             connection.delete("manager_home_cache","scope=?",arrayOf(scope))
             connection.delete("cached_records","scope=? AND kind NOT IN ('greenhouses','varieties','units','materials','grades','seasons','planting_groups','schedules','targets','activity','activity_review','harvest','harvest_review','activity_audit','harvest_audit','harvest_balance','activity_attachment','harvest_attachment','activity_attachment_policy','harvest_attachment_policy','activity_attachment_audit','harvest_attachment_audit','worker_harvest_progress')",arrayOf(scope))
             val reason=encrypt(scope,JSONObject().put("message","Peran Anda sekarang tidak bisa mengubah data ini. Catatan tetap tersimpan."))
@@ -81,6 +87,9 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
     fun visibleGreenhouses(scope: String): Set<String> = db.rawQuery("SELECT visible_greenhouses FROM scope_metadata WHERE scope=?",arrayOf(scope)).use {
         if(!it.moveToFirst()) emptySet() else JSONArray(it.getString(0)).let { rows -> (0 until rows.length()).map(rows::getString).toSet() }
     }
+    /** A record of [gh] is the account's: a visible greenhouse, or a farm-level record (sale across greenhouses) for a manager. */
+    fun canAccess(scope: String, gh: String): Boolean = gh in visibleGreenhouses(scope) ||
+        (gh == FARM_SCOPE_GREENHOUSE && db.rawQuery("SELECT role FROM scope_metadata WHERE scope=?",arrayOf(scope)).use {it.moveToFirst() && it.getString(0)==UserRole.MANAGER.wire})
     fun managerHomeCache(scope: String, selection: String, month: String): JSONObject? = transaction {
         requireKind(scope, "manager_home")
         db.rawQuery("SELECT body FROM manager_home_cache WHERE scope=? AND selection=? AND month=?",
@@ -226,6 +235,13 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             if(groups.isEmpty() && seasons.isEmpty()) where.append(" AND 0=1")
             else {where.append(" AND (group_id IN (${(groups.ifEmpty { setOf("") }).joinToString(",") {"?"}})${greenhouseLevel()})");args.addAll(groups.ifEmpty { setOf("") });args.addAll(seasons)}
         }
+        if(filter.memberSeasons!=null || filter.memberGroups!=null) {
+            val members=filter.memberSeasons.orEmpty().toList();val memberGroups=filter.memberGroups.orEmpty().toList()
+            require(members.size+memberGroups.size<=1000)
+            val parts=listOfNotNull(members.takeIf {it.isNotEmpty()}?.let {"season_id IN (${it.joinToString(",") {"?"}})"},
+                memberGroups.takeIf {it.isNotEmpty()}?.let {"group_id IN (${it.joinToString(",") {"?"}})"})
+            if(parts.isEmpty()) where.append(" AND 0=1") else {where.append(" AND (${parts.joinToString(" OR ")})");args.addAll(members);args.addAll(memberGroups)}
+        }
         filter.from?.let {LocalDate.parse(it);where.append(" AND occurred_date>=?");args.add(it)}
         filter.until?.let {LocalDate.parse(it);where.append(" AND occurred_date<=?");args.add(it)}
         args.add(limit.toString());args.add(offset.toString())
@@ -276,7 +292,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         }
     }
     fun blobsFor(scope:String,id:String):List<LocalBlob> {
-        val record=record(scope,id) ?: return emptyList();require(record.greenhouseId in visibleGreenhouses(scope)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
+        val record=record(scope,id) ?: return emptyList();require(canAccess(scope,record.greenhouseId)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         return db.rawQuery("SELECT blob_id FROM local_blobs WHERE scope=? AND entity_id=? ORDER BY updated_at DESC,blob_id",arrayOf(scope,id)).use {rows -> buildList {while(rows.moveToNext()) add(blob(scope,rows.getString(0))!!)}}
     }
     fun beginAttachmentCopy(scope:String,id:String,gh:String,kind:String,body:JSONObject,blobId:String,source:JSONObject):LocalRecord=transaction {
@@ -337,7 +353,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         val op=db.rawQuery("SELECT * FROM outbox WHERE scope=? AND operation_id=?",arrayOf(scope,operationId)).use {if(it.moveToFirst()) it.operation(scope) else null} ?: error("Catatan kiriman tidak ditemukan.")
         require(op.envelope.getString("entity_type") in AttachmentContract.kinds && op.state=="REJECTED" && op.error?.optString("code") in setOf("attachment_configuration_missing","attachment_limit_reached","season_closed","local_attachment_unavailable")) {"Penolakan ini perlu ditangani dengan cara lain."}
         require(op.envelope.getString("sync_epoch")==epoch(scope)) {"Data di server dipulihkan. Beberapa catatan perlu dicek."}
-        val row=record(scope,op.entityId)!!;requireMutationKind(scope,row.kind);require(row.greenhouseId in visibleGreenhouses(scope))
+        val row=record(scope,op.entityId)!!;requireMutationKind(scope,row.kind);require(canAccess(scope,row.greenhouseId))
         db.update("outbox",values("state" to "QUEUED","next_attempt_at" to 0L,"error" to null),"scope=? AND operation_id=?",arrayOf(scope,op.id))
         if(row.revision==op.revision) db.update("local_records",values("sync_state" to "QUEUED","error" to null),"scope=? AND entity_id=?",arrayOf(scope,row.id))
     }
@@ -354,7 +370,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         putQueued(scope,saved,"create",payload,blobId)
     }
     fun cacheAudit(scope:String,id:String,gh:String,body:JSONObject,kind:String="activity_audit")=transaction {
-        require(kind in setOf("activity_audit","harvest_audit","expense_audit","cost_allocation_audit","sale_audit","asset_audit","depreciation_allocation_audit","activity_attachment_audit","harvest_attachment_audit","expense_attachment_audit","investment_scenario_audit"));requireKind(scope,kind);require(gh in visibleGreenhouses(scope)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
+        require(kind in setOf("activity_audit","harvest_audit","expense_audit","cost_allocation_audit","sale_audit","asset_audit","depreciation_allocation_audit","activity_attachment_audit","harvest_attachment_audit","expense_attachment_audit","investment_scenario_audit"));requireKind(scope,kind);require(canAccess(scope,gh)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         db.insertWithOnConflict("cached_records",null,values("scope" to scope,"kind" to kind,"entity_id" to id,"greenhouse_id" to gh,"version" to 1L,
             "tombstone" to 0,"body" to encrypt(scope,body)),SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -422,10 +438,11 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         requireKind(scope,kind)
         WireContract.uuid(id)
         val old = record(scope,id)
-        val visible=gh in visibleGreenhouses(scope)
+        val visible=canAccess(scope,gh)
         val known=visible || old?.greenhouseId==gh || db.rawQuery("SELECT 1 FROM cached_records WHERE scope=? AND kind='greenhouses' AND entity_id=?",arrayOf(scope,gh)).use {it.moveToFirst()}
         require(known) {"Greenhouse belum pernah tersedia untuk akun ini."}
-        require(old==null || old.greenhouseId==gh) { "Greenhouse catatan tidak dapat dipindah." }
+        // A farm-season sale may gain or lose a greenhouse when corrected (one GH <-> farm level); other records never move.
+        require(old==null || old.greenhouseId==gh || (kind=="sale" && old.kind=="sale" && canAccess(scope,old.greenhouseId))) { "Greenhouse catatan tidak dapat dipindah." }
         require(old==null || old.kind==kind) {"Jenis catatan tidak dapat diganti."}
         require(if(old == null) expectedRevision == null else expectedRevision == old.revision) { "Draf berubah. Perbarui sebelum menyimpan." }
         val revision = (old?.revision ?: 0) + 1
@@ -481,7 +498,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
     }
     private fun putQueued(scope:String,saved:LocalRecord,action:String,payload:JSONObject,blobId:String?=null):LocalRecord {
         requireMutationKind(scope,saved.kind)
-        require(saved.greenhouseId in visibleGreenhouses(scope) && saved.syncState !in setOf(SyncState.SCOPE_REVOKED,SyncState.EPOCH_REVIEW)) {"Draf tersimpan di perangkat. Akses atau data pemulihan perlu dicek sebelum dikirim."}
+        require(canAccess(scope,saved.greenhouseId) && saved.syncState !in setOf(SyncState.SCOPE_REVOKED,SyncState.EPOCH_REVIEW)) {"Draf tersimpan di perangkat. Akses atau data pemulihan perlu dicek sebelum dikirim."}
         require((action=="create" && saved.baseVersion==null) || (action!="create" && (saved.baseVersion ?: 0)>0)) {"Versi catatan tidak sesuai. Perbarui lalu coba lagi."}
         if(saved.kind in AttachmentContract.kinds) {
             require(action in setOf("create","cancel")) {"Berkas tidak bisa diganti. Tambahkan lampiran baru."}
@@ -509,12 +526,12 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
     private fun pending(scope:String,id:String):List<QueuedOperation> = db.rawQuery("SELECT * FROM outbox WHERE scope=? AND entity_id=? AND state NOT IN ('ACCEPTED','SUPERSEDED')",arrayOf(scope,id)).use {rows -> buildList {while(rows.moveToNext()) add(rows.operation(scope))}}
     fun pendingFor(scope:String,id:String):List<QueuedOperation> {
         val record=record(scope,id) ?: return emptyList()
-        require(record.greenhouseId in visibleGreenhouses(scope)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
+        require(canAccess(scope,record.greenhouseId)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         return pending(scope,id)
     }
     fun detail(scope:String,id:String):LocalDetail?=transaction {
         val current=record(scope,id) ?: return@transaction null
-        if(current.greenhouseId !in visibleGreenhouses(scope)) return@transaction null
+        if(!canAccess(scope,current.greenhouseId)) return@transaction null
         LocalDetail(current,pending(scope,id),archived(scope,id))
     }
     fun queueAction(scope:String,id:String,gh:String,kind:String,body:JSONObject,payload:JSONObject,action:String,baseVersion:Long,expectedRevision:Long?=null,replaceValidationRejected:Boolean=false):LocalRecord = transaction {
@@ -566,7 +583,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         val current=record(scope,id) ?: error("Catatan tidak ditemukan.")
         requireMutationKind(scope,current.kind)
         require(current.kind !in AttachmentContract.kinds) {"Lampiran tidak bisa dibuang dari sini."}
-        require(current.revision==expectedRevision && current.greenhouseId in visibleGreenhouses(scope)) {"Catatan berubah. Perbarui lalu coba lagi."}
+        require(current.revision==expectedRevision && canAccess(scope,current.greenhouseId)) {"Catatan berubah. Perbarui lalu coba lagi."}
         val pending=pending(scope,id)
         require(pending.isNotEmpty() && pending.all {it.state=="REJECTED"}) {"Hanya isian yang ditolak yang bisa dibuang."}
         val server=current.serverBody
@@ -598,7 +615,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         val current=record(scope,id) ?: error("Catatan tidak ditemukan.")
         requireMutationKind(scope,current.kind)
         require(current.revision==expectedRevision) {"Draf berubah. Buka perbandingan lagi."}
-        require(current.greenhouseId in visibleGreenhouses(scope)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
+        require(canAccess(scope,current.greenhouseId)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         val pending=pending(scope,id)
         require(pending.isNotEmpty() && pending.all {it.state=="CONFLICT"}) {"Tidak ada perubahan bentrok yang bisa diselesaikan."}
         require(current.serverVersion==reviewedVersion && current.serverBody?.optLong("version")==reviewedVersion) {"Data ini baru diubah di perangkat lain. Perbarui lalu coba lagi."}
@@ -615,13 +632,13 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         val op=db.rawQuery("SELECT * FROM outbox WHERE scope=? AND operation_id=?",arrayOf(scope,operationId)).use {if(it.moveToFirst()) it.operation(scope) else null} ?: error("Catatan kiriman tidak ditemukan.")
         require(op.state=="REJECTED" && op.error?.optString("code")=="season_closed") {"Catatan ini perlu diperbaiki dengan cara lain."}
         require(op.envelope.getString("sync_epoch")==epoch(scope)) {"Data di server dipulihkan. Beberapa catatan perlu dicek."}
-        val row=record(scope,op.entityId)!!;require(row.greenhouseId in visibleGreenhouses(scope)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
+        val row=record(scope,op.entityId)!!;require(canAccess(scope,row.greenhouseId)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         db.update("outbox",values("state" to "QUEUED","next_attempt_at" to 0L,"error" to null),"scope=? AND operation_id=?",arrayOf(scope,operationId))
         if(row.revision==op.revision) db.update("local_records",values("sync_state" to "QUEUED","error" to null),"scope=? AND entity_id=?",arrayOf(scope,row.id))
     }
     fun archived(scope:String,id:String):List<JSONObject> {
         val current=record(scope,id) ?: return emptyList();requireKind(scope,current.kind)
-        require(current.greenhouseId in visibleGreenhouses(scope)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
+        require(canAccess(scope,current.greenhouseId)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         return db.rawQuery("SELECT body FROM local_record_revisions WHERE scope=? AND entity_id=? ORDER BY revision DESC LIMIT 100",arrayOf(scope,id)).use {rows -> buildList {while(rows.moveToNext()) add(decode(scope,rows.getString(0))!!)}}
     }
     fun next(scope: String, now: Long = System.currentTimeMillis()): QueuedOperation? = db.rawQuery("SELECT * FROM outbox WHERE scope=? AND state='QUEUED' AND next_attempt_at<=? ORDER BY created_at,operation_id",arrayOf(scope,now.toString())).use { rows ->
@@ -690,13 +707,17 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             db.delete("manager_home_cache", "scope=?", arrayOf(scope))
             db.delete("cached_records", "scope=? AND kind='worker_harvest_progress'", arrayOf(scope))
         }
+        // scope_access gains the farm sentinel for managers; visible_greenhouses keeps only real greenhouse ids.
+        val manager=db.rawQuery("SELECT role FROM scope_metadata WHERE scope=?",arrayOf(scope)).use {it.moveToFirst() && it.getString(0)==UserRole.MANAGER.wire}
+        val access=if(manager) visible + FARM_SCOPE_GREENHOUSE else visible
         db.delete("scope_access","scope=?",arrayOf(scope))
-        visible.forEach { db.insertOrThrow("scope_access",null,values("scope" to scope,"greenhouse_id" to it)) }
+        access.forEach { db.insertOrThrow("scope_access",null,values("scope" to scope,"greenhouse_id" to it)) }
         db.update("scope_metadata",values("visible_greenhouses" to JSONArray(visible.toList()).toString(),"pull_cursor" to page.getString("next_cursor"),"last_synced_at" to System.currentTimeMillis()),"scope=?",arrayOf(scope))
         val rows=page.getJSONArray("data")
         for(i in 0 until rows.length()) {
-            val row=rows.getJSONObject(i);val kind=row.getString("entity_type");val id=row.getString("entity_id");val version=row.getLong("version");val gh=row.getString("greenhouse_id")
-            require(gh in visible) { "Data yang diterima di luar akses Anda. Perbarui lalu coba lagi." }
+            val row=rows.getJSONObject(i);val kind=row.getString("entity_type");val id=row.getString("entity_id");val version=row.getLong("version")
+            val gh=if(row.isNull("greenhouse_id")) FARM_SCOPE_GREENHOUSE else row.getString("greenhouse_id")
+            require(gh in access) { "Data yang diterima di luar akses Anda. Perbarui lalu coba lagi." }
             requireKind(scope,kind)
             val existing=record(scope,id)
             require(existing==null || existing.kind==kind) {"ID catatan bentrok dengan jenis data lain. Pembaruan ditahan sampai dicek."}

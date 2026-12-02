@@ -111,8 +111,10 @@ class FinanceSyncCoordinator(private val api: FinanceApi, private val vault: Fin
         repeat(100) {
             if(!vault.matches(ticket,session.scope)) return
             val params=store.pullCursor(session.scope.key)?.let { mapOf("cursor" to it) } ?: emptyMap()
+            // farm_rows changes the server's scope key, so a manager's old cursor replays the feed once; applyPull upserts.
+            val farm=if(session.role==UserRole.MANAGER) mapOf("farm_rows" to "1") else emptyMap()
             val page=api.request(session.scope.server,session.token,"sync/changes",
-                query=params + mapOf("activity_reviews" to "1", "measurement_review_status" to "1", "harvest_reviews" to "1"))
+                query=params + mapOf("activity_reviews" to "1", "measurement_review_status" to "1", "harvest_reviews" to "1") + farm)
             if(!vault.matches(ticket,session.scope)) return
             store.applyPull(session.scope.key,page)
             if(!page.getBoolean("has_more")) return

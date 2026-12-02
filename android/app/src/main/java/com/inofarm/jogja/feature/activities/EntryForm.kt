@@ -129,7 +129,8 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
         }
     ) {
         if (run != null) Text("Greenhouse ${run.step} dari ${run.names.size}", style = MaterialTheme.typography.labelLarge)
-        FarmContextStrip(greenhouse, varieties.joinToString(" dan ") { it.getString("name") }.ifBlank { null }, null)
+        FarmContextStrip(if (worker) greenhouse else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, entry.seasonId, greenhouse),
+            varieties.joinToString(" dan ") { it.getString("name") }.ifBlank { null }, null)
         if (entry.scheduleId.isNotBlank()) {
             val type = com.inofarm.jogja.feature.activities.domain.ActivityType.entries.find { it.wire == entry.scheduleType }?.label ?: "Kegiatan"
             Text("Dari jadwal: $type. Isi bagian ${EntryDraft.scheduleSection(entry.scheduleType)} supaya jadwal tercatat selesai.",

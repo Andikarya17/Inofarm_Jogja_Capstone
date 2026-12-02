@@ -47,10 +47,10 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
  * their names; extra lines can be added and removed. Batal / Simpan, then Ringkasan / Simpan like every manager form.
  */
 @Composable internal fun StandardCostScreen(session: FinanceSession, ticket: Long, repository: FinanceHomeRepository,
-    /** Season number to open first, e.g. the one shown on Keuangan; null opens the largest. */
-    initialSequence: Int? = null, onBack: () -> Unit) {
+    /** Fase 4: the farm season shown on Keuangan; its one sheet opens. Null lists the numbered sheets of older seasons. */
+    farmSeasonId: String? = null, onBack: () -> Unit) {
     var sheets by remember { mutableStateOf<List<CostSheet>?>(null) }
-    var sequence by rememberSaveable { mutableStateOf(initialSequence ?: -1) }
+    var sheetId by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf<CostSheet?>(null) }
     val amounts = remember { mutableStateMapOf<String, String>() }
     var summary by rememberSaveable { mutableStateOf(false) }
@@ -59,13 +59,13 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val scope = rememberCoroutineScope()
     fun pick(sheet: CostSheet) {
-        sequence = sheet.sequence; draft = sheet; summary = false
+        sheetId = sheet.id; draft = sheet; summary = false
         amounts.clear(); sheet.lines.forEach { amounts[it.id] = raw(it.amount) }
     }
-    LaunchedEffect(session.scope.key) {
-        runCatching { repository.sheets(session, ticket) }.onSuccess { list ->
-            sheets = list.sortedBy { it.sequence }
-            (list.firstOrNull { it.sequence == sequence } ?: list.maxByOrNull { it.sequence })?.let(::pick)
+    LaunchedEffect(session.scope.key, farmSeasonId) {
+        runCatching { repository.sheets(session, ticket, farmSeasonId) }.onSuccess { list ->
+            sheets = list.sortedBy { it.sequence ?: Int.MAX_VALUE }
+            (list.firstOrNull { it.id == sheetId } ?: list.maxByOrNull { it.sequence ?: Int.MAX_VALUE })?.let(::pick)
         }.onFailure { message = "Biaya standar belum bisa dimuat. ${userMessage(it)} Butuh koneksi untuk mengubah biaya standar." to true }
     }
     /** Applies typed amounts; returns field errors keyed by line id. */
@@ -91,7 +91,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(if (summary) "Ringkasan biaya standar" else "Biaya standar", style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, letterSpacing = (-0.2).sp),
                         fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    val season = draft?.let { "Musim ${it.sequence} · " }.orEmpty()
+                    val season = draft?.let { "${it.title()} · " }.orEmpty()
                     Text(if (summary) "${season}langkah 2 dari 2" else "${season}sama untuk setiap GH", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -100,10 +100,10 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
             val list = sheets
             val sheet = draft
             if (list == null && message == null) Text("Memuat biaya standar…")
-            if (list != null && list.isEmpty()) Text("Belum ada musim. Mulai semai di satu greenhouse dulu; lembar Musim 1 dibuat otomatis.")
+            if (list != null && list.isEmpty()) Text("Belum ada musim. Buat musim dulu; lembar biaya standarnya dibuat otomatis.")
             if (list != null && sheet != null) {
-                if (list.size > 1 && !summary) FarmSegmentedTabs(list.map { it.sequence.toString() to "Musim ${it.sequence}" }, sheet.sequence.toString(),
-                    { id -> list.single { it.sequence.toString() == id }.let(::pick) }, tagPrefix = "cost-season-", separate = true)
+                if (list.size > 1 && !summary) FarmSegmentedTabs(list.map { it.id to it.title() }, sheet.id,
+                    { id -> list.single { it.id == id }.let(::pick) }, tagPrefix = "cost-season-", separate = true)
                 val preview = applied().first ?: sheet
                 FarmHeroCard(motif = false) {
                     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -121,10 +121,11 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                         }
                     }
                     HorizontalDivider(color = FarmColors.ForestPill)
-                    Text("${sheet.greenhouseCount} GH" + (preview.farmTotal()?.let { " · ${rupiah(it)} per musim" } ?: ""),
+                    Text((if (sheet.farmSeasonId != null) "${sheet.greenhouseCount} GH ikut musim ini" else "${sheet.greenhouseCount} GH") + (preview.farmTotal()?.let { " · ${rupiah(it)} per musim" } ?: ""),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"), color = muted)
                 }
-                if (sheet.locked) Notice("Musim ${sheet.sequence} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah biaya standar.", true)
+                if (sheet.locked) Notice(if (sheet.farmSeasonId != null) "${sheet.title()} sudah ditutup. Buka kembali musim itu dulu untuk mengubah biaya standar."
+                    else "Musim ${sheet.sequence} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah biaya standar.", true)
                 listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").forEach { (costClass, title) ->
                     CostCard(title, costClass, preview.total(costClass)) {
                         val lines = (if (summary) preview else sheet).lines.filter { it.costClass == costClass }
@@ -143,7 +144,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
                         FarmControlIcon(FarmIcon.Add, null); Spacer(Modifier.width(8.dp)); Text("Tambah baris biaya", fontWeight = FontWeight.SemiBold)
                     }
-                    Text("Baris wajib dari Inofarm tidak bisa dihapus atau diganti namanya. Perubahan berlaku untuk semua GH yang menjalani Musim ${sheet.sequence}; laporan yang sudah terbit tidak berubah.",
+                    Text("Baris wajib dari Inofarm tidak bisa dihapus atau diganti namanya. Perubahan berlaku untuk semua GH yang ikut ${sheet.title()}; laporan yang sudah terbit tidak berubah.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -161,7 +162,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                     runCatching { repository.save(session, ticket, sheet) }
                         .onSuccess { saved ->
                             sheets = sheets.orEmpty().map { if (it.id == saved.id) saved else it }
-                            pick(saved); message = "Biaya standar Musim ${saved.sequence} tersimpan untuk ${saved.greenhouseCount} GH." to false
+                            pick(saved); message = "Biaya standar ${saved.title()} tersimpan untuk ${saved.greenhouseCount} GH." to false
                         }
                         .onFailure { message = userMessage(it) to true }
                     busy = false

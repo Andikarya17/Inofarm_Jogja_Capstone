@@ -54,6 +54,15 @@ class FinanceEntryUiTest {
     private val group2 = UUID.randomUUID().toString()
     /** A third active greenhouse with no season or planting yet, for the "Mulai tanam" path. */
     private val unplantedGreenhouse = AtomicBoolean(false)
+    /** Musim kebun: one running farm season the wizard can put a new greenhouse into. */
+    private val farmSeasonFixture = AtomicBoolean(false)
+    private val farmSeasonId = "60000000-0000-4000-8000-00000000000a"
+    private val wizardSeasonId = "60000000-0000-4000-8000-00000000000b"
+    private fun fixtureFarmSeason(version: Int, joined: String?) = JSONObject().put("id", farmSeasonId).put("name", "Musim kebun sintetis")
+        .put("start_date", "2026-10-20").put("notes", JSONObject.NULL).put("status", "open").put("closed_at", JSONObject.NULL)
+        .put("closed_by_name", JSONObject.NULL).put("version", version).put("sales_amount", "0.00").put("members", JSONArray(listOfNotNull(joined?.let {
+            JSONObject().put("season_id", wizardSeasonId).put("greenhouse_id", it).put("greenhouse_name", "GH Wizard sintetis").put("greenhouse_active", true)
+                .put("status", "open").put("groups", JSONArray()).put("harvested_kg", "0.000000") })))
     /** A second sown variety in the main greenhouse's season (two varieties in one greenhouse, 17 Nov 2026). */
     private val secondVariety = AtomicBoolean(false)
     private val groupV2 = UUID.randomUUID().toString()
@@ -84,6 +93,16 @@ class FinanceEntryUiTest {
     private val saleRejectNext=AtomicBoolean(false)
     /** Golden and Inthanon in the main season, Layak and Cacat stock, price list and buyers (sale form, 25 Nov 2026). */
     private val saleStockFixture=AtomicBoolean(false)
+    /** Fase 4: both greenhouses' seasons belong to one farm season, and the second greenhouse has Golden Layak in stock. */
+    private val farmSale=AtomicBoolean(false)
+    private val farmSaleId=UUID.randomUUID().toString();private val farmSaleHarvest=UUID.randomUUID().toString();private val farmSaleItem=UUID.randomUUID().toString()
+    /** Migration 25 backfill: the feed rows carry no farm_season_id; only GET farm-seasons lists the memberships. */
+    private val farmSaleBackfilled=AtomicBoolean(false)
+    private fun JSONObject.inFarmSale()=apply {if(farmSale.get() && !farmSaleBackfilled.get()) put("farm_season_id",farmSaleId).put("farm_season_name","Musim penjualan sintetis")}
+    private fun farmSaleSeason()=JSONObject().put("id",farmSaleId).put("name","Musim penjualan sintetis").put("start_date","2026-09-01").put("notes",JSONObject.NULL)
+        .put("status","open").put("closed_at",JSONObject.NULL).put("closed_by_name",JSONObject.NULL).put("version",1).put("sales_amount","0.00")
+        .put("members",JSONArray(listOf(gh to season,gh2 to season2).map {(id,s) -> JSONObject().put("season_id",s).put("greenhouse_id",id).put("greenhouse_name",id)
+            .put("greenhouse_active",true).put("status","open").put("groups",JSONArray()).put("harvested_kg","0.000000")}))
     /** An earlier sale of Golden to the retail buyer, for the last-price hint. */
     private val pastRetailSale=AtomicBoolean(false)
     private val goldenGroup=UUID.randomUUID().toString();private val inthanonGroup=UUID.randomUUID().toString()
@@ -171,7 +190,15 @@ class FinanceEntryUiTest {
                         response.setBody(JSONObject().put("operation_id",op.getString("operation_id")).put("entity_id",season).put("version",version)
                             .put("data",JSONObject().put("id",season).put("version",version).put("greenhouse_id",gh).put("name","Musim UI sintetis").put("status",seasonState.get())).toString())
                     }
-                    else -> if (managerWalkthroughFixture.get() && request.method == "GET" &&
+                    else -> if (farmSaleBackfilled.get() && request.method == "GET" && path == "farm-seasons") {
+                        response.setBody(JSONObject().put("data", JSONArray().put(farmSaleSeason())).toString())
+                    } else if (farmSeasonFixture.get() && request.method == "GET" && path == "farm-seasons") {
+                        response.setBody(JSONObject().put("data", JSONArray().put(fixtureFarmSeason(1, null))).toString())
+                    } else if (farmSeasonFixture.get() && request.method == "POST" && path == "farm-seasons/$farmSeasonId/members") {
+                        val op = JSONObject(request.body.readUtf8())
+                        wizardPosts.add(path to op)
+                        response.setBody(JSONObject().put("data", fixtureFarmSeason(2, op.getJSONObject("payload").getJSONArray("greenhouse_ids").getString(0))).toString())
+                    } else if (managerWalkthroughFixture.get() && request.method == "GET" &&
                         com.inofarm.jogja.feature.admin.AdminResource.entries.any { it.path == path }) {
                         val rows = when (path) {
                             "greenhouses" -> JSONArray(managerGreenhouses().map { it.put("version", 1) } + wizardGreenhouses)
@@ -216,7 +243,8 @@ class FinanceEntryUiTest {
         // Fed greenhouses must be in the manager's scope too, or the pull is refused as out of scope.
         val unplanted = if (unplantedGreenhouse.get()) listOf(JSONObject().put("id", gh3).put("name", "GH belum tanam"),
             JSONObject().put("id", gh2).put("name", "Greenhouse kedua sintetis")) else emptyList()
-        return listOf(main) + extra + unplanted
+        val second = if (farmSale.get() && !unplantedGreenhouse.get()) listOf(JSONObject().put("id", gh2).put("name", "Greenhouse kedua sintetis")) else emptyList()
+        return listOf(main) + extra + unplanted + second
     }
 
     private fun managerHome(selection: String?): JSONObject {
@@ -258,13 +286,13 @@ class FinanceEntryUiTest {
         val rows=JSONArray()
         fun row(kind:String,id:String,data:JSONObject,greenhouseId:String=gh) { rows.put(JSONObject().put("sequence",rows.length()+1).put("entity_type",kind).put("entity_id",id).put("greenhouse_id",greenhouseId).put("version",data.optInt("version",1)).put("tombstone",false).put("data",data.put("id",id).put("version",data.optInt("version",1)))) }
         row("greenhouses",gh,JSONObject().put("name",if (longNames.get()) longGreenhouseName else "GH UI sintetis").put("active",true))
-        row("seasons",season,JSONObject().put("greenhouse_id",gh).put("name","Musim UI sintetis").put("status",seasonState.get()).put("version",seasonVersion.get()))
+        row("seasons",season,JSONObject().put("greenhouse_id",gh).put("name","Musim UI sintetis").put("status",seasonState.get()).put("version",seasonVersion.get()).inFarmSale())
         row("planting_groups",group,JSONObject().put("season_id",season).put("name","Kelompok UI sintetis").put("active",true).put("sowing_date","2026-10-01").put("transplant_date",JSONObject.NULL))
         if (secondGreenhouse.get()) {
             row("greenhouses", gh2, JSONObject().put("name", "Greenhouse kedua sintetis").put("active", true), gh2)
-            row("seasons", season2, JSONObject().put("greenhouse_id", gh2).put("name", "Musim kedua sintetis").put("status", "open").put("version", 1), gh2)
+            row("seasons", season2, JSONObject().put("greenhouse_id", gh2).put("name", "Musim kedua sintetis").put("status", "open").put("version", 1).inFarmSale(), gh2)
             row("planting_groups", group2, JSONObject().put("season_id", season2).put("name", "Kelompok kedua sintetis").put("active", true)
-                .put("sowing_date", "2026-10-05").put("transplant_date", JSONObject.NULL), gh2)
+                .put("sowing_date", "2026-10-05").put("transplant_date", JSONObject.NULL).apply { if (farmSale.get()) put("variety_id", varGolden) }, gh2)
         }
         if (secondVariety.get()) row("planting_groups", groupV2, JSONObject().put("season_id", season).put("name", "Varietas kedua sintetis")
             .put("active", true).put("sowing_date", "2026-10-01").put("transplant_date", JSONObject.NULL))
@@ -298,6 +326,13 @@ class FinanceEntryUiTest {
             val harvests=listOf(Triple(saleHarvests[0],goldenGroup,"2026-11-17T08:00:00+07:00") to listOf(item(saleItems[0],gradeLayak,"32.000000"),item(saleItems[1],gradeCacat,"40.000000")),
                 Triple(saleHarvests[1],goldenGroup,"2026-11-20T08:00:00+07:00") to listOf(item(saleItems[2],gradeLayak,"308.000000")),
                 Triple(saleHarvests[2],inthanonGroup,"2026-11-18T08:00:00+07:00") to listOf(item(saleItems[3],gradeLayak,"210.000000"),item(saleItems[4],gradeCacat,"25.000000")))
+            if(farmSale.get()) {
+                val item=item(farmSaleItem,gradeLayak,"14.200000")
+                row("harvest",farmSaleHarvest,JSONObject().put("planting_group_id",group2).put("occurred_at","2026-11-19T08:00:00+07:00").put("record_state","active").put("notes","")
+                    .put("recorded_by",worker).put("recorded_by_name","Pekerja sintetis").put("completeness","ready").put("items",JSONArray().put(item)),gh2)
+                row("harvest_balance",farmSaleItem,JSONObject().put("harvest_id",farmSaleHarvest).put("harvest_version",1).put("active",true)
+                    .put("weight_kg","14.200000").put("sold_weight_kg","0.000000").put("available_weight_kg","14.200000"),gh2)
+            }
             harvests.forEach {(head,items) ->
                 row("harvest",head.first,JSONObject().put("planting_group_id",head.second).put("occurred_at",head.third).put("record_state","active").put("notes","")
                     .put("recorded_by",worker).put("recorded_by_name","Pekerja sintetis").put("completeness","ready").put("items",JSONArray(items)))
@@ -1609,7 +1644,8 @@ class FinanceEntryUiTest {
             rule.onNodeWithTag("finance-home-list").performScrollToIndex(0)
             readyNode("finance-record-fab").performClick()
             readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
-            readyNode("record-greenhouse-caption").assertTextContains("Minta pengelola", substring = true)
+            // Musim kebun: a greenhouse in no running season says so (Review Focus 5), not "Minta pengelola memulai semai".
+            readyNode("record-greenhouse-caption").assertTextEquals("Greenhouse ini belum masuk musim. Hubungi pengelola.")
             rule.onNodeWithTag("record-start-planting").assertDoesNotExist()
             captureInternal("catat-worker-unplanted")
             readyNode("record-greenhouse-option-$gh2").performScrollTo().performClick()
@@ -1639,10 +1675,11 @@ class FinanceEntryUiTest {
             rule.onNodeWithTag("record-start-planting").assertDoesNotExist()
             readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
             readyNode("record-start-planting").performClick()
-            readyNode("wizard-season").assertExists()
-            readyNode("wizard-variety-0").assertExists()
+            // Musim kebun: Mulai semai never creates a season; outside every running season it says so first.
+            readyNode("wizard-outside-season").assertExists()
+            readyText("Greenhouse ini belum masuk musim").assertExists()
+            rule.onNodeWithTag("wizard-variety-0").assertDoesNotExist()
             rule.onNodeWithTag("wizard-name").assertDoesNotExist()
-            rule.onNodeWithTag("wizard-skip").assertDoesNotExist()
             readyNode("wizard-step").assertTextContains("GH belum tanam")
             captureInternal("catat-manager-start-planting")
         } finally {
@@ -1670,7 +1707,7 @@ class FinanceEntryUiTest {
         assertEquals(null, activity.state.value.entry)
         readyNode("record-activity").performClick()
         readyNode("start-sowing-continue").performClick()
-        readyNode("wizard-season").assertExists()
+        readyNode("wizard-outside-season").assertExists()
         readyText("Mulai semai").assertExists()
     }
 
@@ -1679,19 +1716,22 @@ class FinanceEntryUiTest {
         val theme = (rule.activity.application as InofarmApplication).theme
         managerWalkthroughFixture.set(true)
         managerLogin()
+        // Served after login, so the Beranda still shows the greenhouse cards the login waits for.
+        farmSeasonFixture.set(true)
         rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
         try {
             readyNode("finance-tab-3").performClick()
-            readyNode("manage-greenhouse").performClick()
-            readyNode("admin-new").performScrollTo().performClick()
+            // Kelola redesign (21 Nov 2026): "Tambah greenhouse" sits on the Kelola root and opens the wizard.
+            readyNode("manage-add-greenhouse").performScrollTo().performClick()
             readyNode("wizard-step").assertTextContains("Langkah 1 dari 2")
             readyNode("wizard-name").performTextReplacement("GH Wizard sintetis");hideKeyboard()
             readyNode("wizard-next").performClick()
             readyNode("wizard-step").assertTextContains("Langkah 2 dari 2", substring = true)
             rule.onNodeWithTag("wizard-group").assertDoesNotExist()
             rule.onNodeWithTag("wizard-variety-1").assertDoesNotExist()
-            // Inofarm 20 Nov 2026: the season is named by the app, "<GH> Musim <n>".
-            readyText("GH Wizard sintetis Musim 1").assertExists()
+            // Musim kebun: the new greenhouse joins a running farm season instead of getting "<GH> Musim <n>".
+            readyNode("wizard-season-option-$farmSeasonId").assertExists()
+            readyNode("wizard-season-option-later").assertExists()
             readyNode("wizard-variety-0").performScrollTo().performTextReplacement("Inthanon");hideKeyboard()
             readyNode("wizard-population-0").performScrollTo().performTextReplacement("120");hideKeyboard()
             readyNode("wizard-add-variety").performScrollTo().performClick()
@@ -1713,9 +1753,10 @@ class FinanceEntryUiTest {
             captureInternal("wizard-done-light")
 
             val sent = wizardPosts.toList()
-            assertEquals(listOf("greenhouses", "seasons", "varieties", "planting-groups", "varieties", "planting-groups"),
+            assertEquals(listOf("greenhouses", "farm-seasons/$farmSeasonId/members", "varieties", "planting-groups", "varieties", "planting-groups"),
                 sent.map { it.first }.filterNot { it.endsWith("/running-period") })
             val groups = sent.filter { it.first == "planting-groups" }.map { it.second }
+            assertTrue(groups.all { it.getJSONObject("payload").getString("season_id") == wizardSeasonId })
             assertEquals(listOf("Inthanon", "Sweetnet"), groups.map { it.getJSONObject("payload").getString("name") })
             assertEquals(listOf("120", "80"), groups.map { it.getJSONObject("payload").get("population").toString() })
             val period = sent.single { it.first.endsWith("/running-period") }.second
@@ -2059,6 +2100,66 @@ class FinanceEntryUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithTag("sale-buyer-hit-$id").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("sale-buyer-hit-$id").performScrollTo().performClick()
         readyNode("sale-buyer-change")
+    }
+    /** Fase 4 Review Focus: one sale with lines from two greenhouses of a farm season is sent once, with farm_season_id. */
+    @Test fun saleWithTwoGreenhousesIsSentOnce() = sellAcrossTwoGreenhouses()
+    /** Final review Fase 4: seasons backfilled by migration 25 have no farm_season_id on the phone; the sale still works. */
+    @Test fun saleWorksForSeasonsBackfilledIntoAFarmSeason() { farmSaleBackfilled.set(true); sellAcrossTwoGreenhouses() }
+    private fun sellAcrossTwoGreenhouses() {
+        saleStockFixture.set(true);secondGreenhouse.set(true);farmSale.set(true)
+        if (farmSaleBackfilled.get()) {
+            // The farm season list groups the greenhouses into its card on the Beranda, so wait for the sync and the list instead.
+            rule.logoutFromAccount();rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
+            login("manager@example.invalid", waitForSync = false)
+            rule.waitUntil(15_000) { runtime().store.lastSyncedAt(runtime().vault.current!!.scope.key) != null }
+            rule.waitUntil(15_000) { runCatching { rule.onNodeWithTag("finance-home-list").performScrollToNode(hasTestTag("farm-season-card-$farmSaleId")) }.isSuccess }
+        } else managerLogin()
+        rule.waitUntil(15000) {runtime().vault.current?.role==com.inofarm.jogja.core.contracts.UserRole.MANAGER && rule.onAllNodesWithTag("finance-tab-2").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(20000) {runtime().vault.current?.let {runtime().store.cachedOne(it.scope.key,"harvest_balance",farmSaleItem)}!=null}
+        val editor=saleEditor();rule.runOnIdle {editor.newFarm(farmSaleId,gh2)}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("sale-review").fetchSemanticsNodes().isNotEmpty()}
+        readyText("Musim penjualan sintetis").assertExists()
+        rule.onNodeWithTag("sale-type-consumer").performScrollTo().performClick()
+        addSaleLine(goldenGroup,gradeLayak,"8",null,"25000")
+        addSaleLine(group2,gradeLayak,"10",null,"25000")
+        addSaleLine(inthanonGroup,gradeCacat,"2",null,"12000")
+        rule.onNodeWithTag("sale-stock-left-$group2-$gradeLayak").performScrollTo().assertTextEquals("Sisa Greenhouse kedua sintetis 14,2 kg")
+        rule.onNodeWithTag("sale-per-greenhouse").performScrollTo().assertExists()
+        rule.onNodeWithTag("sale-total").assertTextEquals("Rp474.000")
+        captureSecondary("sale-form-farm")
+        rule.onNodeWithTag("sale-paid").performScrollTo().performClick()
+        rule.onNodeWithTag("sale-review").performClick()
+        readyNode("sale-summary-per-greenhouse").performScrollTo()
+        captureSecondary("sale-summary-farm")
+        readyNode("sale-queue").performClick()
+        rule.waitUntil(20000) {financeReceipts.values.any {financeKinds[it.getString("entity_id")]=="sale"}}
+        val sent=financeReceipts.values.filter {financeKinds[it.getString("entity_id")]=="sale"}
+        assertEquals(1,sent.size)
+        val data=sent.single().getJSONObject("data")
+        assertEquals(farmSaleId,data.getString("farm_season_id"));assertFalse(data.has("season_id"))
+        assertEquals(3,data.getJSONArray("lines").length())
+    }
+    /** Fase 4 Review Focus: a sale from before musim kebun is corrected with its own season and greenhouse, never a farm season. */
+    @Test fun legacySaleCorrectionLocksGreenhouse() {
+        saleStockFixture.set(true);pastRetailSale.set(true);managerLogin()
+        lateinit var record:com.inofarm.jogja.core.database.LocalRecord
+        rule.waitUntil(20000) {runtime().vault.current?.let {s -> runtime().store.records(s.scope.key,kind="sale").firstOrNull {it.serverVersion!=null}}?.also {record=it}!=null}
+        val editor=saleEditor();rule.runOnIdle {editor.open(record,false,com.inofarm.jogja.feature.sales.SaleStock.EMPTY)}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("sale-review").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(saleLines().isNotEmpty());assertTrue(editor.state.value.draft!!.isLegacy())
+        readyText("Musim penjualan ini tetap").assertExists()
+        rule.onNodeWithTag("sale-season-change").assertDoesNotExist();rule.onNodeWithTag("sale-gh-change").assertDoesNotExist()
+        rule.onAllNodes(hasTestTagStartingWith("sale-line-gh-")).assertCountEquals(0)
+        val line=saleLines().first().id
+        readyNode("sale-kg-$line").performScrollTo().performTextReplacement("55");hideKeyboard()
+        rule.onNodeWithTag("sale-review").performClick()
+        readyNode("sale-queue").performClick()
+        rule.waitUntil(20000) {financeReceipts.values.any {financeKinds[it.getString("entity_id")]=="sale"}}
+        val data=financeReceipts.values.single {financeKinds[it.getString("entity_id")]=="sale"}.getJSONObject("data")
+        assertEquals(season,data.getString("season_id"));assertFalse(data.has("farm_season_id"))
+    }
+    private fun hasTestTagStartingWith(prefix:String)=SemanticsMatcher("tag starts with $prefix") {
+        it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) {null}?.startsWith(prefix)==true
     }
     @Test fun saleRetailTwoVarietiesShowsTotalAndStock() {
         saleStockFixture.set(true);pastRetailSale.set(true);managerLogin();openSaleForm()

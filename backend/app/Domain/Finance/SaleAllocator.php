@@ -22,15 +22,17 @@ final class SaleAllocator
     }
 
     /**
+     * $seasonIds: the member seasons the lines may come from (a legacy `season_id` payload sends one).
      * $lines: [{id, planting_group_id, grade_id, quantity_kg, fixed?: {harvest_item_id, allocation_id}}].
      * $oldAllocations: this sale's sale_items; their active kg is available again to this transaction.
      * Returns [{id, sale_line_id, harvest_item_id, harvest_id, harvest_version, grade_id, grade_name, quantity_kg}].
      */
-    public static function allocate(string $seasonId, array $lines, Collection $oldAllocations): array
+    public static function allocate(array $seasonIds, array $lines, Collection $oldAllocations,
+        string $outside = 'Baris berasal dari greenhouse yang bukan anggota musim ini.'): array
     {
         $groups = DB::table('planting_groups')->whereIn('id', array_unique(array_column($lines, 'planting_group_id')))->pluck('season_id', 'id');
         foreach ($lines as $line) {
-            abort_unless(($groups[$line['planting_group_id']] ?? null) === $seasonId, 422, 'Seluruh baris harus berasal dari kelompok tanam di musim penjualan yang sama.');
+            abort_unless(in_array($groups[$line['planting_group_id']] ?? null, $seasonIds, true), 422, $outside);
         }
         $credit = [];
         foreach ($oldAllocations as $old) {

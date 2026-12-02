@@ -26,7 +26,7 @@ class AttachmentRepository(context:Context,val vault:FinanceSessionVault,private
     private fun check(session:FinanceSession,ticket:Long) {check(vault.matches(ticket,session.scope)) {"Akun berubah. Pekerjaan akun sebelumnya tetap tersimpan."}}
     private fun authorized(session:FinanceSession,record:LocalRecord,write:Boolean=false) {
         require(vault.current?.scope==session.scope && vault.current?.role==session.role) {"Akun berubah. Coba lagi."}
-        require(record.greenhouseId in store.visibleGreenhouses(session.scope.key)) {"Anda tidak lagi punya akses ke greenhouse ini."}
+        require(store.canAccess(session.scope.key,record.greenhouseId)) {"Anda tidak lagi punya akses ke greenhouse ini."}
         val owner=record.kind.removeSuffix("_attachment")
         require(owner in setOf("activity","harvest","expense"))
         require(owner!="expense" || session.role==UserRole.MANAGER) {"Bukti transaksi hanya untuk pengelola."}

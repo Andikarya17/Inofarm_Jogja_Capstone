@@ -12,7 +12,12 @@ data class KelolaGreenhouse(
     val workers: Int,
     /** False when the running planting group has no active EC/PPM/pH target. Null when nothing is planted. */
     val hasTargets: Boolean?,
-)
+    /** An active planting group in the open season, even without a running period; null when not sown. */
+    val sownAs: com.inofarm.jogja.feature.farmseason.SownSummary? = null,
+) {
+    val sown: Boolean get() = sownAs != null
+    val offersStartPlanting: Boolean get() = active && periodState == "no_active_period" && !sown
+}
 
 data class KelolaOverview(val greenhouses: List<KelolaGreenhouse>, val managers: Int, val workers: Int, val inactiveAccounts: Int)
 
@@ -37,6 +42,7 @@ internal fun workerAssignment(row: JSONObject, users: List<JSONObject>): Boolean
 internal fun buildKelolaOverview(
     greenhouses: List<JSONObject>, periods: Map<String, JSONObject>, assignments: List<JSONObject>,
     targets: List<JSONObject>, users: List<JSONObject>, now: Instant = Instant.now(),
+    seasons: List<JSONObject> = emptyList(), groups: List<JSONObject> = emptyList(), varieties: List<JSONObject> = emptyList(),
 ): KelolaOverview {
     val workerCount = assignments.filter { assignmentCurrent(it, now) && workerAssignment(it, users) }.groupingBy { it.optString("greenhouse_id") }.eachCount()
     val targetGroups = targets.filter { it.optBoolean("active", true) }.map { it.optString("planting_group_id") }.toSet()
@@ -48,7 +54,8 @@ internal fun buildKelolaOverview(
         KelolaGreenhouse(id, row.optString("name"), row.optBoolean("active", true), state,
             period?.optString("variety")?.takeIf { group != null && it.isNotBlank() && it != "null" },
             period?.optString("group_name")?.takeIf { group != null && it.isNotBlank() && it != "null" },
-            workerCount[id] ?: 0, group?.let { it in targetGroups })
+            workerCount[id] ?: 0, group?.let { it in targetGroups },
+            com.inofarm.jogja.feature.farmseason.FarmSeasonRules.sownSummary(id, seasons, groups, varieties))
     }.sortedWith(compareBy({ !it.active }, { it.name.lowercase() }))
     val activeUsers = users.filter { it.optBoolean("active", true) }
     return KelolaOverview(rows, activeUsers.count { it.optString("role") == "manager" },
@@ -61,6 +68,8 @@ data class GreenhouseSettings(
     val materials: Int, val units: List<String>, val grades: List<String>, val categories: Int, val workers: Int,
     /** The manager-home period object of this greenhouse. */
     val period: JSONObject?,
+    /** Varieties and sowing date of the active groups in the open season, as Beranda shows them; null when not sown. */
+    val sownAs: com.inofarm.jogja.feature.farmseason.SownSummary? = null,
 )
 
 /** "gram, mL, L" for at most three names, then "dan N lagi". */

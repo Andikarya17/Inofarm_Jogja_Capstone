@@ -98,7 +98,9 @@ import java.util.Locale
                     // An active filter is always visible with a one-tap way out; one carried over from another screen
                     // used to hide today's records without notice (QA 28 Nov 2026).
                     if (activeFilterCount(state.filter, state.filterSeason) > 0) TextButton(
-                        onClick = { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }), null) },
+                        // The season chip above stays as it is: only the filters of the Filter sheet are cleared.
+                        onClick = { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }, memberSeasons = state.filter.memberSeasons,
+                            memberGroups = state.filter.memberGroups), null) },
                         modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("history-clear-filter")) { Text("Hapus filter, tampilkan semua") }
                 }
             } else item("history-filters") {

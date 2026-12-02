@@ -18,12 +18,23 @@ class SeasonExportTransport(client: OkHttpClient) {
     private val downloadClient = client.newBuilder().readTimeout(60, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
 
-    suspend fun fetch(base: String, token: String, sequence: String, parts: Set<String>): ExportFile = suspendCancellableCoroutine { continuation ->
-        require(SEQUENCE.matches(sequence)) { "Musim tidak dikenal." }
+    /** [target]: a farm season id or "all"; sent as farm_season_id, so sales across greenhouses are in the file. */
+    suspend fun fetch(base: String, token: String, target: String, parts: Set<String>): ExportFile {
+        require(target == "all" || UUID_ID.matches(target)) { "Musim tidak dikenal." }
         require(parts.isNotEmpty() && parts.all { it in PARTS }) { "Pilih minimal satu isi file." }
         val ordered = PARTS.filter { it in parts }.joinToString(",")
         val url = base.toHttpUrl().resolve("reports/season-export")!!.newBuilder()
-            .addQueryParameter("sequence", sequence).addQueryParameter("parts", ordered).build()
+            .addQueryParameter("farm_season_id", target).addQueryParameter("parts", ordered).build()
+        return download(url, token)
+    }
+
+    /** GET farm-season-archives/{id}/xlsx: the frozen copy made when a farm season was closed. */
+    suspend fun fetchArchive(base: String, token: String, archiveId: String): ExportFile {
+        require(UUID_ID.matches(archiveId)) { "Salinan musim tidak dikenal." }
+        return download(base.toHttpUrl().resolve("farm-season-archives/$archiveId/xlsx")!!, token)
+    }
+
+    private suspend fun download(url: HttpUrl, token: String): ExportFile = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").header("Accept", MIME).build()
         val call = downloadClient.newCall(request); continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
@@ -66,7 +77,7 @@ class SeasonExportTransport(client: OkHttpClient) {
         const val FALLBACK_NAME = "inofarm-keuangan.xlsx"
         /** Display order of the workbook sheets; the query always lists parts in this order. */
         val PARTS = listOf("summary", "costs", "sales")
-        private val SEQUENCE = Regex("all|[1-9][0-9]{0,8}")
+        private val UUID_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.xlsx")
         private val DISPOSITION = Regex("filename=\"([^\"]*)\"")
 

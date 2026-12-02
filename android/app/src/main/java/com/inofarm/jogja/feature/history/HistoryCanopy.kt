@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -379,6 +380,29 @@ internal fun groupEntries(rows: List<LocalRecord>, kind: OperationalKind): List<
             batch == null -> listOf(r)
             batch in seen -> null
             else -> { seen += batch; batches.getValue(batch) }
+        }
+    }
+}
+
+/**
+ * Riwayat per musim (Fase 4, mockup RiwayatMusim): "Semua musim" then every farm season, newest start first, above the
+ * record type chips. Picking one narrows the list to that season's greenhouses and planting groups.
+ */
+@Composable
+internal fun HistorySeasonChips(seasons: List<com.inofarm.jogja.feature.farmseason.FarmSeason>, selected: String?, onSelect: (String?) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val ordered = seasons.sortedWith(compareByDescending<com.inofarm.jogja.feature.farmseason.FarmSeason> { it.startDate }.thenBy { it.name })
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        (listOf<Pair<String?, String>>(null to "Semua musim") + ordered.map { it.id to if (it.open) it.name else "${it.name} · selesai" }).forEach { (id, label) ->
+            val on = id == selected
+            Surface({ if (!on) onSelect(id) }, Modifier.widthIn(max = 240.dp).then(if (on) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp)))
+                .heightIn(min = FarmSpace.Touch).semantics { this.selected = on }.testTag("history-season-${id ?: "all"}"),
+                shape = RoundedCornerShape(16.dp), color = if (on) colors.primary else colors.surface, contentColor = if (on) colors.onPrimary else colors.onSurface) {
+                Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

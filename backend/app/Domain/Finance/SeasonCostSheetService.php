@@ -37,13 +37,74 @@ final class SeasonCostSheetService
         }
     }
 
-    private function createSheet(int $sequence, User $actor): object
+    /**
+     * Returns the farm season's sheet: sheet n of its earliest member (created when missing) unless another farm season holds it;
+     * then a copy of sheet n when another farm season holds it, or for a member without a number a copy of the latest earlier
+     * farm season's lines (or the blank required lines). Caller owns a transaction.
+     */
+    public function ensureForFarmSeason(string $farmSeasonId, User $actor): object
+    {
+        $existing = DB::table('season_cost_sheets')->where('farm_season_id', $farmSeasonId)->first();
+        if ($existing) {
+            return $existing;
+        }
+        try {
+            return DB::transaction(function () use ($farmSeasonId, $actor) {
+                $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->first() ?? abort(404);
+                // Transitional: the numbered sheet of the earliest membership becomes this farm season's sheet, so Keuangan and reports share one row.
+                $linked = $this->linkNumberedSheet($farm, $actor);
+                if ($linked) {
+                    return $linked;
+                }
+                // Sheet n is held by another farm season: copy sheet n itself, so this season's totals stay what its reports used.
+                $sequence = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('created_at')->orderBy('id')->value('sequence');
+                $previous = $sequence !== null
+                    ? DB::table('season_cost_sheets')->where('sequence', $sequence)->first()
+                    : DB::table('season_cost_sheets')->join('farm_seasons', 'farm_seasons.id', '=', 'season_cost_sheets.farm_season_id')
+                        ->where(fn ($q) => $q->where('farm_seasons.start_date', '<', $farm->start_date)
+                            ->orWhere(fn ($same) => $same->where('farm_seasons.start_date', $farm->start_date)->where('farm_seasons.name', '<', $farm->name)))
+                        ->orderByDesc('farm_seasons.start_date')->orderByDesc('farm_seasons.name')->first(['season_cost_sheets.*']);
+
+                return $this->createSheet(null, $actor, $farmSeasonId, $previous);
+            });
+        } catch (UniqueConstraintViolationException) {
+            return DB::table('season_cost_sheets')->where('farm_season_id', $farmSeasonId)->lockForUpdate()->first() ?? throw new \RuntimeException('Lembar biaya standar tidak ditemukan.');
+        }
+    }
+
+    private function linkNumberedSheet(object $farm, User $actor): ?object
+    {
+        $sequence = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('created_at')->orderBy('id')->value('sequence');
+        if ($sequence === null) {
+            return null;
+        }
+        // Sheet n is created first when missing, so this farm season's sheet IS sheet n and `?sequence=n` shows the same row.
+        if (! DB::table('season_cost_sheets')->where('sequence', $sequence)->exists()) {
+            $this->ensureFor((int) $sequence, $actor);
+        }
+        $sheet = DB::table('season_cost_sheets')->where('sequence', $sequence)->whereNull('farm_season_id')->lockForUpdate()->first();
+        if (! $sheet) {
+            return null;
+        }
+        $before = $this->publicSheet($sheet);
+        DB::table('season_cost_sheets')->where('id', $sheet->id)->update(['farm_season_id' => $farm->id, 'version' => $sheet->version + 1, 'updated_at' => now()]);
+        $linked = DB::table('season_cost_sheets')->where('id', $sheet->id)->first();
+        DB::table('audit_logs')->insert(['actor_id' => $actor->id, 'operation_id' => (string) Str::uuid(), 'entity_type' => 'season_cost_sheet',
+            'entity_id' => $sheet->id, 'action' => 'update', 'version' => (int) $linked->version, 'reason' => null,
+            'changes' => json_encode(['before' => $before, 'after' => $this->publicSheet($linked)], JSON_THROW_ON_ERROR), 'server_at' => now()]);
+
+        return $linked;
+    }
+
+    private function createSheet(?int $sequence, User $actor, ?string $farmSeasonId = null, ?object $previous = null): object
     {
         $id = (string) Str::uuid();
         app(EntityIdentity::class)->claim('season_cost_sheet', $id);
         $now = now();
-        DB::table('season_cost_sheets')->insert(['id' => $id, 'sequence' => $sequence, 'record_state' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
-        $previous = DB::table('season_cost_sheets')->where('sequence', '<', $sequence)->orderByDesc('sequence')->first();
+        DB::table('season_cost_sheets')->insert(['id' => $id, 'sequence' => $sequence, 'farm_season_id' => $farmSeasonId, 'record_state' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        if ($sequence !== null) {
+            $previous = DB::table('season_cost_sheets')->where('sequence', '<', $sequence)->orderByDesc('sequence')->first();
+        }
         $source = $previous
             ? DB::table('season_cost_lines')->where('sheet_id', $previous->id)->where('active', true)->orderBy('sort_order')->get()
                 ->map(fn ($line) => ['name' => $line->name, 'cost_class' => $line->cost_class, 'amount' => $line->amount, 'is_required' => (bool) $line->is_required])->all()
@@ -70,7 +131,8 @@ final class SeasonCostSheetService
             $this->ensureFor((int) $sequence, $actor);
         }
 
-        return DB::table('season_cost_sheets')->orderByDesc('sequence')->get()->map(fn ($sheet) => $this->publicSheet($sheet))->all();
+        // Farm-only sheets (no number) stay out of this list: the installed Android reads `sequence` as an int.
+        return DB::table('season_cost_sheets')->whereNotNull('sequence')->orderByDesc('sequence')->get()->map(fn ($sheet) => $this->publicSheet($sheet))->all();
     }
 
     public function publicSheet(object $sheet): array
@@ -78,23 +140,37 @@ final class SeasonCostSheetService
         $lines = DB::table('season_cost_lines')->where('sheet_id', $sheet->id)->where('active', true)->orderBy('sort_order')->get()
             ->map(fn ($line) => ['id' => $line->id, 'name' => $line->name, 'cost_class' => $line->cost_class,
                 'amount' => $line->amount === null ? null : (string) $line->amount, 'is_required' => (bool) $line->is_required, 'sort_order' => (int) $line->sort_order])->all();
-        $seasons = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
-            ->where('seasons.sequence', $sheet->sequence)->where('greenhouses.active', true)->orderBy('greenhouses.name')
-            ->get(['greenhouses.name', 'seasons.status']);
+        $farm = $sheet->farm_season_id ? DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first() : null;
+        // Only active greenhouses count, for a farm-season sheet as for a numbered one (owner ruling 1 Dec 2026).
+        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('greenhouses.active', true);
+        if ($farm) {
+            $members->where('seasons.farm_season_id', $farm->id);
+        } else {
+            $members->where('seasons.sequence', $sheet->sequence);
+        }
+        $seasons = $members->orderBy('greenhouses.name')->get(['greenhouses.name', 'seasons.status']);
         $closed = $seasons->where('status', 'closed')->pluck('name')->values()->all();
+        $farmClosed = $farm !== null && $farm->status === 'closed';
+        // A numbered sheet keeps the per-number rule even when a farm season has claimed it.
+        $numberClosed = $sheet->sequence !== null && DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
+            ->where('seasons.sequence', $sheet->sequence)->where('greenhouses.active', true)->where('seasons.status', 'closed')->exists();
 
-        return ['id' => $sheet->id, 'sequence' => (int) $sheet->sequence, 'version' => (int) $sheet->version, 'lines' => $lines,
+        return ['id' => $sheet->id, 'sequence' => $sheet->sequence === null ? null : (int) $sheet->sequence,
+            'farm_season_id' => $farm?->id, 'farm_season_name' => $farm?->name, 'version' => (int) $sheet->version, 'lines' => $lines,
             'totals' => self::totals($lines), 'greenhouse_count' => $seasons->count(),
             'open_greenhouse_names' => $seasons->where('status', 'open')->pluck('name')->values()->all(),
             // Editing is refused while an active greenhouse has closed this season number; inactive greenhouses do not lock it.
-            'locked' => $closed !== [], 'closed_greenhouse_names' => $closed,
+            'locked' => $farmClosed || $numberClosed, 'closed_greenhouse_names' => $closed,
             'updated_at' => CarbonImmutable::parse($sheet->updated_at, 'UTC')->toISOString()];
     }
 
     /** What a season report depends on: the sheet's own inputs, not other greenhouses' names or statuses. */
     public static function reportSource(array $public): array
     {
-        return ['id' => $public['id'], 'sequence' => $public['sequence'], 'version' => $public['version'], 'lines' => $public['lines'], 'totals' => $public['totals']];
+        $source = ['id' => $public['id'], 'sequence' => $public['sequence'], 'version' => $public['version'], 'lines' => $public['lines'], 'totals' => $public['totals']];
+
+        // Added only for farm-season sheets so reports built on a numbered sheet keep their source hash.
+        return $public['farm_season_id'] === null ? $source : [...$source, 'farm_season_id' => $public['farm_season_id']];
     }
 
     /** FC and VC per greenhouse; a class is null while one of its lines has no amount (blank is not zero). */
@@ -121,7 +197,10 @@ final class SeasonCostSheetService
             $before = $this->publicSheet($sheet);
             $this->ledger->version($sheet, $op['base_version'], $before);
             if ($before['locked']) {
-                throw new DomainFailure('season_closed', 'Ada greenhouse yang sudah menutup musim ini. Buka kembali musimnya sebelum mengubah biaya standar.');
+                $farmClosed = $sheet->farm_season_id !== null && DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->value('status') === 'closed';
+                throw new DomainFailure('season_closed', $farmClosed
+                    ? 'Musim ini sudah ditutup. Buka kembali musim untuk mengubah biaya standar.'
+                    : 'Ada greenhouse yang sudah menutup musim ini. Buka kembali musimnya sebelum mengubah biaya standar.');
             }
             $this->replaceLines($sheet->id, $op['payload']['lines']);
             DB::table('season_cost_sheets')->where('id', $sheet->id)->update(['version' => $sheet->version + 1, 'updated_at' => now()]);

@@ -27,6 +27,9 @@ object FarmFormat {
         return runCatching { day(OffsetDateTime.parse(value).atZoneSameInstant(WIB).toLocalDate()) }.getOrDefault(value)
     }
 
+    /** "20 Okt": day and month only, for short lines where the year is already said nearby. */
+    fun dayMonth(date: LocalDate): String = "${date.dayOfMonth} ${MONTHS[date.monthValue - 1]}"
+
     /** "28 Nov 2026 sampai 27 Nov 2027" for a period whose stored end is exclusive (the server's convention). */
     fun period(start: String?, endExclusive: String?): String {
         val end = runCatching { LocalDate.parse(endExclusive).minusDays(1).toString() }.getOrNull()

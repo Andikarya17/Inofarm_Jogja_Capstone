@@ -16,7 +16,7 @@ final class ChangeFeedController extends Controller
     {
         $input = $request->validate(['cursor' => 'nullable|string|max:1024', 'limit' => 'sometimes|integer|min:1|max:100',
             'activity_reviews' => 'sometimes|in:1', 'measurement_review_status' => 'sometimes|in:1',
-            'harvest_reviews' => 'sometimes|in:1']);
+            'harvest_reviews' => 'sometimes|in:1', 'farm_rows' => 'sometimes|in:1']);
 
         return DB::transaction(function () use ($request, $input, $access, $cursor) {
             $epoch = DB::table('sync_state')->where('id', 1)->lockForUpdate()->value('epoch');
@@ -33,17 +33,22 @@ final class ChangeFeedController extends Controller
             $reviewSupport = isset($input['activity_reviews']);
             $harvestSupport = isset($input['harvest_reviews']);
             $measurementStatus = $reviewSupport && isset($input['measurement_review_status']) && $actor->role === 'worker';
+            // Farm rows (greenhouse_id null, e.g. sales spanning greenhouses) are opt-in so older manager apps never see them; workers never get them.
+            $farmRows = isset($input['farm_rows']) && $actor->role === 'manager';
             $scopeKey = hash('sha256', $actor->role.'|'.implode(',', $ids)
                 .($reviewSupport ? '|activity_reviews' : '').($measurementStatus ? '|measurement_review_status' : '')
-                .($harvestSupport ? '|harvest_reviews' : ''));
+                .($harvestSupport ? '|harvest_reviews' : '').($farmRows ? '|farm' : ''));
             $position = isset($input['cursor']) ? $cursor->decode($input['cursor'], $actor, $epoch) : [];
             if (($position['scope'] ?? null) !== $scopeKey) {
-                // Previously invisible master records can predate the client's cursor.
+                // Previously invisible master records can predate the client's cursor; turning on farm_rows replays
+                // the farm rows that exist at that moment the same way.
                 $position = ['after' => 0, 'upper' => null];
             }
             $upper = $position['upper'] ?? (int) (DB::table('change_feed')->max('sequence') ?? 0);
             $limit = (int) ($input['limit'] ?? 50);
-            $q = DB::table('change_feed')->whereIn('greenhouse_id', $ids)->where('sequence', '>', $position['after'])->where('sequence', '<=', $upper);
+            $q = DB::table('change_feed')->where(fn ($rows) => $rows->whereIn('greenhouse_id', $ids)
+                ->when($farmRows, fn ($farm) => $farm->orWhere(fn ($null) => $null->whereNull('greenhouse_id')->where('audience', 'manager'))))
+                ->where('sequence', '>', $position['after'])->where('sequence', '<=', $upper);
             if (! $reviewSupport) {
                 $q->where('entity_type', '!=', 'activity_review');
             }

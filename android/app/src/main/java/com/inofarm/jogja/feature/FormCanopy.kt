@@ -388,7 +388,7 @@ internal fun FarmFormBar(
                 // At large font sizes "Simpan sebagai draf" needs three lines and the narrower padding, or a word breaks mid-way.
                 contentPadding = if (largeFont) PaddingValues(horizontal = FarmSpace.Small, vertical = FarmSpace.Small) else ButtonDefaults.ContentPadding,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).testTag(saveTag)) {
-                Text(saveLabel, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                Text(saveLabel, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
             }
             Button(onClick = onMain, enabled = mainEnabled && !busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
@@ -403,7 +403,10 @@ internal fun FarmFormBar(
                         horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                         if (working && !largeFont) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                         else if (!working && mainIcon) FarmControlIcon(FarmIcon.Check, null)
-                        Text(if (working) busyLabel else mainLabel, maxLines = 2, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
+                        // A third line at large font sizes keeps "Simpan dan selesai" whole; anything longer ends in "…", never cut off.
+                        Text(if (working) busyLabel else mainLabel, maxLines = if (largeFont) 3 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
                     }
                 }
             }

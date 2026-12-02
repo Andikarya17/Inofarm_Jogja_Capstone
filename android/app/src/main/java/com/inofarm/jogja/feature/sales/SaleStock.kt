@@ -4,7 +4,9 @@ import org.json.JSONObject
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 
-data class StockOption(val groupId: String, val gradeId: String, val varietyName: String, val quality: String?, val availableKg: BigDecimal, val gradeName: String = "")
+data class StockOption(val groupId: String, val gradeId: String, val varietyName: String, val quality: String?, val availableKg: BigDecimal, val gradeName: String = "",
+    /** Set by [SaleStock.optionsFor]: the greenhouse whose membership holds this stock. */
+    val greenhouseId: String = "")
 data class FifoTake(val harvestId: String, val harvestItemId: String, val occurredAt: String, val kg: BigDecimal)
 /** Preview of what the server will take for one line: oldest harvest first, [shortfallKg] > 0 when stock is not enough. */
 data class StockAfter(val lineId: String, val groupId: String, val gradeId: String, val takes: List<FifoTake>, val shortfallKg: BigDecimal, val remainingKg: BigDecimal)
@@ -67,6 +69,27 @@ class SaleStock(harvests: List<JSONObject>, balances: List<JSONObject>, private 
         }
     }
 
+    /** Stock of one greenhouse of a farm season; [memberSeasonIds] maps greenhouse id to its open membership (season id). */
+    fun optionsFor(memberSeasonIds: Map<String, String>, greenhouseId: String): List<StockOption> =
+        memberSeasonIds[greenhouseId]?.let { season -> options(season).map { it.copy(greenhouseId = greenhouseId) } }.orEmpty()
+
+    /** [fifoPreview] for a farm-season sale: each line takes from its own greenhouse's membership; shared items share one pool. */
+    fun fifoPreview(lines: List<SaleLine>, memberSeasonIds: Map<String, String>): List<StockAfter> {
+        val pool = memberSeasonIds.values.toSet().flatMap(::seasonItems).associate { it.id to it.available }.toMutableMap()
+        return lines.map { line ->
+            val candidates = memberSeasonIds[line.greenhouseId]?.let(::seasonItems).orEmpty().filter { it.groupId == line.groupId && it.gradeId == line.gradeId }
+            var need = runCatching { SaleDraft.decimal(line.quantity, true) }.getOrDefault(BigDecimal.ZERO)
+            val takes = mutableListOf<FifoTake>()
+            if (line.groupId.isNotBlank() && line.gradeId.isNotBlank()) candidates.forEach { item ->
+                val left = pool[item.id] ?: BigDecimal.ZERO
+                if (need.signum() > 0 && left.signum() > 0) {
+                    val take = need.min(left); takes += FifoTake(item.harvestId, item.id, item.occurredAt, take); pool[item.id] = left.subtract(take); need = need.subtract(take)
+                }
+            }
+            StockAfter(line.id, line.groupId, line.gradeId, takes, need, candidates.fold(BigDecimal.ZERO) { sum, item -> sum.add(pool[item.id] ?: BigDecimal.ZERO) })
+        }
+    }
+
     /** Group and grade of a harvest item, used to upgrade drafts saved before lines existed. */
     fun sourceOf(harvestItemId: String): Pair<String, String>? = items.find { it.id == harvestItemId }?.let { it.groupId to it.gradeId }
 
@@ -97,6 +120,16 @@ class SaleStock(harvests: List<JSONObject>, balances: List<JSONObject>, private 
 
     companion object {
         val EMPTY = SaleStock(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+
+        /**
+         * Kg and money per greenhouse, in the order the greenhouses first appear. Each greenhouse is rounded once (HALF_UP),
+         * like the server's per-sale share. Lines whose kg or price is not a number yet are left out.
+         */
+        fun perGreenhouse(lines: List<SaleLine>): List<Pair<String, com.inofarm.jogja.core.contracts.SaleQuote>> =
+            lines.groupBy { it.greenhouseId }.mapNotNull { (gh, rows) ->
+                val priced = rows.mapNotNull { line -> runCatching { SaleDraft.decimal(line.quantity, true).toPlainString() to SaleDraft.decimal(line.price, false).toPlainString() }.getOrNull() }
+                if (priced.isEmpty()) null else runCatching { gh to com.inofarm.jogja.core.contracts.SaleAmounts.quote(priced) }.getOrNull()
+            }
 
         /** What a sale on the server took from each harvest item: line allocations, or the items of an older sale. */
         fun creditOf(body: JSONObject?): Map<String, BigDecimal> {

@@ -4,6 +4,7 @@ namespace App\Domain\Cultivation;
 
 use App\Domain\Activities\ActivityReviewService;
 use App\Domain\Contracts\DomainFailure;
+use App\Domain\Finance\SaleShares;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Domain\Sync\AcceptedSnapshot;
 use App\Models\User;
@@ -254,16 +255,24 @@ final class ManagerHome
     {
         $start = $at->startOfMonth();
         $end = $start->addMonth();
-        $sales = DB::table('sales')->whereIn('season_id', DB::table('seasons')->select('id')->whereIn('greenhouse_id', $ids))
-            ->where('payment_status', 'paid');
+        // A sale counts once in total_amount for all greenhouses; one greenhouse only gets its share of the lines (musim kebun).
+        $sales = DB::table('sales')->where('payment_status', 'paid')->where(fn ($q) => $q
+            ->whereIn('season_id', DB::table('seasons')->select('id')->whereIn('greenhouse_id', $ids))
+            ->orWhereIn('id', DB::table('sale_lines')->select('sale_id')->whereIn('greenhouse_id', $ids)->where('active', true)));
         $expenses = DB::table('expenses')->whereIn('greenhouse_id', $ids);
-        $totals = function (Builder $query, string $amount) use ($start, $end): object {
-            return $query->where('record_state', 'active')->where('paid_at', '>=', $this->sqlTime($start))->where('paid_at', '<', $this->sqlTime($end))
-                ->selectRaw("COUNT(*) AS records, CAST(COALESCE(SUM($amount),CAST(0 AS DECIMAL(20,2))) AS CHAR) AS amount")->first();
+        $window = fn (Builder $query) => $query->where('record_state', 'active')->where('paid_at', '>=', $this->sqlTime($start))->where('paid_at', '<', $this->sqlTime($end));
+        $totals = function (Builder $query, string $amount) use ($window): object {
+            return $window($query)->selectRaw("COUNT(*) AS records, CAST(COALESCE(SUM($amount),CAST(0 AS DECIMAL(20,2))) AS CHAR) AS amount")->first();
         };
+        if (count($ids) === 1) {
+            $share = SaleShares::byGreenhouse($window($sales))[$ids[0]] ?? null;
+            $receipts = (object) ['records' => $share['count'] ?? 0, 'amount' => $share['amount'] ?? '0.00'];
+        } else {
+            $receipts = $totals($sales, 'total_amount');
+        }
 
         return ['from' => $start->toDateString(), 'until' => $end->subDay()->toDateString(), 'currency' => 'IDR',
-            'receipts' => $totals($sales, 'total_amount'), 'payments' => $totals($expenses, 'amount')];
+            'receipts' => $receipts, 'payments' => $totals($expenses, 'amount')];
     }
 
     private function finding(string $type, string $gh, string $name, CarbonImmutable $at, string $rule, string $destination): array

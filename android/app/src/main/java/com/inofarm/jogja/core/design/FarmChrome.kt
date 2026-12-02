@@ -64,7 +64,9 @@ internal enum class FarmIcon {
     Allocate, Payment, Asset, Depreciation, Report, Investment, Backup, Logout, Greenhouse, Schedule, Add,
     Mail, Lock, AlertTriangle, Droplet, Basket, BarChart, CheckList, GreenhouseAdd, Check, Calendar, Trash, Wallet, TrendUp, Store, Truck, ChevronLeft, Download, Search, Edit, Attach,
     /** Mockup 29 Nov 2026 marks: plant age and stage, nutrition, spraying, waiting to send. */
-    Leaf, Flask, Spray, Upload
+    Leaf, Flask, Spray, Upload,
+    /** Three dots: a row's own small menu. */
+    More,
 }
 
 @Composable internal fun FarmControlIcon(icon: FarmIcon, description: String?) {
@@ -120,6 +122,7 @@ internal enum class FarmIcon {
                 path.moveTo(6 * u, 6 * u); path.lineTo(18 * u, 18 * u)
                 path.moveTo(18 * u, 6 * u); path.lineTo(6 * u, 18 * u)
             }
+            FarmIcon.More -> listOf(5f, 12f, 19f).forEach { y -> drawCircle(color, 1.8f * u, Offset(12 * u, y * u)) }
             FarmIcon.Edit -> {
                 path.moveTo(4 * u, 20 * u); path.lineTo(4.6f * u, 16 * u); path.lineTo(15 * u, 5.6f * u)
                 path.lineTo(18.4f * u, 9 * u); path.lineTo(8 * u, 19.4f * u); path.close()

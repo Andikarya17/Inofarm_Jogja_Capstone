@@ -68,6 +68,7 @@ def inspect(value):
                     target = target[key]
             else:
                 assert (root / ref).is_file(), ref
+                Draft202012Validator.check_schema(json.loads((root / ref).read_text(encoding='utf-8')))
         for child in value.values():
             inspect(child)
     elif isinstance(value, list):
@@ -163,6 +164,18 @@ nullable = json.loads(json.dumps(sale_lines['operation']))
 nullable['payload']['lines'][0]['fruit_count'] = None
 sale_validator.validate(nullable)
 print('PASS: sale lines retail fixture, items/lines exclusivity and fruit_count rules')
+
+# Musim kebun (1 Dec 2026): a sale names its farm season or, from older clients, one greenhouse season; never both.
+farm_sale = json.loads(json.dumps(sale_lines['operation']))
+farm_sale['payload']['farm_season_id'] = farm_sale['payload'].pop('season_id')
+sale_validator.validate(farm_sale)
+both_seasons = json.loads(json.dumps(farm_sale))
+both_seasons['payload']['season_id'] = farm_sale['payload']['farm_season_id']
+assert not sale_validator.is_valid(both_seasons), 'farm_season_id and season_id are mutually exclusive'
+no_season = json.loads(json.dumps(farm_sale))
+del no_season['payload']['farm_season_id']
+assert not sale_validator.is_valid(no_season), 'one of farm_season_id or season_id is required'
+print('PASS: sale farm_season_id/season_id exclusivity')
 
 # Response timestamps are normalized to UTC by services; operation input rules stay strict.
 for resource in ['ExpensePublic', 'SalePublic']:
@@ -286,3 +299,22 @@ for patch in ({'quality': 'grade_a'}, {'variety_name': ' '}, {'record_state': 'c
     sample['payload'].update(patch)
     assert not price_validator.is_valid(sample), patch
 print('Consumer price envelope, non-negative decimal strings and create/update base_version: PASS')
+
+# 1 Dec 2026: farm season (musim kebun) envelope and actions.
+farm_schema = json.loads((root / 'farm-season-operation.schema.json').read_text(encoding='utf-8'))
+Draft202012Validator.check_schema(farm_schema)
+farm_validator = Draft202012Validator(farm_schema, format_checker=wire_formats)
+farm_fixture = json.loads((root / 'fixtures/farm-season-operation.json').read_text(encoding='utf-8'))
+farm_validator.validate(farm_fixture['operation'])
+assert hashlib.sha256(json.dumps(farm_fixture['operation'], sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest() == farm_fixture['canonical_sha256']
+farm_ids = farm_fixture['operation']['payload']['greenhouse_ids']
+for action, payload in (('update', {'name': 'Musim Akhir 2026', 'start_date': '2026-10-20', 'notes': None, 'reason': None}), ('add_members', {'greenhouse_ids': farm_ids}),
+                        ('remove_member', {'reason': None}), ('close', {'notes': None}), ('reopen', {'reason': 'Salah tutup'})):
+    farm_validator.validate({**farm_fixture['operation'], 'action': action, 'base_version': 1, 'payload': payload})
+for patch in ({'action': 'update'}, {'base_version': 1}, {'entity_type': 'seasons'}, {'action': 'close', 'base_version': 1, 'payload': {'notes': None, 'name': 'x'}},
+              {'action': 'close', 'base_version': 1, 'payload': {}}, {'payload': {**farm_fixture['operation']['payload'], 'greenhouse_ids': []}},
+              # Extra payload keys the server's per-action rules reject.
+              {'action': 'reopen', 'base_version': 1, 'payload': {'reason': None, 'start_date': '2026-10-20'}},
+              {'action': 'remove_member', 'base_version': 1, 'payload': {'notes': None}}, {'action': 'add_members', 'base_version': 1, 'payload': {'greenhouse_ids': farm_ids, 'notes': None}}):
+    assert not farm_validator.is_valid({**farm_fixture['operation'], **patch}), patch
+print('Farm season envelope, per-action payloads and create/update base_version: PASS')

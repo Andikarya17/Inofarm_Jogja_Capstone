@@ -27,13 +27,13 @@ class RecoveryRepository(val vault:FinanceSessionVault,private val store:LocalFi
         val hash=row.getString("manifest_hash");require(Regex("[0-9a-f]{64}").matches(hash))
         return request("recovery/backups/$id/validate","POST",JSONObject().put("expected_manifest_hash",hash)).getJSONObject("data")
     }
-    fun canReview(op:QueuedOperation):Boolean=runCatching {val session=session();val row=store.record(session.scope.key,op.entityId)!!;op.state in setOf("EPOCH_REVIEW","ACCEPTED") && op.envelope.getString("sync_epoch")!=store.epoch(session.scope.key) && row.syncState==SyncState.EPOCH_REVIEW && row.greenhouseId in store.visibleGreenhouses(session.scope.key) && (session.role==UserRole.MANAGER || op.envelope.getString("entity_type") in setOf("activity","harvest","activity_attachment","harvest_attachment"))}.getOrDefault(false)
+    fun canReview(op:QueuedOperation):Boolean=runCatching {val session=session();val row=store.record(session.scope.key,op.entityId)!!;op.state in setOf("EPOCH_REVIEW","ACCEPTED") && op.envelope.getString("sync_epoch")!=store.epoch(session.scope.key) && row.syncState==SyncState.EPOCH_REVIEW && store.canAccess(session.scope.key,row.greenhouseId) && (session.role==UserRole.MANAGER || op.envelope.getString("entity_type") in setOf("activity","harvest","activity_attachment","harvest_attachment"))}.getOrDefault(false)
     suspend fun inspect(op:QueuedOperation):JSONObject=withContext(Dispatchers.IO) {
         val session=session();val epoch=store.epoch(session.scope.key) ?: error("Data belum dimuat. Perbarui dulu.")
         require(canReview(op) && WireContract.hash(op.envelope)==op.hash)
         require(op.envelope.getString("sync_epoch")!=epoch)
         val row=store.record(session.scope.key,op.entityId) ?: error("Catatan belum ada di perangkat.")
-        require(row.greenhouseId in store.visibleGreenhouses(session.scope.key)) {"Anda tidak lagi punya akses ke greenhouse ini."}
+        require(store.canAccess(session.scope.key,row.greenhouseId)) {"Anda tidak lagi punya akses ke greenhouse ini."}
         if(op.envelope.getString("entity_type") !in setOf("activity","harvest","activity_attachment","harvest_attachment")) require(session.role==UserRole.MANAGER)
         val result=request("sync/reconcile","POST",JSONObject().put("sync_epoch",epoch).put("operation",op.envelope))
         require(result.getString("sync_epoch")==epoch && result.getString("operation_id")==op.id && result.getString("entity_id")==op.entityId && result.getString("request_hash")==op.hash)
