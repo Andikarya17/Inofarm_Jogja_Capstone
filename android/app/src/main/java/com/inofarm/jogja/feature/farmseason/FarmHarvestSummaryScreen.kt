@@ -195,15 +195,23 @@ private fun GreenhouseCard(gh: GreenhouseHarvest, seasonOpen: Boolean, today: Lo
     val sub = listOfNotNull(sowing?.let { "Semai ${FarmFormat.dayMonth(it)}" }, state).joinToString(" · ").ifBlank { null }
     Surface(Modifier.farmCardShadow().fillMaxWidth().testTag("farm-harvest-gh-${gh.id}"), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val pill: @Composable () -> Unit = {
                 Box(Modifier.background(colors.surfaceVariant, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(gh.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Column(Modifier.weight(1f)) {
+            }
+            val figures: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
                     Text(if (gh.harvested) FarmFormat.kg(gh.total.toPlainString()) else "Belum ada panen", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold)
                     sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
                 }
+            }
+            // At large font sizes the name pill leaves the figures a sliver, so the pill sits above them instead.
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f)
+                Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) { pill(); figures(Modifier) }
+            else Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pill(); figures(Modifier.weight(1f))
             }
             gh.varieties.filter { it.total.signum() > 0 }.forEach { variety ->
                 HorizontalDivider(color = colors.surfaceVariant)
