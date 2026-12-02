@@ -569,4 +569,24 @@ class FinanceLocalStoreTest {
         store.applyPull("account-a",page(JSONArray().put(farmRow("sale",UUID.randomUUID().toString()))))
         assertEquals("beranda",store.managerHomeCache("account-a",gh,"2026-12")?.getString("test"))
     }
+    @Test fun managerSavesQueuesAndSendsFarmLevelSaleDraft() {
+        store.initialize("account-a",epoch,UserRole.MANAGER);store.applyPull("account-a",page())
+        val id=UUID.randomUUID().toString();val sale=JSONObject().put("farm_season_id",UUID.randomUUID().toString()).put("notes","Dua GH")
+        val draft=store.saveDraft("account-a",id,FARM_SCOPE_GREENHOUSE,sale,kind="sale")
+        assertEquals(FARM_SCOPE_GREENHOUSE,draft.greenhouseId)
+        val queued=store.saveAndQueue("account-a",id,FARM_SCOPE_GREENHOUSE,sale,draft.revision,kind="sale")
+        val op=store.next("account-a")!!;assertEquals(id,op.entityId)
+        store.acknowledge("account-a",op.id,JSONObject().put("operation_id",op.id).put("entity_id",id).put("version",1).put("data",JSONObject(sale.toString()).put("id",id).put("version",1)))
+        assertEquals(SyncState.ACCEPTED,store.record("account-a",id)!!.syncState);assertEquals(1L,queued.revision.let {store.record("account-a",id)!!.serverVersion})
+        assertTrue(store.canAccess("account-a",FARM_SCOPE_GREENHOUSE))
+        // A correction that leaves one greenhouse moves the sale from farm level to that greenhouse; an activity never moves.
+        val moved=store.saveDraft("account-a",id,gh,sale,store.record("account-a",id)!!.revision,1,kind="sale")
+        assertEquals(gh,moved.greenhouseId)
+        val activity=UUID.randomUUID().toString();store.saveDraft("account-a",activity,gh,body())
+        assertThrows(IllegalArgumentException::class.java) {store.saveDraft("account-a",activity,FARM_SCOPE_GREENHOUSE,body(),store.record("account-a",activity)!!.revision)}
+        // A worker never gets the farm scope, so the same draft cannot be queued.
+        store.initialize("account-a",epoch,UserRole.WORKER)
+        assertFalse(store.canAccess("account-a",FARM_SCOPE_GREENHOUSE))
+        assertTrue(store.canAccess("account-a",gh))
+    }
 }

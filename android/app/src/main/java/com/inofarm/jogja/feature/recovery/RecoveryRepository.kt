@@ -33,7 +33,7 @@ class RecoveryRepository(val vault:FinanceSessionVault,private val store:LocalFi
         require(canReview(op) && WireContract.hash(op.envelope)==op.hash)
         require(op.envelope.getString("sync_epoch")!=epoch)
         val row=store.record(session.scope.key,op.entityId) ?: error("Catatan belum ada di perangkat.")
-        require(row.greenhouseId in store.visibleGreenhouses(session.scope.key)) {"Anda tidak lagi punya akses ke greenhouse ini."}
+        require(store.canAccess(session.scope.key,row.greenhouseId)) {"Anda tidak lagi punya akses ke greenhouse ini."}
         if(op.envelope.getString("entity_type") !in setOf("activity","harvest","activity_attachment","harvest_attachment")) require(session.role==UserRole.MANAGER)
         val result=request("sync/reconcile","POST",JSONObject().put("sync_epoch",epoch).put("operation",op.envelope))
         require(result.getString("sync_epoch")==epoch && result.getString("operation_id")==op.id && result.getString("entity_id")==op.entityId && result.getString("request_hash")==op.hash)

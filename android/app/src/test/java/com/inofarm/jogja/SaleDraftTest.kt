@@ -99,4 +99,48 @@ class SaleDraftTest {
         assertEquals(2 to "fruit_count",SaleErrors.lineField("operation.payload.lines.2.fruit_count"))
         assertEquals(0 to "quantity_kg",SaleErrors.lineField("payload.lines.0.quantity_kg"));assertNull(SaleErrors.lineField("operation.payload.notes"))
     }
+
+    // Fase 4: a new sale belongs to a farm season and every line names its greenhouse.
+    private val farm=UUID.randomUUID().toString();private val gh2=UUID.randomUUID().toString();private val group2=UUID.randomUUID().toString()
+    private fun farmSale(vararg lines:SaleLine)=SaleDraft(greenhouseId="",farmSeasonId=farm,date="2026-10-30",time="08:12",paid=true,buyerType="consumer",items=lines.toList())
+    @Test fun newSaleNeedsFarmSeasonAndLineGreenhouse() {
+        val errors=farmSale(line()).copy(farmSeasonId="").validation()
+        assertEquals("Pilih musim penjualan.",errors["season"]);assertEquals("Pilih greenhouse.",errors["items.0.greenhouse"])
+        val ok=farmSale(line().copy(greenhouseId=gh)).validation()
+        assertFalse(ok.containsKey("season"));assertFalse(ok.containsKey("greenhouse"));assertFalse(ok.containsKey("items.0.greenhouse"))
+        assertFalse(farmSale(line().copy(greenhouseId=gh)).isLegacy())
+    }
+    @Test fun sameFruitInTwoGreenhousesIsNotARepeat() {
+        val draft=farmSale(line().copy(greenhouseId=gh),SaleLine(groupId=group2,gradeId=grade,quantity="2",price="1",greenhouseId=gh2))
+        assertFalse(draft.validation().containsKey("items"))
+        val repeat=farmSale(line().copy(greenhouseId=gh),line().copy(id=UUID.randomUUID().toString(),greenhouseId=gh))
+        assertTrue(repeat.validation().containsKey("items"))
+    }
+    @Test fun payloadUsesFarmSeason() {
+        val body=farmSale(line().copy(greenhouseId=gh),SaleLine(groupId=group2,gradeId=grade,quantity="2",price="1",greenhouseId=gh2)).payload()
+        assertEquals(farm,body.getString("farm_season_id"));assertFalse(body.has("season_id"))
+        assertEquals(2,body.getJSONArray("lines").length());assertFalse(body.getJSONArray("lines").getJSONObject(0).has("greenhouse_id"))
+    }
+    @Test fun legacyCorrectionKeepsSeasonPayload() {
+        val legacy=ready().copy(baseVersion=3,reason="Salah ketik")
+        assertTrue(legacy.isLegacy())
+        val body=legacy.payload();assertEquals(season,body.getString("season_id"));assertFalse(body.has("farm_season_id"))
+        // A server sale from before musim kebun: season_id, no farm_season_id, lines without greenhouse_id.
+        val server=JSONObject().put("season_id",season).put("paid_at","2026-10-30T08:12:00+07:00").put("payment_status","paid").put("customer_name","")
+            .put("notes","").put("lines",JSONArray().put(JSONObject().put("id",UUID.randomUUID().toString()).put("planting_group_id",group).put("grade_id",grade)
+                .put("quantity_kg","1.000000").put("price_per_kg","5.000000").put("fruit_count",JSONObject.NULL).put("buyer_grade",JSONObject.NULL)))
+        val opened=SaleDraft.from(UUID.randomUUID().toString(),gh,server,2)
+        assertTrue(opened.isLegacy());assertEquals(gh,opened.items.single().greenhouseId)
+    }
+    @Test fun farmDraftSurvivesLocalRoundTrip() {
+        val draft=farmSale(line().copy(greenhouseId=gh),SaleLine(groupId=group2,gradeId=grade,quantity="2",price="1",greenhouseId=gh2))
+        val back=SaleDraft.from(draft.id,draft.recordGreenhouse(),draft.localJson(),null)
+        assertEquals(draft,back.copy(greenhouseId=""))
+        assertEquals(farm,draft.localJson().getString("farm_season_id"))
+    }
+    @Test fun recordGreenhouseIsFarmForTwoGreenhouses() {
+        assertEquals(com.inofarm.jogja.core.database.FARM_SCOPE_GREENHOUSE,farmSale(line().copy(greenhouseId=gh),SaleLine(groupId=group2,gradeId=grade,quantity="2",price="1",greenhouseId=gh2)).recordGreenhouse())
+        assertEquals(gh,farmSale(line().copy(greenhouseId=gh)).recordGreenhouse())
+        assertEquals(gh,ready().recordGreenhouse())
+    }
 }

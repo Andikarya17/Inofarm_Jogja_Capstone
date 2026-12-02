@@ -105,4 +105,39 @@ class SaleStockTest {
         val modern = JSONObject().put("lines", JSONArray())
         assertSame(modern, stock.withLines(modern))
     }
+
+    // Fase 4: stock per greenhouse of a farm season.
+    private val season2 = "20000000-0000-4000-8000-000000000002"
+    private val group2 = "30000000-0000-4000-8000-000000000002"
+    private val gh1 = "10000000-0000-4000-8000-000000000001"
+    private val gh2 = "10000000-0000-4000-8000-000000000002"
+    private fun twoGreenhouses() = SaleStock(listOf(h1, harvest("h9", "2026-11-18T08:00:00+07:00", Triple("i9", grade, "14.2")).put("planting_group_id", group2)), emptyList(),
+        listOf(JSONObject().put("id", group).put("season_id", season).put("variety_id", variety), JSONObject().put("id", group2).put("season_id", season2).put("variety_id", variety)),
+        listOf(JSONObject().put("id", variety).put("name", "Golden")), listOf(JSONObject().put("id", grade).put("name", "Layak")))
+    private val members = mapOf(gh1 to season, gh2 to season2)
+
+    @Test fun optionsForOneGreenhouseOfTheSeason() {
+        val option = twoGreenhouses().optionsFor(members, gh2).single()
+        assertEquals(group2, option.groupId); assertEquals(gh2, option.greenhouseId)
+        assertEquals(0, BigDecimal("14.2").compareTo(option.availableKg))
+        assertTrue(twoGreenhouses().optionsFor(members, "unknown").isEmpty())
+    }
+
+    @Test fun stockPreviewIsPerGreenhouse() {
+        val lines = listOf(SaleLine(id = "l1", groupId = group, gradeId = grade, quantity = "8", greenhouseId = gh1),
+            SaleLine(id = "l2", groupId = group2, gradeId = grade, quantity = "20", greenhouseId = gh2))
+        val after = twoGreenhouses().fifoPreview(lines, members)
+        assertEquals(0, BigDecimal.ZERO.compareTo(after[0].shortfallKg)); assertEquals(0, BigDecimal("2").compareTo(after[0].remainingKg))
+        assertEquals(0, BigDecimal("5.8").compareTo(after[1].shortfallKg)); assertEquals(0, BigDecimal.ZERO.compareTo(after[1].remainingKg))
+    }
+
+    @Test fun totalsPerGreenhouseInLineOrder() {
+        val lines = listOf(SaleLine(groupId = group, gradeId = grade, quantity = "8", price = "25000", greenhouseId = gh1),
+            SaleLine(groupId = group2, gradeId = grade, quantity = "10", price = "25000", greenhouseId = gh2),
+            SaleLine(groupId = group2, gradeId = grade, quantity = "2", price = "12000", greenhouseId = gh2))
+        val totals = SaleStock.perGreenhouse(lines)
+        assertEquals(listOf(gh1, gh2), totals.map { it.first })
+        assertEquals("200000.00", totals[0].second.total.toPlainString()); assertEquals("274000.00", totals[1].second.total.toPlainString())
+        assertEquals(0, BigDecimal("12").compareTo(totals[1].second.weightKg))
+    }
 }
