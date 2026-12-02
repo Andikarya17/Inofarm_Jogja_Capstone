@@ -176,12 +176,13 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
     val colors = MaterialTheme.colorScheme
     val label = @Composable { Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-    if (onClick == null) Surface(Modifier.testTag(tag), shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant) {
+    // At most 132 dp, so a long greenhouse name never pushes the variety name off the card (real-device run, Fase 4).
+    if (onClick == null) Surface(Modifier.widthIn(max = 132.dp).testTag(tag), shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant) {
         Box(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) { label() }
-    } else Surface(onClick, Modifier.heightIn(min = FarmSpace.Touch).testTag(tag).semantics { contentDescription = "Greenhouse $name, ganti greenhouse" },
+    } else Surface(onClick, Modifier.widthIn(max = 132.dp).heightIn(min = FarmSpace.Touch).testTag(tag).semantics { contentDescription = "Greenhouse $name, ganti greenhouse" },
         shape = RoundedCornerShape(10.dp), color = colors.surfaceVariant) {
         Row(Modifier.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            label()
+            Box(Modifier.weight(1f, fill = false)) { label() }
             CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) { Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.ChevronDown, null) } }
         }
     }
