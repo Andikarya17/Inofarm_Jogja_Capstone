@@ -25,6 +25,7 @@ fun InUseReason.label(): String = when (kind) {
     "farm_season_archives" -> "salinan beku"
     "season_cost_lines" -> "biaya standar terisi"
     "running_group" -> "periode berjalan"
+    "closed_farm_season" -> "musim sudah ditutup"
     else -> "$count catatan lain"
 }
 
@@ -36,6 +37,7 @@ sealed interface DeleteOutcome {
         fun advice(): String = when {
             reasons.any { it.kind == "member_of_closed_farm_season" } -> "Musim yang sudah ditutup harus tetap utuh, jadi anggotanya tidak bisa dihapus."
             reasons.any { it.kind == "last_member_of_farm_season" } -> "Hapus musimnya dulu, atau tambahkan greenhouse lain ke musim itu."
+            reasons.isNotEmpty() && reasons.all { it.kind == "running_group" } -> "Kosongkan dulu tanam saat ini di halaman greenhouse, lalu hapus lagi."
             else -> "Riwayatnya tetap perlu data ini."
         }
     }
@@ -44,6 +46,8 @@ sealed interface DeleteOutcome {
     companion object {
         fun from(failure: Throwable): DeleteOutcome {
             if (failure !is FinanceApiFailure) return Failed("Butuh koneksi internet untuk menghapus.")
+            // Already deleted from another phone: what the manager asked for is true, and the list reloads without it.
+            if (failure.status == 404) return Deleted
             return when (failure.code) {
                 "in_use" -> InUse(reasons(failure.detail))
                 "version_conflict" -> Failed("Data ini baru diubah di HP lain. Muat ulang lalu coba lagi.")

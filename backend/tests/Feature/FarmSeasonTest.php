@@ -775,6 +775,18 @@ class FarmSeasonTest extends FinanceTestCase
         $this->deleteFarm($farm['id'])->assertConflict()->assertJsonPath('reasons.0.kind', 'farm_season_archives');
     }
 
+    public function test_closed_farm_season_without_archive_is_in_use(): void
+    {
+        $this->asUser($this->account());
+        $farm = $this->farm([$this->gh('GH A')['id']])->assertCreated()->json('data');
+        // Closed before farm seasons existed: migration 25 made those without a frozen copy.
+        DB::table('farm_seasons')->where('id', $farm['id'])->update(['status' => 'closed']);
+
+        $this->deleteFarm($farm['id'])->assertConflict()->assertJsonPath('code', 'in_use')
+            ->assertJsonPath('reasons', [['kind' => 'closed_farm_season', 'count' => 1]]);
+        $this->assertDatabaseHas('farm_seasons', ['id' => $farm['id']]);
+    }
+
     public function test_farm_season_with_sale_is_in_use(): void
     {
         $this->asUser($this->account());

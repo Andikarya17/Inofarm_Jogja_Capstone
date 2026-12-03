@@ -29,6 +29,7 @@ class DeleteOutcomeTest {
         assertEquals("salinan beku", InUseReason("farm_season_archives", 1).label())
         assertEquals("biaya standar terisi", InUseReason("season_cost_lines", 7).label())
         assertEquals("periode berjalan", InUseReason("running_group", 1).label())
+        assertEquals("musim sudah ditutup", InUseReason("closed_farm_season", 1).label())
         assertEquals("5 riwayat perubahan", InUseReason("audit_logs", 5).label())
         // A kind this app does not know yet still reads as something, never as an empty line.
         assertEquals("2 catatan lain", InUseReason("new_table", 2).label())
@@ -48,5 +49,12 @@ class DeleteOutcomeTest {
         assertEquals("Musim yang sudah ditutup harus tetap utuh, jadi anggotanya tidak bisa dihapus.",
             DeleteOutcome.InUse(listOf(InUseReason("member_of_closed_farm_season", 1))).advice())
         assertEquals("Riwayatnya tetap perlu data ini.", DeleteOutcome.InUse(listOf(InUseReason("activity_materials", 4))).advice())
+        assertEquals("Kosongkan dulu tanam saat ini di halaman greenhouse, lalu hapus lagi.",
+            DeleteOutcome.InUse(listOf(InUseReason("running_group", 1))).advice())
+    }
+
+    @Test fun alreadyGoneCountsAsDeleted() {
+        // Deleted from another phone in the meantime: what the manager asked for is already true.
+        assertEquals(DeleteOutcome.Deleted, DeleteOutcome.from(failure(404, """{"code":"not_found","message":"Data tidak ditemukan.","reasons":[]}""")))
     }
 }

@@ -238,6 +238,20 @@ class FinanceMasterDeleteTest extends FinanceTestCase
         $this->assertSame(1, DB::table('audit_logs')->where('entity_type', 'farm_season')->where('entity_id', $farm['id'])->where('action', 'farm_delete')->count());
     }
 
+    public function test_farm_season_audit_before_still_names_the_deleted_greenhouse(): void
+    {
+        [[$a, $b], $farm] = $this->farmOf(['GH A', 'GH B']);
+        $this->deactivate($b);
+
+        $this->deleteGreenhouse($b)->assertOk();
+
+        $changes = json_decode(DB::table('audit_logs')->where('entity_type', 'farm_season')->where('entity_id', $farm['id'])
+            ->where('action', 'farm_delete')->value('changes'), true);
+        $this->assertEqualsCanonicalizing([$a, $b], array_column($changes['before']['members'], 'greenhouse_id'));
+        $this->assertSame([$a], array_column($changes['after']['members'], 'greenhouse_id'));
+        $this->assertSame($farm['version'], $changes['before']['version']);
+    }
+
     public function test_last_member_of_farm_season_cannot_be_deleted(): void
     {
         [[$a]] = $this->farmOf(['GH tunggal']);

@@ -23903,7 +23903,7 @@
                       "minimum": 1
                     }
                   },
-                  "description": "in_use 409: jenis rujukan (nama tabel seperti activity_materials, sales, sale_lines, atau kode seperti running_group, last_member_of_farm_season, member_of_closed_farm_season) dan jumlahnya."
+                  "description": "in_use 409: jenis rujukan (nama tabel seperti activity_materials, sales, sale_lines, atau kode seperti running_group, last_member_of_farm_season, member_of_closed_farm_season, closed_farm_season) dan jumlahnya."
                 }
               ]
             }

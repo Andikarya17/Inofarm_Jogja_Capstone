@@ -228,6 +228,9 @@ final class FarmSeasonService
         $groups = DB::table('planting_groups')->whereIn('season_id', $seasons)->pluck('id')->all();
         $counts = [
             'farm_season_archives' => DB::table('farm_season_archives')->where('farm_season_id', $farmId)->count(),
+            // Closed without a frozen copy: closed before farm seasons existed (migration 25). Closed is never "unused".
+            'closed_farm_season' => DB::table('farm_seasons')->where('id', $farmId)->where('status', 'closed')
+                ->whereNotExists(fn ($e) => $e->from('farm_season_archives')->whereColumn('farm_season_archives.farm_season_id', 'farm_seasons.id'))->count(),
             'planting_groups' => DB::table('planting_groups')->whereIn('id', $groups)->where(fn ($q) => $q
                 ->whereExists(fn ($e) => $e->from('activities')->whereColumn('activities.planting_group_id', 'planting_groups.id'))
                 ->orWhereExists(fn ($e) => $e->from('harvests')->whereColumn('harvests.planting_group_id', 'planting_groups.id'))
@@ -255,19 +258,19 @@ final class FarmSeasonService
     public function dropGreenhouseMemberships(User $current, array $op, string $greenhouseId): array
     {
         $members = DB::table('seasons')->where('greenhouse_id', $greenhouseId)->orderBy('id')->lockForUpdate()->get();
+        // The audit "before" still lists the greenhouse, so it is read before the memberships go.
         $farms = [];
+        foreach ($members->pluck('farm_season_id')->filter()->unique()->sort()->values() as $farmId) {
+            $farm = DB::table('farm_seasons')->where('id', $farmId)->lockForUpdate()->first();
+            $farms[$farmId] = ['row' => $farm, 'before' => $this->publicRow($farm)];
+        }
         foreach ($members as $member) {
             $body = $this->masters->publicRow('seasons', $member);
             DB::table('seasons')->where('id', $member->id)->delete();
             $this->touched($current, $op, 'seasons', $greenhouseId, $body, ['version' => $member->version + 1] + $body, true);
-            if ($member->farm_season_id !== null) {
-                $farms[$member->farm_season_id] = true;
-            }
         }
         $result = ['farm_seasons' => [], 'feed' => []];
-        foreach (array_keys($farms) as $farmId) {
-            $farm = DB::table('farm_seasons')->where('id', $farmId)->lockForUpdate()->first();
-            $before = $this->publicRow($farm);
+        foreach ($farms as $farmId => ['row' => $farm, 'before' => $before]) {
             $after = $this->bumpFarm($farm);
             $after['removed_greenhouse_id'] = $greenhouseId;
             DB::table('audit_logs')->insert(['actor_id' => $current->id, 'operation_id' => $op['operation_id'], 'entity_type' => 'farm_season',

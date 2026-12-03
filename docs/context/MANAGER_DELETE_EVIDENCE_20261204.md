@@ -47,7 +47,15 @@ Temuan lama yang tidak diubah: halaman Nonaktifkan tidak kembali sendiri sesudah
 
 ## Tinjauan akhir
 
-Peninjau terpisah atas seluruh branch: Critical 0, Important 2, Minor 5. Important 1 (musim kebun berstatus closed tanpa salinan beku tidak dilindungi) diperbaiki di `18a1b90` dengan dua tes. Important 2 (tombstone penjualan tingkat kebun di purge bukan baris lengkap) diturunkan ke minor karena `sales.greenhouse_id` null hanya untuk penjualan lintas GH yang selalu ditolak purge. Minor yang ditunda: audit "before" musim kebun diambil sesudah keanggotaan dihapus; 404 saat hapus diperlakukan sebagai gagal; salinan `local_records` GH yang dihapus tetap di HP sebagai `SCOPE_REVOKED` (tidak tampil); hapus kelompok kosong lewat master belum menerbitkan ulang musim kebunnya; purge berhenti di GH pertama yang gagal tanpa menyebut GH yang sudah terhapus.
+Peninjau terpisah atas seluruh branch: Critical 0, Important 2, Minor 5. Important 1 (musim kebun berstatus closed tanpa salinan beku tidak dilindungi) diperbaiki di `18a1b90` dengan dua tes. Important 2 (tombstone penjualan tingkat kebun di purge bukan baris lengkap) diturunkan ke minor karena `sales.greenhouse_id` null hanya untuk penjualan lintas GH yang selalu ditolak purge. Minor yang ditunda: salinan `local_records` GH yang dihapus tetap di HP sebagai `SCOPE_REVOKED` (tidak tampil); hapus kelompok kosong lewat master belum menerbitkan ulang musim kebunnya; purge berhenti di GH pertama yang gagal tanpa menyebut GH yang sudah terhapus.
+
+Tinjauan kedua (4 Desember 2026), diperbaiki sebelum Task 14 karena audit purge dan Hapus di data asli bersifat permanen:
+
+- Audit `farm_delete`/`farm_purge` musim kebun: `changes.before` kini dibaca sebelum keanggotaan dihapus, sehingga masih memuat GH yang dihapus (`test_farm_season_audit_before_still_names_the_deleted_greenhouse`).
+- `POST farm-seasons/{id}/delete` menolak musim kebun berstatus closed tanpa salinan beku (dari sebelum migration 25) dengan kind `closed_farm_season`, sejalan dengan perlindungan Hapus GH di `18a1b90` (`test_closed_farm_season_without_archive_is_in_use`).
+- Android: penolakan `running_group` menyarankan "Kosongkan dulu tanam saat ini di halaman greenhouse, lalu hapus lagi." alih-alih kalimat riwayat; 404 saat hapus (sudah dihapus dari HP lain) dianggap terhapus dan daftar dimuat ulang (`DeleteOutcomeTest`).
+
+Kedua tes backend baru terbukti gagal dengan kode sebelumnya. Sesudah perbaikan: backend 432 tes / 12.064 assertion lulus, JVM 343 lulus, lint 0 error / 19 warning, kontrak dan context check lulus. Instrumentasi tidak dijalankan ulang (perubahan Android hanya di `DeleteOutcome`, tercakup tes JVM).
 
 ## Pembersihan data asli (Task 14): belum dijalankan
 
