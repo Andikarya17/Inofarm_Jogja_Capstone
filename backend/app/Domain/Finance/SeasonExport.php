@@ -154,13 +154,13 @@ final class SeasonExport
     /**
      * Farm-season sales by sales.farm_season_id, so cross-greenhouse sales (season_id null) are listed; each line names its own
      * greenhouse. Farm seasons in the given order (oldest first for "all"), then as the numbered sheet. Only the sales the overview
-     * counts (SaleShares::inActiveGreenhouses), with all their active lines, so the lines add up to the footer.
+     * counts (SaleShares::counted), with all their active lines, so the lines add up to the footer.
      */
     private function farmSales(array $farmSeasonIds): array
     {
         $m = XlsxNumber::money(...);
         $rows = [['Musim', 'Tanggal', 'GH', 'Pembeli', 'Tipe', 'Varietas', 'Kualitas', 'Grade', 'kg', 'Buah', 'Harga/kg (Rp)', 'Total (Rp)']];
-        $scope = fn () => SaleShares::inActiveGreenhouses(DB::table('sales')->whereIn('sales.farm_season_id', $farmSeasonIds ?: [''])
+        $scope = fn () => SaleShares::counted(DB::table('sales')->whereIn('sales.farm_season_id', $farmSeasonIds ?: [''])
             ->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'));
         $order = array_flip($farmSeasonIds);
         $lines = $scope()->join('farm_seasons', 'farm_seasons.id', '=', 'sales.farm_season_id')

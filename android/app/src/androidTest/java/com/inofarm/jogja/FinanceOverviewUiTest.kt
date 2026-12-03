@@ -298,8 +298,8 @@ class FinanceOverviewUiTest {
         scrollTo("finance-season-sales")
         rule.onNodeWithTag("finance-gh-${ghs[0].first}").assertTextContains("Rp300.000",substring=true)
         rule.onNodeWithTag("finance-gh-${ghs[1].first}").assertTextContains("Rp250.000",substring=true)
-        // A turned-off greenhouse is not counted in the season's sales, so it gets no bar.
-        rule.onAllNodesWithTag("finance-gh-${ghs[2].first}").assertCountEquals(0);rule.onAllNodesWithText("GH nonaktif",substring=true).assertCountEquals(0)
+        // The server lists only the greenhouses it counts (3 Dec 2026): a closed season keeps a greenhouse turned off later, so it keeps its bar.
+        rule.onNodeWithTag("finance-gh-${ghs[2].first}").assertTextContains("Rp90.000",substring=true).assertTextContains("GH nonaktif",substring=true)
         shot("finance-per-greenhouse")
     }
 

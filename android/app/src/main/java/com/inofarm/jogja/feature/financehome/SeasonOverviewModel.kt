@@ -192,7 +192,7 @@ data class SeasonSaleRow(val id: String, val date: LocalDate, val paidAt: Offset
 
     companion object {
         /**
-         * Active, paid sales with a line in a greenhouse of [greenhouseNames] (the active greenhouses the overview counts),
+         * Active, paid sales with a line in a greenhouse of [greenhouseNames] (the greenhouses the overview counts),
          * newest first. Lines without a greenhouse (sales from before musim kebun) take the sale's own. Unreadable bodies are skipped.
          */
         fun list(bodies: List<JSONObject>, greenhouseNames: Map<String, String>): List<SeasonSaleRow> = bodies.mapNotNull { body ->

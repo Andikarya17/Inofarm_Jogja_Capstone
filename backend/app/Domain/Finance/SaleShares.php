@@ -62,15 +62,22 @@ final class SaleShares
     }
 
     /**
-     * Narrows a query on `sales` of farm seasons to what farm-season finance counts: active greenhouses only, as the per-number
-     * Keuangan (owner ruling 1 Dec 2026). A one-greenhouse sale counts when its season's greenhouse is active, exactly as the
-     * per-number path. A cross-greenhouse sale (season_id null) counts in full when at least one of its active lines is in an
+     * Narrows a query on `sales` of farm seasons to what farm-season finance counts. A closed farm season counts every sale
+     * (owner ruling 3 Dec 2026, "musim selesai utuh"), and so does $closing, for the frozen copy taken just before the close.
+     * A running one counts active greenhouses only (owner ruling 1 Dec 2026): a one-greenhouse sale when its season's
+     * greenhouse is active, a cross-greenhouse sale (season_id null) in full when at least one of its active lines is in an
      * active member greenhouse of its farm season, so a line in an inactive greenhouse stays inside that sale's total.
      */
-    public static function inActiveGreenhouses(Builder $sales): Builder
+    public static function counted(Builder $sales, bool $closing = false): Builder
     {
+        if ($closing) {
+            return $sales;
+        }
+
         return $sales->where(fn (Builder $q) => $q
-            ->whereExists(fn (Builder $one) => $one->selectRaw('1')->from('seasons as cs')->join('greenhouses as cg', 'cg.id', '=', 'cs.greenhouse_id')
+            ->whereExists(fn (Builder $closed) => $closed->selectRaw('1')->from('farm_seasons as cf')
+                ->whereColumn('cf.id', 'sales.farm_season_id')->where('cf.status', 'closed'))
+            ->orWhereExists(fn (Builder $one) => $one->selectRaw('1')->from('seasons as cs')->join('greenhouses as cg', 'cg.id', '=', 'cs.greenhouse_id')
                 ->whereColumn('cs.id', 'sales.season_id')->where('cg.active', true))
             ->orWhere(fn (Builder $cross) => $cross->whereNull('sales.season_id')
                 ->whereExists(fn (Builder $line) => $line->selectRaw('1')->from('sale_lines as cl')->join('greenhouses as clg', 'clg.id', '=', 'cl.greenhouse_id')
