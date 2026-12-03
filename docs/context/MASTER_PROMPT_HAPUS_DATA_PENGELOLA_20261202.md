@@ -23,8 +23,8 @@ Isinya:
 ## Konteks yang harus kamu tahu
 
 **Posisi kode (2 Desember 2026):**
-- `github/main` = `ee097bb` (Merge PR #98). Musim kebun Fase 1–5 sudah di `main` (PR #96, #97, #98).
-- Branch kerjamu: **`hapus-data-pengelola`** (lokal, belum di-push), dibangun di atas branch `keuangan-musim-selesai-utuh` (`d370bcb`, perbaikan Keuangan "musim selesai utuh" 3 Desember, dari `main` `ee097bb`), lalu commit dokumen saja: rancangan dan rencana asli 29 November, revisi rancangan, revisi rencana, master prompt ini dan penunjuk di `CLAUDE.md` (lihat `git log --oneline -6`). Bila `d370bcb` sudah di-merge ke `main` lewat PR, branch ini cukup disusun ulang di atas `main` itu. Rancangan 29 November yang belum direvisi tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`; **jangan dipakai**.
+- `github/main` = `ec3a357` (Merge PR #99). Musim kebun Fase 1–5 sudah di `main` (PR #96, #97, #98), begitu juga perbaikan Keuangan "musim selesai utuh" 3 Desember (PR #99, `d370bcb`).
+- Branch kerjamu: **`hapus-data-pengelola`** (lokal, belum di-push), dibangun di atas `main` `ec3a357`, berisi commit dokumen saja: rancangan dan rencana asli 29 November, revisi rancangan, revisi rencana, master prompt ini, penunjuk di `CLAUDE.md` dan penyesuaian "musim selesai utuh" (lihat `git log --oneline -7`). Rancangan 29 November yang belum direvisi tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`; **jangan dipakai**.
 - Database aplikasi `inofarm_finance_local` (MySQL `127.0.0.1:3307`) sudah di migration 26: 62 tabel, 31 migration. Rencana ini **tidak menambah migration**.
 
 **Musim kebun (yang harus dihormati rencana ini):**
@@ -62,7 +62,7 @@ Keputusan di spec dan rencana sudah dikonfirmasi pemilik. Jangan membukanya ulan
 ## Sebelum mulai mengerjakan (wajib, setiap sesi)
 
 1. `git status` dan `git branch --show-current`. Perubahan pemilik yang belum di-commit saat ini: `AGENTS.md` dan `CLAUDE.md` (blok `<!-- antislop:start -->` … `<!-- antislop:end -->` di akhir berkas), dan beberapa berkas untracked di `docs/context/` dan `scripts/` (`start-backend-for-studio.ps1`, `check-makalah-formulas.php`). **Jangan disentuh, jangan di-stage, jangan dibuang, jangan di-stash.**
-2. `git fetch github` (remote bernama `github`). Pastikan `github/main` masih `ee097bb` atau turunannya. Bila `main` sudah maju, laporkan dan tanyakan apakah branch perlu disusun ulang.
+2. `git fetch github` (remote bernama `github`). Pastikan `github/main` masih `ec3a357` atau turunannya. Bila `main` sudah maju, laporkan dan tanyakan apakah branch perlu disusun ulang.
 3. `git switch hapus-data-pengelola`. Bila ditolak karena perubahan pemilik, berhenti dan tanyakan.
 4. Pastikan plugin **superpowers** ada di akunmu. Jalankan rencana dengan `superpowers:executing-plans` (ledger di `.superpowers/sdd/2026-11-29-hapus-data-pengelola/`, folder ini jangan di-commit). Muat juga `superpowers:test-driven-development`.
 5. Tool (jangan mengubah konfigurasi pemilik):

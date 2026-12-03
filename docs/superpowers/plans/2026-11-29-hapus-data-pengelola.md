@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (keputusan pemilik: dikerjakan langsung di sesi, satu tinjauan seluruh branch di akhir). Steps use checkbox (`- [ ]`) syntax for tracking. Langkah bertanda **BERHENTI** menunggu jawaban pemilik di chat.
 
-**Revisi 2 Desember 2026** untuk musim kebun (Fase 1–5 sudah di `main` `ee097bb` dan di `inofarm_finance_local`, migration 26). Rencana asli 29 November tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`.
+**Revisi 2 Desember 2026** untuk musim kebun (Fase 1–5 sudah di `main` dan di `inofarm_finance_local`, migration 26). Rencana asli 29 November tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`.
 
 **Goal:** Pengelola bisa menghapus permanen data yang belum dipakai (GH dua tahap, musim kebun kosong), GH nonaktif disembunyikan dari Beranda dan pemilih Catat dengan aturan uang musim kebun tetap (musim berjalan: GH aktif saja; musim selesai: semua anggota), ada perintah purge untuk GH uji coba, lima GH uji coba hilang dari `inofarm_finance_local` (UJI Pemulihan lewat purge, empat lain lewat Hapus di aplikasi), ikon mata Keuangan dihapus, dan satuan semprot menjadi mL/L/gram.
 

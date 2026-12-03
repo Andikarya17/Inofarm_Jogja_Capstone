@@ -6,7 +6,7 @@ Tanggal: 29 November 2026, **direvisi 2 Desember 2026** untuk musim kebun (Fase 
 
 Rancangan 29 November ditulis sebelum ada musim kebun. Pemilik memutuskan pada 2 Desember 2026:
 
-1. **Aturan uang musim kebun menang** (1 Desember, dipertajam 3 Desember "musim selesai utuh", sudah dikerjakan di `keuangan-musim-selesai-utuh` `d370bcb`): Keuangan musim kebun yang **berjalan** hanya menghitung **GH aktif**; musim kebun yang **selesai** menghitung semua GH anggotanya, aktif atau tidak. Bagian lama "uang GH nonaktif tetap dihitung" dan pengali "semua GH bermusim" **dibuang**.
+1. **Aturan uang musim kebun menang** (1 Desember, dipertajam 3 Desember "musim selesai utuh", sudah di `main` lewat PR #99, `d370bcb`): Keuangan musim kebun yang **berjalan** hanya menghitung **GH aktif**; musim kebun yang **selesai** menghitung semua GH anggotanya, aktif atau tidak. Bagian lama "uang GH nonaktif tetap dihitung" dan pengali "semua GH bermusim" **dibuang**.
 2. "Hapus musim" sekarang berarti **hapus musim kebun** yang belum pernah dipakai. Keanggotaan satu GH (`seasons`) tidak lagi dihapus lewat resource master; mengeluarkan GH yang belum punya kelompok sudah ada ("Keluarkan GH" di Halaman musim).
 3. Hapus GH dan purge ikut menangani tabel musim kebun.
 4. GH3 dan Gh4 **tetap uji coba dan dihapus** walaupun sudah mulai semai 17 November di Musim 1.
