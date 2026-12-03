@@ -127,7 +127,7 @@ class FinanceAdminUiTest {
         val sent=java.util.Collections.synchronizedList(mutableListOf<Triple<String,String,JSONObject>>())
         @Volatile var running:String?="grp1";@Volatile var ghVersion=3L
         /** Delete fixtures: an inactive third greenhouse, a used material, server refusals per path, and what was deleted. */
-        @Volatile var withInactive=false;@Volatile var withDithane=false
+        @Volatile var withInactive=false;@Volatile var withDithane=false;@Volatile var withFresh=false
         val deleted=java.util.Collections.synchronizedSet(mutableSetOf<String>())
         val refusals=java.util.concurrent.ConcurrentHashMap<String,JSONObject>()
         private fun page(vararg rows:JSONObject)=JSONObject().put("data",org.json.JSONArray(rows.toList())).put("next_cursor",JSONObject.NULL)
@@ -168,7 +168,8 @@ class FinanceAdminUiTest {
                     "grades" -> if(gh=="G1") page(JSONObject().put("id","R1").put("name","Layak").put("active",true).put("version",1)) else page()
                     "assignments" -> page(JSONObject().put("id","A1").put("greenhouse_id","G1").put("user_name","Pekerja Satu").put("active",true).put("effective_until",JSONObject.NULL).put("version",1))
                     "users" -> page(JSONObject().put("id",me).put("name","Pengelola").put("email","pengelola@example.invalid").put("role","manager").put("active",true).put("version",1).put("greenhouse_id","1d2c7a52-0000-4000-8000-000000000001"),
-                        JSONObject().put("id","W1").put("name","Pekerja Satu").put("email","pekerja@example.invalid").put("role","worker").put("active",true).put("version",5).put("greenhouse_id","1d2c7a52-0000-4000-8000-000000000001"))
+                        *listOfNotNull(JSONObject().put("id","W1").put("name","Pekerja Satu").put("email","pekerja@example.invalid").put("role","worker").put("active",true).put("version",5).put("greenhouse_id","1d2c7a52-0000-4000-8000-000000000001").put("deletable",false),
+                        if(withFresh && "W2" !in deleted) JSONObject().put("id","W2").put("name","Akun Salah").put("email","salah@example.invalid").put("role","worker").put("active",true).put("version",1).put("greenhouse_id","1d2c7a52-0000-4000-8000-000000000001").put("deletable",true) else null).toTypedArray())
                     else -> page()
                 }
             }
@@ -412,6 +413,68 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("customers-type-retail").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Toko Sayur Segar").fetchSemanticsNodes().isNotEmpty()}
         assertTrue("retail" in queries);rule.onNodeWithText("2 transaksi",substring=true).assertExists();shot("customers-retail")
+    }
+    @Test fun accountDeleteOnlyWhenDeletable() {
+        val server=KelolaServer();server.withFresh=true
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.USER,onClose={})}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("person-W1").performClick()
+        rule.waitUntil(5000) {rule.onAllNodesWithTag("account-page").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("account-page").performScrollToNode(hasText("Akun sudah punya riwayat, nonaktifkan saja."))
+        rule.onAllNodesWithTag("account-delete").assertCountEquals(0)
+        rule.onNodeWithTag("kelola-back").performClick()
+        rule.waitUntil(5000) {rule.onAllNodesWithTag("person-W2").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("person-W2").performClick()
+        rule.waitUntil(5000) {rule.onAllNodesWithTag("account-page").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("account-page").performScrollToNode(hasTestTag("account-delete"))
+        rule.onNodeWithTag("account-delete").performClick()
+        rule.onNodeWithText("Hapus Akun Salah?").assertIsDisplayed();shot("kelola-account-delete")
+        rule.onNodeWithTag("danger-confirm").performClick()
+        rule.waitUntil(10000) {server.sent.any {it.second=="users/W2/delete"}}
+        val body=server.sent.single {it.second=="users/W2/delete"}.third
+        assertEquals("users",body.getString("entity_type"));assertEquals(1,body.getInt("base_version"))
+        // The account list is read for the first active greenhouse; the delete names the same placement.
+        assertEquals("G1",body.getJSONObject("payload").getString("greenhouse_id"))
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
+        rule.onAllNodesWithTag("person-W2").assertCountEquals(0)
+    }
+    @Test fun customerRenameAndDeactivate() {
+        val sent=java.util.Collections.synchronizedList(mutableListOf<Pair<String,JSONObject>>());val queries=java.util.Collections.synchronizedList(mutableListOf<Map<String,String>>())
+        var row=JSONObject().put("id","C1").put("type","consumer").put("name","Pembeli salah").put("whatsapp","6281234567890").put("whatsapp_display","0812-3456-7890")
+            .put("purchase_count",0).put("total_kg","0").put("source","import").put("record_state","active").put("version",1)
+        val api=object:FinanceApi {
+            override fun validateBase(base:String)=base
+            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
+                if(path=="sync/status") return JSONObject().put("schema_version","2").put("sync_epoch",epoch)
+                if(method=="GET") {
+                    queries+=query
+                    val visible=row.getString("record_state")=="active" || query["include_inactive"]=="1"
+                    return JSONObject().put("data",org.json.JSONArray(if(query["type"]=="consumer" && visible) listOf(row) else emptyList()))
+                }
+                sent+=path to body!!
+                val p=body.getJSONObject("payload")
+                row=JSONObject(row.toString()).put("name",p.getString("name")).put("record_state",p.getString("record_state")).put("version",row.getInt("version")+1)
+                return JSONObject().put("operation_id",body.getString("operation_id")).put("entity_id","C1").put("version",row.getInt("version")).put("data",row)
+            }
+        }
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {com.inofarm.jogja.feature.customers.CustomerListScreen(session,vault.generation,com.inofarm.jogja.feature.customers.CustomerRepository(vault,api)) {}}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("customer-row-C1").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("customer-row-C1").performClick()
+        rule.onNodeWithTag("customer-name").performTextReplacement("Bu Sari")
+        Espresso.closeSoftKeyboard();shot("customer-edit")
+        rule.onNodeWithTag("customer-save").performScrollTo().performClick()
+        rule.waitUntil(10000) {sent.any {it.first=="customers/C1"}}
+        val rename=sent.first {it.first=="customers/C1"}.second
+        assertEquals("Bu Sari",rename.getJSONObject("payload").getString("name"));assertEquals(1,rename.getInt("base_version"));assertEquals("update",rename.getString("action"))
+        rule.waitUntil(10000) {rule.onAllNodesWithText("Bu Sari").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("customer-row-C1").performClick()
+        rule.onNodeWithTag("customer-toggle").performScrollTo().assertTextContains("Nonaktifkan").performClick()
+        rule.waitUntil(10000) {sent.count {it.first=="customers/C1"}==2}
+        assertEquals("cancelled",sent.last().second.getJSONObject("payload").getString("record_state"));assertEquals(2,sent.last().second.getInt("base_version"))
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("customer-row-C1").fetchSemanticsNodes().isEmpty()}
+        rule.onNodeWithTag("customers-show-inactive").performClick()
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("customer-row-C1").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(queries.any {it["include_inactive"]=="1"});rule.onNodeWithText("Nonaktif",substring=true).assertExists()
     }
     @Test fun consumerPriceConflictReloadsTheListAndTheRetryUsesTheFreshVersion() {
         val server=PriceServer();server.conflictOnce=true

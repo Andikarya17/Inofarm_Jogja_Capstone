@@ -137,7 +137,9 @@ import org.json.JSONObject
                             onCopy = { source -> vm.copyMasters(source, onAccepted) })
                         route.startsWith("off:") -> DeactivatePage(route.removePrefix("off:"), state, vm, back, unsentFor, onAccepted)
                         route == "people" -> PeoplePage(session, state, back, push, edit, resume)
-                        route.startsWith("account:") -> AccountPage(session, route.removePrefix("account:"), state, back, edit)
+                        route.startsWith("account:") -> AccountPage(session, route.removePrefix("account:"), state, back, edit) { row ->
+                            vm.askDelete(AdminResource.USER, listOf(row), "Hapus ${row.optString("name")}?", listOf("Penugasannya ikut terhapus. Akun ini tidak bisa masuk lagi."))
+                        }
                         else -> parseList(route)?.let { (resource, gh) ->
                             MasterListPage(resource, gh, nameOf(gh), state, vm, back, resume,
                                 onSwitch = { other -> replaceTop(listRoute(other, gh)) },
@@ -163,7 +165,7 @@ import org.json.JSONObject
         state.deleting?.let { ask ->
             val single = ask.rows.singleOrNull()
             com.inofarm.jogja.core.design.FarmDangerDialog(ask.title, ask.consequences, state.busy, ask.outcome,
-                onConfirm = { vm.confirmDelete(onAccepted, onDeleted = { if (ask.resource == AdminResource.GREENHOUSE) back() }) },
+                onConfirm = { vm.confirmDelete(onAccepted, onDeleted = { if (ask.resource == AdminResource.GREENHOUSE || ask.resource == AdminResource.USER) back() }) },
                 onDismiss = vm::dismissDelete,
                 onDeactivateInstead = if (single != null && ask.resource != AdminResource.GREENHOUSE && single.optBoolean("active", true)) { { vm.deactivateInstead(onAccepted) } } else null,
                 failure = ask.failure)

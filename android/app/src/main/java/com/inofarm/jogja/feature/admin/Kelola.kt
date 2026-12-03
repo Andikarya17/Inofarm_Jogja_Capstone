@@ -663,7 +663,8 @@ private fun roleLabel(row: JSONObject) = if (row.optString("role") == "manager")
 }
 
 @Composable
-internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state: AdminState, back: () -> Unit, edit: Edit) {
+internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state: AdminState, back: () -> Unit, edit: Edit,
+                                     onDelete: (JSONObject) -> Unit = {}) {
     val row = state.rows.find { it.optString("id") == id }.takeIf { state.resource == AdminResource.USER }
     val self = id == session.scope.accountId
     val colors = MaterialTheme.colorScheme
@@ -725,11 +726,19 @@ internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state:
                     } else KelolaRow("Aktifkan lagi", null, Modifier.testTag("account-activate"), enabled, hint = "Akun bisa masuk lagi", tile = FarmIcon.Check to FarmTone.Good) {
                         edit(row, setOf("active", "reason"), mapOf("active" to "true"))
                     }
+                    // Only an account that never acted (made by mistake) can go; the server says so in "deletable".
+                    if (row.optBoolean("deletable", false)) {
+                        FarmRowDivider(FarmSpace.Large)
+                        KelolaRow("Hapus akun", null, Modifier.testTag("account-delete"), enabled, danger = true,
+                            hint = "Hanya untuk akun yang belum pernah dipakai", tile = FarmIcon.Trash to FarmTone.Error) { onDelete(row) }
+                    }
                 }
             }
         }
         item("note") {
-            Text(if (self) "Anda tidak bisa menonaktifkan atau mengubah peran akun sendiri." else "Catatan yang sudah dibuat akun ini tetap ada setelah dinonaktifkan.",
+            Text(if (self) "Anda tidak bisa menonaktifkan atau mengubah peran akun sendiri."
+                else if (row.optBoolean("deletable", false)) "Catatan yang sudah dibuat akun ini tetap ada setelah dinonaktifkan."
+                else "Akun sudah punya riwayat, nonaktifkan saja.",
                 Modifier.padding(horizontal = FarmSpace.Tiny), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
