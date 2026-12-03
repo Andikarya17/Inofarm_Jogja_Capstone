@@ -3,6 +3,7 @@
 namespace App\Domain\Cultivation;
 
 use App\Domain\Contracts\DomainFailure;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,6 +43,63 @@ final class MasterDeletion
         }
 
         return $reasons;
+    }
+
+    /**
+     * What keeps a greenhouse alive. Empty planting groups and empty memberships are not references; they go with it.
+     * A greenhouse may not leave a farm season empty, nor leave one that was closed: a closed season counts every
+     * member (3 Dec 2026), so its numbers must stay equal to its frozen copy.
+     *
+     * @return list<array{kind:string,count:int}>
+     */
+    public function greenhouseReferences(string $id): array
+    {
+        $seasons = DB::table('seasons')->where('greenhouse_id', $id)->pluck('id')->all();
+        $groups = DB::table('planting_groups')->whereIn('season_id', $seasons)->pluck('id')->all();
+        $counts = [
+            'activities' => DB::table('activities')->where(fn ($q) => $q->whereIn('season_id', $seasons)->orWhereIn('planting_group_id', $groups))->count(),
+            'harvests' => DB::table('harvests')->whereIn('planting_group_id', $groups)->count(),
+            'sales' => DB::table('sales')->where(fn ($q) => $q->where('greenhouse_id', $id)->orWhereIn('season_id', $seasons))->count(),
+            'sale_lines' => DB::table('sale_lines')->where(fn ($q) => $q->where('greenhouse_id', $id)->orWhereIn('planting_group_id', $groups))->count(),
+            'expenses' => DB::table('expenses')->where('greenhouse_id', $id)->count(),
+            'cost_allocations' => DB::table('cost_allocations')->whereIn('season_id', $seasons)->count(),
+            'assets' => DB::table('assets')->where('greenhouse_id', $id)->count(),
+            'depreciation_allocations' => DB::table('depreciation_allocations')->where(fn ($q) => $q->where('greenhouse_id', $id)->orWhereIn('season_id', $seasons))->count(),
+            'report_snapshots' => DB::table('report_snapshots')->where(fn ($q) => $q->where('greenhouse_id', $id)->orWhereIn('season_id', $seasons))->count(),
+            'investment_scenarios' => DB::table('investment_scenarios')->where('greenhouse_id', $id)->count(),
+            'record_attachments' => DB::table('record_attachments')->where('greenhouse_id', $id)->count(),
+        ];
+        $farms = DB::table('seasons')->where('greenhouse_id', $id)->whereNotNull('farm_season_id')->distinct()->pluck('farm_season_id');
+        $counts['last_member_of_farm_season'] = $farms->filter(fn ($farm) => DB::table('seasons')->where('farm_season_id', $farm)->count() === 1)->count();
+        $counts['member_of_closed_farm_season'] = DB::table('farm_season_archives')->whereIn('farm_season_id', $farms)->distinct()->count('farm_season_id');
+
+        return array_values(array_map(fn ($kind) => ['kind' => $kind, 'count' => $counts[$kind]],
+            array_keys(array_filter($counts, fn ($count) => $count > 0))));
+    }
+
+    /**
+     * Deletes an inactive, unused greenhouse with everything that only belonged to it, in foreign key order.
+     *
+     * @return array{deleted_rows: array<string,int>, farm_seasons: list<array{id:string,name:string}>, feed: list<array>}
+     */
+    public function deleteGreenhouse(User $current, array $op, string $id): array
+    {
+        DB::table('greenhouses')->where('id', $id)->update(['running_group_id' => null]);
+        $seasons = DB::table('seasons')->where('greenhouse_id', $id)->pluck('id')->all();
+        $groups = DB::table('planting_groups')->whereIn('season_id', $seasons)->pluck('id')->all();
+        $rows = [];
+        foreach (['schedules', 'targets'] as $table) {
+            $rows[$table] = DB::table($table)->whereIn('planting_group_id', $groups)->delete();
+        }
+        $rows['planting_groups'] = DB::table('planting_groups')->whereIn('id', $groups)->delete();
+        $rows['seasons'] = count($seasons);
+        $farm = app(FarmSeasonService::class)->dropGreenhouseMemberships($current, $op, $id);
+        foreach (['materials', 'units', 'varieties', 'grades', 'expense_categories', 'greenhouse_assignments', 'change_feed'] as $table) {
+            $rows[$table] = DB::table($table)->where('greenhouse_id', $id)->delete();
+        }
+        DB::table('greenhouses')->where('id', $id)->delete();
+
+        return ['deleted_rows' => $rows, 'farm_seasons' => $farm['farm_seasons'], 'feed' => $farm['feed']];
     }
 
     public function assertUnused(string $table, string $id): void

@@ -169,6 +169,42 @@ final class FarmSeasonService
         return $farm;
     }
 
+    /**
+     * Deletes the (empty) member seasons of a greenhouse that is being deleted or purged, the way removeMember does:
+     * each farm season that loses a member gets a new version, an audit row and a manager-only farm feed row. The
+     * greenhouse's own feed rows go with it, so the member tombstones are audit-only.
+     *
+     * @return array{farm_seasons: list<array{id:string,name:string}>, feed: list<array>}
+     */
+    public function dropGreenhouseMemberships(User $current, array $op, string $greenhouseId): array
+    {
+        $members = DB::table('seasons')->where('greenhouse_id', $greenhouseId)->orderBy('id')->lockForUpdate()->get();
+        $farms = [];
+        foreach ($members as $member) {
+            $body = $this->masters->publicRow('seasons', $member);
+            DB::table('seasons')->where('id', $member->id)->delete();
+            $this->touched($current, $op, 'seasons', $greenhouseId, $body, ['version' => $member->version + 1] + $body, true);
+            if ($member->farm_season_id !== null) {
+                $farms[$member->farm_season_id] = true;
+            }
+        }
+        $result = ['farm_seasons' => [], 'feed' => []];
+        foreach (array_keys($farms) as $farmId) {
+            $farm = DB::table('farm_seasons')->where('id', $farmId)->lockForUpdate()->first();
+            $before = $this->publicRow($farm);
+            $after = $this->bumpFarm($farm);
+            $after['removed_greenhouse_id'] = $greenhouseId;
+            DB::table('audit_logs')->insert(['actor_id' => $current->id, 'operation_id' => $op['operation_id'], 'entity_type' => 'farm_season',
+                'entity_id' => $farmId, 'action' => 'farm_'.$op['action'], 'version' => $after['version'], 'reason' => $op['payload']['reason'] ?? null,
+                'changes' => json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR), 'server_at' => now()]);
+            $result['farm_seasons'][] = ['id' => $farmId, 'name' => $farm->name];
+            $result['feed'][] = ['greenhouse_id' => null, 'audience' => 'manager', 'entity_type' => 'farm_season', 'entity_id' => $farmId,
+                'version' => $after['version'], 'body' => $after];
+        }
+
+        return $result;
+    }
+
     private function bumpFarm(object $farm, array $extra = []): array
     {
         DB::table('farm_seasons')->where('id', $farm->id)->update($extra + ['version' => $farm->version + 1, 'updated_at' => now()]);
