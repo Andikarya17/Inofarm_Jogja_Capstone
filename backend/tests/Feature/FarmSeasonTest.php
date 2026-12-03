@@ -695,4 +695,107 @@ class FarmSeasonTest extends FinanceTestCase
         $this->assertSame('2026-10-10', $row->start_date);
         $this->assertSame(2, (int) $row->version);
     }
+
+    private function deleteFarm(string $id): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/farm-seasons/'.$id.'/delete', $this->operation('farm_season', [], 'delete', $id,
+            (int) DB::table('farm_seasons')->where('id', $id)->value('version')));
+    }
+
+    /** One group in the member with one 20 kg saleable harvest; returns the sale line for 5 kg. */
+    private function harvestLine(string $ghId, string $seasonId): array
+    {
+        $variety = $this->createMaster('varieties', ['greenhouse_id' => $ghId, 'name' => 'Golden']);
+        $group = $this->createMaster('planting_groups', ['season_id' => $seasonId, 'variety_id' => $variety['id'],
+            'name' => 'Golden', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => '2026-10-25']);
+        $item = (string) Str::uuid();
+        $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $group['id'], 'occurred_at' => '2026-11-20T12:00:00+07:00',
+            'notes' => '', 'items' => [['id' => $item, 'quality' => 'saleable', 'fruit_count' => null, 'weight_kg' => '20']]]))->assertCreated();
+
+        return ['id' => (string) Str::uuid(), 'planting_group_id' => $group['id'], 'grade_id' => DB::table('harvest_items')->where('id', $item)->value('grade_id'),
+            'quantity_kg' => '5', 'fruit_count' => null, 'price_per_kg' => '20000', 'buyer_grade' => null];
+    }
+
+    public function test_unused_farm_season_is_deleted_with_members(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $b = $this->gh('GH B');
+        $farm = $this->farm([$a['id'], $b['id']])->assertCreated()->json('data');
+        $seasons = array_column($farm['members'], 'season_id', 'greenhouse_id');
+        $variety = $this->createMaster('varieties', ['greenhouse_id' => $a['id'], 'name' => 'Golden']);
+        $group = $this->createMaster('planting_groups', ['season_id' => $seasons[$a['id']], 'variety_id' => $variety['id'],
+            'name' => 'Golden', 'population' => 100, 'sowing_date' => '2026-10-21', 'transplant_date' => null]);
+        $this->postJson('/api/v2/greenhouses/'.$a['id'].'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $group['id'], 'reason' => null], 'designate_period', $a['id'], 1))->assertOk();
+        $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farm['id'])->assertOk();
+
+        $this->deleteFarm($farm['id'])->assertOk()->assertJsonPath('data.deleted', true)->assertJsonPath('data.id', $farm['id']);
+
+        $this->assertDatabaseMissing('farm_seasons', ['id' => $farm['id']]);
+        $this->assertSame(0, DB::table('seasons')->whereIn('greenhouse_id', [$a['id'], $b['id']])->count());
+        $this->assertDatabaseMissing('planting_groups', ['id' => $group['id']]);
+        $this->assertSame(0, DB::table('season_cost_sheets')->where('farm_season_id', $farm['id'])->count());
+        $this->assertNull(DB::table('greenhouses')->where('id', $a['id'])->value('running_group_id'));
+        $farmRow = DB::table('change_feed')->whereNull('greenhouse_id')->where('entity_id', $farm['id'])->orderByDesc('sequence')->first();
+        $this->assertSame(['farm_season', 'manager', 1], [$farmRow->entity_type, $farmRow->audience, (int) $farmRow->tombstone]);
+        foreach ([$a['id'], $b['id']] as $gh) {
+            $row = DB::table('change_feed')->where('greenhouse_id', $gh)->where('entity_id', $seasons[$gh])->orderByDesc('sequence')->first();
+            $this->assertSame(1, (int) $row->tombstone);
+        }
+        $this->assertSame(1, (int) DB::table('change_feed')->where('entity_id', $group['id'])->orderByDesc('sequence')->value('tombstone'));
+        $this->assertDatabaseHas('entity_identities', ['entity_id' => $farm['id']]);
+        // Both greenhouses are free to join another season.
+        $this->farm([$a['id'], $b['id']], 'Musim Baru')->assertCreated();
+    }
+
+    public function test_farm_season_with_filled_cost_sheet_is_in_use(): void
+    {
+        $this->asUser($this->account());
+        $farm = $this->farm([$this->gh('GH A')['id']])->assertCreated()->json('data');
+        $sheet = $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farm['id'])->assertOk()->json('data.0');
+        $lines = array_map(fn ($line) => ['id' => $line['id'], 'name' => $line['name'], 'cost_class' => $line['cost_class'],
+            'is_required' => $line['is_required'], 'amount' => '1000.00'], $sheet['lines']);
+        $this->patchJson('/api/v2/season-cost-sheets/'.$sheet['id'],
+            $this->operation('season_cost_sheet', ['lines' => $lines], 'update', $sheet['id'], $sheet['version']))->assertOk();
+
+        $this->deleteFarm($farm['id'])->assertConflict()->assertJsonPath('code', 'in_use')
+            ->assertJsonPath('reasons', [['kind' => 'season_cost_lines', 'count' => count($lines)]]);
+        $this->assertDatabaseHas('farm_seasons', ['id' => $farm['id']]);
+    }
+
+    public function test_closed_farm_season_with_archive_is_in_use(): void
+    {
+        $this->asUser($this->account());
+        $farm = $this->farm([$this->gh('GH A')['id']])->assertCreated()->json('data');
+        $this->closeFarm($farm['id'], $farm['version'])->assertOk();
+
+        $this->deleteFarm($farm['id'])->assertConflict()->assertJsonPath('reasons', [['kind' => 'farm_season_archives', 'count' => 1]]);
+        $this->reopenFarm($farm['id'], $farm['version'] + 1)->assertOk();
+        $this->deleteFarm($farm['id'])->assertConflict()->assertJsonPath('reasons.0.kind', 'farm_season_archives');
+    }
+
+    public function test_farm_season_with_sale_is_in_use(): void
+    {
+        $this->asUser($this->account());
+        $a = $this->gh('GH A');
+        $farm = $this->farm([$a['id']])->assertCreated()->json('data');
+        $line = $this->harvestLine($a['id'], $farm['members'][0]['season_id']);
+        $this->postJson('/api/v2/sales', $this->operation('sale', ['farm_season_id' => $farm['id'], 'paid_at' => '2026-11-20T10:00:00+07:00',
+            'payment_status' => 'paid', 'customer_type' => 'retail', 'customer_name' => 'Toko Sari', 'notes' => '', 'lines' => [$line]]))->assertCreated();
+
+        $kinds = array_column($this->deleteFarm($farm['id'])->assertConflict()->assertJsonPath('code', 'in_use')->json('reasons'), 'kind');
+        $this->assertContains('sales', $kinds);
+        $this->assertContains('planting_groups', $kinds);
+    }
+
+    public function test_worker_cannot_delete_farm_season(): void
+    {
+        $this->asUser($this->account());
+        $farm = $this->farm([$this->gh('GH A')['id']])->assertCreated()->json('data');
+
+        $this->asUser($this->account('worker'));
+        $this->deleteFarm($farm['id'])->assertForbidden();
+        $this->assertDatabaseHas('farm_seasons', ['id' => $farm['id']]);
+    }
 }

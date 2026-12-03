@@ -75,6 +75,7 @@ final class FarmSeasonService
                 'remove_member' => $this->removeMember($current, $op),
                 'close' => $this->close($current, $op),
                 'reopen' => $this->reopen($current, $op),
+                'delete' => $this->delete($current, $op),
                 default => abort(422, 'Aksi tidak dikenal.'),
             };
         });
@@ -167,6 +168,81 @@ final class FarmSeasonService
         }
 
         return $farm;
+    }
+
+    /**
+     * Deletes a farm season nobody has used (2 Dec 2026): never closed, no records, an empty or unfilled cost sheet.
+     * Its memberships and their empty groups go with it; a used season keeps "Tutup musim".
+     */
+    private function delete(User $current, array $op): array
+    {
+        $farm = $this->lockedFarm($op);
+        $reasons = $this->deleteReasons($farm->id);
+        if ($reasons !== []) {
+            throw new DomainFailure('in_use', 'Musim ini sudah dipakai. Tutup musim saja.', 409, reasons: $reasons);
+        }
+        $before = $this->publicRow($farm);
+        $members = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('id')->lockForUpdate()->get();
+        $groups = DB::table('planting_groups')->whereIn('season_id', $members->pluck('id')->all())->orderBy('id')->lockForUpdate()->get();
+        $groupGreenhouse = $groups->mapWithKeys(fn ($group) => [$group->id => $members->firstWhere('id', $group->season_id)->greenhouse_id]);
+        $now = now();
+        $feed = [];
+        // Same shape as POST greenhouses/{id}/running-period with no group.
+        foreach (DB::table('greenhouses')->whereIn('running_group_id', $groups->pluck('id')->all())->orderBy('id')->lockForUpdate()->get() as $gh) {
+            $ghBefore = $this->masters->publicRow('greenhouses', $gh);
+            DB::table('greenhouses')->where('id', $gh->id)->update(['running_group_id' => null, 'running_period_reviewed' => true,
+                'version' => $gh->version + 1, 'updated_at' => $now]);
+            $feed[] = $this->touched($current, $op, 'greenhouses', $gh->id, $ghBefore,
+                $this->masters->publicRow('greenhouses', DB::table('greenhouses')->where('id', $gh->id)->first()));
+        }
+        foreach (['schedules', 'targets'] as $table) {
+            foreach (DB::table($table)->whereIn('planting_group_id', $groups->pluck('id')->all())->orderBy('id')->get() as $row) {
+                $body = app(ReferenceService::class)->publicRow($row);
+                DB::table($table)->where('id', $row->id)->delete();
+                $feed[] = $this->touched($current, $op, $table, $groupGreenhouse[$row->planting_group_id], $body, ['version' => $row->version + 1] + $body, true);
+            }
+        }
+        foreach ($groups as $group) {
+            $body = $this->masters->publicRow('planting_groups', $group);
+            DB::table('planting_groups')->where('id', $group->id)->delete();
+            $feed[] = $this->touched($current, $op, 'planting_groups', $groupGreenhouse[$group->id], $body, ['version' => $group->version + 1] + $body, true);
+        }
+        foreach ($members as $member) {
+            $body = $this->masters->publicRow('seasons', $member);
+            DB::table('seasons')->where('id', $member->id)->delete();
+            $feed[] = $this->touched($current, $op, 'seasons', $member->greenhouse_id, $body, ['version' => $member->version + 1] + $body, true);
+        }
+        $sheets = DB::table('season_cost_sheets')->where('farm_season_id', $farm->id)->pluck('id')->all();
+        DB::table('season_cost_lines')->whereIn('sheet_id', $sheets)->delete();
+        DB::table('season_cost_sheets')->whereIn('id', $sheets)->delete();
+        DB::table('farm_seasons')->where('id', $farm->id)->delete();
+
+        return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true],
+            'greenhouse_id' => null, 'farm_feed' => true, 'feed' => $feed];
+    }
+
+    /** @return list<array{kind:string,count:int}> what makes a farm season "used"; empty when it may be deleted */
+    public function deleteReasons(string $farmId): array
+    {
+        $seasons = DB::table('seasons')->where('farm_season_id', $farmId)->pluck('id')->all();
+        $groups = DB::table('planting_groups')->whereIn('season_id', $seasons)->pluck('id')->all();
+        $counts = [
+            'farm_season_archives' => DB::table('farm_season_archives')->where('farm_season_id', $farmId)->count(),
+            'planting_groups' => DB::table('planting_groups')->whereIn('id', $groups)->where(fn ($q) => $q
+                ->whereExists(fn ($e) => $e->from('activities')->whereColumn('activities.planting_group_id', 'planting_groups.id'))
+                ->orWhereExists(fn ($e) => $e->from('harvests')->whereColumn('harvests.planting_group_id', 'planting_groups.id'))
+                ->orWhereExists(fn ($e) => $e->from('sale_lines')->whereColumn('sale_lines.planting_group_id', 'planting_groups.id')))->count(),
+            'activities' => DB::table('activities')->where(fn ($q) => $q->whereIn('season_id', $seasons)->orWhereIn('planting_group_id', $groups))->count(),
+            'sales' => DB::table('sales')->where(fn ($q) => $q->where('farm_season_id', $farmId)->orWhereIn('season_id', $seasons))->count(),
+            'cost_allocations' => DB::table('cost_allocations')->whereIn('season_id', $seasons)->count(),
+            'depreciation_allocations' => DB::table('depreciation_allocations')->whereIn('season_id', $seasons)->count(),
+            'report_snapshots' => DB::table('report_snapshots')->whereIn('season_id', $seasons)->count(),
+            'season_cost_lines' => DB::table('season_cost_lines')->join('season_cost_sheets', 'season_cost_sheets.id', '=', 'season_cost_lines.sheet_id')
+                ->where('season_cost_sheets.farm_season_id', $farmId)->whereNotNull('season_cost_lines.amount')->count(),
+        ];
+
+        return array_values(array_map(fn ($kind) => ['kind' => $kind, 'count' => $counts[$kind]],
+            array_keys(array_filter($counts, fn ($count) => $count > 0))));
     }
 
     /**
