@@ -4,7 +4,7 @@
 
 **Revisi 2 Desember 2026** untuk musim kebun (Fase 1–5 sudah di `main` `ee097bb` dan di `inofarm_finance_local`, migration 26). Rencana asli 29 November tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`.
 
-**Goal:** Pengelola bisa menghapus permanen data yang belum dipakai (GH dua tahap, musim kebun kosong), GH nonaktif disembunyikan dari Beranda dan pemilih Catat dengan aturan uang 1 Desember tetap (GH aktif saja), ada perintah purge untuk GH uji coba, lima GH uji coba hilang dari `inofarm_finance_local` (UJI Pemulihan lewat purge, empat lain lewat Hapus di aplikasi), ikon mata Keuangan dihapus, dan satuan semprot menjadi mL/L/gram.
+**Goal:** Pengelola bisa menghapus permanen data yang belum dipakai (GH dua tahap, musim kebun kosong), GH nonaktif disembunyikan dari Beranda dan pemilih Catat dengan aturan uang musim kebun tetap (musim berjalan: GH aktif saja; musim selesai: semua anggota), ada perintah purge untuk GH uji coba, lima GH uji coba hilang dari `inofarm_finance_local` (UJI Pemulihan lewat purge, empat lain lewat Hapus di aplikasi), ikon mata Keuangan dihapus, dan satuan semprot menjadi mL/L/gram.
 
 **Architecture:** Server menambah aksi `delete` pada ledger mutasi (`MutationLedger`) dengan pemeriksa rujukan per tabel (`MasterDeletion`), menghasilkan audit `delete` dan tombstone feed. GH yang dihapus keluar dari scope (feed diputar ulang, Android membuang cache GH yang hilang); keanggotaan musim kebunnya ikut terhapus dan musim kebun yang terdampak mendapat versi baru dan baris feed tingkat kebun, mengikuti pola `FarmSeasonService::removeMember`. Purge adalah perintah Artisan dengan urutan FK yang sama tanpa pemeriksa rujukan. Android menambah dialog bahaya bersama, aksi Hapus di Kelola dan Halaman musim, dan menyaring GH nonaktif.
 
@@ -18,7 +18,7 @@
 - Tanpa migration baru (database tetap 62 tabel, 31 migration). `customers.record_state` tetap `active`/`cancelled`.
 - Hapus hanya untuk role `manager`, hanya online (tidak lewat outbox), envelope mutasi biasa: `action: "delete"`, `base_version` = versi terakhir.
 - Penolakan karena masih dirujuk: HTTP **409**, `code: "in_use"`, `reasons: [{"kind": "<tabel atau kode>", "count": <int>}]`.
-- Keuangan musim kebun **tetap hanya menghitung GH aktif** (keputusan 1 Desember). Tidak ada perubahan pada `SeasonOverview`, `SeasonExport`, `SeasonCostSheetService`, `SaleShares` atau kas Beranda.
+- Keuangan musim kebun yang **berjalan** hanya menghitung GH aktif (keputusan 1 Desember); musim yang **selesai** menghitung semua GH anggotanya (keputusan 3 Desember, "musim selesai utuh", sudah ada di kode lewat `d370bcb`: `SaleShares::counted`, `SeasonOverview::selectedFarm(..., closing)`). Proyek ini **tidak** mengubah `SeasonOverview`, `SeasonExport`, `SeasonCostSheetService`, `SaleShares` atau kas Beranda.
 - Tidak ada hard delete untuk catatan transaksi, laporan terbit, `farm_season_archives` atau `audit_logs`. Purge adalah satu-satunya pengecualian untuk catatan, dan hanya lewat Artisan. `entity_identities` tidak pernah dihapus.
 - Teks UI bahasa Indonesia, tanpa em dash. Dialog: judul `Hapus <nama>?`, kalimat `Tidak bisa dibatalkan.`, tombol `Hapus` (merah) dan `Batal`.
 - Satuan semprot dan nutrisi: tepat `mL`, `L`, `gram` (`NutritionUnits`).
@@ -209,7 +209,7 @@ Perilaku:
 **Interfaces:**
 - Consumes: Task 8.
 - Produces: `@Composable fun FarmDangerDialog(title: String, consequences: List<String>, busy: Boolean, outcome: DeleteOutcome.InUse?, onConfirm: () -> Unit, onDismiss: () -> Unit, onDeactivateInstead: (() -> Unit)?)`, tag `danger-dialog`, `danger-confirm`, `danger-deactivate`.
-- Produces: `fun deactivationMoneyNote(greenhouse: String, farmSeason: String?): String?` = `"Biaya standar dan penjualan $greenhouse tidak lagi dihitung di Keuangan $farmSeason."` (null bila GH tidak ikut musim berjalan; nama musim dari `farm_season_name` keanggotaan terbuka).
+- Produces: `fun deactivationMoneyNote(greenhouse: String, farmSeason: String?): String?` = `"Biaya standar dan penjualan $greenhouse tidak lagi dihitung di Keuangan $farmSeason. Musim yang sudah selesai tetap menghitungnya."` (null bila GH tidak ikut musim berjalan; nama musim dari `farm_season_name` keanggotaan terbuka).
 
 Perilaku:
 - Setiap baris master di Kelola (bahan, satuan, varietas, kualitas, kategori biaya, jadwal, target, kelompok, pekerja GH) punya **Hapus** di sheet ubah, di bawah Nonaktifkan.
@@ -300,7 +300,7 @@ Hanya sesudah Task 6 dan Task 13 lulus. Setiap langkah tulis menunggu "ya" pemil
 ### Task 15: Konteks dan keputusan
 
 **Files:**
-- Modify: `docs/migration/finance-20261029/DECISIONS.md` (pengecualian hard delete, hapus musim kebun, purge, aturan uang 1 Desember tetap)
+- Modify: `docs/migration/finance-20261029/DECISIONS.md` (pengecualian hard delete, hapus musim kebun, purge, aturan uang musim kebun 1 dan 3 Desember tetap)
 - Create: `docs/context/MANAGER_DELETE_EVIDENCE_<YYYYMMDD>.md` (hasil tes, emulator, pembersihan data asli: backup, dry run, angka sebelum/sesudah)
 - Modify: `CLAUDE.md` (paragraf ringkas di atas; ubah "tidak ada hard delete" pada batas integritas; tabel kewenangan; baris Kelola), `README.md` (fitur pengelola: Hapus, pembeli). Tambahan antislop yang belum di-commit di `CLAUDE.md`/`AGENTS.md` milik pemilik: jangan ikut di-commit (stage hanya hunk sendiri).
 

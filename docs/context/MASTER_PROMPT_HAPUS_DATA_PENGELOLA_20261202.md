@@ -15,7 +15,7 @@ Isinya:
 2. Greenhouse dihapus dua tahap: Nonaktifkan dulu, lalu Hapus permanen hanya untuk GH nonaktif tanpa catatan. Keanggotaan musim kebunnya ikut terhapus, musim kebun terdampak terbit ulang di feed, dan anggota terakhir sebuah musim ditolak.
 3. Musim kebun yang belum pernah dipakai bisa dihapus.
 4. Pembeli bisa diubah, dinonaktifkan dan dihapus; akun yang belum pernah dipakai bisa dihapus.
-5. GH nonaktif disembunyikan dari Beranda dan pemilih Catat. Aturan uang **tidak** berubah: Keuangan musim kebun hanya menghitung GH aktif (keputusan 1 Desember), dan dialog Nonaktifkan memberitahukan akibatnya.
+5. GH nonaktif disembunyikan dari Beranda dan pemilih Catat. Aturan uang **tidak** diubah proyek ini: Keuangan musim kebun yang berjalan hanya menghitung GH aktif (keputusan 1 Desember), musim yang sudah selesai menghitung semua GH anggotanya (keputusan 3 Desember, "musim selesai utuh", sudah di kode `d370bcb`, bukti `docs/context/FARM_SEASON_CLOSED_WHOLE_EVIDENCE_20261203.md`). Dialog Nonaktifkan memberitahukan keduanya.
 6. Perintah laptop `php artisan inofarm:purge-greenhouse` untuk data uji coba yang sudah berisi catatan.
 7. Ikon mata di Keuangan dihapus (biaya nyata selalu tampil); satuan semprot menjadi mL / L / gram.
 8. Terakhir, membersihkan lima GH uji coba dari database aplikasi `inofarm_finance_local`, dengan backup dan persetujuan pemilik di setiap langkah tulis.
@@ -24,7 +24,7 @@ Isinya:
 
 **Posisi kode (2 Desember 2026):**
 - `github/main` = `ee097bb` (Merge PR #98). Musim kebun Fase 1–5 sudah di `main` (PR #96, #97, #98).
-- Branch kerjamu: **`hapus-data-pengelola`** (lokal, belum di-push), dibangun di atas `ee097bb`, berisi commit dokumen saja: rancangan dan rencana asli 29 November, revisi rancangan (`1d2adfe`), revisi rencana (`7a97923`), lalu master prompt ini dan penunjuk di `CLAUDE.md`. Rancangan 29 November yang belum direvisi tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`; **jangan dipakai**.
+- Branch kerjamu: **`hapus-data-pengelola`** (lokal, belum di-push), dibangun di atas branch `keuangan-musim-selesai-utuh` (`d370bcb`, perbaikan Keuangan "musim selesai utuh" 3 Desember, dari `main` `ee097bb`), lalu commit dokumen saja: rancangan dan rencana asli 29 November, revisi rancangan, revisi rencana, master prompt ini dan penunjuk di `CLAUDE.md` (lihat `git log --oneline -6`). Bila `d370bcb` sudah di-merge ke `main` lewat PR, branch ini cukup disusun ulang di atas `main` itu. Rancangan 29 November yang belum direvisi tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`; **jangan dipakai**.
 - Database aplikasi `inofarm_finance_local` (MySQL `127.0.0.1:3307`) sudah di migration 26: 62 tabel, 31 migration. Rencana ini **tidak menambah migration**.
 
 **Musim kebun (yang harus dihormati rencana ini):**
@@ -71,7 +71,7 @@ Keputusan di spec dan rencana sudah dikonfirmasi pemilik. Jangan membukanya ulan
    - Android: `./scripts/build-android.ps1 -JavaHome "C:/Program Files/Eclipse Adoptium/jdk-25.0.4.101-hotspot"`. Tes terfokus: `-Tasks @(':app:testDebugUnitTest','--tests','*NamaTest')`. Log Gradle ke berkas: galat Kotlin muncul di pesan exception skrip, bukan di log.
    - Instrumentasi: `-Tasks @(':app:connectedDebugAndroidTest','-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true','-Pandroid.testInstrumentationRunnerArguments.class=com.inofarm.jogja.<Kelas>')`.
    - Kontrak: `./.tools/finance-contracts-venv/Scripts/python.exe scripts/check-finance-contracts.py`; context: `python scripts/check-finance-context.py`.
-6. Baseline (2 Desember): backend **385 tes / 11.235 assertion** lulus; JVM **332** lulus; lint **0 error / 20 warning**; `FarmSeasonUiTest` 45/45, `FinanceOverviewUiTest` 13/13, `FinanceLocalStoreTest` 36/36; `FinanceEntryUiTest` penuh punya ±47 kegagalan lama (jangan dianggap regresi tanpa membandingkan per tes). Jalankan backend + JVM sekali sebelum mengubah apa pun dan catat.
+6. Baseline (3 Desember, sesudah `d370bcb`): backend **386 tes / 11.281 assertion** lulus; JVM **332** lulus; lint **0 error / 20 warning**; `FarmSeasonUiTest` 45/45, `FinanceOverviewUiTest` 13/13, `FinanceLocalStoreTest` 36/36; `FinanceEntryUiTest` penuh punya ±47 kegagalan lama (jangan dianggap regresi tanpa membandingkan per tes). Jalankan backend + JVM sekali sebelum mengubah apa pun dan catat.
 7. Emulator **hanya** `Inofarm_Botanical_API30` (`emulator -avd Inofarm_Botanical_API30 -gpu swiftshader_indirect`). Mode terang bawaan.
 8. Skill yang boleh dipakai tanpa bertanya lagi:
    - Proses: `superpowers:executing-plans`, `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `superpowers:verification-before-completion`, `superpowers:requesting-code-review` (tinjauan akhir).

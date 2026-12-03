@@ -6,7 +6,7 @@ Tanggal: 29 November 2026, **direvisi 2 Desember 2026** untuk musim kebun (Fase 
 
 Rancangan 29 November ditulis sebelum ada musim kebun. Pemilik memutuskan pada 2 Desember 2026:
 
-1. **Keputusan musim kebun 1 Desember menang**: Keuangan musim kebun hanya menghitung **GH aktif**. Bagian lama "uang GH nonaktif tetap dihitung" dan pengali "semua GH bermusim" **dibuang**.
+1. **Aturan uang musim kebun menang** (1 Desember, dipertajam 3 Desember "musim selesai utuh", sudah dikerjakan di `keuangan-musim-selesai-utuh` `d370bcb`): Keuangan musim kebun yang **berjalan** hanya menghitung **GH aktif**; musim kebun yang **selesai** menghitung semua GH anggotanya, aktif atau tidak. Bagian lama "uang GH nonaktif tetap dihitung" dan pengali "semua GH bermusim" **dibuang**.
 2. "Hapus musim" sekarang berarti **hapus musim kebun** yang belum pernah dipakai. Keanggotaan satu GH (`seasons`) tidak lagi dihapus lewat resource master; mengeluarkan GH yang belum punya kelompok sudah ada ("Keluarkan GH" di Halaman musim).
 3. Hapus GH dan purge ikut menangani tabel musim kebun.
 4. GH3 dan Gh4 **tetap uji coba dan dihapus** walaupun sudah mulai semai 17 November di Musim 1.
@@ -25,7 +25,7 @@ Dalam pekerjaan yang sama ada dua permintaan kecil: ikon mata di Keuangan dihapu
 1. Pengelola bisa menghapus permanen data master yang belum dirujuk catatan apa pun. Kalau masih dirujuk, server menolak dengan alasan yang jelas, dan aplikasi menawarkan **Nonaktifkan**.
 2. Greenhouse dihapus dalam **dua tahap**: Nonaktifkan dulu, baru Hapus permanen, yang hanya muncul untuk GH nonaktif.
 3. Musim kebun yang belum pernah dipakai bisa dihapus.
-4. GH nonaktif **disembunyikan** dari Beranda dan dari pemilih greenhouse untuk mencatat. Sesuai keputusan 1 Desember, uangnya **tidak** dihitung di Keuangan musim kebun; dialog Nonaktifkan memberitahukan hal ini.
+4. GH nonaktif **disembunyikan** dari Beranda dan dari pemilih greenhouse untuk mencatat. Uangnya **tidak** dihitung di Keuangan musim kebun yang masih berjalan, tetapi **tetap** dihitung di musim yang sudah selesai (3 Desember); dialog Nonaktifkan memberitahukan keduanya.
 5. Ada perintah `php artisan inofarm:purge-greenhouse` untuk menghapus GH beserta seluruh isinya, khusus data uji coba.
 6. Lima GH uji coba hilang dari `inofarm_finance_local`: UJI Pemulihan WR 09 Nov (purge), GH UJI AUDIT, GH3, Gh4 dan GH5 (Hapus di aplikasi). **GH1 dan GH2 tetap ada**, dan Musim 1 tetap ada dengan dua anggota itu.
 7. Ikon mata Keuangan dihapus. Biaya nyata (pembayaran, alokasi, aset) dan "Catat pengeluaran" **selalu tampil**.
@@ -70,7 +70,7 @@ Untuk pembersihan data asli (revisi 2 Desember), pengguna memilih **purge hanya 
 
 1. Pendekatan C.
 2. Greenhouse: Nonaktifkan dulu, lalu Hapus permanen hanya dari GH yang sudah nonaktif.
-3. GH nonaktif disembunyikan dari Beranda dan pemilih Catat. **Uangnya tidak dihitung di Keuangan musim kebun** (keputusan 1 Desember, dikonfirmasi 2 Desember).
+3. GH nonaktif disembunyikan dari Beranda dan pemilih Catat. **Uangnya tidak dihitung di Keuangan musim kebun yang berjalan** (keputusan 1 Desember, dikonfirmasi 2 Desember), **tetapi tetap dihitung di musim yang sudah selesai** (keputusan 3 Desember, "musim selesai utuh").
 4. Hapus lima GH uji coba (UJI Pemulihan WR 09 Nov, GH3, Gh4, GH5, GH UJI AUDIT); GH1 dan GH2 tetap. GH3 dan Gh4 dihapus walaupun sudah mulai semai (2 Desember).
 5. UJI Pemulihan lewat purge; empat lainnya lewat Hapus di aplikasi.
 6. Ikon mata dihapus, biaya nyata selalu tampil.
@@ -126,7 +126,7 @@ Dalam satu transaksi: hapus baris, tulis `audit_logs` dengan `action = delete` d
 
 Ikut terhapus: semua keanggotaan (dengan kelompok tanam kosongnya), lembar biaya kosongnya. Feed: tombstone tingkat kebun untuk `farm_season` dan tombstone per GH untuk keanggotaan. Musim yang sudah dipakai tetap memakai **Tutup musim**.
 
-### 4. GH nonaktif disembunyikan (aturan uang 1 Desember tetap)
+### 4. GH nonaktif disembunyikan (aturan uang musim kebun tetap)
 
 - Beranda: kartu musim berjalan (`FarmSeasonHome.kt`) tidak menampilkan baris GH nonaktif, dan bagian "Belum ikut musim" tidak menampilkan GH nonaktif. Jumlah "n greenhouse" di kartu musim menghitung GH aktif saja.
 - Pemilih greenhouse di sheet Catat dan form tidak menampilkan GH nonaktif (sheet Catat musim kebun sudah begitu; pastikan juga pemilih lain).
