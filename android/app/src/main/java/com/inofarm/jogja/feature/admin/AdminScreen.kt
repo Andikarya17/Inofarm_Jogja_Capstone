@@ -160,6 +160,14 @@ import org.json.JSONObject
                 confirmButton = { Button(onClick = vm::confirmReplace, shape = FarmShape.Control, modifier = Modifier.testTag("admin-replace-confirm")) { Text("Buang dan lanjut") } },
                 dismissButton = { TextButton(onClick = vm::resume, modifier = Modifier.testTag("admin-replace-keep")) { Text("Buka isian sebelumnya") } })
         }
+        state.deleting?.let { ask ->
+            val single = ask.rows.singleOrNull()
+            com.inofarm.jogja.core.design.FarmDangerDialog(ask.title, ask.consequences, state.busy, ask.outcome,
+                onConfirm = { vm.confirmDelete(onAccepted, onDeleted = { if (ask.resource == AdminResource.GREENHOUSE) back() }) },
+                onDismiss = vm::dismissDelete,
+                onDeactivateInstead = if (single != null && ask.resource != AdminResource.GREENHOUSE && single.optBoolean("active", true)) { { vm.deactivateInstead(onAccepted) } } else null,
+                failure = ask.failure)
+        }
         if (state.confirmCancel) AlertDialog(onDismissRequest = vm::dismissCancel, containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(if (state.pending) "Batalkan pengiriman?" else "Buang perubahan?") },
             text = { Text(if (state.pending) "Perubahan ini mungkin sudah sampai ke server. Setelah dibatalkan, periksa daftarnya."

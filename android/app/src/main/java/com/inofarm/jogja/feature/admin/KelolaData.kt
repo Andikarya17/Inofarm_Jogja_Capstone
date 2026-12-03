@@ -70,7 +70,44 @@ data class GreenhouseSettings(
     val period: JSONObject?,
     /** Varieties and sowing date of the active groups in the open season, as Beranda shows them; null when not sown. */
     val sownAs: com.inofarm.jogja.feature.farmseason.SownSummary? = null,
+    /** Farm season of the open membership, named in the Nonaktifkan money note; null outside a running season. */
+    val farmSeason: String? = null,
+    /** Every farm season this greenhouse belongs to, and every material it has (active or not): what Hapus permanen takes along. */
+    val farmSeasons: List<String> = emptyList(),
+    val allMaterials: Int = 0,
 )
+
+/** Master kinds a manager may delete for good once nothing uses them (2 Dec 2026). Seasons leave through the farm season. */
+internal val DeletableResources = setOf(AdminResource.GROUP, AdminResource.VARIETY, AdminResource.MATERIAL, AdminResource.UNIT, AdminResource.GRADE,
+    AdminResource.CATEGORY, AdminResource.SCHEDULE, AdminResource.TARGET, AdminResource.ASSIGNMENT)
+
+/**
+ * What turning a greenhouse off does to money (decisions 1 and 3 Dec 2026): a running farm season stops counting it, a
+ * finished one keeps it. Null when the greenhouse is in no running season.
+ */
+internal fun deactivationMoneyNote(greenhouse: String, farmSeason: String?): String? = farmSeason?.let {
+    "Biaya standar dan penjualan $greenhouse tidak lagi dihitung di Keuangan $it. Musim yang sudah selesai tetap menghitungnya."
+}
+
+internal fun greenhouseDeleteConsequence(farmSeasons: List<String>, materials: Int): String =
+    if (farmSeasons.isEmpty()) "Kelompok tanam dan $materials bahan bawaannya ikut terhapus."
+    else "Kelompok tanam, keanggotaan di ${farmSeasons.joinToString(" dan ")} dan $materials bahan bawaannya ikut terhapus."
+
+/** "Dithane dipakai di 4 catatan semprot/nutrisi" */
+internal fun inUseLine(name: String, outcome: DeleteOutcome.InUse): String = "$name dipakai di ${outcome.reasons.joinToString(", ") { it.label() }}"
+
+/** The closing line of a multi-row delete: how many went, which were skipped and why. */
+internal fun bulkDeleteSummary(results: List<Pair<String, DeleteOutcome>>): String {
+    val deleted = results.count { it.second == DeleteOutcome.Deleted }
+    val skipped = results.mapNotNull { (name, outcome) -> (outcome as? DeleteOutcome.InUse)?.let { inUseLine(name, it) } }
+    val failed = results.mapNotNull { (_, outcome) -> (outcome as? DeleteOutcome.Failed)?.message }.distinct()
+    return buildString {
+        append("$deleted dihapus")
+        if (skipped.isNotEmpty()) append(", ${skipped.size} dilewati: ${skipped.joinToString(", ")}")
+        if (failed.isNotEmpty()) append(", ${results.count { it.second is DeleteOutcome.Failed }} gagal: ${failed.joinToString(" ")}")
+        if (!endsWith(".")) append(".")
+    }
+}
 
 /** "gram, mL, L" for at most three names, then "dan N lagi". */
 internal fun shortNames(names: List<String>): String = when {

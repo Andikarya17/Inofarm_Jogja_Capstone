@@ -41,7 +41,13 @@ data class AdminState(val resource:AdminResource=AdminResource.GREENHOUSE,val gr
     /** The cancel question is showing. */
     val confirmCancel:Boolean=false,
     /** Another form the user asked to open while an unfinished one exists; the user decides whether to drop the old one. */
-    val replace:AdminForm?=null)
+    val replace:AdminForm?=null,
+    /** The permanent delete the manager is being asked to confirm, with the server's refusal once it answered. */
+    val deleting:DeleteAsk?=null)
+
+/** One or more rows of [resource] waiting on the Hapus dialog. */
+data class DeleteAsk(val resource:AdminResource,val rows:List<JSONObject>,val title:String,val consequences:List<String>,
+    val outcome:DeleteOutcome.InUse?=null,val failure:String?=null)
 
 class AdminViewModel(private val repository:AdminRepository,private val session:FinanceSession):ViewModel() {
     companion object {
@@ -122,6 +128,50 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         }
     }
     fun reload(more:Boolean=false) {if(!state.value.busy) viewModelScope.launch {load(more)}}
+    fun askDelete(resource:AdminResource,rows:List<JSONObject>,title:String,consequences:List<String> = emptyList()) {
+        if(state.value.busy || rows.isEmpty()) return
+        mutable.value=state.value.copy(deleting=DeleteAsk(resource,rows,title,consequences))
+    }
+    fun dismissDelete() {if(!state.value.busy) mutable.value=state.value.copy(deleting=null)}
+    /**
+     * Deletes the rows of the open dialog, online. One row keeps the dialog open on a refusal so the manager sees why;
+     * several rows close it and the list says how many went and which were skipped. [onDeleted] runs after a
+     * single row is gone (the greenhouse page leaves itself).
+     */
+    fun confirmDelete(onAccepted:()->Unit,onDeleted:()->Unit={}) {
+        val ask=state.value.deleting ?: return
+        if(state.value.busy) return
+        viewModelScope.launch {
+            mutable.value=state.value.copy(busy=true,deleting=ask.copy(failure=null))
+            val results=try {
+                ask.rows.map {row -> rowName(ask.resource,row) to repository.delete(session,ticket,ask.resource,row.getString("id"),row.getLong("version"),state.value.greenhouse)}
+            } catch(cancelled:CancellationException) {throw cancelled}
+            catch(error:Exception) {listOf(rowName(ask.resource,ask.rows.first()) to DeleteOutcome.Failed(userMessage(error)))}
+            mutable.value=state.value.copy(busy=false)
+            val single=results.singleOrNull()
+            if(single!=null && single.second!=DeleteOutcome.Deleted) {
+                mutable.value=state.value.copy(deleting=ask.copy(outcome=single.second as? DeleteOutcome.InUse,failure=(single.second as? DeleteOutcome.Failed)?.message))
+                return@launch
+            }
+            val deletedIds=ask.rows.map {it.getString("id")}.filterIndexed {index,_ -> results[index].second==DeleteOutcome.Deleted}.toSet()
+            // The open sheet edited a row that no longer exists; drop it without asking.
+            if(state.value.form?.id in deletedIds) {mutable.value=state.value.copy(form=null,editing=false,dirty=false,pending=false,rejected=false,server=null);journal=JSONObject();flush()}
+            mutable.value=state.value.copy(deleting=null)
+            if(deletedIds.isNotEmpty()) onAccepted()
+            if(single!=null) onDeleted()
+            load()
+            mutable.value=state.value.copy(message=if(single!=null) "${single.first} dihapus." else bulkDeleteSummary(results))
+        }
+    }
+    /** The refused row is turned off instead (the existing Nonaktifkan), after the sheet that opened it is put away. */
+    fun deactivateInstead(onAccepted:()->Unit) {
+        val row=state.value.deleting?.rows?.singleOrNull() ?: return
+        if(state.value.busy) return
+        mutable.value=state.value.copy(deleting=null,form=null,editing=false,dirty=false,pending=false,rejected=false,server=null)
+        journal=JSONObject();flush()
+        setActive(row,false,onAccepted)
+    }
+    private fun rowName(resource:AdminResource,row:JSONObject)=row.optString("name").takeIf {it.isNotBlank()} ?: masterRowTitle(resource,row)
     /** Fills the selected greenhouse's master lists from [source]; the caller has already asked the manager. */
     fun copyMasters(source:String,onAccepted:()->Unit) {
         val target=state.value.greenhouse ?: return
