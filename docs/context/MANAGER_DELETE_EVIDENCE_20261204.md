@@ -57,17 +57,23 @@ Tinjauan kedua (4 Desember 2026), diperbaiki sebelum Task 14 karena audit purge 
 
 Kedua tes backend baru terbukti gagal dengan kode sebelumnya. Sesudah perbaikan: backend 432 tes / 12.064 assertion lulus, JVM 343 lulus, lint 0 error / 19 warning, kontrak dan context check lulus. Instrumentasi tidak dijalankan ulang (perubahan Android hanya di `DeleteOutcome`, tercakup tes JVM).
 
-## Pembersihan data asli (Task 14): belum dijalankan
+## Pembersihan data asli (Task 14): selesai 4 Desember 2026
 
-Langkah yang sudah dilakukan, semuanya tanpa menulis ke `inofarm_finance_local`:
+Persiapan (4 Desember, sebelum `--execute` ditahan pemilik):
 
 - `backend/.env` menunjuk `inofarm_finance_local` (127.0.0.1:3307), `migrate:status --pending=1` kosong.
 - Musim 1 berjalan, tanpa salinan beku, anggota GH1, GH2, GH3, Gh4, GH UJI AUDIT dan UJI Pemulihan WR 09 Nov; GH5 belum ikut musim; tidak ada musim kebun berstatus closed.
-- Backup 4 Desember 2026: `outputs/hapus-data-pengelola-20261204/inofarm_finance_local-20261204-003228.sql`, 837.001 byte, 62 `CREATE TABLE`, SHA-256 `cf90d5bf98527074ecaf6157159a513489118b2d10daaf2aaee1586de4d04228`.
-- Angka acuan sebelum: `sebelum.json` (preflight) dan `acuan-sebelum.json` di folder yang sama. Musim 1: FC Rp17.500.000, VC Rp5.000.000, TC Rp22.500.000, penjualan Rp350.000 (1 transaksi). Kas Beranda Desember Rp0 masuk, Rp0 keluar.
-- Dry run purge UJI Pemulihan WR 09 Nov: 1 keanggotaan, 1 kelompok, 2 kegiatan (+2 snapshot), 1 panen dengan 2 rincian (+2 snapshot), 10 bahan, 1 varietas, 2 grade, 2 penugasan, 28 baris feed; tanpa keuangan; Musim 1 tetap dengan anggota lain.
+- Backup pertama: `outputs/hapus-data-pengelola-20261204/inofarm_finance_local-20261204-003228.sql`, 837.001 byte, 62 `CREATE TABLE`, SHA-256 `cf90d5bf98527074ecaf6157159a513489118b2d10daaf2aaee1586de4d04228`. Angka acuan: `sebelum.json` dan `acuan-sebelum.json` (Musim 1: FC Rp17.500.000, VC Rp5.000.000, TC Rp22.500.000, penjualan Rp350.000, 1 transaksi; kas Beranda Desember Rp0 masuk dan keluar).
 
-Pemilik menahan `--execute` pada 4 Desember 2026. Sisa langkahnya (purge, Hapus GH UJI AUDIT, GH3, Gh4, GH5 di aplikasi oleh pemilik, lalu verifikasi orphan FK dan angka Musim 1: TC Rp9.000.000, penjualan Rp350.000, panen Layak 12,5 kg dan Cacat 1,2 kg) mengikuti rencana Task 14, masing-masing dengan "ya" pemilik. Bila data asli berubah sebelum itu, backup dan angka acuan dibuat ulang.
+Pelaksanaan atas perintah pemilik, 4 Desember 2026 (folder `outputs/hapus-data-pengelola-20261204-task14/`, tidak di-commit):
+
+1. Backup baru tepat sebelum menulis: `inofarm_finance_local-20261204-005431.sql`, 837.001 byte, 62 `CREATE TABLE`, SHA-256 `4b4336b6877af0deac19a0809add285fb40c94a15cc6ff802d987d6c3b9987cb`. Isinya sama dengan backup pertama (hanya baris "Dump completed" yang berbeda) dan `sebelum.json` preflight identik, jadi angka acuan lama tetap berlaku.
+2. `verifikasi-sebelum.json`: hash isi baris per tabel milik GH1 dan GH2 (27 tabel per GH), daftar musim kebun dan pemeriksaan 91 FK (orphan nol), dalam transaksi hanya-baca.
+3. Dry run purge UJI Pemulihan WR 09 Nov sama dengan dry run 4 Desember. `--execute` (nama diketik) berhasil. Sesudahnya GH1/GH2 identik, orphan nol, Musim 1 tetap ada (`verifikasi-sesudah-purge.json`). Catatan: nama yang tidak cocok membuat GH dilewati tetapi perintah tetap keluar dengan kode 0; input lewat pipe PowerShell tidak terbaca sebagai nama (tidak ada yang terhapus), lewat bash terbaca.
+4. Pemilik login sebagai pengelola di `Inofarm_Botanical_API30` (APK branch ini, `artisan serve` di port 8000 terhadap `inofarm_finance_local`). Lewat Kelola: GH UJI AUDIT (sudah nonaktif) Hapus permanen; GH3 dan Gh4: Kosongkan tanam saat ini, Nonaktifkan (catatan uang "Biaya standar dan penjualan … tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya." tampil), Hapus permanen; GH5 (tanpa musim, tanpa catatan uang): Nonaktifkan, Hapus permanen. Dialog menyebut "Kelompok tanam, keanggotaan di Musim 1 dan N bahan bawaannya ikut terhapus." Setiap hapus menutup halaman GH dan daftar Kelola berkurang satu.
+5. Verifikasi hanya baca (`verifikasi-sesudah.json`, `sesudah.json`): greenhouse tersisa GH1 dan GH2; Musim 1 berjalan (versi 5, tanpa salinan beku) dengan anggota GH1 dan GH2; hash baris GH1 dan GH2 identik dengan sebelum; orphan FK nol dari 91 FK; 62 tabel; preflight Musim 1 penjualan Rp350.000 (1 transaksi), Layak 12,5 kg, Cacat 1,2 kg (13,7 kg, tanpa belum dinilai), biaya standar Rp4.500.000 per GH; `inofarm:finance-identities` sehat (200 identitas, 0 tabrakan). Aplikasi: Keuangan TC Rp9.000.000 untuk 2 GH (FC Rp7.000.000, VC Rp2.000.000), Beranda Musim 1 "2 greenhouse, 13,7 kg dipanen, Rp350.000 terjual", sheet Catat hanya GH1 dan GH2, Kelola "2 aktif" tanpa bagian nonaktif. Tangkapan layar `keuangan-sesudah.png` dan `beranda-sesudah.png`.
+
+Temuan saat pelaksanaan (tidak diubah): halaman Nonaktifkan tidak memperbarui daftar periksa sesudah "Kosongkan tanam saat ini" (server sudah kosong; membuka ulang halaman menampilkan "Syarat sudah beres"), dan membuka/menutup halaman pengaturan GH berturut-turut sempat memicu 429 "Too Many Attempts" (Coba lagi berhasil sesudah jeda). Masalah lama halaman Nonaktifkan yang tidak kembali sendiri juga terlihat.
 
 ## Belum diuji
 
