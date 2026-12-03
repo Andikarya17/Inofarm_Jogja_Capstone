@@ -70,8 +70,8 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
         var rows by remember(detail.farmSeasonId) { mutableStateOf<List<SeasonSaleRow>?>(null) }
         var error by remember(detail.farmSeasonId) { mutableStateOf<String?>(null) }
         var attempt by remember { mutableIntStateOf(0) }
-        // Only greenhouses the server counts (active ones), so the rows add up to the summary.
-        val names = remember(detail) { detail.byGreenhouse.filter { it.active }.associate { it.id to it.name } }
+        // Only greenhouses the server counts (active ones while running, every member once closed), so the rows add up to the summary.
+        val names = remember(detail) { detail.byGreenhouse.associate { it.id to it.name } }
         LaunchedEffect(detail, refresh, attempt) {
             error = null
             runCatching { SeasonSaleRow.list(loadSales(detail.farmSeasonId), names) }.onSuccess { rows = it }.onFailure { error = userMessage(it) }
@@ -86,7 +86,7 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = MaterialTheme.colorScheme.primary),
                     label = null)
-                GreenhouseFilter(detail.byGreenhouse.filter { it.active }, greenhouse) { onFilter(filter.copy(greenhouse = it)) }
+                GreenhouseFilter(detail.byGreenhouse, greenhouse) { onFilter(filter.copy(greenhouse = it)) }
             }
             FarmSegmentedTabs(SaleTypes, type, { onFilter(filter.copy(type = it)) }, tagPrefix = "season-sales-type-", equalWidth = true, lifted = true)
         }

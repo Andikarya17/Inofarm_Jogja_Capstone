@@ -209,15 +209,62 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertMatchesRegularExpression('/<c r="A5"[^>]*><is><t[^>]*>Total<\/t>/', $sales);
         $this->assertMatchesRegularExpression('/<c r="L5"[^>]*><v>450000<\/v>/', $sales);
         $this->assertStringContainsString('1 GH', $entries['xl/worksheets/sheet1.xml']);
+    }
 
-        // The frozen copy follows the same rule; the harvest summary keeps every member.
+    /**
+     * Owner ruling 3 Dec 2026 ("musim selesai utuh"): a closed farm season counts every member, active or not, so its Keuangan,
+     * list row, farm season page, cost sheet, workbook and frozen copy agree and stay put when a greenhouse is turned off later.
+     * A running farm season keeps the 1 Dec rule (active greenhouses only), also after a reopen.
+     */
+    public function test_closed_farm_season_keeps_every_member_in_finance(): void
+    {
+        $this->fixture(3);
+        $this->farmCosts('3000000.00', '5000000.00');
+        $this->harvest('gh1', 'Golden', [['saleable', '20', null]]);
+        $this->harvest('gh2', 'Golden', [['saleable', '20', null]]);
+        $this->harvest('gh3', 'Golden', [['saleable', '20', null]]);
+        $this->sell([$this->line('gh1:Golden', '10', '20000'), $this->line('gh2:Golden', '10', '25000')]);
+        $this->sell([$this->line('gh2:Golden', '5', '25000'), $this->line('gh3:Golden', '5', '10000')]);
+        $this->sell([$this->line('gh3:Golden', '3', '10000')], 'consumer');
+        DB::table('greenhouses')->where('id', $this->gh['gh3']['gh'])->update(['active' => false]);
+        $overview = fn () => $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$this->farmId)->assertOk()->json('data');
+        $this->assertSame('625000.00', $overview()['selected']['sales']['amount']);
+
         $farm = DB::table('farm_seasons')->where('id', $this->farmId)->first();
         $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/close', $this->operation('farm_season', ['notes' => null], 'close', $this->farmId, (int) $farm->version))->assertOk();
+        $whole = function (array $finance) {
+            $this->assertSame(['655000.00', 3], [$finance['sales']['amount'], $finance['sales']['count']]);
+            $this->assertSame('30000.00', $finance['sales']['by_type']['consumer']['amount']);
+            $this->assertSame(['GH 1', 'GH 2', 'GH 3'], array_column($finance['by_greenhouse'], 'name'));
+            $this->assertSame(['200000.00', '375000.00', '80000.00'], array_column($finance['by_greenhouse'], 'amount'));
+            $this->assertSame('24000000.00', $finance['cost_sheet']['farm']['tc']);
+        };
         $snapshot = json_decode(DB::table('farm_season_archives')->where('farm_season_id', $this->farmId)->value('snapshot'), true);
-        $this->assertSame('450000.00', $snapshot['finance']['sales']['amount']);
-        // Lines of one sale share paid_at and created_at, so their order falls back to the random line id.
-        $this->assertEqualsCanonicalizing(['GH 1', 'GH 2'], array_column($snapshot['sales'], 'greenhouse_name'));
+        $whole($snapshot['finance']);
+        $this->assertSame([true, true, false], array_column($snapshot['finance']['by_greenhouse'], 'active'));
+        $this->assertCount(5, $snapshot['sales']);
         $this->assertCount(3, $snapshot['harvest']['greenhouses']);
+
+        // Turning another greenhouse off after the close changes nothing in the closed season.
+        DB::table('greenhouses')->where('id', $this->gh['gh2']['gh'])->update(['active' => false]);
+        $data = $overview();
+        $whole($data['selected']);
+        // `active` is the greenhouse's state today; it labels the row and no longer decides whether a closed season counts it.
+        $this->assertSame([true, false, false], array_column($data['selected']['by_greenhouse'], 'active'));
+        $this->assertSame([3, '24000000.00', '655000.00'], [$data['farm_seasons'][0]['greenhouse_count'], $data['farm_seasons'][0]['tc'], $data['farm_seasons'][0]['sales_amount']]);
+        $this->assertSame('655000.00', $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data.sales_amount'));
+        $this->assertSame(3, $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$this->farmId)->assertOk()->json('data.0.greenhouse_count'));
+        $entries = $this->unzip($this->get('/api/v2/reports/season-export?farm_season_id='.$this->farmId.'&parts=summary,sales')->assertOk()->getContent());
+        $this->assertMatchesRegularExpression('/<c r="L8"[^>]*><v>655000<\/v>/', $entries['xl/worksheets/sheet2.xml']);
+        $this->assertStringContainsString('3 GH', $entries['xl/worksheets/sheet1.xml']);
+
+        // Reopened, the farm season runs again under the 1 Dec rule: only GH 1 is active, so only sale A (450.000) counts.
+        $farm = DB::table('farm_seasons')->where('id', $this->farmId)->first();
+        $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/reopen', $this->operation('farm_season', [], 'reopen', $this->farmId, (int) $farm->version))->assertOk();
+        $selected = $overview()['selected'];
+        $this->assertSame(['450000.00', 1], [$selected['sales']['amount'], $selected['sales']['count']]);
+        $this->assertSame(['GH 1'], array_column($selected['by_greenhouse'], 'name'));
+        $this->assertSame('8000000.00', $selected['cost_sheet']['farm']['tc']);
     }
 
     public function test_view_farm_prefers_latest_running_then_latest_closed(): void

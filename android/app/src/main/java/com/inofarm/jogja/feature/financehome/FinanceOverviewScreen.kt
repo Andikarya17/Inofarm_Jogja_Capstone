@@ -426,8 +426,8 @@ private val UntypedSeries = Series("Tanpa tipe", FinanceChart.Untyped)
     FinanceCard(Modifier.testTag("finance-sales-gh")) {
         Text("Penjualan ${detail.name} per GH", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
             fontWeight = FontWeight.Bold)
-        // Only active members count in the season's sales (Fase 2), so a turned-off greenhouse gets no bar.
-        val counted = detail.byGreenhouse.filter { it.active }
+        // The server lists the greenhouses it counts: active ones in a running season, every member in a closed one (3 Dec 2026).
+        val counted = detail.byGreenhouse
         if (counted.isNotEmpty()) {
             val largest = counted.maxOf { it.sales.amount }
             // Greenhouses without a sale this season share one line instead of a column of empty bars (U7).

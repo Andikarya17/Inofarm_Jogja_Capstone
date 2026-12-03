@@ -63,9 +63,8 @@ final class FarmSeasonArchive
 
     /**
      * The farm season as it is at close. `sales` (active paid sale lines) is kept so the archive xlsx needs nothing live.
-     * Finance is taken while still open, so its date range is set to the closing day. Finance and `sales` leave out inactive
-     * greenhouses as Keuangan does (owner ruling 1 Dec 2026); greenhouses, harvest and warnings keep every member, since an
-     * inactive greenhouse's harvest is still real harvest.
+     * Finance is taken while still open, so its date range is set to the closing day. Finance and `sales` count every member,
+     * inactive greenhouses too, as Keuangan of a closed farm season does (owner ruling 3 Dec 2026, "musim selesai utuh").
      */
     public function snapshot(string $farmSeasonId, User $actor, ?CarbonImmutable $closedAt = null, ?string $closeNotes = null): array
     {
@@ -78,13 +77,13 @@ final class FarmSeasonArchive
             ->where('planting_groups.active', true)->orderBy('planting_groups.sowing_date')->orderBy('varieties.name')->orderBy('planting_groups.id')
             ->get(['planting_groups.season_id', 'planting_groups.sowing_date', 'planting_groups.population', 'varieties.name'])->groupBy('season_id');
         $harvest = $this->harvest->build($actor, $farmSeasonId);
-        $finance = $this->overview->buildFarm($actor, $farmSeasonId)['selected'];
+        $finance = $this->overview->buildFarm($actor, $farmSeasonId, closing: true)['selected'];
         $finance['date_range'] = [...$finance['date_range'], 'until' => $closedAt->setTimezone('Asia/Jakarta')->format('Y-m-d'), 'running' => false];
         $activities = DB::table('activities')->join('seasons', 'seasons.id', '=', 'activities.season_id')->whereIn('activities.season_id', $seasonIds)
             ->where('activities.record_state', 'active')->groupBy('seasons.greenhouse_id', 'activities.activity_type')
             ->orderBy('seasons.greenhouse_id')->orderBy('activities.activity_type')
             ->selectRaw('seasons.greenhouse_id, activities.activity_type, COUNT(*) AS n')->get();
-        $sales = SaleShares::inActiveGreenhouses(DB::table('sales'))->join('sale_lines', 'sale_lines.sale_id', '=', 'sales.id')->leftJoin('greenhouses', 'greenhouses.id', '=', 'sale_lines.greenhouse_id')
+        $sales = SaleShares::counted(DB::table('sales'), closing: true)->join('sale_lines', 'sale_lines.sale_id', '=', 'sales.id')->leftJoin('greenhouses', 'greenhouses.id', '=', 'sale_lines.greenhouse_id')
             ->where('sales.farm_season_id', $farmSeasonId)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid')->where('sale_lines.active', true)
             ->orderBy('sales.paid_at')->orderBy('sale_lines.created_at')->orderBy('sale_lines.id')
             ->get(['sales.id', 'sales.paid_at', 'greenhouses.name as greenhouse', 'sales.customer_name', 'sales.customer_type', 'sale_lines.variety_name',

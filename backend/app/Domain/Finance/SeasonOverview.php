@@ -157,17 +157,20 @@ final class SeasonOverview
     /**
      * Farm seasons newest first (start_date, then name). Read-only: fc/vc/tc come from the sheet a farm season already holds and stay
      * null without one, so listing never links or copies sheets (only the selected farm season ensures its sheet). Plain queries (rule C).
-     * Finance counts active greenhouses only, as the per-number list (owner ruling 1 Dec 2026); see SaleShares::inActiveGreenhouses.
+     * A running farm season counts active greenhouses only (owner ruling 1 Dec 2026), a closed one every member (3 Dec 2026);
+     * see SaleShares::counted.
      */
     public function farmSeasons(User $actor): array
     {
         $this->access->manager($actor);
         $farms = DB::table('farm_seasons')->orderByDesc('start_date')->orderBy('name')->get(['id', 'name', 'start_date', 'status', 'closed_at'])->all();
         $ids = array_column($farms, 'id') ?: [''];
-        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('greenhouses.active', true)
+        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
+            ->join('farm_seasons', 'farm_seasons.id', '=', 'seasons.farm_season_id')
+            ->where(fn ($q) => $q->where('greenhouses.active', true)->orWhere('farm_seasons.status', 'closed'))
             ->whereIn('seasons.farm_season_id', $ids)->groupBy('seasons.farm_season_id')
             ->selectRaw('seasons.farm_season_id, COUNT(*) AS n')->pluck('n', 'farm_season_id');
-        $sold = SaleShares::inActiveGreenhouses(DB::table('sales')->whereIn('sales.farm_season_id', $ids)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'))
+        $sold = SaleShares::counted(DB::table('sales')->whereIn('sales.farm_season_id', $ids)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'))
             ->groupBy('sales.farm_season_id')->selectRaw('sales.farm_season_id, CAST(SUM(sales.total_amount) AS DECIMAL(20,2)) AS amount, CAST(SUM(sales.total_weight_kg) AS DECIMAL(20,6)) AS kg')
             ->get()->keyBy('farm_season_id');
         $out = [];
@@ -186,8 +189,9 @@ final class SeasonOverview
     /**
      * Keuangan per farm season (musim kebun, Dec 2026). Without an id the newest running farm season is selected, else the newest
      * closed one; unknown ids are 404. Sales are read by sales.farm_season_id, so cross-greenhouse sales (season_id null) count.
+     * $closing: the frozen copy, taken while the farm season is still open, counts as the closed season will (every member).
      */
-    public function buildFarm(User $actor, ?string $farmSeasonId): array
+    public function buildFarm(User $actor, ?string $farmSeasonId, bool $closing = false): array
     {
         $farmSeasons = $this->farmSeasons($actor);
         if ($farmSeasonId === null && $farmSeasons !== []) {
@@ -196,7 +200,7 @@ final class SeasonOverview
         }
         abort_if($farmSeasonId !== null && ! in_array($farmSeasonId, array_column($farmSeasons, 'id'), true), 404, 'Data tidak ditemukan.');
 
-        $selected = $farmSeasonId === null ? null : $this->selectedFarm($actor, $farmSeasonId);
+        $selected = $farmSeasonId === null ? null : $this->selectedFarm($actor, $farmSeasonId, $closing);
         foreach ($farmSeasons as &$row) {
             if ($row['id'] === $farmSeasonId) {
                 // The list was read before the selected sheet was ensured.
@@ -210,11 +214,12 @@ final class SeasonOverview
 
     /**
      * One farm season's Keuangan; ensures its cost sheet. The caller has checked the id exists and the actor is a manager.
-     * Like the per-number view, only active greenhouses count: TC times the active members, sales by SaleShares::inActiveGreenhouses,
-     * and by_greenhouse lists active members only (a cross-GH sale's share in an inactive greenhouse is not shown). The farm season page
-     * (FarmSeasonService) still lists every member.
+     * A running farm season counts active greenhouses only (owner ruling 1 Dec 2026): TC times the active members, sales by
+     * SaleShares::counted, and by_greenhouse lists active members only (a cross-GH sale's share in an inactive greenhouse is not
+     * shown). A closed one, or $closing, counts every member, active or not (owner ruling 3 Dec 2026, "musim selesai utuh"), so
+     * its figures do not move when a greenhouse is turned off later. The farm season page (FarmSeasonService) lists every member.
      */
-    public function selectedFarm(User $actor, string $farmSeasonId): array
+    public function selectedFarm(User $actor, string $farmSeasonId, bool $closing = false): array
     {
         $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->first();
         $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('seasons.farm_season_id', $farmSeasonId)
@@ -230,8 +235,8 @@ final class SeasonOverview
             default => $today,
         };
 
-        $active = array_values(array_filter($members, fn ($m) => (bool) $m->active));
-        $query = SaleShares::inActiveGreenhouses(DB::table('sales')->where('sales.farm_season_id', $farmSeasonId)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'));
+        $counted = $closing || ! $running ? $members : array_values(array_filter($members, fn ($m) => (bool) $m->active));
+        $query = SaleShares::counted(DB::table('sales')->where('sales.farm_season_id', $farmSeasonId)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'), $closing);
         $all = self::slot();
         $byType = self::emptyByType();
         $weeks = [];
@@ -250,13 +255,13 @@ final class SeasonOverview
         $shares = SaleShares::byGreenhouse($query);
         $byGreenhouse = array_map(fn ($m) => ['greenhouse_id' => $m->greenhouse_id, 'name' => $m->name, 'active' => (bool) $m->active,
             'amount' => $shares[$m->greenhouse_id]['amount'] ?? '0.00', 'kg' => $shares[$m->greenhouse_id]['kg'] ?? '0.000000',
-            'count' => $shares[$m->greenhouse_id]['count'] ?? 0], $active);
+            'count' => $shares[$m->greenhouse_id]['count'] ?? 0], $counted);
 
         return [
             'farm_season_id' => $farm->id,
             'name' => $farm->name,
             'date_range' => ['from' => $farm->start_date, 'until' => $until->format('Y-m-d'), 'running' => $running],
-            'cost_sheet' => self::costSheet($sheet, count($active)),
+            'cost_sheet' => self::costSheet($sheet, count($counted)),
             'sales' => [...$all, 'by_type' => $byType],
             'by_greenhouse' => $byGreenhouse,
             'weekly' => self::weekly($weeks, $until),
