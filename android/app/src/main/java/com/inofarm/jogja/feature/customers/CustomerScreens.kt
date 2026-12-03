@@ -3,6 +3,10 @@ package com.inofarm.jogja.feature.customers
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,11 +45,14 @@ import kotlinx.coroutines.withContext
     var error by remember { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    var showInactive by rememberSaveable { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Customer?>(null) }
     if (importing) { CustomerImportScreen(session, ticket, repository, type) { importing = false; reload++ }; return }
-    LaunchedEffect(type, query, reload) {
+    LaunchedEffect(type, query, reload, showInactive) {
         delay(250); rows = null
-        runCatching { repository.search(session, ticket, type, query, 100) }.onSuccess { rows = it; error = null }.onFailure { rows = emptyList(); error = userMessage(it) }
+        runCatching { repository.search(session, ticket, type, query, 100, includeInactive = showInactive) }.onSuccess { rows = it; error = null }.onFailure { rows = emptyList(); error = userMessage(it) }
     }
+    editing?.let { customer -> CustomerEditSheet(session, ticket, repository, customer, onDone = { editing = null; reload++ }, onDismiss = { editing = null }) }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = FarmSpace.Small, bottom = FarmSpace.Medium),
@@ -65,6 +72,12 @@ import kotlinx.coroutines.withContext
             leadingIcon = { FarmControlIcon(FarmIcon.Search, null) }, shape = RoundedCornerShape(13.dp),
             colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface, focusedContainerColor = colors.surface,
                 unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = colors.primary))
+        // Deactivated buyers leave the sale picker; the list can still show them to turn them back on.
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(showInactive, role = Role.Switch) { showInactive = it }
+            .heightIn(min = FarmSpace.Touch).testTag("customers-show-inactive"), verticalAlignment = Alignment.CenterVertically) {
+            Text("Tampilkan nonaktif", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Switch(showInactive, onCheckedChange = null)
+        }
         error?.let { Notice("Daftar pembeli butuh koneksi. $it", true) }
         when (val list = rows) {
             null -> Text("Memuat pembeli…")
@@ -76,7 +89,8 @@ import kotlinx.coroutines.withContext
                         else -> FarmIcon.Account to FarmTone.Amber }
                     list.forEachIndexed { index, c ->
                         if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
-                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = FarmSpace.Large, vertical = 13.dp),
+                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Ubah pembeli") { editing = c }
+                            .semantics(mergeDescendants = true) {}.testTag("customer-row-${c.id}").padding(horizontal = FarmSpace.Large, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             FarmIconTile(tileIcon, tone = tileTone)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -84,6 +98,7 @@ import kotlinx.coroutines.withContext
                                 Text(listOf(c.whatsappDisplay ?: "Tanpa WhatsApp", if (c.purchases == 0) (if (c.source == "import") "dari impor, belum ada transaksi" else "belum ada transaksi")
                                     else "${c.purchases} transaksi").joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
                             }
+                            if (!c.active) FarmStatusChip("Nonaktif", tone = FarmTone.Muted)
                             if (c.purchases > 0) Text(com.inofarm.jogja.feature.financehome.kg(java.math.BigDecimal(c.totalKg)),
                                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
                         }
@@ -106,6 +121,79 @@ import kotlinx.coroutines.withContext
         }
     }
     }
+}
+
+/**
+ * Ubah pembeli (2 Dec 2026): name, WhatsApp and type with Simpan; Nonaktifkan / Aktifkan lagi; Hapus for a buyer no sale
+ * names. Every action waits for the server; a refused delete says the buyer is on a sale and leaves Nonaktifkan.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun CustomerEditSheet(session: FinanceSession, ticket: Long, repository: CustomerRepository, customer: Customer,
+                                          onDone: () -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var name by rememberSaveable(customer.id) { mutableStateOf(customer.name) }
+    var whatsapp by rememberSaveable(customer.id) { mutableStateOf(customer.whatsappDisplay.orEmpty()) }
+    var type by rememberSaveable(customer.id) { mutableStateOf(customer.type) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var askDelete by remember { mutableStateOf(false) }
+    var refusal by remember { mutableStateOf<com.inofarm.jogja.feature.admin.DeleteOutcome.InUse?>(null) }
+    var deleteFailure by remember { mutableStateOf<String?>(null) }
+    fun save(active: Boolean) {
+        if (busy) return
+        busy = true; error = null
+        scope.launch {
+            try { repository.update(session, ticket, customer, name, whatsapp, type, active); onDone() }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = userMessage(failure) }
+            finally { busy = false }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface, shape = FarmShape.Sheet) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large)
+            .testTag("customer-sheet"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            Text("Ubah pembeli", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
+            error?.let { Notice(it, true) }
+            FinanceField("Nama", name, { name = it }, "customer-name", enabled = !busy)
+            FinanceField("Nomor WhatsApp", whatsapp, { whatsapp = it }, "customer-whatsapp", keyboard = androidx.compose.ui.text.input.KeyboardType.Phone,
+                hint = "Kosongkan bila tidak ada", enabled = !busy)
+            FarmSegmentedTabs(listOf("consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra"), type, { if (!busy) type = it },
+                tagPrefix = "customer-type-", equalWidth = true)
+            Button(onClick = { save(customer.active) }, enabled = !busy && name.isNotBlank(), shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customer-save")) {
+                Text(if (busy) "Menyimpan…" else "Simpan", fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(onClick = { save(!customer.active) }, enabled = !busy, shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customer-toggle")) {
+                Text(if (customer.active) "Nonaktifkan" else "Aktifkan lagi", color = MaterialTheme.colorScheme.onSurface)
+            }
+            if (customer.active) Text("Pembeli nonaktif tidak muncul di form penjualan baru, tetapi tetap ada di penjualan lama.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { refusal = null; deleteFailure = null; askDelete = true }, enabled = !busy,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("customer-delete")) {
+                FarmControlIcon(FarmIcon.Trash, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Hapus pembeli", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+    if (askDelete) FarmDangerDialog("Hapus ${customer.name}?", emptyList(), busy, refusal,
+        onConfirm = {
+            if (!busy) {
+                busy = true; deleteFailure = null
+                scope.launch {
+                    try {
+                        when (val outcome = repository.delete(session, ticket, customer)) {
+                            com.inofarm.jogja.feature.admin.DeleteOutcome.Deleted -> { askDelete = false; onDone() }
+                            is com.inofarm.jogja.feature.admin.DeleteOutcome.InUse -> refusal = outcome
+                            is com.inofarm.jogja.feature.admin.DeleteOutcome.Failed -> deleteFailure = outcome.message
+                        }
+                    } finally { busy = false }
+                }
+            }
+        },
+        onDismiss = { if (!busy) askDelete = false },
+        onDeactivateInstead = if (customer.active) { { askDelete = false; save(false) } } else null, failure = deleteFailure)
 }
 
 /** Pick an .xlsx or .csv, match columns, check on the server (dry run), then import. Duplicate numbers are skipped. */

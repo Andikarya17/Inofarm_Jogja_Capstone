@@ -162,3 +162,19 @@ Penyelarasan pekerja menaikkan spesifikasi menjadi 111 path dan 156 operasi, set
 | POST | `/users` | `UserController@store` |
 | POST | `/users/assignment-candidate` | `UserController@assignmentCandidate` |
 | PATCH | `/users/{id}` | `UserController@update` |
+
+## Hapus data pengelola, 3 Desember 2026
+
+Route baru (semua khusus pengelola, hanya online, envelope mutasi biasa dengan `action: "delete"` dan `base_version`). Respons sukses `DeleteReceipt` (baris terakhir dengan versi berikutnya dan `deleted: true`); data yang masih dipakai ditolak 409 `in_use` dengan `reasons: [{kind, count}]`. OpenAPI kini 150 path/200 operasi.
+
+| Method | Path | Controller |
+|---|---|---|
+| POST | `/{planting-groups,varieties,materials,units,grades,expense-categories,assignments}/{id}/delete` | `MasterController@destroy` |
+| POST | `/greenhouses/{id}/delete` | `MasterController@destroy` (GH nonaktif saja; 422 bila aktif) |
+| POST | `/{schedules,targets}/{id}/delete` | `ReferenceController@destroy` |
+| POST | `/farm-seasons/{id}/delete` | `FarmSeasonController@destroy` |
+| PATCH | `/customers/{id}` | `CustomerController@update` (nama, WhatsApp, tipe, `record_state`) |
+| POST | `/customers/{id}/delete` | `CustomerController@destroy` |
+| POST | `/users/{id}/delete` | `UserController@destroy` (422 untuk diri sendiri/pengelola aktif terakhir) |
+
+`GET customers` menerima `include_inactive=1`; `GET users` menambah `deletable`. `seasons` tidak punya route hapus: keanggotaan dikeluarkan lewat musim kebun atau ikut terhapus bersama GH/musim kebun. Purge GH yang sudah berisi catatan hanya lewat `php artisan inofarm:purge-greenhouse` di laptop, tidak lewat HTTP.

@@ -64,12 +64,13 @@ Pengelola adalah super admin: bisa mengakses semua greenhouse dan semua akun. Ap
   - stok panen dikurangi otomatis dari panen paling lama
   - tiga tipe pembeli: **Perorangan** (harga tetap), **Retail** (harga ditawar per transaksi) dan **Mitra** (grade A/B/C)
 - **Kelola**
-  - Greenhouse: pengaturan, tanam saat ini, tutup/buka musim, selesai panen, nonaktifkan
-  - Orang: akun pekerja/pengelola dan reset password, daftar pembeli (bisa impor .xlsx/.csv), harga perorangan
-  - data master (varietas, bahan, satuan, kategori biaya), jadwal dan target
+  - Greenhouse: pengaturan, tanam saat ini, tutup/buka musim, selesai panen, nonaktifkan, lalu **Hapus permanen** untuk GH nonaktif yang belum punya catatan
+  - Orang: akun pekerja/pengelola dan reset password, **Hapus akun** yang belum pernah dipakai, daftar pembeli (bisa impor .xlsx/.csv; ubah, nonaktifkan, hapus), harga perorangan
+  - data master (varietas, bahan, satuan, kategori biaya), jadwal dan target; data yang belum dipakai bisa **dihapus**, bahan bisa dipilih beberapa sekaligus
+  - Halaman musim: **Hapus musim** untuk musim kebun yang belum dipakai
   - Akun saya: tema Terang/Gelap
 
-Server tetap menolak tindakan yang merusak riwayat: data tidak pernah dihapus permanen, laporan terbit tidak bisa diubah, dan musim yang sudah ditutup harus dibuka dulu sebelum diubah.
+Server tetap menolak tindakan yang merusak riwayat: hanya data yang belum pernah dipakai yang boleh dihapus permanen (selain itu Nonaktifkan), catatan transaksi dan laporan terbit tidak pernah dihapus atau diubah, dan musim yang sudah ditutup harus dibuka dulu sebelum diubah. Data uji coba yang sudah berisi catatan hanya dibersihkan lewat `php artisan inofarm:purge-greenhouse` di laptop, dengan backup.
 
 ## Setelah pull dari main
 

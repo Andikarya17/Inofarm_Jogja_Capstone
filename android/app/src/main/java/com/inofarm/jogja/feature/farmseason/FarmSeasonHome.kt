@@ -180,8 +180,9 @@ private fun SeasonCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val large = LocalDensity.current.fontScale > 1.3f
-    val harvested = season.members.filter { it.greenhouseActive }.fold(BigDecimal.ZERO) { sum, m -> sum + m.harvestedKg }
-    val ghCount = "${season.members.size} greenhouse"
+    val shown = FarmSeasonRules.visibleHomeMembers(season, emptyList())
+    val harvested = shown.fold(BigDecimal.ZERO) { sum, m -> sum + m.harvestedKg }
+    val ghCount = "${shown.size} greenhouse"
     Surface(Modifier.farmCardShadow().fillMaxWidth().testTag("farm-season-card-${season.id}"), shape = FarmShape.Card,
         color = colors.surface, border = farmCardEdge()) {
         Column {
@@ -213,7 +214,7 @@ private fun SeasonCard(
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp))
             }
             HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Large), color = colors.surfaceVariant)
-            season.members.forEachIndexed { index, member ->
+            shown.forEachIndexed { index, member ->
                 if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
                 MemberRow(season, member, today, onStartPlanting, onOpenGreenhouse)
             }

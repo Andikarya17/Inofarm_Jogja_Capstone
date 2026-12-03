@@ -78,10 +78,12 @@ import org.json.JSONObject
     var sheetSummary by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.form) { if (state.form == null) { sheetKeys = null; sheetSummary = false } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {vm.flush()}
-    val close={if(!state.busy && vm.flush()) onClose()}
-    val push: (String) -> Unit = { next -> if (!state.busy && vm.flush()) stack = stack + next }
-    val replaceTop: (String) -> Unit = { next -> if (!state.busy) stack = stack.dropLast(1) + next }
-    val back: () -> Unit = { if (stack.size > 1) { if (!state.busy) stack = stack.dropLast(1) } else close() }
+    // Navigation reads the view model's own state: the collected `state` can still say busy for a frame after a save or
+    // delete finished, which silently ignored the leave after a greenhouse was deleted (3 Dec 2026, emulator).
+    val close={if(!vm.state.value.busy && vm.flush()) onClose()}
+    val push: (String) -> Unit = { next -> if (!vm.state.value.busy && vm.flush()) stack = stack + next }
+    val replaceTop: (String) -> Unit = { next -> if (!vm.state.value.busy) stack = stack.dropLast(1) + next }
+    val back: () -> Unit = { if (stack.size > 1) { if (!vm.state.value.busy) stack = stack.dropLast(1) } else close() }
     // Every page reads its data again when it comes to the top, after the view model has finished what it was doing.
     LaunchedEffect(route) {
         vm.state.first { !it.busy }
@@ -137,7 +139,9 @@ import org.json.JSONObject
                             onCopy = { source -> vm.copyMasters(source, onAccepted) })
                         route.startsWith("off:") -> DeactivatePage(route.removePrefix("off:"), state, vm, back, unsentFor, onAccepted)
                         route == "people" -> PeoplePage(session, state, back, push, edit, resume)
-                        route.startsWith("account:") -> AccountPage(session, route.removePrefix("account:"), state, back, edit)
+                        route.startsWith("account:") -> AccountPage(session, route.removePrefix("account:"), state, back, edit) { row ->
+                            vm.askDelete(AdminResource.USER, listOf(row), "Hapus ${row.optString("name")}?", listOf("Penugasannya ikut terhapus. Akun ini tidak bisa masuk lagi."))
+                        }
                         else -> parseList(route)?.let { (resource, gh) ->
                             MasterListPage(resource, gh, nameOf(gh), state, vm, back, resume,
                                 onSwitch = { other -> replaceTop(listRoute(other, gh)) },
@@ -159,6 +163,14 @@ import org.json.JSONObject
                     else "Isian $currentLabel yang belum disimpan akan dibuang supaya Anda bisa membuka ${target.resource.label.lowercase()} ini.") },
                 confirmButton = { Button(onClick = vm::confirmReplace, shape = FarmShape.Control, modifier = Modifier.testTag("admin-replace-confirm")) { Text("Buang dan lanjut") } },
                 dismissButton = { TextButton(onClick = vm::resume, modifier = Modifier.testTag("admin-replace-keep")) { Text("Buka isian sebelumnya") } })
+        }
+        state.deleting?.let { ask ->
+            val single = ask.rows.singleOrNull()
+            com.inofarm.jogja.core.design.FarmDangerDialog(ask.title, ask.consequences, state.busy, ask.outcome,
+                onConfirm = { vm.confirmDelete(onAccepted, onDeleted = { if (ask.resource == AdminResource.GREENHOUSE || ask.resource == AdminResource.USER) back() }) },
+                onDismiss = vm::dismissDelete,
+                onDeactivateInstead = if (single != null && ask.resource != AdminResource.GREENHOUSE && single.optBoolean("active", true)) { { vm.deactivateInstead(onAccepted) } } else null,
+                failure = ask.failure)
         }
         if (state.confirmCancel) AlertDialog(onDismissRequest = vm::dismissCancel, containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(if (state.pending) "Batalkan pengiriman?" else "Buang perubahan?") },

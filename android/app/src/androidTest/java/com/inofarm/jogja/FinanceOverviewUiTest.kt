@@ -36,11 +36,6 @@ class FinanceOverviewUiTest {
     private lateinit var vault:FinanceSessionVault;private lateinit var session:FinanceSession
     private val requested=java.util.Collections.synchronizedList(mutableListOf<String?>())
     private val views=java.util.Collections.synchronizedList(mutableListOf<String?>())
-    private val flags=mutableMapOf<String,Boolean>()
-    private val preference=FinanceVisibilityPreference(object:FlagStorage {
-        override fun read(key:String)=flags[key]
-        override fun write(key:String,value:Boolean) {flags[key]=value}
-    })
 
     @Before fun setup() {
         vault=FinanceSessionVault(context,FixtureCipher(),name+"-session")
@@ -113,7 +108,7 @@ class FinanceOverviewUiTest {
     private var opened:String?=null
     private fun show() {
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,api),preference,0,onRecordSale={},customers=CustomerRepository(vault,api),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,api),0,onRecordSale={},customers=CustomerRepository(vault,api),
                 loadSales={sales},onOpenSale={opened=it},exports=SeasonExportRepository(context,vault,api)) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -163,11 +158,10 @@ class FinanceOverviewUiTest {
         rule.onAllNodesWithTag("finance-record-sale").assertCountEquals(0)
     }
 
-    @Test fun eyeShowsRealCostsAndExcelUsesTheSelectedSeason() {
+    @Test fun realCostsAlwaysVisible() {
         show()
-        rule.onAllNodesWithTag("finance-open-ledger").assertCountEquals(0)
-        rule.onNodeWithTag("finance-eye").performClick()
-        assertEquals(true,flags.values.single())
+        // No eye toggle any more (2 Dec 2026): the real-cost card is always there.
+        rule.onAllNodesWithTag("finance-eye").assertCountEquals(0)
         scrollTo("finance-open-ledger");rule.onNodeWithTag("finance-open-ledger").performClick()
         rule.onNodeWithText("Buku biaya nyata").assertExists()
         Espresso.pressBack()
@@ -237,7 +231,7 @@ class FinanceOverviewUiTest {
                 androidx.activity.compose.BackHandler {detail=null}
                 androidx.compose.material3.Text("Detail penjualan $detail")
             } else holder.SaveableStateProvider(4) {
-                FinanceOverviewScreen(session,vault.generation,repository,preference,0,onRecordSale={},customers=CustomerRepository(vault,flaky),
+                FinanceOverviewScreen(session,vault.generation,repository,0,onRecordSale={},customers=CustomerRepository(vault,flaky),
                     loadSales={sales},onOpenSale={detail=it}) {androidx.compose.material3.Text("Buku biaya nyata")}
             }
         }}}}
@@ -291,7 +285,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,shares),preference,0,onRecordSale={},customers=CustomerRepository(vault,shares),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,shares),0,onRecordSale={},customers=CustomerRepository(vault,shares),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -312,7 +306,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,flaky),preference,0,onRecordSale={},customers=CustomerRepository(vault,flaky),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,flaky),0,onRecordSale={},customers=CustomerRepository(vault,flaky),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -348,7 +342,7 @@ class FinanceOverviewUiTest {
         }
         val recorded=mutableListOf<String>()
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,quiet),preference,0,onRecordSale={recorded+=it},customers=CustomerRepository(vault,quiet),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,quiet),0,onRecordSale={recorded+=it},customers=CustomerRepository(vault,quiet),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -369,7 +363,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,slow),preference,0,onRecordSale={},customers=CustomerRepository(vault,slow),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,slow),0,onRecordSale={},customers=CustomerRepository(vault,slow),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -394,7 +388,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,exporting),preference,0,onRecordSale={},customers=CustomerRepository(vault,exporting),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,exporting),0,onRecordSale={},customers=CustomerRepository(vault,exporting),
                 loadSales={sales},exports=SeasonExportRepository(context,vault,exporting)) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-excel").fetchSemanticsNodes().isNotEmpty()}

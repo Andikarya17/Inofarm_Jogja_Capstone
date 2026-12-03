@@ -424,6 +424,15 @@ internal fun ColumnScope.GreenhouseSettingsPage(
                 else KelolaRow("Aktifkan lagi", "Bisa dipakai mencatat lagi", Modifier.testTag("admin-toggle-active"), enabled && row != null) {
                     edit(row, setOf("active", "reason"), mapOf("active" to "true"))
                 }
+                // Second step of removing a greenhouse (2 Dec 2026): only once it is off; the server checks it has no records.
+                if (!active && row != null) {
+                    FarmRowDivider(FarmSpace.Large)
+                    KelolaRow("Hapus permanen", null, Modifier.testTag("admin-delete-greenhouse"), enabled, danger = true,
+                        hint = "Hanya untuk greenhouse tanpa catatan", tile = FarmIcon.Trash to FarmTone.Error) {
+                        vm.askDelete(AdminResource.GREENHOUSE, listOf(row), "Hapus ${row.optString("name")}?",
+                            listOf(greenhouseDeleteConsequence(settings.farmSeasons, settings.allMaterials)))
+                    }
+                }
             }
         }
     }
@@ -483,6 +492,11 @@ internal fun ColumnScope.MasterListPage(
     var filter by rememberSaveable(resource, greenhouse) { mutableStateOf("on") }
     var search by rememberSaveable(resource, greenhouse) { mutableStateOf("") }
     var copyOpen by rememberSaveable { mutableStateOf(false) }
+    // Materials pile up (spray lists): pick several and delete them at once; used ones are skipped by the server.
+    val canPick = resource == AdminResource.MATERIAL
+    var picking by rememberSaveable(resource, greenhouse) { mutableStateOf(false) }
+    var picked by rememberSaveable(resource, greenhouse) { mutableStateOf(listOf<String>()) }
+    LaunchedEffect(rows) { picked = picked.filter { id -> rows.any { it.optString("id") == id } } }
     val title = masterListTitle(resource)
     val (onLabel, offLabel) = masterFilterLabels(resource)
     val on = rows.count { masterRowOn(resource, it) }
@@ -510,6 +524,19 @@ internal fun ColumnScope.MasterListPage(
                 leadingIcon = null)
             if (rows.isNotEmpty()) FarmSegmentedTabs(listOf("on" to "$onLabel · $on", "off" to "$offLabel · ${rows.size - on}"), filter,
                 { filter = it }, tagPrefix = "admin-filter-", separate = true)
+            if (canPick && rows.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (picking) "${picked.size} dipilih" else "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (picking) {
+                    TextButton(onClick = { picking = false; picked = emptyList() }, enabled = !state.busy,
+                        modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-select-cancel")) { Text("Batal") }
+                    Button(onClick = { vm.askDelete(resource, rows.filter { it.optString("id") in picked }, "Hapus ${picked.size} bahan?",
+                        listOf("Bahan yang masih dipakai di catatan dilewati.")) }, enabled = !state.busy && picked.isNotEmpty(), shape = FarmShape.Control,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                        modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-delete-selected")) { Text("Hapus (${picked.size})", fontWeight = FontWeight.Bold) }
+                } else TextButton(onClick = { picking = true }, enabled = !state.busy,
+                    modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-select")) { Text("Pilih untuk dihapus") }
+            }
         }
     }
     KelolaPageList("admin-list") {
@@ -535,7 +562,10 @@ internal fun ColumnScope.MasterListPage(
             KelolaCard {
                 visible.forEachIndexed { index, row ->
                     if (index > 0) FarmRowDivider(FarmSpace.Large)
-                    KelolaRow(masterRowTitle(resource, row), masterRowDetail(resource, row), Modifier.testTag("admin-row-${row.optString("id")}"), !state.busy,
+                    val id = row.optString("id")
+                    if (picking) PickRow(masterRowTitle(resource, row), masterRowDetail(resource, row), id in picked, !state.busy,
+                        Modifier.testTag("admin-row-$id")) { picked = if (id in picked) picked - id else picked + id }
+                    else KelolaRow(masterRowTitle(resource, row), masterRowDetail(resource, row), Modifier.testTag("admin-row-$id"), !state.busy,
                         tile = resourceTile(resource, row)) { onOpen(row) }
                 }
             }
@@ -633,7 +663,8 @@ private fun roleLabel(row: JSONObject) = if (row.optString("role") == "manager")
 }
 
 @Composable
-internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state: AdminState, back: () -> Unit, edit: Edit) {
+internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state: AdminState, back: () -> Unit, edit: Edit,
+                                     onDelete: (JSONObject) -> Unit = {}) {
     val row = state.rows.find { it.optString("id") == id }.takeIf { state.resource == AdminResource.USER }
     val self = id == session.scope.accountId
     val colors = MaterialTheme.colorScheme
@@ -695,11 +726,19 @@ internal fun ColumnScope.AccountPage(session: FinanceSession, id: String, state:
                     } else KelolaRow("Aktifkan lagi", null, Modifier.testTag("account-activate"), enabled, hint = "Akun bisa masuk lagi", tile = FarmIcon.Check to FarmTone.Good) {
                         edit(row, setOf("active", "reason"), mapOf("active" to "true"))
                     }
+                    // Only an account that never acted (made by mistake) can go; the server says so in "deletable".
+                    if (row.optBoolean("deletable", false)) {
+                        FarmRowDivider(FarmSpace.Large)
+                        KelolaRow("Hapus akun", null, Modifier.testTag("account-delete"), enabled, danger = true,
+                            hint = "Hanya untuk akun yang belum pernah dipakai", tile = FarmIcon.Trash to FarmTone.Error) { onDelete(row) }
+                    }
                 }
             }
         }
         item("note") {
-            Text(if (self) "Anda tidak bisa menonaktifkan atau mengubah peran akun sendiri." else "Catatan yang sudah dibuat akun ini tetap ada setelah dinonaktifkan.",
+            Text(if (self) "Anda tidak bisa menonaktifkan atau mengubah peran akun sendiri."
+                else if (row.optBoolean("deletable", false)) "Catatan yang sudah dibuat akun ini tetap ada setelah dinonaktifkan."
+                else "Akun sudah punya riwayat, nonaktifkan saja.",
                 Modifier.padding(horizontal = FarmSpace.Tiny), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
@@ -743,6 +782,13 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
                 if (unsent == 0) "Tidak ada catatan $name yang tertahan di perangkat ini."
                 else "Kirim dulu dari Beranda: ketuk \"belum terkirim\" di atas, lalu Kirim sekarang. Setelah itu buka halaman ini lagi.") {}
         }
+        deactivationMoneyNote(name, state.settings?.farmSeason.takeIf { state.settingsFor == id })?.let { note -> item("money") {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp).testTag("deactivate-money"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Keuangan", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold)
+                Text(note, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 19.sp))
+            }
+        } }
         item("kept") {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -761,6 +807,19 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
                 contentColor = MaterialTheme.colorScheme.onError, disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
             modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-toggle-confirm")) {
             Text(if (state.busy && sent) "Menyimpan…" else "Nonaktifkan", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** A list row in pick mode: the whole row toggles its checkbox. */
+@Composable private fun PickRow(label: String, detail: String?, checked: Boolean, enabled: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min = 52.dp).farmRowFocus().toggleable(checked, enabled = enabled, role = Role.Checkbox) { onToggle() }
+        .padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small),
+        horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, onCheckedChange = null, enabled = enabled)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -876,6 +935,14 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
                 if (state.pending) Notice("Belum terkirim. Kirim ulang dengan isi yang sama, atau Batal untuk membatalkan.")
                 fields.forEach { AdminFieldInput(it, state, vm) }
                 if (hasSwitch) ActiveSwitch(form.resource, form.values["active"] == "true", !state.busy && !state.pending) { vm.edit("active", it.toString()) }
+                val stored = state.rows.find { it.optString("id") == form.id }
+                if (form.version != null && form.action == "update" && form.resource in DeletableResources && stored != null && !state.pending && keys == null)
+                    TextButton(onClick = { vm.askDelete(form.resource, listOf(stored), "Hapus ${masterRowTitle(form.resource, stored)}?",
+                        if (form.resource == AdminResource.GROUP) listOf("Jadwal dan target kelompok ini ikut terhapus.") else emptyList()) },
+                        enabled = !state.busy, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("admin-delete")) {
+                        FarmControlIcon(FarmIcon.Trash, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Hapus $noun", fontWeight = FontWeight.SemiBold)
+                    }
                 if (passwordStep) {
                     Text("Akun ini akan keluar dari semua perangkat dan perlu masuk dengan password baru.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

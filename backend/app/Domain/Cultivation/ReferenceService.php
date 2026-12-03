@@ -49,6 +49,14 @@ final class ReferenceService
             } elseif (DB::table($table)->where('id', $op['entity_id'])->exists()) {
                 throw new DomainFailure('entity_exists', 'Identitas acuan sudah digunakan.');
             }
+            if ($op['action'] === 'delete') {
+                $deletion = app(MasterDeletion::class);
+                $deletion->assertUnused($table, $op['entity_id']);
+                $gh = $this->context->get($actor, $before['planting_group_id'])['greenhouse']->id;
+                $deletion->delete($table, $op['entity_id']);
+
+                return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true], 'greenhouse_id' => $gh];
+            }
             $p = $op['payload'];
             unset($p['reason']);
             $groupId = $before['planting_group_id'] ?? $p['planting_group_id'];

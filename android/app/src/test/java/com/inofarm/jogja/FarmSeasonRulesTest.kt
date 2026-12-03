@@ -95,4 +95,29 @@ class FarmSeasonRulesTest {
         assertFalse(FarmSeasonRules.sownInOpenSeason("g3", seasons, groups))
         assertFalse(FarmSeasonRules.sownInOpenSeason("g9", seasons, groups))
     }
+
+    private fun member(gh: String, active: Boolean, kg: String = "0") = FarmSeasonMember("s-$gh", gh, gh, active, true, emptyList(), BigDecimal(kg))
+
+    @Test fun inactiveGreenhouseHiddenFromHomeCard() {
+        val season = season("a", "Musim 1", true).copy(members = listOf(member("g1", true), member("g6", false), member("g2", true)))
+        assertEquals(listOf("g1", "g2"), FarmSeasonRules.visibleHomeMembers(season, all).map { it.greenhouseId })
+        // A greenhouse turned off since the season was read is hidden too.
+        val stale = season.copy(members = listOf(member("g1", true), member("g2", true)))
+        assertEquals(listOf("g1"), FarmSeasonRules.visibleHomeMembers(stale, all.map { if (it.optString("id") == "g2") gh("g2", "GH2", false) else it }).map { it.greenhouseId })
+    }
+
+    @Test fun deletableOnlyWhenUnused() {
+        val empty = season("a", "Musim 1", true, "g1", "g2")
+        assertTrue(FarmSeasonRules.canDelete(empty))
+        assertFalse(FarmSeasonRules.canDelete(empty.copy(open = false, closedAt = "2026-11-01T00:00:00Z")))
+        // Reopened after a close: it has a frozen copy, so it stays.
+        assertFalse(FarmSeasonRules.canDelete(empty.copy(closedAt = "2026-11-01T00:00:00Z")))
+        assertFalse(FarmSeasonRules.canDelete(empty.copy(members = listOf(member("g1", true, "9.05")))))
+        assertFalse(FarmSeasonRules.canDelete(empty.copy(salesAmount = BigDecimal("350000.00"))))
+    }
+
+    @Test fun historyGreenhouseChoiceSaysInactive() {
+        assertEquals("GH6 (nonaktif)", com.inofarm.jogja.feature.history.greenhouseChoiceName(gh("g6", "GH6", false)))
+        assertEquals("GH1", com.inofarm.jogja.feature.history.greenhouseChoiceName(gh("g1", "GH1")))
+    }
 }

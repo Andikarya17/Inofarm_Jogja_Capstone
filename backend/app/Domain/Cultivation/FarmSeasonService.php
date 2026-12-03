@@ -75,6 +75,7 @@ final class FarmSeasonService
                 'remove_member' => $this->removeMember($current, $op),
                 'close' => $this->close($current, $op),
                 'reopen' => $this->reopen($current, $op),
+                'delete' => $this->delete($current, $op),
                 default => abort(422, 'Aksi tidak dikenal.'),
             };
         });
@@ -167,6 +168,120 @@ final class FarmSeasonService
         }
 
         return $farm;
+    }
+
+    /**
+     * Deletes a farm season nobody has used (2 Dec 2026): never closed, no records, an empty or unfilled cost sheet.
+     * Its memberships and their empty groups go with it; a used season keeps "Tutup musim".
+     */
+    private function delete(User $current, array $op): array
+    {
+        $farm = $this->lockedFarm($op);
+        $reasons = $this->deleteReasons($farm->id);
+        if ($reasons !== []) {
+            throw new DomainFailure('in_use', 'Musim ini sudah dipakai. Tutup musim saja.', 409, reasons: $reasons);
+        }
+        $before = $this->publicRow($farm);
+        $members = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('id')->lockForUpdate()->get();
+        $groups = DB::table('planting_groups')->whereIn('season_id', $members->pluck('id')->all())->orderBy('id')->lockForUpdate()->get();
+        $groupGreenhouse = $groups->mapWithKeys(fn ($group) => [$group->id => $members->firstWhere('id', $group->season_id)->greenhouse_id]);
+        $now = now();
+        $feed = [];
+        // Same shape as POST greenhouses/{id}/running-period with no group.
+        foreach (DB::table('greenhouses')->whereIn('running_group_id', $groups->pluck('id')->all())->orderBy('id')->lockForUpdate()->get() as $gh) {
+            $ghBefore = $this->masters->publicRow('greenhouses', $gh);
+            DB::table('greenhouses')->where('id', $gh->id)->update(['running_group_id' => null, 'running_period_reviewed' => true,
+                'version' => $gh->version + 1, 'updated_at' => $now]);
+            $feed[] = $this->touched($current, $op, 'greenhouses', $gh->id, $ghBefore,
+                $this->masters->publicRow('greenhouses', DB::table('greenhouses')->where('id', $gh->id)->first()));
+        }
+        foreach (['schedules', 'targets'] as $table) {
+            foreach (DB::table($table)->whereIn('planting_group_id', $groups->pluck('id')->all())->orderBy('id')->get() as $row) {
+                $body = app(ReferenceService::class)->publicRow($row);
+                DB::table($table)->where('id', $row->id)->delete();
+                $feed[] = $this->touched($current, $op, $table, $groupGreenhouse[$row->planting_group_id], $body, ['version' => $row->version + 1] + $body, true);
+            }
+        }
+        foreach ($groups as $group) {
+            $body = $this->masters->publicRow('planting_groups', $group);
+            DB::table('planting_groups')->where('id', $group->id)->delete();
+            $feed[] = $this->touched($current, $op, 'planting_groups', $groupGreenhouse[$group->id], $body, ['version' => $group->version + 1] + $body, true);
+        }
+        foreach ($members as $member) {
+            $body = $this->masters->publicRow('seasons', $member);
+            DB::table('seasons')->where('id', $member->id)->delete();
+            $feed[] = $this->touched($current, $op, 'seasons', $member->greenhouse_id, $body, ['version' => $member->version + 1] + $body, true);
+        }
+        $sheets = DB::table('season_cost_sheets')->where('farm_season_id', $farm->id)->pluck('id')->all();
+        DB::table('season_cost_lines')->whereIn('sheet_id', $sheets)->delete();
+        DB::table('season_cost_sheets')->whereIn('id', $sheets)->delete();
+        DB::table('farm_seasons')->where('id', $farm->id)->delete();
+
+        return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true],
+            'greenhouse_id' => null, 'farm_feed' => true, 'feed' => $feed];
+    }
+
+    /** @return list<array{kind:string,count:int}> what makes a farm season "used"; empty when it may be deleted */
+    public function deleteReasons(string $farmId): array
+    {
+        $seasons = DB::table('seasons')->where('farm_season_id', $farmId)->pluck('id')->all();
+        $groups = DB::table('planting_groups')->whereIn('season_id', $seasons)->pluck('id')->all();
+        $counts = [
+            'farm_season_archives' => DB::table('farm_season_archives')->where('farm_season_id', $farmId)->count(),
+            // Closed without a frozen copy: closed before farm seasons existed (migration 25). Closed is never "unused".
+            'closed_farm_season' => DB::table('farm_seasons')->where('id', $farmId)->where('status', 'closed')
+                ->whereNotExists(fn ($e) => $e->from('farm_season_archives')->whereColumn('farm_season_archives.farm_season_id', 'farm_seasons.id'))->count(),
+            'planting_groups' => DB::table('planting_groups')->whereIn('id', $groups)->where(fn ($q) => $q
+                ->whereExists(fn ($e) => $e->from('activities')->whereColumn('activities.planting_group_id', 'planting_groups.id'))
+                ->orWhereExists(fn ($e) => $e->from('harvests')->whereColumn('harvests.planting_group_id', 'planting_groups.id'))
+                ->orWhereExists(fn ($e) => $e->from('sale_lines')->whereColumn('sale_lines.planting_group_id', 'planting_groups.id')))->count(),
+            'activities' => DB::table('activities')->where(fn ($q) => $q->whereIn('season_id', $seasons)->orWhereIn('planting_group_id', $groups))->count(),
+            'sales' => DB::table('sales')->where(fn ($q) => $q->where('farm_season_id', $farmId)->orWhereIn('season_id', $seasons))->count(),
+            'cost_allocations' => DB::table('cost_allocations')->whereIn('season_id', $seasons)->count(),
+            'depreciation_allocations' => DB::table('depreciation_allocations')->whereIn('season_id', $seasons)->count(),
+            'report_snapshots' => DB::table('report_snapshots')->whereIn('season_id', $seasons)->count(),
+            'season_cost_lines' => DB::table('season_cost_lines')->join('season_cost_sheets', 'season_cost_sheets.id', '=', 'season_cost_lines.sheet_id')
+                ->where('season_cost_sheets.farm_season_id', $farmId)->whereNotNull('season_cost_lines.amount')->count(),
+        ];
+
+        return array_values(array_map(fn ($kind) => ['kind' => $kind, 'count' => $counts[$kind]],
+            array_keys(array_filter($counts, fn ($count) => $count > 0))));
+    }
+
+    /**
+     * Deletes the (empty) member seasons of a greenhouse that is being deleted or purged, the way removeMember does:
+     * each farm season that loses a member gets a new version, an audit row and a manager-only farm feed row. The
+     * greenhouse's own feed rows go with it, so the member tombstones are audit-only.
+     *
+     * @return array{farm_seasons: list<array{id:string,name:string}>, feed: list<array>}
+     */
+    public function dropGreenhouseMemberships(User $current, array $op, string $greenhouseId): array
+    {
+        $members = DB::table('seasons')->where('greenhouse_id', $greenhouseId)->orderBy('id')->lockForUpdate()->get();
+        // The audit "before" still lists the greenhouse, so it is read before the memberships go.
+        $farms = [];
+        foreach ($members->pluck('farm_season_id')->filter()->unique()->sort()->values() as $farmId) {
+            $farm = DB::table('farm_seasons')->where('id', $farmId)->lockForUpdate()->first();
+            $farms[$farmId] = ['row' => $farm, 'before' => $this->publicRow($farm)];
+        }
+        foreach ($members as $member) {
+            $body = $this->masters->publicRow('seasons', $member);
+            DB::table('seasons')->where('id', $member->id)->delete();
+            $this->touched($current, $op, 'seasons', $greenhouseId, $body, ['version' => $member->version + 1] + $body, true);
+        }
+        $result = ['farm_seasons' => [], 'feed' => []];
+        foreach ($farms as $farmId => ['row' => $farm, 'before' => $before]) {
+            $after = $this->bumpFarm($farm);
+            $after['removed_greenhouse_id'] = $greenhouseId;
+            DB::table('audit_logs')->insert(['actor_id' => $current->id, 'operation_id' => $op['operation_id'], 'entity_type' => 'farm_season',
+                'entity_id' => $farmId, 'action' => 'farm_'.$op['action'], 'version' => $after['version'], 'reason' => $op['payload']['reason'] ?? null,
+                'changes' => json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR), 'server_at' => now()]);
+            $result['farm_seasons'][] = ['id' => $farmId, 'name' => $farm->name];
+            $result['feed'][] = ['greenhouse_id' => null, 'audience' => 'manager', 'entity_type' => 'farm_season', 'entity_id' => $farmId,
+                'version' => $after['version'], 'body' => $after];
+        }
+
+        return $result;
     }
 
     private function bumpFarm(object $farm, array $extra = []): array

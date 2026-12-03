@@ -111,6 +111,16 @@ final class FarmSeasonController extends Controller
         return response()->json($result['body'], $result['status']);
     }
 
+    public function destroy(Request $request, string $id)
+    {
+        $op = OperationInput::read($request, 'farm_season', 'delete', [
+            'reason' => OperationInput::reasonRule($request, 'sometimes|nullable|string|max:1000'),
+        ], $id);
+        $result = app(FarmSeasonService::class)->mutate($request->user(), $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function reopen(Request $request, string $id)
     {
         $op = OperationInput::read($request, 'farm_season', 'reopen', [

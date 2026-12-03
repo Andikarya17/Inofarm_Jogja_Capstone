@@ -105,6 +105,9 @@ internal fun FarmSeasonPage(
     var checking by remember { mutableStateOf(false) }
     var dialogError by remember { mutableStateOf<String?>(null) }
     var known by remember { mutableStateOf<List<FarmSeason>>(emptyList()) }
+    var deleting by remember { mutableStateOf(false) }
+    var deleteRefusal by remember { mutableStateOf<com.inofarm.jogja.feature.admin.DeleteOutcome.InUse?>(null) }
+    var deleteFailure by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(seasonId, refresh, revision) {
         try {
@@ -191,7 +194,8 @@ internal fun FarmSeasonPage(
                     onOpenHarvestSummary = { onOpenHarvestSummary(current.id) }, onOpenFinance = { onOpenFinance(current.id) },
                     onAdd = { open(PageDialog.Add) }, onStartPlanting = onStartPlanting, onOpenGreenhouse = onOpenGreenhouse,
                     onRemove = { dialogError = null; removing = it },
-                    onClose = ::startClose, onReopen = { open(PageDialog.Reopen) }, onOpenArchive = onOpenArchive)
+                    onClose = ::startClose, onReopen = { open(PageDialog.Reopen) }, onOpenArchive = onOpenArchive,
+                    onDelete = { deleteRefusal = null; deleteFailure = null; deleting = true })
                 loadFailure != null -> FarmEmptyState(FarmIcon.Calendar, "Musim belum bisa dibuka", loadFailure.orEmpty(), tone = FarmTone.Amber,
                     action = "Coba lagi" to { loadFailure = null; refresh++ }, actionTag = "farm-season-retry")
                 else -> PagePlaceholder()
@@ -217,6 +221,25 @@ internal fun FarmSeasonPage(
         }
         PageDialog.None -> Unit
     }
+    if (deleting) com.inofarm.jogja.core.design.FarmDangerDialog("Hapus ${current.name}?",
+        listOf("Musim, keanggotaan ${current.members.size} greenhouse dan kelompok tanam kosongnya ikut terhapus."), busy, deleteRefusal,
+        onConfirm = {
+            if (!busy) {
+                busy = true; deleteFailure = null
+                scope.launch {
+                    try {
+                        when (val outcome = repository.delete(session, ticket, current.id, current.version)) {
+                            com.inofarm.jogja.feature.admin.DeleteOutcome.Deleted -> { deleting = false; onChanged(); onBack() }
+                            is com.inofarm.jogja.feature.admin.DeleteOutcome.InUse -> deleteRefusal = outcome
+                            is com.inofarm.jogja.feature.admin.DeleteOutcome.Failed -> deleteFailure = outcome.message
+                        }
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+        },
+        onDismiss = { if (!busy) deleting = false }, onDeactivateInstead = null, failure = deleteFailure)
     removing?.let { member ->
         RemoveMemberDialog(current.name, member.greenhouseName, busy, dialogError, onDismiss = { if (!busy) { removing = null; dialogError = null } }) {
             // Back to the Ubah sheet once the greenhouse is out, with the season's new version for a later Simpan.
@@ -259,6 +282,7 @@ private fun SeasonBody(
     season: FarmSeason, split: HarvestSplit?, preview: CloseCheck?, archives: List<ArchiveRow>?, archivesFailed: Boolean, busy: Boolean, checking: Boolean,
     onOpenHarvestSummary: () -> Unit, onOpenFinance: () -> Unit, onAdd: () -> Unit, onStartPlanting: (String) -> Unit,
     onOpenGreenhouse: (String) -> Unit, onRemove: (FarmSeasonMember) -> Unit, onClose: () -> Unit, onReopen: () -> Unit, onOpenArchive: (String) -> Unit,
+    onDelete: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     if (!season.open) LockNote()
@@ -312,6 +336,12 @@ private fun SeasonBody(
                     fontWeight = FontWeight.SemiBold, color = farmToneColors(FarmTone.Amber).second)
             } }
             WideButton(if (checking) "Memeriksa…" else "Tutup musim", "farm-season-close", !busy, onClose)
+        }
+        // A season made by mistake, before anything was planted, harvested or sold in it (2 Dec 2026); a used one keeps Tutup musim.
+        if (FarmSeasonRules.canDelete(season)) TextButton(onClick = onDelete, enabled = !busy,
+            colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
+            modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("farm-season-delete")) {
+            FarmControlIcon(FarmIcon.Trash, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Hapus musim", fontWeight = FontWeight.SemiBold)
         }
     } else {
         SectionTitle("Salinan saat ditutup", Modifier.padding(top = FarmSpace.Small, start = FarmSpace.Tiny))

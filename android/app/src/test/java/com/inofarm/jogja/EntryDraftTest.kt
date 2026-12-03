@@ -161,4 +161,21 @@ class EntryDraftTest {
         assertEquals(48, correction.getInt("age_day"))
         assertEquals(draft, ActivityDraft.from(draft.id, gh, draft.localJson(), 1))
     }
+
+    @Test fun sprayDoseWithTypedUnitIsValid() {
+        val spray = base().copy(sprayOpen = true, sprayGroups = setOf(groupA), sprayPeriod = "morning",
+            spray = listOf(MaterialDraft(name = "Bion M", quantity = "2", unitName = "L")))
+        assertTrue(spray.validation().toString(), spray.validation().isEmpty())
+        // Only the three dose units a person types; anything else still needs a master unit.
+        assertTrue("spray.0" in spray.copy(spray = listOf(MaterialDraft(name = "Bion M", quantity = "2", unitName = "sendok"))).validation())
+    }
+
+    @Test fun sprayPayloadSendsUnitName() {
+        val entry = base().copy(sprayOpen = true, sprayDate = "2026-11-16", sprayGroups = setOf(groupA), sprayPeriod = "morning",
+            spray = listOf(MaterialDraft(name = "Bion M", quantity = "2,5", unitName = "mL"))).withSectionIds()
+        val material = entry.sections().single { it.type == ActivityType.SPRAY }.payload().getJSONArray("materials").getJSONObject(0)
+        assertEquals("mL", material.getString("unit_name"))
+        assertTrue(material.isNull("unit_id"))
+        assertEquals("2.5", material.getString("quantity"))
+    }
 }

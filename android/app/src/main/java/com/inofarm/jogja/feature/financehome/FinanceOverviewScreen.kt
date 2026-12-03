@@ -64,10 +64,10 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
 /**
  * Manager Keuangan tab per Musim ke-n (25 Nov 2026, artboard KeuanganMusim): the season's standard cost (TC, FC, VC),
  * paid sales by week and greenhouse, and costs against sales across seasons. No profit or ratio is shown by decision; the
- * eye toggle still opens the real-cost ledger.
+ * real-cost card below always opens the ledger (the eye toggle was removed 2 Dec 2026).
  */
 @Composable internal fun FinanceOverviewScreen(
-    session: FinanceSession, ticket: Long, repository: FinanceHomeRepository, preference: FinanceVisibilityPreference,
+    session: FinanceSession, ticket: Long, repository: FinanceHomeRepository,
     refresh: Long, onRecordSale: (String) -> Unit, customers: com.inofarm.jogja.feature.customers.CustomerRepository,
     /** Cached sale bodies of one farm season (Penjualan <musim>). */
     loadSales: suspend (String) -> List<JSONObject> = { emptyList() },
@@ -143,7 +143,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             loadSales, onBack = { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, onOpen = openSale, onExcel = onExcel,
             filter = salesFilter, onFilter = { salesFilter = it }, refresh = refresh,
             seasonLoading = overview == null && error == null, seasonError = error.takeIf { overview == null }, onRetry = { reload++ })
-        FinancePage.OVERVIEW -> Overview(session, preference, overview, error, loading, onSeason = { if (it != farmSeason) unreadable = null; farmSeason = it }, onRetry = { reload++ },
+        FinancePage.OVERVIEW -> Overview(session, overview, error, loading, onSeason = { if (it != farmSeason) unreadable = null; farmSeason = it }, onRetry = { reload++ },
             unreadable = unreadable, stale = stale,
             onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it },
             openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER })
@@ -152,11 +152,10 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
 }
 
 @Composable private fun Overview(
-    session: FinanceSession, preference: FinanceVisibilityPreference, overview: SeasonOverview?, error: String?, loading: Boolean,
+    session: FinanceSession, overview: SeasonOverview?, error: String?, loading: Boolean,
     onSeason: (String) -> Unit, onRetry: () -> Unit, onRecordSale: (String) -> Unit, onExcel: ((String?) -> Unit)?, open: (FinancePage) -> Unit,
     openLedger: (String) -> Unit = { open(FinancePage.LEDGER) }, unreadable: String? = null, stale: Boolean = false,
 ) {
-    var showReal by remember(session.scope.key) { mutableStateOf(preference.showRealCosts(session.scope.key)) }
     val selected = overview?.selected
     // The shell already pads the page and shows "Keuangan" in its app bar.
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("finance-overview").padding(top = FarmSpace.Small, bottom = 112.dp),
@@ -164,15 +163,6 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             Text("Biaya standar dan penjualan per musim", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // Mockup Keuangan: a 48 px square eye, brand-filled while the real costs show, cream and lifted while hidden.
-            Surface({ showReal = !showReal; preference.setShowRealCosts(session.scope.key, showReal) },
-                Modifier.then(if (showReal) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp))).size(FarmSpace.Touch).testTag("finance-eye"),
-                shape = RoundedCornerShape(16.dp), color = if (showReal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (showReal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) {
-                Box(contentAlignment = Alignment.Center) {
-                    FarmControlIcon(if (showReal) FarmIcon.Eye else FarmIcon.EyeOff, if (showReal) "Sembunyikan biaya nyata" else "Tampilkan biaya nyata")
-                }
-            }
             if (onExcel != null) Button({ onExcel(selected?.farmSeasonId) }, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-excel"),
                 shape = RoundedCornerShape(24.dp), contentPadding = PaddingValues(start = 12.dp, end = 16.dp)) {
                 FarmControlIcon(FarmIcon.Download, null)
@@ -214,7 +204,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             }
         }
         // Mockup Biaya nyata: a reference card with a dashed edge, a neutral tile and a "Rujukan" chip.
-        if (showReal) Surface(Modifier.fillMaxWidth().dashedEdge(MaterialTheme.colorScheme.outline), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface) {
+        Surface(Modifier.fillMaxWidth().dashedEdge(MaterialTheme.colorScheme.outline), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FarmIconTile(FarmIcon.Report, tone = FarmTone.Neutral, size = 36.dp, shape = RoundedCornerShape(12.dp))

@@ -124,7 +124,10 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
             grades.filter { it.optBoolean("active", true) }.map { it.optString("name") },
             categories.count { it.optBoolean("active", true) },
             assignments.count { assignmentCurrent(it, now) && workerAssignment(it, reads.getValue("users").await()) }, period.await(),
-            com.inofarm.jogja.feature.farmseason.FarmSeasonRules.sownSummary(greenhouse, seasons, groups, varieties))
+            com.inofarm.jogja.feature.farmseason.FarmSeasonRules.sownSummary(greenhouse, seasons, groups, varieties),
+            farmSeason = seasons.firstOrNull { it.optString("status") == "open" }?.let { it.optString("farm_season_name").takeIf { name -> !it.isNull("farm_season_name") && name.isNotBlank() } },
+            farmSeasons = seasons.mapNotNull { it.optString("farm_season_name").takeIf { name -> !it.isNull("farm_season_name") && name.isNotBlank() } }.distinct(),
+            allMaterials = materials.size)
     }
     suspend fun greenhousePeriod(session: FinanceSession, ticket: Long, greenhouse: String): JSONObject = withContext(Dispatchers.IO) {
         current(session, ticket)
@@ -178,6 +181,18 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
         current(session,ticket)
         require(result.getString("operation_id")==operation.getString("operation_id"))
         result
+    }
+    /** Permanent delete of unused master data (online only). Accounts also name the greenhouse the list was read for. */
+    suspend fun delete(session:FinanceSession,ticket:Long,resource:AdminResource,id:String,version:Long,greenhouse:String?=null):DeleteOutcome=withContext(Dispatchers.IO) {
+        current(session,ticket)
+        runDelete {
+            val epoch=api.request(session.scope.server,session.token,"sync/status").getString("sync_epoch");WireContract.uuid(epoch)
+            val payload=JSONObject().also { if(resource==AdminResource.USER) it.put("greenhouse_id",requireNotNull(greenhouse) {"Pilih greenhouse akun ini."}) }
+            val operation=deleteOperation(epoch,id,resource.kind,version,payload)
+            val result=api.request(session.scope.server,session.token,"${resource.path}/$id/delete","POST",operation)
+            current(session,ticket)
+            require(result.getString("operation_id")==operation.getString("operation_id") && result.getString("entity_id")==id)
+        }
     }
     suspend fun send(session:FinanceSession,ticket:Long,journal:JSONObject,password:String):JSONObject=withContext(Dispatchers.IO) {
         current(session,ticket)

@@ -80,7 +80,8 @@ data class ActivityDraft(val id: String=UUID.randomUUID().toString(),val greenho
             val spray = type==ActivityType.SPRAY
             val typed = type in setOf(ActivityType.SPRAY,ActivityType.NUTRITION) && row.name.isNotBlank() && row.name.trim().length<=150
             val material = runCatching { WireContract.uuid(row.materialId) }.isSuccess || typed
-            val unit = runCatching { WireContract.uuid(row.unitId) }.isSuccess || (type==ActivityType.NUTRITION && row.unitName in NutritionUnits)
+            // Typed doses use mL / L / gram for nutrients and, since 2 Dec 2026, for sprays too.
+            val unit = runCatching { WireContract.uuid(row.unitId) }.isSuccess || (type in setOf(ActivityType.NUTRITION,ActivityType.SPRAY) && row.unitName in NutritionUnits)
             val dose = if(spray && !row.doseGiven) true else unit && runCatching { require(numeric(row.quantity)>=BigDecimal.ZERO) }.isSuccess
             if(!material || !dose) put("materials.$index",if(spray) "Pilih atau ketik bahan; dosis boleh kosong, tetapi jumlah dan satuan diisi bersama." else "Isi nama bahan, jumlah tidak negatif, dan satuan.")
         }

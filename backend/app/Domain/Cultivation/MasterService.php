@@ -109,6 +109,9 @@ final class MasterService
                 }
                 $gh = $table === 'greenhouses' ? $id : $this->greenhouse($table, $payload);
             }
+            if ($action === 'delete') {
+                return $table === 'greenhouses' ? $this->deleteGreenhouse($current, $op, $before) : $this->deleteRow($table, $id, $before, $gh);
+            }
             $context = null;
             if ($table !== 'greenhouses' || $action !== 'create') {
                 $context = $this->access->require($current, $gh);
@@ -221,6 +224,41 @@ final class MasterService
             return ['before' => $before, 'after' => $after, 'greenhouse_id' => $gh,
                 'audience' => in_array($table, ['greenhouse_assignments', 'expense_categories'], true) ? 'manager' : 'all'];
         });
+    }
+
+    /** The receipt and tombstone carry the last row with the next version, so a phone can drop its copy. */
+    private function deleteRow(string $table, string $id, array $before, string $gh): array
+    {
+        $deletion = app(MasterDeletion::class);
+        $deletion->assertUnused($table, $id);
+        $feed = [];
+        foreach ($deletion->delete($table, $id) as $child) {
+            $body = [...app(ReferenceService::class)->publicRow($child['row']), 'version' => $child['row']->version + 1, 'deleted' => true];
+            $feed[] = ['greenhouse_id' => $gh, 'audience' => 'all', 'entity_type' => $child['table'], 'entity_id' => $child['row']->id,
+                'version' => $body['version'], 'tombstone' => true, 'body' => $body];
+        }
+
+        return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true], 'greenhouse_id' => $gh,
+            'audience' => in_array($table, ['greenhouse_assignments', 'expense_categories'], true) ? 'manager' : 'all', 'feed' => $feed];
+    }
+
+    /**
+     * Second step of "Nonaktifkan, lalu Hapus". The greenhouse's feed rows go with it, so there is no greenhouse
+     * tombstone: phones learn it from the scope change. Farm seasons that lost it are republished as farm rows.
+     */
+    private function deleteGreenhouse(User $current, array $op, array $before): array
+    {
+        abort_if($before['active'], 422, 'Nonaktifkan greenhouse dulu sebelum menghapus.');
+        $deletion = app(MasterDeletion::class);
+        $reasons = $deletion->greenhouseReferences($before['id']);
+        if ($reasons !== []) {
+            throw new DomainFailure('in_use', 'Greenhouse ini sudah punya catatan atau tidak boleh dilepas dari musimnya.', 409, reasons: $reasons);
+        }
+        $result = $deletion->deleteGreenhouse($current, $op, $before['id']);
+        $before += ['deleted_rows' => $result['deleted_rows'], 'farm_seasons' => $result['farm_seasons']];
+
+        return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true],
+            'greenhouse_id' => null, 'feed' => $result['feed']];
     }
 
     /** Unsold saleable harvest weight (kg) of a season; defective lines are already "gagal jual". */

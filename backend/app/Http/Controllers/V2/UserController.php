@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\V2;
 
+use App\Domain\Contracts\DomainFailure;
+use App\Domain\Cultivation\MasterService;
+use App\Domain\Identity\AccountDeletion;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Domain\Identity\EntityIdentity;
 use App\Domain\Sync\MutationLedger;
@@ -14,10 +17,11 @@ use Illuminate\Support\Str;
 
 final class UserController extends Controller
 {
-    private function publicUser(User $user, string $gh): array
+    private function publicUser(User $user, string $gh, ?User $viewer = null): array
     {
         return ['id' => $user->public_id, 'greenhouse_id' => $gh, 'name' => $user->name,
-            'email' => $user->email, 'role' => $user->role, 'active' => $user->active, 'version' => $user->version];
+            'email' => $user->email, 'role' => $user->role, 'active' => $user->active, 'version' => $user->version,
+            ...($viewer === null ? [] : ['deletable' => app(AccountDeletion::class)->deletable($user, $viewer)])];
     }
 
     public function index(Request $request, GreenhouseAccess $access, ScopedRead $read)
@@ -38,7 +42,7 @@ final class UserController extends Controller
                 ->when($input['cursor'] ?? null, fn ($q, $cursor) => $q->where('public_id', '>', $cursor))
                 ->whereNotNull('public_id')->orderBy('public_id')->limit($limit + 1)->get();
 
-            return ['data' => $rows->take($limit)->map(fn ($user) => $this->publicUser($user, $input['greenhouse_id']))->values(),
+            return ['data' => $rows->take($limit)->map(fn ($user) => $this->publicUser($user, $input['greenhouse_id'], $actor))->values(),
                 'next_cursor' => $rows->count() > $limit ? $rows[$limit - 1]->public_id : null];
         });
     }
@@ -66,6 +70,44 @@ final class UserController extends Controller
     public function update(Request $request, string $id, GreenhouseAccess $access, MutationLedger $ledger)
     {
         return $this->mutate($request, $access, $ledger, 'update', $id);
+    }
+
+    /** Deletes an account that never acted (AccountDeletion); its assignments and sessions go with it. */
+    public function destroy(Request $request, string $id, GreenhouseAccess $access, MutationLedger $ledger)
+    {
+        $op = OperationInput::read($request, 'users', 'delete', ['greenhouse_id' => ['required', OperationInput::UUID],
+            'reason' => OperationInput::reasonRule($request, 'sometimes|nullable|string|max:1000')], $id);
+        $gh = $op['payload']['greenhouse_id'];
+        $result = $ledger->run($request->user(), $op, function (User $actor) use ($access, $op, $gh) {
+            $access->manager($actor);
+            $access->require($actor, $gh);
+            abort_unless($access->manageableUsers($actor)->where('public_id', $op['entity_id'])->exists(), 404, 'Akun tidak ditemukan.');
+        }, function (User $actor) use ($ledger, $op, $gh) {
+            $user = User::where('public_id', $op['entity_id'])->lockForUpdate()->firstOrFail();
+            $before = $this->publicUser($user, $gh);
+            $ledger->version((object) ['version' => $user->version], $op['base_version'], $before);
+            $deletion = app(AccountDeletion::class);
+            abort_if($user->id === $actor->id, 422, 'Anda tidak bisa menghapus akun sendiri.');
+            abort_if($deletion->lastActiveManager($user), 422, 'Harus ada minimal satu pengelola aktif.');
+            $history = $deletion->history($user);
+            if ($history !== []) {
+                throw new DomainFailure('in_use', 'Akun sudah punya riwayat. Nonaktifkan saja.', 409, reasons: $history);
+            }
+            $feed = [];
+            foreach (DB::table('greenhouse_assignments')->where('user_id', $user->id)->orderBy('id')->get() as $assignment) {
+                $body = [...app(MasterService::class)->publicRow('greenhouse_assignments', $assignment), 'version' => $assignment->version + 1, 'deleted' => true];
+                $feed[] = ['greenhouse_id' => $assignment->greenhouse_id, 'audience' => 'manager', 'entity_type' => 'greenhouse_assignments',
+                    'entity_id' => $assignment->id, 'version' => $body['version'], 'tombstone' => true, 'body' => $body];
+            }
+            DB::table('greenhouse_assignments')->where('user_id', $user->id)->delete();
+            $user->tokens()->delete();
+            $user->delete();
+
+            return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true],
+                'greenhouse_id' => $gh, 'audience' => 'manager', 'feed' => $feed];
+        });
+
+        return response()->json($result['body'], $result['status']);
     }
 
     private function mutate(Request $request, GreenhouseAccess $access, MutationLedger $ledger, string $action, ?string $id = null)

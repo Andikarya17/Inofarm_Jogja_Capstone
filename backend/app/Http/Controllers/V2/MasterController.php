@@ -90,6 +90,16 @@ final class MasterController extends Controller
         return $this->mutate($request, $service, 'update', $id);
     }
 
+    public function destroy(Request $request, string $resource, string $id, MasterService $service)
+    {
+        $table = $this->table($request);
+        $op = OperationInput::read($request, $table, 'delete',
+            ['reason' => OperationInput::reasonRule($request, 'sometimes|nullable|string|max:1000')], $id);
+        $result = $service->mutate($request->user(), $table, $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function transition(Request $request, string $resource, string $id, string $action, MasterService $service)
     {
         abort_unless(in_array($action, ['close', 'reopen'], true), 404);

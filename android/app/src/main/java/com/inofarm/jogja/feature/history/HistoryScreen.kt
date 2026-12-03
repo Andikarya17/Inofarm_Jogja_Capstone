@@ -324,7 +324,8 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         val groups=context.groups.filter {row -> (season.isBlank() || row.optString("season_id")==season) && (gh.isBlank() || context.seasons.any {it.optString("id")==row.optString("season_id") && it.optString("greenhouse_id")==gh})}
         FarmSection(if (pickDates) "Musim dan tanam" else "Greenhouse dan tanam") {
             // A worker already picks the greenhouse with the chips above the list.
-            if(!pickDates) Choice("Greenhouse",gh,choices(context.greenhouses),"history-gh") {gh=it;season="";group=""}
+            // An inactive greenhouse stays filterable, named as such (2 Dec 2026).
+            if(!pickDates) Choice("Greenhouse",gh,choices(context.greenhouses.map {JSONObject(it.toString()).put("name",greenhouseChoiceName(it))}),"history-gh") {gh=it;season="";group=""}
             Choice("Musim",season,choices(context.seasons.filter {gh.isBlank() || it.optString("greenhouse_id")==gh}),"history-season") {season=it;group=""}
             if(!kind.financial) Choice("Varietas",group,choices(groups.map { row -> JSONObject(row.toString()).put("name",
                 context.varieties.firstOrNull { it.optString("id")==row.optString("variety_id") }?.optString("name") ?: row.optString("name")) }),"history-group") {group=it}
@@ -541,3 +542,7 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
 @Composable private fun Faded(alpha: () -> Float, content: @Composable () -> Unit) {
     Box(Modifier.graphicsLayer { this.alpha = alpha() }) { content() }
 }
+
+/** A greenhouse in the Riwayat filter: "GH3 (nonaktif)" once it is turned off. */
+internal fun greenhouseChoiceName(row: JSONObject): String =
+    row.optString("name") + if (row.optBoolean("active", true)) "" else " (nonaktif)"

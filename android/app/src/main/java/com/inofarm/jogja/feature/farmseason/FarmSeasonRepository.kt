@@ -11,6 +11,9 @@ import com.inofarm.jogja.core.session.FinanceSessionVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import com.inofarm.jogja.feature.admin.DeleteOutcome
+import com.inofarm.jogja.feature.admin.deleteOperation
+import com.inofarm.jogja.feature.admin.runDelete
 import org.json.JSONObject
 import java.io.IOException
 import java.math.BigDecimal
@@ -131,6 +134,18 @@ class FarmSeasonRepository(
     suspend fun reopen(session: FinanceSession, ticket: Long, season: FarmSeason, reason: String?): FarmSeason =
         write(session, ticket, "farm-seasons/${season.id}/reopen", "POST", season.id, "reopen", season.version,
             JSONObject().also { body -> reason?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("reason", it) } })
+
+    /** Deletes a farm season nobody has used (online only); the server refuses a used one with in_use. */
+    suspend fun delete(session: FinanceSession, ticket: Long, id: String, version: Long): DeleteOutcome = withContext(Dispatchers.IO) {
+        check(session, ticket)
+        uuid(id)
+        runDelete {
+            val epoch = api.request(session.scope.server, session.token, "sync/status").getString("sync_epoch").also { uuid(it) }
+            val operation = deleteOperation(epoch, id, "farm_season", version)
+            val result = api.request(session.scope.server, session.token, "farm-seasons/$id/delete", "POST", operation)
+            require(result.getString("operation_id") == operation.getString("operation_id"))
+        }
+    }
 
     suspend fun archives(session: FinanceSession, ticket: Long, id: String): List<ArchiveRow> = withContext(Dispatchers.IO) {
         check(session, ticket)

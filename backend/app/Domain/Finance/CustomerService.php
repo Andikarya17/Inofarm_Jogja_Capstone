@@ -2,7 +2,9 @@
 
 namespace App\Domain\Finance;
 
+use App\Domain\Contracts\DomainFailure;
 use App\Domain\Identity\EntityIdentity;
+use App\Domain\Sync\MutationLedger;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -19,10 +21,11 @@ final class CustomerService
 
     public function __construct(private GreenhouseAccess $access) {}
 
-    public function search(User $actor, ?string $type, ?string $q, int $limit, ?string $cursor): array
+    public function search(User $actor, ?string $type, ?string $q, int $limit, ?string $cursor, bool $includeInactive = false): array
     {
         $this->access->manager($actor);
-        $query = DB::table('customers')->where('record_state', 'active')->when($type, fn ($b, $t) => $b->where('type', $t));
+        $query = DB::table('customers')->when(! $includeInactive, fn ($b) => $b->where('record_state', 'active'))
+            ->when($type, fn ($b, $t) => $b->where('type', $t));
         if ($q !== null && trim($q) !== '') {
             $digits = preg_replace('/\D/', '', $q);
             $query->where(function ($b) use ($q, $digits) {
@@ -43,7 +46,7 @@ final class CustomerService
             ->selectRaw('COUNT(*) AS purchases, CAST(COALESCE(SUM(total_weight_kg), 0) AS DECIMAL(20,6)) AS kg, MAX(paid_at) AS last_paid')->first();
 
         return ['id' => $row->id, 'type' => $row->type, 'name' => $row->name, 'whatsapp' => $row->whatsapp, 'whatsapp_display' => $row->whatsapp_display,
-            'source' => $row->source, 'version' => (int) $row->version, 'purchase_count' => (int) $stats->purchases, 'total_kg' => (string) $stats->kg,
+            'source' => $row->source, 'record_state' => $row->record_state, 'version' => (int) $row->version, 'purchase_count' => (int) $stats->purchases, 'total_kg' => (string) $stats->kg,
             'last_purchase_at' => $stats->last_paid ? CarbonImmutable::parse($stats->last_paid, 'UTC')->toISOString() : null];
     }
 
@@ -111,6 +114,46 @@ final class CustomerService
         $this->create($actor, $customer['id'], $customer['type'], trim($customer['name']), $number, 'manual');
 
         return [$customer['id'], $customer['type'], trim($customer['name'])];
+    }
+
+    /**
+     * Edits name, number and type, or deactivates ("cancelled") a buyer. An inactive buyer leaves the picker for new
+     * sales but stays on old sales and their corrections.
+     */
+    public function update(User $actor, array $op): array
+    {
+        return app(MutationLedger::class)->run($actor, $op, fn (User $current) => $this->access->manager($current), function () use ($op) {
+            $row = DB::table('customers')->where('id', $op['entity_id'])->lockForUpdate()->first() ?? abort(404);
+            $before = $this->publicRow($row);
+            app(MutationLedger::class)->version($row, $op['base_version'], $before);
+            $p = $op['payload'];
+            $number = WhatsappNumber::normalize($p['whatsapp']);
+            abort_if($p['whatsapp'] !== null && trim($p['whatsapp']) !== '' && $number === null, 422, 'Nomor WhatsApp tidak valid.');
+            abort_if($number !== null && DB::table('customers')->where('type', $p['type'])->where('whatsapp', $number)->where('id', '!=', $row->id)->exists(),
+                422, 'Nomor WhatsApp ini sudah dipakai pembeli lain.');
+            DB::table('customers')->where('id', $row->id)->update(['name' => trim($p['name']), 'type' => $p['type'], 'whatsapp' => $number,
+                'whatsapp_display' => $number === null ? null : WhatsappNumber::display($number), 'record_state' => $p['record_state'],
+                'version' => $row->version + 1, 'updated_at' => now()]);
+
+            return ['before' => $before, 'after' => $this->publicRow(DB::table('customers')->where('id', $row->id)->first()), 'greenhouse_id' => null];
+        });
+    }
+
+    /** Deletes a buyer no sale names; others keep "Nonaktifkan". */
+    public function delete(User $actor, array $op): array
+    {
+        return app(MutationLedger::class)->run($actor, $op, fn (User $current) => $this->access->manager($current), function () use ($op) {
+            $row = DB::table('customers')->where('id', $op['entity_id'])->lockForUpdate()->first() ?? abort(404);
+            $before = $this->publicRow($row);
+            app(MutationLedger::class)->version($row, $op['base_version'], $before);
+            $sales = DB::table('sales')->where('customer_id', $row->id)->count();
+            if ($sales > 0) {
+                throw new DomainFailure('in_use', 'Pembeli ini sudah tercatat di penjualan. Nonaktifkan saja.', 409, reasons: [['kind' => 'sales', 'count' => $sales]]);
+            }
+            DB::table('customers')->where('id', $row->id)->delete();
+
+            return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true], 'greenhouse_id' => null];
+        });
     }
 
     private function create(User $actor, string $id, string $type, string $name, ?string $number, string $source): void

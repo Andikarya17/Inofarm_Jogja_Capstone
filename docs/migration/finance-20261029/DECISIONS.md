@@ -1,5 +1,18 @@
 # Decision register target baru
 
+## Hapus data oleh pengelola, 2–4 Desember 2026
+
+Keputusan pemilik (pendekatan C, rancangan 29 November direvisi 2 Desember untuk musim kebun). Pengecualian sempit atas aturan "tidak ada hard delete":
+
+- Di aplikasi, pengelola hanya bisa menghapus permanen data yang **belum pernah dipakai**: data master (bahan, satuan, varietas, grade, kategori biaya, jadwal, target, penugasan, kelompok tanam kosong), greenhouse **nonaktif** tanpa catatan (dua tahap: Nonaktifkan, lalu Hapus permanen), musim kebun yang belum pernah ditutup dan belum dipakai, pembeli tanpa penjualan, dan akun tanpa jejak sebagai pelaku. Yang masih dirujuk, termasuk oleh catatan yang dibatalkan, ditolak 409 `in_use` dan tetap memakai Nonaktifkan.
+- Catatan transaksi, laporan terbit, `farm_season_archives`, `audit_logs` dan `entity_identities` tidak pernah dihapus dari aplikasi. Setiap hapus menulis audit `delete` dan tombstone feed.
+- Data uji coba yang sudah berisi catatan hanya dibersihkan lewat `php artisan inofarm:purge-greenhouse` di laptop, dengan dry run, backup dan konfirmasi nama per GH. Tidak tersedia lewat HTTP.
+- Aturan uang musim kebun tidak berubah: musim berjalan menghitung GH aktif saja (1 Desember), musim selesai menghitung semua anggotanya (3 Desember, "musim selesai utuh"). Karena itu GH yang menjadi anggota musim kebun yang pernah ditutup, atau yang berstatus closed, tidak bisa dihapus maupun di-purge, dan anggota terakhir sebuah musim kebun ditolak.
+- GH nonaktif disembunyikan dari kartu musim di Beranda dan pemilih Catat; Halaman musim, Ringkasan panen dan close-check tetap menampilkannya.
+- Ikon mata Keuangan dihapus (biaya nyata selalu tampil); satuan dosis semprot mL / L / gram.
+
+Bukti: [MANAGER_DELETE_EVIDENCE_20261204](../../context/MANAGER_DELETE_EVIDENCE_20261204.md).
+
 ## Pencatatan per greenhouse, 17 November 2026
 
 Keputusan pengguna (K1–K7 handoff rombak pencatatan, dengan jawaban 17 November yang mengatasinya):

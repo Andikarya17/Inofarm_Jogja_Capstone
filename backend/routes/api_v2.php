@@ -44,6 +44,8 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('customers', [CustomerController::class, 'index'])->middleware('finance-manager');
         Route::post('customers/import', [CustomerController::class, 'import'])->middleware('finance-manager');
         Route::get('customers/{id}', [CustomerController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
+        Route::patch('customers/{id}', [CustomerController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('customers/{id}/delete', [CustomerController::class, 'destroy'])->whereUuid('id')->middleware('finance-manager');
         Route::get('consumer-prices', [ConsumerPriceController::class, 'index'])->middleware('finance-manager');
         Route::post('consumer-prices', [ConsumerPriceController::class, 'store'])->middleware('finance-manager');
         Route::patch('consumer-prices/{id}', [ConsumerPriceController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
@@ -63,6 +65,7 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::post('farm-seasons/{id}/members/{greenhouseId}/remove', [FarmSeasonController::class, 'removeMember'])->whereUuid(['id', 'greenhouseId'])->middleware('finance-manager');
         Route::post('farm-seasons/{id}/close', [FarmSeasonController::class, 'close'])->whereUuid('id')->middleware('finance-manager');
         Route::post('farm-seasons/{id}/reopen', [FarmSeasonController::class, 'reopen'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('farm-seasons/{id}/delete', [FarmSeasonController::class, 'destroy'])->whereUuid('id')->middleware('finance-manager');
         Route::get('season-cost-sheets',[SeasonCostSheetController::class, 'index'])->middleware('finance-manager');
         Route::get('season-cost-sheets/{id}', [SeasonCostSheetController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
         Route::patch('season-cost-sheets/{id}', [SeasonCostSheetController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
@@ -151,15 +154,18 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::post('users/assignment-candidate', [UserController::class, 'assignmentCandidate'])->middleware('throttle:20,1,worker-assignment-lookup')->middleware('finance-manager');
         Route::post('users', [UserController::class, 'store'])->middleware('finance-manager');
         Route::patch('users/{id}', [UserController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('users/{id}/delete', [UserController::class, 'destroy'])->whereUuid('id')->middleware('finance-manager');
         Route::get('{reference}', [ReferenceController::class, 'index'])->whereIn('reference', ['schedules', 'targets']);
         Route::get('{reference}/{id}', [ReferenceController::class, 'show'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id');
         Route::get('{reference}/{id}/versions', [ReferenceController::class, 'versions'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id');
         Route::post('{reference}', [ReferenceController::class, 'store'])->whereIn('reference', ['schedules', 'targets'])->middleware('finance-manager');
         Route::patch('{reference}/{id}', [ReferenceController::class, 'update'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('{reference}/{id}/delete', [ReferenceController::class, 'destroy'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id')->middleware('finance-manager');
         Route::get('{resource}', [MasterController::class, 'index'])->whereIn('resource', ['seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments']);
         Route::get('{resource}/{id}', [MasterController::class, 'show'])->whereIn('resource', ['seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id');
         Route::post('{resource}', [MasterController::class, 'store'])->whereIn('resource', ['greenhouses', 'seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->middleware('finance-manager');
         Route::patch('{resource}/{id}', [MasterController::class, 'update'])->whereIn('resource', ['greenhouses', 'seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('{resource}/{id}/delete', [MasterController::class, 'destroy'])->whereIn('resource', ['greenhouses', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id')->middleware('finance-manager');
         Route::post('{resource}/{id}/{action}', [MasterController::class, 'transition'])->where('resource', 'seasons')->whereIn('action', ['close', 'reopen'])->whereUuid('id')->middleware('finance-manager');
         Route::get('{resource}/{id}/audit', [MasterController::class, 'audit'])->whereIn('resource', ['greenhouses', 'seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id');
     });
