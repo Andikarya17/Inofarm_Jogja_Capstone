@@ -69,7 +69,7 @@ internal val WorkerRecordChoices = listOf(RecordChoice.ACTIVITY, RecordChoice.HA
 internal val ManagerRecordChoices = RecordChoice.entries.filter { it != RecordChoice.MEASUREMENT }
 
 /** Catat pengeluaran follows the eye toggle on the Keuangan tab (spec section 7): hidden while real costs are hidden. */
-internal fun managerRecordChoices(showRealCosts: Boolean) = ManagerRecordChoices.filter { showRealCosts || it != RecordChoice.EXPENSE }
+internal fun managerRecordChoices() = ManagerRecordChoices
 private val FieldChoices = setOf(RecordChoice.ACTIVITY, RecordChoice.MEASUREMENT, RecordChoice.HARVEST)
 
 @OptIn(ExperimentalMaterial3Api::class)

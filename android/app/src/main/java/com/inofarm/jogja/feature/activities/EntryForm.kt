@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.activities
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -301,7 +302,14 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
                         FinanceField("Dosis (opsional)", row.quantity, { change(row.copy(quantity = it)) }, "entry-spray-quantity-$index",
                             errors["spray.$index"], KeyboardType.Decimal)
                     }, {
-                        Choice("Satuan", row.unitId, units, "entry-spray-unit-$index", master = MasterGap(com.inofarm.jogja.feature.admin.AdminResource.UNIT, entry.greenhouseId)) { change(row.copy(unitId = it)) }
+                        // mL / L / gram like nutrition (2 Dec 2026). An older record keeps its master unit, shown as text, until a chip is picked.
+                        Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Tiny)) {
+                            if (row.unitId.isNotBlank()) Text("Satuan tercatat: ${units.firstOrNull { it.optString("id") == row.unitId }?.optString("name") ?: "satuan lama"}",
+                                Modifier.testTag("entry-spray-old-unit-$index"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FarmChoiceChips("Satuan", row.unitName.ifBlank { null }, NutritionUnits.map { option(it, it) }, "entry-spray-unit-$index") { value ->
+                                change(row.copy(unitId = "", unitName = if (row.unitName == value) "" else value))
+                            }
+                        }
                     }, minPairWidth = 360.dp)
                 }
             }

@@ -373,10 +373,6 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val customerRepository = remember(runtime) { com.inofarm.jogja.feature.customers.CustomerRepository(runtime.vault, runtime.api) }
     val consumerPriceRepository = remember(runtime) { com.inofarm.jogja.feature.admin.ConsumerPriceRepository(runtime.vault, runtime.api) }
     val financeHomeRepository = remember(runtime) { com.inofarm.jogja.feature.financehome.FinanceHomeRepository(runtime.vault, runtime.api) }
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val financeVisibility = remember(appContext) {
-        com.inofarm.jogja.feature.financehome.FinanceVisibilityPreference(com.inofarm.jogja.feature.financehome.SharedPreferencesFlagStorage(appContext))
-    }
     val syncUpdates by runtime.sync.updates.collectAsStateWithLifecycle()
     var reviewCount by remember { mutableStateOf<Int?>(null) }
     if (manager) LaunchedEffect(syncUpdates, session.scope) {
@@ -922,7 +918,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             farmSeasons?.list?.seasons.orEmpty(), context.greenhouses, onDismiss = { addToSeason = null }, onChanged = farmSeasonChanged)
     }
     if (recordSheet) RecordSheet(::startRecord,
-        { recordSheet = false }, if (manager) managerRecordChoices(financeVisibility.showRealCosts(session.scope.key)) else WorkerRecordChoices,
+        { recordSheet = false }, if (manager) managerRecordChoices() else WorkerRecordChoices,
         worker = WorkerRecordTarget(
             context.greenhouses.filter { it.optBoolean("active", true) }, gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull { it.optBoolean("active", true) }?.optString("id"),
             caption = { id -> context.recordingTarget(id, workerToday).caption(manager) },
@@ -1274,7 +1270,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     FarmPullRefresh(context.loading, onSync) {
                     // Keuangan per musim kebun (Fase 4): standard cost and paid sales per farm season, no profit or ratios;
                     // the real-cost ledger sits behind the eye toggle; Excel opens the export sheet.
-                    com.inofarm.jogja.feature.financehome.FinanceOverviewScreen(session, ticket, financeHomeRepository, financeVisibility, syncUpdates,
+                    com.inofarm.jogja.feature.financehome.FinanceOverviewScreen(session, ticket, financeHomeRepository, syncUpdates,
                         onRecordSale = { farmSeasonId -> startRecord(RecordChoice.SALE, farmSeasonId = farmSeasonId) }, customers = customerRepository, exports = runtime.seasonExports,
                         loadSales = { farmSeasonId ->
                             // Sales from before migration 24 carry items only; the cached harvests name their varieties. A sale

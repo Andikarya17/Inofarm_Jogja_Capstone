@@ -692,7 +692,7 @@ class FarmSeasonUiTest {
         val picked = mutableListOf<Pair<String, String?>>()
         var lastSeason: String? = null
         rule.setContent { InofarmTheme {
-            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(false),
+            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(),
                 worker = com.inofarm.jogja.feature.WorkerRecordTarget((0..4).map(::ghRow), ghIds[0], caption = { null },
                     onPick = { choice, gh -> picked += choice.name to gh }, workerDetails = false,
                     seasons = seasons, lastSeason = seasonB, onSeason = { lastSeason = it }))
@@ -721,7 +721,7 @@ class FarmSeasonUiTest {
         val rows = (0..4).map { if (it == 3) ghRow(it).put("active", false) else ghRow(it) }
         val picked = mutableListOf<Pair<String, String?>>()
         rule.setContent { InofarmTheme {
-            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(true),
+            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(),
                 worker = com.inofarm.jogja.feature.WorkerRecordTarget(rows, ghIds[0], caption = { null },
                     onPick = { choice, gh -> picked += choice.name to gh }, workerDetails = false, seasons = seasons, lastSeason = seasonB))
         } }
@@ -738,7 +738,7 @@ class FarmSeasonUiTest {
     @Test fun recordSheetWithoutRunningSeasonOffersCreate() {
         var created = 0
         rule.setContent { InofarmTheme {
-            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(false),
+            com.inofarm.jogja.feature.RecordSheet({}, {}, com.inofarm.jogja.feature.managerRecordChoices(),
                 worker = com.inofarm.jogja.feature.WorkerRecordTarget((0..4).map(::ghRow), null, caption = { null },
                     onPick = { _, _ -> }, workerDetails = false, seasons = emptyList(), onCreateSeason = { created++ }))
         } }
