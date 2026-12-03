@@ -171,6 +171,38 @@ class OpenApiParityTest extends FinanceTestCase
             $spec['paths']['/farm-season-archives/{id}/xlsx']['get']['responses']['200']['content']);
     }
 
+    public function test_delete_and_customer_responses_match_published_shapes(): void
+    {
+        $spec = $this->specification();
+        $this->asUser($this->account());
+        $gh = $this->createMaster('greenhouses', ['name' => 'GH Kontrak']);
+        $material = $this->createMaster('materials', ['greenhouse_id' => $gh['id'], 'name' => 'Bahan kontrak', 'dimension' => 'mass']);
+        $deleted = $this->postJson('/api/v2/materials/'.$material['id'].'/delete', $this->operation('materials', [], 'delete', $material['id'], 1))->assertOk()->json();
+        $this->assertShape($deleted, $spec['components']['schemas']['DeleteReceipt'], $spec);
+
+        $farm = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim Kontrak', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => [$gh['id']]]))->assertCreated()->json('data');
+        $this->patchJson('/api/v2/greenhouses/'.$gh['id'], $this->operation('greenhouses', ['name' => 'GH Kontrak', 'active' => false, 'reason' => null],
+            'update', $gh['id'], (int) DB::table('greenhouses')->where('id', $gh['id'])->value('version')))->assertOk();
+        $refused = $this->postJson('/api/v2/greenhouses/'.$gh['id'].'/delete', $this->operation('greenhouses', [], 'delete', $gh['id'],
+            (int) DB::table('greenhouses')->where('id', $gh['id'])->value('version')))->assertConflict()->json();
+        $this->assertShape($refused, $spec['components']['schemas']['Error'], $spec);
+        $kindCount = $spec['components']['schemas']['Error']['properties']['reasons']['items']['oneOf'][2];
+        foreach ($refused['reasons'] as $reason) {
+            $this->assertShape($reason, $kindCount, $spec);
+        }
+        $this->assertShape($this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/delete', $this->operation('farm_season', [], 'delete', $farm['id'], $farm['version']))
+            ->assertOk()->json(), $spec['components']['schemas']['DeleteReceipt'], $spec);
+
+        $this->postJson('/api/v2/customers/import', ['dry_run' => false, 'type' => 'consumer', 'rows' => [['row' => 2, 'name' => 'Pembeli kontrak', 'whatsapp' => null]]])->assertOk();
+        $page = $this->getJson('/api/v2/customers?include_inactive=1')->assertOk()->json();
+        $this->assertShape($page, $spec['components']['schemas']['CustomerPage'], $spec);
+        $customer = $page['data'][0];
+        $updated = $this->patchJson('/api/v2/customers/'.$customer['id'], $this->operation('customer', ['name' => 'Pembeli kontrak', 'whatsapp' => null,
+            'type' => 'consumer', 'record_state' => 'cancelled'], 'update', $customer['id'], $customer['version']))->assertOk()->json();
+        $this->assertShape($updated, $spec['components']['schemas']['CustomerReceipt'], $spec);
+    }
+
     private function assertShape(mixed $value, array $schema, array $spec): void
     {
         if (isset($schema['$ref'])) {
@@ -189,12 +221,18 @@ class OpenApiParityTest extends FinanceTestCase
         if (isset($schema['enum'])) {
             $this->assertContains($value, $schema['enum']);
         }
+        if (array_key_exists('const', $schema)) {
+            $this->assertSame($schema['const'], $value);
+        }
         if (($schema['type'] ?? null) === 'object') {
             $this->assertIsArray($value);
             foreach ($schema['required'] ?? [] as $key) {
                 $this->assertArrayHasKey($key, $value);
             }
             foreach ($value as $key => $item) {
+                if (($schema['additionalProperties'] ?? null) === true && ! isset($schema['properties'][$key])) {
+                    continue;
+                }
                 $this->assertArrayHasKey($key, $schema['properties']);
                 $this->assertShape($item, $schema['properties'][$key], $spec);
             }
