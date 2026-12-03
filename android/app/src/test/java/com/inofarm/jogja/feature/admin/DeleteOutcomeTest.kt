@@ -41,4 +41,12 @@ class DeleteOutcomeTest {
         assertEquals(DeleteOutcome.Failed("Nonaktifkan greenhouse dulu sebelum menghapus."), inactiveFirst)
         assertEquals(DeleteOutcome.Failed("Butuh koneksi internet untuk menghapus."), DeleteOutcome.from(java.io.IOException("timeout")))
     }
+
+    @Test fun refusalAdviceFollowsTheReason() {
+        assertEquals("Hapus musimnya dulu, atau tambahkan greenhouse lain ke musim itu.",
+            DeleteOutcome.InUse(listOf(InUseReason("last_member_of_farm_season", 1))).advice())
+        assertEquals("Musim yang sudah ditutup harus tetap utuh, jadi anggotanya tidak bisa dihapus.",
+            DeleteOutcome.InUse(listOf(InUseReason("member_of_closed_farm_season", 1))).advice())
+        assertEquals("Riwayatnya tetap perlu data ini.", DeleteOutcome.InUse(listOf(InUseReason("activity_materials", 4))).advice())
+    }
 }

@@ -48,8 +48,8 @@ fun FarmDangerDialog(
                 } else {
                     Text("Masih dipakai:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     outcome.reasons.forEach { Text(it.label(), style = MaterialTheme.typography.bodyMedium) }
-                    Text(if (onDeactivateInstead != null) "Riwayatnya tetap perlu data ini. Nonaktifkan saja supaya tidak muncul di form."
-                        else "Riwayatnya tetap perlu data ini.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(outcome.advice() + if (onDeactivateInstead != null) " Nonaktifkan saja supaya tidak muncul di form." else "",
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
         },

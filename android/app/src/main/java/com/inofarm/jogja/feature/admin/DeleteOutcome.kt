@@ -31,7 +31,14 @@ fun InUseReason.label(): String = when (kind) {
 /** What a permanent delete ended in. Deletes are online only; nothing is queued. */
 sealed interface DeleteOutcome {
     data object Deleted : DeleteOutcome
-    data class InUse(val reasons: List<InUseReason>) : DeleteOutcome
+    data class InUse(val reasons: List<InUseReason>) : DeleteOutcome {
+        /** What the manager can do about it; a membership refusal is about the season, not about history. */
+        fun advice(): String = when {
+            reasons.any { it.kind == "member_of_closed_farm_season" } -> "Musim yang sudah ditutup harus tetap utuh, jadi anggotanya tidak bisa dihapus."
+            reasons.any { it.kind == "last_member_of_farm_season" } -> "Hapus musimnya dulu, atau tambahkan greenhouse lain ke musim itu."
+            else -> "Riwayatnya tetap perlu data ini."
+        }
+    }
     data class Failed(val message: String) : DeleteOutcome
 
     companion object {

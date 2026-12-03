@@ -222,8 +222,8 @@ class FinanceAdminUiTest {
         rule.onAllNodesWithTag("admin-delete-greenhouse").assertCountEquals(0)
     }
     @Test fun inactiveGreenhouseDeletesAfterTheDialog() {
-        val server=KelolaServer();server.withInactive=true
-        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.GREENHOUSE,onClose={},initialGreenhouse="G3")}}
+        val server=KelolaServer();server.withInactive=true;var closed=false
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.GREENHOUSE,onClose={closed=true},initialGreenhouse="G3")}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("gh-materials").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("gh-settings").performScrollToNode(hasTestTag("admin-delete-greenhouse"))
         rule.onNodeWithTag("admin-toggle-active").assertTextContains("Aktifkan lagi")
@@ -233,6 +233,8 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("danger-confirm").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="greenhouses/G3/delete"}}
         assertEquals(2,server.sent.single {it.second=="greenhouses/G3/delete"}.third.getInt("base_version"))
+        // The page of a greenhouse that no longer exists leaves (here the host closes: it was the first page).
+        rule.waitUntil(10000) {closed}
     }
     @Test fun bulkDeleteMaterialsReportsSkipped() {
         val server=KelolaServer();server.withDithane=true;server.refusals["materials/M3/delete"]=inUse("activity_materials",4);openMaterials(server)

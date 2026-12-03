@@ -78,10 +78,12 @@ import org.json.JSONObject
     var sheetSummary by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.form) { if (state.form == null) { sheetKeys = null; sheetSummary = false } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {vm.flush()}
-    val close={if(!state.busy && vm.flush()) onClose()}
-    val push: (String) -> Unit = { next -> if (!state.busy && vm.flush()) stack = stack + next }
-    val replaceTop: (String) -> Unit = { next -> if (!state.busy) stack = stack.dropLast(1) + next }
-    val back: () -> Unit = { if (stack.size > 1) { if (!state.busy) stack = stack.dropLast(1) } else close() }
+    // Navigation reads the view model's own state: the collected `state` can still say busy for a frame after a save or
+    // delete finished, which silently ignored the leave after a greenhouse was deleted (3 Dec 2026, emulator).
+    val close={if(!vm.state.value.busy && vm.flush()) onClose()}
+    val push: (String) -> Unit = { next -> if (!vm.state.value.busy && vm.flush()) stack = stack + next }
+    val replaceTop: (String) -> Unit = { next -> if (!vm.state.value.busy) stack = stack.dropLast(1) + next }
+    val back: () -> Unit = { if (stack.size > 1) { if (!vm.state.value.busy) stack = stack.dropLast(1) } else close() }
     // Every page reads its data again when it comes to the top, after the view model has finished what it was doing.
     LaunchedEffect(route) {
         vm.state.first { !it.busy }
