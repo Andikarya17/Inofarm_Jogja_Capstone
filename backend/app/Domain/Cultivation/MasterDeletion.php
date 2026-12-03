@@ -71,7 +71,9 @@ final class MasterDeletion
         ];
         $farms = DB::table('seasons')->where('greenhouse_id', $id)->whereNotNull('farm_season_id')->distinct()->pluck('farm_season_id');
         $counts['last_member_of_farm_season'] = $farms->filter(fn ($farm) => DB::table('seasons')->where('farm_season_id', $farm)->count() === 1)->count();
-        $counts['member_of_closed_farm_season'] = DB::table('farm_season_archives')->whereIn('farm_season_id', $farms)->distinct()->count('farm_season_id');
+        // Closed now or ever (a frozen copy), or closed before farm seasons existed (migration 25 made those without a copy).
+        $counts['member_of_closed_farm_season'] = DB::table('farm_seasons')->whereIn('id', $farms)->where(fn ($q) => $q->where('status', 'closed')
+            ->orWhereExists(fn ($e) => $e->from('farm_season_archives')->whereColumn('farm_season_archives.farm_season_id', 'farm_seasons.id')))->count();
 
         return array_values(array_map(fn ($kind) => ['kind' => $kind, 'count' => $counts[$kind]],
             array_keys(array_filter($counts, fn ($count) => $count > 0))));

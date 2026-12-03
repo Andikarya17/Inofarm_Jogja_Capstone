@@ -224,6 +224,19 @@ class PurgeGreenhouseCommandTest extends FinanceTestCase
         $this->assertSame($numbers, $overview());
     }
 
+    public function test_purge_refuses_member_of_legacy_closed_farm_season(): void
+    {
+        [[$a, $b], $farm, $seasons] = $this->farmOf(['UJI Pemulihan', 'GH tetap']);
+        $this->records($a, $seasons[$a]);
+        DB::table('farm_seasons')->where('id', $farm['id'])->update(['status' => 'closed']);
+        $before = $this->allCounts();
+
+        $this->artisan(self::COMMAND, ['greenhouse_id' => [$a], '--execute' => true, '--include-finance' => true])
+            ->expectsOutputToContain('sudah ditutup')->assertExitCode(1);
+
+        $this->assertSame($before, $this->allCounts());
+    }
+
     public function test_other_greenhouse_untouched(): void
     {
         [[$a, $b], , $seasons] = $this->farmOf(['UJI Pemulihan', 'GH tetap']);

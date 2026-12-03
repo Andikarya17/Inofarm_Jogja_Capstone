@@ -83,7 +83,8 @@ final class GreenhousePurge
         return DB::table('seasons')->whereIn('greenhouse_id', $batch)->whereNotNull('farm_season_id')->distinct()->pluck('farm_season_id')
             ->filter(fn ($farm) => DB::table('seasons')->where('farm_season_id', $farm)->count() >= 2
                 && DB::table('seasons')->where('farm_season_id', $farm)->whereNotIn('greenhouse_id', $batch)->doesntExist()
-                && DB::table('farm_season_archives')->where('farm_season_id', $farm)->doesntExist())->values()->all();
+                && DB::table('farm_season_archives')->where('farm_season_id', $farm)->doesntExist()
+                && DB::table('farm_seasons')->where('id', $farm)->where('status', 'closed')->doesntExist())->values()->all();
     }
 
     /**
@@ -114,7 +115,8 @@ final class GreenhousePurge
             $refusals[] = 'Ada biaya, alokasi atau aset yang terhubung ke greenhouse lain.';
         }
         foreach ($this->plan($id)['farm_seasons'] as $farm) {
-            if (DB::table('farm_season_archives')->where('farm_season_id', $farm['id'])->exists()) {
+            if (DB::table('farm_season_archives')->where('farm_season_id', $farm['id'])->exists()
+                || DB::table('farm_seasons')->where('id', $farm['id'])->where('status', 'closed')->exists()) {
                 $refusals[] = 'Greenhouse ini anggota '.$farm['name'].' yang sudah ditutup. Angka musim itu harus tetap utuh.';
             } elseif ($farm['last_member'] && ! in_array($farm['id'], $farmsTogether, true)) {
                 $refusals[] = 'Greenhouse ini satu-satunya anggota '.$farm['name'].'. Hapus musimnya dulu, atau purge semua anggotanya bersama.';

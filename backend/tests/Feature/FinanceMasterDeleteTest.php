@@ -277,6 +277,18 @@ class FinanceMasterDeleteTest extends FinanceTestCase
         $this->assertDatabaseHas('greenhouses', ['id' => $b]);
     }
 
+    public function test_member_of_legacy_closed_farm_season_without_archive_cannot_be_deleted(): void
+    {
+        // Migration 25 turned legacy closed seasons into closed farm seasons without a frozen copy.
+        [[$a, $b], $farm] = $this->farmOf(['GH A', 'GH B']);
+        DB::table('farm_seasons')->where('id', $farm['id'])->update(['status' => 'closed']);
+        DB::table('seasons')->where('farm_season_id', $farm['id'])->update(['status' => 'closed']);
+        $this->deactivate($b);
+
+        $this->deleteGreenhouse($b)->assertConflict()->assertJsonPath('reasons', [['kind' => 'member_of_closed_farm_season', 'count' => 1]]);
+        $this->assertDatabaseHas('greenhouses', ['id' => $b]);
+    }
+
     public function test_greenhouse_with_activity_is_in_use(): void
     {
         [$ctx] = $this->usedMaterial();
