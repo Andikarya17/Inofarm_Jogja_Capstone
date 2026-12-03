@@ -179,6 +179,19 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
         require(result.getString("operation_id")==operation.getString("operation_id"))
         result
     }
+    /** Permanent delete of unused master data (online only). Accounts also name the greenhouse the list was read for. */
+    suspend fun delete(session:FinanceSession,ticket:Long,resource:AdminResource,id:String,version:Long,greenhouse:String?=null):DeleteOutcome=withContext(Dispatchers.IO) {
+        current(session,ticket)
+        WireContract.uuid(id)
+        runDelete {
+            val epoch=api.request(session.scope.server,session.token,"sync/status").getString("sync_epoch");WireContract.uuid(epoch)
+            val payload=JSONObject().also { if(resource==AdminResource.USER) it.put("greenhouse_id",requireNotNull(greenhouse) {"Pilih greenhouse akun ini."}) }
+            val operation=deleteOperation(epoch,id,resource.kind,version,payload)
+            val result=api.request(session.scope.server,session.token,"${resource.path}/$id/delete","POST",operation)
+            current(session,ticket)
+            require(result.getString("operation_id")==operation.getString("operation_id") && result.getString("entity_id")==id)
+        }
+    }
     suspend fun send(session:FinanceSession,ticket:Long,journal:JSONObject,password:String):JSONObject=withContext(Dispatchers.IO) {
         current(session,ticket)
         val operation=JSONObject(journal.getJSONObject("pending").toString())

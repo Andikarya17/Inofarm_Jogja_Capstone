@@ -712,6 +712,9 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         val access=if(manager) visible + FARM_SCOPE_GREENHOUSE else visible
         db.delete("scope_access","scope=?",arrayOf(scope))
         access.forEach { db.insertOrThrow("scope_access",null,values("scope" to scope,"greenhouse_id" to it)) }
+        // A greenhouse gone from the scope (deleted, or no longer reachable) leaves no cached copies behind; drafts stay, held below.
+        // Its own "greenhouses" row stays as the identity a draft begun before the change needs; every read filters it out by scope.
+        db.delete("cached_records","scope=? AND kind!='greenhouses' AND greenhouse_id NOT IN (SELECT greenhouse_id FROM scope_access WHERE scope=?)",arrayOf(scope,scope))
         db.update("scope_metadata",values("visible_greenhouses" to JSONArray(visible.toList()).toString(),"pull_cursor" to page.getString("next_cursor"),"last_synced_at" to System.currentTimeMillis()),"scope=?",arrayOf(scope))
         val rows=page.getJSONArray("data")
         for(i in 0 until rows.length()) {

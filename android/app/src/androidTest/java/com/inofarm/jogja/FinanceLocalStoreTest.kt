@@ -561,6 +561,24 @@ class FinanceLocalStoreTest {
         store.applyPull("account-a",page(JSONArray().put(sale(JSONObject.NULL,3)),scope))
         assertEquals(FARM_SCOPE_GREENHOUSE,store.record("account-a",id)!!.greenhouseId)
     }
+    @Test fun cachedRecordsOfRemovedGreenhouseAreDropped() {
+        store.initialize("account-a",epoch,UserRole.MANAGER);val ghB=UUID.randomUUID().toString()
+        val both=JSONArray().put(JSONObject().put("id",gh)).put(JSONObject().put("id",ghB))
+        fun row(kind:String,owner:Any)=UUID.randomUUID().toString().let { id -> JSONObject().put("entity_type",kind).put("entity_id",id).put("greenhouse_id",owner)
+            .put("version",1).put("tombstone",false).put("data",JSONObject().put("id",id).put("version",1).put("name","Fixture")) }
+        store.applyPull("account-a",page(JSONArray().put(row("materials",gh)).put(row("materials",ghB)).put(row("varieties",ghB)).put(row("farm_season",JSONObject.NULL)),both))
+        val draft=UUID.randomUUID().toString();store.saveDraft("account-a",draft,ghB,body("Draf GH yang dihapus"))
+        fun cachedIn(owner:String)=helper.readableDatabase.rawQuery("SELECT COUNT(*) FROM cached_records WHERE scope=? AND greenhouse_id=? AND kind!='greenhouses'",arrayOf("account-a",owner)).use {it.moveToFirst();it.getInt(0)}
+        assertEquals(2,cachedIn(ghB))
+
+        // GH B was deleted on the server: it is gone from the scope of the next pull.
+        store.applyPull("account-a",page(scope=JSONArray().put(JSONObject().put("id",gh))))
+
+        assertEquals(0,cachedIn(ghB))
+        assertEquals(1,cachedIn(gh))
+        assertEquals(1,cachedIn(FARM_SCOPE_GREENHOUSE))
+        assertEquals(SyncState.SCOPE_REVOKED,store.record("account-a",draft)!!.syncState)
+    }
     @Test fun workerNeverSeesFarmLevelRecord() {
         val id=UUID.randomUUID().toString();val cursor=store.pullCursor("account-a")
         assertThrows(IllegalArgumentException::class.java) {store.applyPull("account-a",page(JSONArray().put(farmRow("seasons",id))).put("next_cursor","bad-cursor"))}

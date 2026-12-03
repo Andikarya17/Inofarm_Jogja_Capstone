@@ -6,15 +6,21 @@ import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.core.session.FinanceSessionVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.inofarm.jogja.feature.admin.DeleteOutcome
+import com.inofarm.jogja.feature.admin.deleteOperation
+import com.inofarm.jogja.feature.admin.runDelete
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** One buyer as the list and the sale form show it. */
-data class Customer(val id: String, val type: String, val name: String, val whatsappDisplay: String?, val purchases: Int, val totalKg: String, val source: String) {
+data class Customer(val id: String, val type: String, val name: String, val whatsappDisplay: String?, val purchases: Int, val totalKg: String, val source: String,
+    val version: Long = 1, val active: Boolean = true, val whatsapp: String? = null) {
     companion object {
         fun from(row: JSONObject) = Customer(row.getString("id"), row.getString("type"), row.getString("name"),
             row.optString("whatsapp_display").takeIf { !row.isNull("whatsapp_display") && it.isNotBlank() },
-            row.optInt("purchase_count"), row.optString("total_kg", "0"), row.optString("source"))
+            row.optInt("purchase_count"), row.optString("total_kg", "0"), row.optString("source"),
+            row.optLong("version", 1), row.optString("record_state", "active") == "active",
+            row.optString("whatsapp").takeIf { !row.isNull("whatsapp") && it.isNotBlank() })
     }
 }
 
@@ -35,12 +41,34 @@ class CustomerRepository(private val vault: FinanceSessionVault, private val api
         require(session.role == UserRole.MANAGER) { "Daftar pembeli hanya untuk pengelola." }
     }
 
-    suspend fun search(session: FinanceSession, ticket: Long, type: String, q: String, limit: Int = 20): List<Customer> = withContext(Dispatchers.IO) {
+    suspend fun search(session: FinanceSession, ticket: Long, type: String, q: String, limit: Int = 20, includeInactive: Boolean = false): List<Customer> = withContext(Dispatchers.IO) {
         check(session, ticket)
         val query = mutableMapOf("type" to type, "limit" to limit.toString())
+        if (includeInactive) query["include_inactive"] = "1"
         if (q.isNotBlank()) query["q"] = q.trim()
         val data = api.request(session.scope.server, session.token, "customers", query = query).getJSONArray("data")
         (0 until data.length()).map { Customer.from(data.getJSONObject(it)) }
+    }
+
+    /** Renames, retypes or (with [active] false) deactivates a buyer; a deactivated buyer stays on old sales. Online only. */
+    suspend fun update(session: FinanceSession, ticket: Long, customer: Customer, name: String, whatsapp: String?, type: String, active: Boolean): Customer =
+        withContext(Dispatchers.IO) {
+            check(session, ticket)
+            val epoch = api.request(session.scope.server, session.token, "sync/status").getString("sync_epoch")
+            val payload = JSONObject().put("name", name.trim()).put("whatsapp", whatsapp?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+                .put("type", type).put("record_state", if (active) "active" else "cancelled")
+            val operation = JSONObject().put("schema_version", "2").put("sync_epoch", epoch).put("operation_id", java.util.UUID.randomUUID().toString())
+                .put("entity_id", customer.id).put("entity_type", "customer").put("action", "update").put("base_version", customer.version).put("payload", payload)
+            Customer.from(api.request(session.scope.server, session.token, "customers/${customer.id}", "PATCH", operation).getJSONObject("data"))
+        }
+
+    /** Deletes a buyer no sale names; others get [DeleteOutcome.InUse] and keep "Nonaktifkan". */
+    suspend fun delete(session: FinanceSession, ticket: Long, customer: Customer): DeleteOutcome = withContext(Dispatchers.IO) {
+        check(session, ticket)
+        runDelete {
+            val epoch = api.request(session.scope.server, session.token, "sync/status").getString("sync_epoch")
+            api.request(session.scope.server, session.token, "customers/${customer.id}/delete", "POST", deleteOperation(epoch, customer.id, "customer", customer.version))
+        }
     }
 
     /** Sends rows in chunks of [chunk] (the server takes up to 1.000 / 128 KiB per request) and sums the outcome. */
