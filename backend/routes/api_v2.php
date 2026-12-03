@@ -156,10 +156,12 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('{reference}/{id}/versions', [ReferenceController::class, 'versions'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id');
         Route::post('{reference}', [ReferenceController::class, 'store'])->whereIn('reference', ['schedules', 'targets'])->middleware('finance-manager');
         Route::patch('{reference}/{id}', [ReferenceController::class, 'update'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('{reference}/{id}/delete', [ReferenceController::class, 'destroy'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id')->middleware('finance-manager');
         Route::get('{resource}', [MasterController::class, 'index'])->whereIn('resource', ['seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments']);
         Route::get('{resource}/{id}', [MasterController::class, 'show'])->whereIn('resource', ['seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id');
         Route::post('{resource}', [MasterController::class, 'store'])->whereIn('resource', ['greenhouses', 'seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->middleware('finance-manager');
         Route::patch('{resource}/{id}', [MasterController::class, 'update'])->whereIn('resource', ['greenhouses', 'seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('{resource}/{id}/delete', [MasterController::class, 'destroy'])->whereIn('resource', ['planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id')->middleware('finance-manager');
         Route::post('{resource}/{id}/{action}', [MasterController::class, 'transition'])->where('resource', 'seasons')->whereIn('action', ['close', 'reopen'])->whereUuid('id')->middleware('finance-manager');
         Route::get('{resource}/{id}/audit', [MasterController::class, 'audit'])->whereIn('resource', ['greenhouses', 'seasons', 'planting-groups', 'varieties', 'materials', 'units', 'grades', 'expense-categories', 'assignments'])->whereUuid('id');
     });

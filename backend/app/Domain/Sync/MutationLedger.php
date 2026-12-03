@@ -56,7 +56,7 @@ final class MutationLedger
             if ($change['greenhouse_id'] !== null || $farmFeed) {
                 DB::table('change_feed')->insert(['greenhouse_id' => $change['greenhouse_id'], 'audience' => $farmFeed ? 'manager' : ($change['audience'] ?? 'all'),
                     'entity_type' => $operation['entity_type'], 'entity_id' => $operation['entity_id'], 'version' => $after['version'],
-                    'tombstone' => ($after['active'] ?? true) === false || ($after['record_state'] ?? '') === 'cancelled',
+                    'tombstone' => $operation['action'] === 'delete' || ($after['active'] ?? true) === false || ($after['record_state'] ?? '') === 'cancelled',
                     'body' => json_encode($after, JSON_THROW_ON_ERROR), 'committed_at' => $now]);
             }
             // Extra feed rows for records the operation touched besides its main entity (e.g. member seasons of a farm season).

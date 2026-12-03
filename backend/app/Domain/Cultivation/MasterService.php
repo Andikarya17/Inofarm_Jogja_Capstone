@@ -109,6 +109,9 @@ final class MasterService
                 }
                 $gh = $table === 'greenhouses' ? $id : $this->greenhouse($table, $payload);
             }
+            if ($action === 'delete') {
+                return $this->deleteRow($table, $id, $before, $gh);
+            }
             $context = null;
             if ($table !== 'greenhouses' || $action !== 'create') {
                 $context = $this->access->require($current, $gh);
@@ -221,6 +224,22 @@ final class MasterService
             return ['before' => $before, 'after' => $after, 'greenhouse_id' => $gh,
                 'audience' => in_array($table, ['greenhouse_assignments', 'expense_categories'], true) ? 'manager' : 'all'];
         });
+    }
+
+    /** The receipt and tombstone carry the last row with the next version, so a phone can drop its copy. */
+    private function deleteRow(string $table, string $id, array $before, string $gh): array
+    {
+        $deletion = app(MasterDeletion::class);
+        $deletion->assertUnused($table, $id);
+        $feed = [];
+        foreach ($deletion->delete($table, $id) as $child) {
+            $body = [...app(ReferenceService::class)->publicRow($child['row']), 'version' => $child['row']->version + 1, 'deleted' => true];
+            $feed[] = ['greenhouse_id' => $gh, 'audience' => 'all', 'entity_type' => $child['table'], 'entity_id' => $child['row']->id,
+                'version' => $body['version'], 'tombstone' => true, 'body' => $body];
+        }
+
+        return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true], 'greenhouse_id' => $gh,
+            'audience' => in_array($table, ['greenhouse_assignments', 'expense_categories'], true) ? 'manager' : 'all', 'feed' => $feed];
     }
 
     /** Unsold saleable harvest weight (kg) of a season; defective lines are already "gagal jual". */

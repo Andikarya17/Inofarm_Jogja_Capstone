@@ -48,6 +48,15 @@ final class ReferenceController extends Controller
         return $this->mutate($request, $resource, $service, 'update', $id);
     }
 
+    public function destroy(Request $request, string $resource, string $id, ReferenceService $service)
+    {
+        $op = OperationInput::read($request, $resource, 'delete',
+            ['reason' => OperationInput::reasonRule($request, 'sometimes|nullable|string|max:1000')], $id);
+        $result = $service->mutate($request->user(), $resource, $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     private function mutate(Request $request, string $table, ReferenceService $service, string $action, ?string $id = null)
     {
         $rules = ['activity_type' => 'required|in:measurement,nutrition,spray,general,stage'];
