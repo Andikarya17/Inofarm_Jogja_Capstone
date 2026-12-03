@@ -617,6 +617,8 @@ class FarmSeasonUiTest {
             posts += JSONObject(body.toString())
             gate?.await()
             failPost?.let { throw it }
+            if (body!!.getString("action") == "delete") return JSONObject().put("operation_id", body.getString("operation_id")).put("entity_id", body.getString("entity_id"))
+                .put("version", season.getInt("version") + 1).put("data", JSONObject(season.toString()).put("deleted", true))
             season = JSONObject(season.toString()).put("version", season.getInt("version") + 1).also { next ->
                 when (body!!.getString("action")) {
                     "update" -> next.put("name", body.getJSONObject("payload").getString("name"))
@@ -633,13 +635,13 @@ class FarmSeasonUiTest {
     /** Stands for FinanceRoot's farm season revision, raised by a write made outside the page. */
     private var pageRevision by mutableIntStateOf(0)
 
-    private fun page(api: PageApi, fontScale: Float? = null) {
+    private fun page(api: PageApi, fontScale: Float? = null, onBack: () -> Unit = {}) {
         val repository = repository(api)
         rule.setContent { InofarmTheme {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale)) {
                 Column(Modifier.fillMaxSize().then(if (fontScale == null) Modifier else Modifier.requiredWidth(360.dp)).background(MaterialTheme.colorScheme.background)) {
-                    FarmSeasonPage(session, vault.generation, repository, seasonA, (0..4).map(::ghRow), {}, {}, {}, { startedPlanting = it }, {},
+                    FarmSeasonPage(session, vault.generation, repository, seasonA, (0..4).map(::ghRow), onBack, {}, {}, { startedPlanting = it }, {},
                         { openedArchive = it }, revision = pageRevision)
                 }
             }
@@ -659,6 +661,31 @@ class FarmSeasonUiTest {
 
     private fun openMembers() = listOf(member(0, "2026-10-20", "18.400000", "Golden"), member(1, "2026-10-22", "28.500000"), member(2, null, "0.000000"))
 
+    @Test fun homeHidesInactiveMember() {
+        val off = member(1, "2026-10-22", "0.000000").put("greenhouse_active", false)
+        home(HomeSections(listOf(runningSeason(seasonA, "Musim 1", "2026-10-20", "0.00", listOf(member(0, "2026-10-20", "0.000000"), off))), emptyList()))
+        assertTrue(rule.onAllNodesWithText("GH1", substring = true).fetchSemanticsNodes().isNotEmpty())
+        rule.onAllNodesWithText("GH2", substring = true).assertCountEquals(0)
+        rule.onNodeWithText("1 greenhouse", substring = true).assertExists()
+    }
+    @Test fun seasonPageDeletesUnusedSeason() {
+        var left = false
+        val api = PageApi(pageSeason(true, listOf(member(0, null, "0.000000"), member(1, null, "0.000000")), sales = "0.00"))
+        page(api, onBack = { left = true })
+        rule.onNodeWithTag("farm-season-page").performScrollToNode(hasTestTag("farm-season-delete"))
+        rule.onNodeWithTag("farm-season-delete").performClick()
+        rule.onNodeWithText("Hapus Musim Akhir 2026?").assertIsDisplayed()
+        rule.onNodeWithText("Musim, keanggotaan 2 greenhouse dan kelompok tanam kosongnya ikut terhapus.").assertIsDisplayed();screen("farm-season-delete.png")
+        rule.onNodeWithTag("danger-confirm").performClick()
+        rule.waitUntil(10_000) { left }
+        val sent = api.posts.single()
+        assertEquals("delete", sent.getString("action"));assertEquals(3, sent.getInt("base_version"))
+        assertTrue(api.calls.contains("POST farm-seasons/$seasonA/delete"))
+    }
+    @Test fun seasonWithHarvestOffersNoDelete() {
+        page(PageApi(pageSeason(true, openMembers())))
+        rule.onAllNodesWithTag("farm-season-delete").assertCountEquals(0)
+    }
     @Test fun recordSheetAsksSeasonThenGreenhouse() {
         val seasons = listOf(FarmSeason.from(seasonJson(seasonA, "Musim Akhir 2026", "2026-10-20", listOf(0, 1, 2))),
             FarmSeason.from(seasonJson(seasonB, "Uji varietas GH4", "2026-12-28", listOf(3))))

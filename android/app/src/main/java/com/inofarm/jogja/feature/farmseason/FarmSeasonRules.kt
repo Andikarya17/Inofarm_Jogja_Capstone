@@ -84,6 +84,18 @@ object FarmSeasonRules {
         return HomeSections(running, outside)
     }
 
+    /**
+     * Members the Beranda card lists: only active greenhouses (2 Dec 2026). The season page, harvest summary and close
+     * check keep every member, labelled. [greenhouses] is the latest greenhouse list, when the screen has one.
+     */
+    fun visibleHomeMembers(season: FarmSeason, greenhouses: List<JSONObject>): List<FarmSeasonMember> = season.members.filter { member ->
+        member.greenhouseActive && greenhouses.none { it.optString("id") == member.greenhouseId && !it.optBoolean("active", true) }
+    }
+
+    /** Whether to offer Hapus musim: never closed and nothing harvested or sold that this phone can see; the server decides. */
+    fun canDelete(season: FarmSeason): Boolean = season.open && season.closedAt == null &&
+        season.salesAmount.signum() == 0 && season.members.all { it.harvestedKg.signum() == 0 }
+
     fun hss(sowing: LocalDate?, today: LocalDate): Long? =
         sowing?.let { ChronoUnit.DAYS.between(it, today) + 1 }
 }
