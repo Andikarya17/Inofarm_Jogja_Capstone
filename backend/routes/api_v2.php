@@ -44,6 +44,8 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('customers', [CustomerController::class, 'index'])->middleware('finance-manager');
         Route::post('customers/import', [CustomerController::class, 'import'])->middleware('finance-manager');
         Route::get('customers/{id}', [CustomerController::class, 'show'])->whereUuid('id')->middleware('finance-manager');
+        Route::patch('customers/{id}', [CustomerController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('customers/{id}/delete', [CustomerController::class, 'destroy'])->whereUuid('id')->middleware('finance-manager');
         Route::get('consumer-prices', [ConsumerPriceController::class, 'index'])->middleware('finance-manager');
         Route::post('consumer-prices', [ConsumerPriceController::class, 'store'])->middleware('finance-manager');
         Route::patch('consumer-prices/{id}', [ConsumerPriceController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
@@ -152,6 +154,7 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::post('users/assignment-candidate', [UserController::class, 'assignmentCandidate'])->middleware('throttle:20,1,worker-assignment-lookup')->middleware('finance-manager');
         Route::post('users', [UserController::class, 'store'])->middleware('finance-manager');
         Route::patch('users/{id}', [UserController::class, 'update'])->whereUuid('id')->middleware('finance-manager');
+        Route::post('users/{id}/delete', [UserController::class, 'destroy'])->whereUuid('id')->middleware('finance-manager');
         Route::get('{reference}', [ReferenceController::class, 'index'])->whereIn('reference', ['schedules', 'targets']);
         Route::get('{reference}/{id}', [ReferenceController::class, 'show'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id');
         Route::get('{reference}/{id}/versions', [ReferenceController::class, 'versions'])->whereIn('reference', ['schedules', 'targets'])->whereUuid('id');

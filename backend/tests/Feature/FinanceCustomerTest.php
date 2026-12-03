@@ -129,4 +129,82 @@ class FinanceCustomerTest extends FinanceTestCase
         $this->getJson('/api/v2/customers')->assertForbidden();
         $this->import([['row' => 2, 'name' => 'x', 'whatsapp' => null]])->assertForbidden();
     }
+
+    private function onlyCustomer(): array
+    {
+        $this->import([['row' => 2, 'name' => 'Pembeli salah', 'whatsapp' => '081234567890']])->assertOk();
+
+        return $this->getJson('/api/v2/customers')->assertOk()->json('data.0');
+    }
+
+    private function editCustomer(array $customer, array $payload)
+    {
+        return $this->patchJson('/api/v2/customers/'.$customer['id'], $this->operation('customer', $payload + ['name' => $customer['name'],
+            'whatsapp' => $customer['whatsapp'], 'type' => $customer['type'], 'record_state' => 'active'], 'update', $customer['id'], $customer['version']));
+    }
+
+    private function deleteCustomer(array $customer)
+    {
+        return $this->postJson('/api/v2/customers/'.$customer['id'].'/delete', $this->operation('customer', [], 'delete', $customer['id'], $customer['version']));
+    }
+
+    public function test_customer_can_be_renamed_and_deactivated(): void
+    {
+        $this->context($this->account());
+        $customer = $this->onlyCustomer();
+
+        $renamed = $this->editCustomer($customer, ['name' => 'Bu Sari', 'whatsapp' => '0812 9999 0000', 'type' => 'retail'])->assertOk()
+            ->assertJsonPath('data.name', 'Bu Sari')->assertJsonPath('data.whatsapp', '6281299990000')->assertJsonPath('data.type', 'retail')
+            ->assertJsonPath('data.version', 2)->json('data');
+        $this->editCustomer($renamed, ['record_state' => 'cancelled'])->assertOk()->assertJsonPath('data.record_state', 'cancelled');
+        $this->editCustomer($renamed, ['name' => 'Versi lama'])->assertConflict()->assertJsonPath('code', 'version_conflict');
+
+        $this->assertSame(['create', 'update', 'update'], DB::table('audit_logs')->where('entity_id', $customer['id'])->orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_inactive_customer_hidden_from_default_search(): void
+    {
+        $this->context($this->account());
+        $customer = $this->onlyCustomer();
+        $this->editCustomer($customer, ['record_state' => 'cancelled'])->assertOk();
+
+        $this->getJson('/api/v2/customers')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v2/customers?include_inactive=1')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.record_state', 'cancelled');
+    }
+
+    public function test_customer_with_sale_cannot_be_deleted(): void
+    {
+        $ctx = $this->context($this->account());
+        $id = (string) Str::uuid();
+        $this->saleWithBuyer($ctx, ['id' => $id, 'type' => 'consumer', 'name' => 'Pembeli setia', 'whatsapp' => null]);
+        $customer = $this->getJson('/api/v2/customers/'.$id)->assertOk()->json('data');
+
+        $this->deleteCustomer($customer)->assertConflict()->assertJsonPath('code', 'in_use')
+            ->assertJsonPath('reasons', [['kind' => 'sales', 'count' => 1]]);
+        $this->assertDatabaseHas('customers', ['id' => $id]);
+    }
+
+    public function test_unused_customer_deleted(): void
+    {
+        $this->context($this->account());
+        $customer = $this->onlyCustomer();
+
+        $this->deleteCustomer($customer)->assertOk()->assertJsonPath('data.deleted', true)->assertJsonPath('data.id', $customer['id']);
+
+        $this->assertDatabaseMissing('customers', ['id' => $customer['id']]);
+        $this->assertDatabaseHas('entity_identities', ['entity_id' => $customer['id']]);
+        $this->assertSame('delete', DB::table('audit_logs')->where('entity_id', $customer['id'])->orderByDesc('id')->value('action'));
+        $this->getJson('/api/v2/customers/'.$customer['id'])->assertNotFound();
+    }
+
+    public function test_worker_cannot_edit_or_delete_customer(): void
+    {
+        $this->context($this->account());
+        $customer = $this->onlyCustomer();
+
+        $this->asUser($this->account('worker'));
+        $this->editCustomer($customer, ['name' => 'Diubah pekerja'])->assertForbidden();
+        $this->deleteCustomer($customer)->assertForbidden();
+    }
 }
