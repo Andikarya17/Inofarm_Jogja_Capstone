@@ -237,8 +237,8 @@ final class ActivityService
     }
 
     /**
-     * A typed spray name becomes a shared master material; a typed nutrient (AB Mix and extras, 20 Nov 2026) and its
-     * mL/L/gram unit become masters of this greenhouse. Ids are what the activity stores.
+     * A typed spray name becomes a shared master material; a typed nutrient (AB Mix and extras, 20 Nov 2026) and the
+     * mL/L/gram unit of a nutrient or spray dose (2 Dec 2026) become masters of this greenhouse. Ids are what the activity stores.
      */
     private function resolveMaterials(User $actor, array $p, string $gh): array
     {
@@ -250,7 +250,7 @@ final class ActivityService
                     : $this->sprays->resolve($actor, $gh, $item['material_name']);
             }
             if (($item['unit_id'] ?? null) === null && ($item['unit_name'] ?? null) !== null) {
-                abort_unless($nutrition, 422, 'Satuan ketikan hanya untuk nutrisi.');
+                abort_unless(in_array($p['activity_type'], ['spray', 'nutrition'], true), 422, 'Satuan ketikan hanya untuk nutrisi dan penyemprotan.');
                 $item['unit_id'] = $this->nutrients->unit($actor, $gh, $item['unit_name']);
             }
 

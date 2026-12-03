@@ -277,4 +277,22 @@ class RecordPerGreenhouseTest extends FinanceTestCase
         // Every created material holds a reserved global identity (test accounts from User::create are not reserved).
         $this->assertSame(0, DB::table('materials')->whereNotIn('id', DB::table('entity_identities')->where('entity_type', 'materials')->select('entity_id'))->count());
     }
+
+    public function test_spray_dose_accepts_typed_unit(): void
+    {
+        $ctx = $this->twoVarieties($this->account());
+        $first = $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $ctx['group']['id'],
+            [['material_name' => 'Dithane', 'unit_id' => null, 'unit_name' => 'mL', 'quantity' => '2']])))->assertCreated()->json('data');
+        $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $ctx['group2']['id'],
+            [['material_name' => 'Dithane', 'unit_id' => null, 'unit_name' => 'mL', 'quantity' => '3']])))->assertCreated();
+
+        // The greenhouse already has an "ml" master; the typed unit reuses it instead of adding a second one.
+        $unit = DB::table('activity_materials')->where('activity_id', $first['id'])->value('unit_id');
+        $this->assertSame($ctx['ml']['id'], $unit);
+        $this->assertSame(1, DB::table('units')->where('greenhouse_id', $ctx['gh']['id'])->whereRaw('LOWER(name) = ?', ['ml'])->count());
+        $this->assertSame([$unit], DB::table('activity_materials')->where('quantity', '3')->pluck('unit_id')->all());
+        $litre = $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $ctx['group']['id'],
+            [['material_name' => 'Dithane', 'unit_id' => null, 'unit_name' => 'L', 'quantity' => '1']])))->assertCreated()->json('data');
+        $this->assertSame('L', DB::table('units')->where('id', DB::table('activity_materials')->where('activity_id', $litre['id'])->value('unit_id'))->value('name'));
+    }
 }
