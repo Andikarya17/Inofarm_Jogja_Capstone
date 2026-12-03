@@ -76,6 +76,19 @@ final class PrivateEvidenceStore
         }
     }
 
+    /** Removes a blob once no attachment row names it any more (blobs are shared by content); used only by the purge. */
+    public function forget(string $sha): void
+    {
+        if (\Illuminate\Support\Facades\DB::table('record_attachments')->where('sha256', $sha)->exists()) {
+            return;
+        }
+        $disk = $this->disk();
+        $relative = $this->relativePath($sha);
+        if ($disk->exists($relative)) {
+            $disk->delete($relative);
+        }
+    }
+
     public function read(object $attachment): string
     {
         $path = $this->disk()->path($this->relativePath($attachment->sha256));
