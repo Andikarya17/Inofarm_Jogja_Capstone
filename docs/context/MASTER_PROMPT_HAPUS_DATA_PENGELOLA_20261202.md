@@ -33,7 +33,7 @@ Isinya:
 - Tutup musim membuat salinan beku (`farm_season_archives`) yang tidak boleh diubah atau dihapus.
 - Feed tingkat kebun: `change_feed.greenhouse_id` null, `audience` `manager`, hanya terkirim ke pengelola yang mengirim `farm_rows=1`; Android menyimpannya di cakupan `__farm__` (`FARM_SCOPE_GREENHOUSE`).
 - Mengeluarkan GH dari musim sudah ada: `FarmSeasonService::removeMember` (menolak bila keanggotaan punya kelompok tanam/catatan, atau bila anggota terakhir). Pola feed dan audit untuk perubahan keanggotaan: `FarmSeasonService::touched` dan `bumpFarm`. Pakai pola yang sama saat GH atau musim kebun dihapus.
-- Keuangan musim kebun hanya menghitung GH aktif (`SeasonOverview`, `SeasonExport`, `SeasonCostSheetService`). **Jangan diubah.**
+- Keuangan musim kebun: musim **berjalan** hanya menghitung GH aktif, musim **selesai** menghitung semua GH anggotanya ("musim selesai utuh", `SaleShares::counted`, `SeasonOverview`, `SeasonExport`, `SeasonCostSheetService`, `FarmSeasonArchive`). **Jangan diubah.** Karena itu GH yang menjadi anggota musim kebun yang sudah punya salinan beku tidak boleh dihapus atau di-purge (kind `member_of_closed_farm_season`), supaya angka musim yang sudah selesai tidak berubah.
 
 **Data asli yang akan dibersihkan (Task 14):**
 
@@ -121,7 +121,7 @@ Pelajaran dari migrate 2 Desember: bila sebuah langkah gagal di tengah, baca kea
 - Mengubah skala font atau setelan emulator tanpa mengembalikannya.
 
 **Produk**
-- Mengubah alur pekerja, Keuangan musim kebun (GH aktif saja), atau angka Fase 1–5.
+- Mengubah alur pekerja, aturan Keuangan musim kebun (berjalan: GH aktif saja; selesai: semua anggota), atau angka Fase 1–5.
 - Menampilkan kembali laba, R/C, B/C, BEP atau "Penerimaan (TR)".
 - Mengubah layar atau fitur yang tidak disebut rencana, termasuk desain ulang "sekalian".
 - Menghidupkan kembali IoT, launcher lama atau API v1.

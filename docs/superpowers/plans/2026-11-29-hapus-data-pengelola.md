@@ -34,6 +34,7 @@
 3. **GH berisi kelompok yang menjadi `running_group_id`**: GH tanpa catatan tetap boleh dihapus; `running_group_id` dikosongkan dulu. Tes: Task 2 `test_inactive_empty_greenhouse_with_running_group_deletes_cascade`.
 4. **HP pengelola masih menampilkan GH yang dihapus sebagai anggota musim**: musim kebun yang kehilangan anggota harus terbit ulang di feed tingkat kebun. Tes: Task 2 `test_deleting_member_greenhouse_republishes_its_farm_season`, Task 8 `cachedRecordsOfRemovedGreenhouseAreDropped`.
 5. **Menghapus anggota terakhir musim kebun**: ditolak dengan kode yang menyebut musimnya, bukan meninggalkan musim kebun tanpa anggota. Tes: Task 2 `test_last_member_of_farm_season_cannot_be_deleted`, Task 6 `test_purge_refuses_last_member_of_farm_season`.
+6. **Menghapus atau mem-purge anggota musim yang sudah ditutup**: TC dan penjualan musim selesai menghitung semua anggota (3 Desember), jadi hilangnya keanggotaan akan mengubah angka yang sudah dibekukan. Ditolak dengan kind `member_of_closed_farm_season`. Tes: Task 2 `test_member_of_closed_farm_season_cannot_be_deleted`, Task 6 `test_purge_refuses_member_of_closed_farm_season`.
 
 ---
 
@@ -78,7 +79,7 @@
 
 **Interfaces:**
 - Consumes: Task 1.
-- Produces: `MasterDeletion::greenhouseReferences(string $id): array` (activities lewat keanggotaan/kelompok, harvests, sales.greenhouse_id, sale_lines.greenhouse_id, expenses, cost_allocations, assets, depreciation_allocations, report_snapshots, investment_scenarios, record_attachments; plus kind `last_member_of_farm_season` count 1 bila GH satu-satunya anggota sebuah musim kebun).
+- Produces: `MasterDeletion::greenhouseReferences(string $id): array` (activities lewat keanggotaan/kelompok, harvests, sales.greenhouse_id, sale_lines.greenhouse_id, expenses, cost_allocations, assets, depreciation_allocations, report_snapshots, investment_scenarios, record_attachments; plus kind `last_member_of_farm_season` count 1 bila GH satu-satunya anggota sebuah musim kebun, dan kind `member_of_closed_farm_season` dengan count = jumlah musim kebun bersalinan beku (`farm_season_archives`) yang beranggotakan GH itu).
 - Produces: field `farm_seasons` (daftar `{id, name}` musim kebun yang kehilangan anggota) di `changes.before` audit GH.
 
 Aturan:
@@ -91,6 +92,7 @@ Aturan:
   - `test_inactive_empty_greenhouse_with_running_group_deletes_cascade`: hasil wizard (musim kebun dengan 2 GH, kelompok, bahan semprot, penugasan) → nonaktifkan satu GH → delete → 200; `seasons`, `planting_groups`, `materials`, `greenhouse_assignments`, `change_feed` milik GH itu nol; `entity_identities` masih ada; musim kebunnya masih ada dengan 1 anggota.
   - `test_deleting_member_greenhouse_republishes_its_farm_season`: sesudah delete, `farm_seasons.version` naik dan ada baris `change_feed` dengan `greenhouse_id` null, `entity_type` `farm_season`, body `members` tanpa GH itu; pengelola dengan `farm_rows=1` menerimanya.
   - `test_last_member_of_farm_season_cannot_be_deleted`: 409 `in_use` dengan kind `last_member_of_farm_season`.
+  - `test_member_of_closed_farm_season_cannot_be_deleted`: musim kebun 2 GH tanpa catatan ditutup (ada salinan beku), lalu satu GH dinonaktifkan → delete → 409 `in_use` dengan kind `member_of_closed_farm_season`; TC musim di `reports/season-overview` tetap 2 × lembar biaya. Sesudah musim dibuka kembali, GH tetap ditolak (salinan beku masih ada).
   - `test_greenhouse_with_activity_is_in_use`: 409 memuat `activities`.
   - `test_greenhouse_with_line_in_cross_greenhouse_sale_is_in_use`: 409 memuat `sale_lines`.
   - `test_deleted_greenhouse_leaves_feed_scope`: `sync/changes` sesudah hapus tidak memuat GH itu, cursor lama diputar ulang.
@@ -162,9 +164,10 @@ Perilaku:
 - Dengan `--execute`: per GH, pengguna mengetik nama GH persis (`$this->ask`); bila tidak cocok, GH itu dilewati.
 - GH dengan sales/expenses/cost_allocations/assets/depreciation_allocations/report_snapshots/investment_scenarios tanpa `--include-finance`: ditolak, exit 1. Penjualan lintas GH yang punya baris dari GH lain: **selalu** ditolak.
 - Anggota terakhir musim kebun: ditolak, kecuali semua anggota musim itu ada di perintah yang sama dan musim tidak punya `farm_season_archives`; maka musim kebun ikut terhapus sesudah anggota terakhirnya.
+- Anggota musim kebun yang punya `farm_season_archives`: **selalu** ditolak, exit 1, juga dengan `--include-finance` ("musim selesai utuh": angka musim selesai harus sama dengan salinan bekunya).
 - Urutan: anak terdalam (review, activity_materials, activity_reference_snapshots, harvest_items/snapshots, sale_items/lines, attachments) → activities, harvests → baris keuangan bila diizinkan → urutan Task 2 → GH. Audit lama dibiarkan; satu audit `purge` per GH (actor = pengelola aktif pertama bila `actorId` null, `changes` = hasil `plan`). Berkas lampiran dihapus lewat `PrivateEvidenceStore` sesudah commit.
 
-- [ ] **Step 1: Tulis tes gagal**: `test_dry_run_counts_and_changes_nothing`, `test_execute_requires_typed_name`, `test_execute_removes_greenhouse_with_activities_and_harvests` (orphan FK nol; musim kebun masih ada dengan anggota lain dan versinya naik), `test_finance_greenhouse_refused_without_flag`, `test_cross_greenhouse_sale_always_refused`, `test_purge_refuses_last_member_of_farm_season`, `test_other_greenhouse_untouched` (jumlah baris GH lain identik).
+- [ ] **Step 1: Tulis tes gagal**: `test_dry_run_counts_and_changes_nothing`, `test_execute_requires_typed_name`, `test_execute_removes_greenhouse_with_activities_and_harvests` (orphan FK nol; musim kebun masih ada dengan anggota lain dan versinya naik), `test_finance_greenhouse_refused_without_flag`, `test_cross_greenhouse_sale_always_refused`, `test_purge_refuses_last_member_of_farm_season`, `test_purge_refuses_member_of_closed_farm_season` (dengan `--include-finance`; penjualan, `farm_season_archives` dan angka `season-overview` musim itu tidak berubah), `test_other_greenhouse_untouched` (jumlah baris GH lain identik).
 - [ ] **Step 2: Jalankan.** Diharapkan GAGAL.
 - [ ] **Step 3: Implementasikan.**
 - [ ] **Step 4: Jalankan.** Diharapkan LULUS, ditambah suite backend penuh.
@@ -188,7 +191,7 @@ Perilaku:
 - Test: `android/app/src/test/java/com/inofarm/jogja/feature/admin/DeleteOutcomeTest.kt`, instrumentasi `FinanceLocalStoreTest` (tambah `cachedRecordsOfRemovedGreenhouseAreDropped`)
 
 **Interfaces:**
-- Produces: `sealed interface DeleteOutcome { object Deleted; data class InUse(val reasons: List<InUseReason>); data class Failed(val message: String) }`, `data class InUseReason(val kind: String, val count: Int)`, `fun InUseReason.label(): String` (`activity_materials` → "catatan semprot/nutrisi", `planting_groups` → "kelompok tanam", `sales`/`sale_lines` → "penjualan", `activities` → "kegiatan", `last_member_of_farm_season` → "satu-satunya anggota musim", `farm_season_archives` → "salinan beku", `season_cost_lines` → "biaya standar terisi").
+- Produces: `sealed interface DeleteOutcome { object Deleted; data class InUse(val reasons: List<InUseReason>); data class Failed(val message: String) }`, `data class InUseReason(val kind: String, val count: Int)`, `fun InUseReason.label(): String` (`activity_materials` → "catatan semprot/nutrisi", `planting_groups` → "kelompok tanam", `sales`/`sale_lines` → "penjualan", `activities` → "kegiatan", `last_member_of_farm_season` → "satu-satunya anggota musim", `member_of_closed_farm_season` → "anggota musim yang sudah ditutup", `farm_season_archives` → "salinan beku", `season_cost_lines` → "biaya standar terisi").
 - Produces: `suspend fun AdminRepository.delete(session, ticket, resource: AdminResource, id: String, version: Long): DeleteOutcome` (`POST ${resource.path}/$id/delete`, envelope dari `buildOperation` dengan `action="delete"`, 409 `in_use` → `InUse`).
 - Produces: `suspend fun FarmSeasonRepository.delete(session, ticket, id: String, version: Long): DeleteOutcome`.
 - Produces: `CustomerRepository.update(...)`, `delete(...): DeleteOutcome`, `search(..., includeInactive: Boolean = false)`.
@@ -279,7 +282,7 @@ Perilaku:
 
 ### Task 13: Verifikasi menyeluruh
 
-- [ ] `./scripts/test-backend.ps1`: semua lulus (catat jumlah tes/assertion; pembanding sebelum branch ini: 385 tes / 11.235 assertion).
+- [ ] `./scripts/test-backend.ps1`: semua lulus (catat jumlah tes/assertion; pembanding sebelum branch ini: 386 tes / 11.281 assertion).
 - [ ] `./scripts/build-android.ps1 -JavaHome "C:/Program Files/Eclipse Adoptium/jdk-25.0.4.101-hotspot"`: assemble, JVM (pembanding 332) dan lint 0 error.
 - [ ] Contract check, `OpenApiParityTest` dan `python scripts/check-finance-context.py`.
 - [ ] Emulator terhadap Laravel nyata + `inofarm_test` (`scripts/start-test-backend.ps1`, baca dulu `backend/.env.testing`: `DB_DATABASE=inofarm_test`): hapus bahan tak terpakai, tolak bahan terpakai, nonaktifkan (lihat peringatan uang) lalu hapus GH kosong anggota musim, tolak anggota terakhir, hapus musim kosong, pembeli, Keuangan tanpa mata, Catat semprot dengan mL. Simpan tangkapan layar di `outputs/hapus-data-pengelola/`.

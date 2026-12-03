@@ -1,6 +1,6 @@
 # Hapus data oleh pengelola, purge greenhouse uji coba, dan dua perubahan Keuangan/Catat
 
-Tanggal: 29 November 2026, **direvisi 2 Desember 2026** untuk musim kebun (Fase 1–5 sudah di `main` dan di `inofarm_finance_local`). Branch: `hapus-data-pengelola` (dibangun ulang dari `github/main` `ee097bb`; rancangan asli tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`).
+Tanggal: 29 November 2026, **direvisi 2 Desember 2026** untuk musim kebun (Fase 1–5 sudah di `main` dan di `inofarm_finance_local`). Branch: `hapus-data-pengelola` (dibangun ulang dari `github/main`, sekarang di atas `ec3a357` sesudah PR #99; rancangan asli tersimpan di branch lokal `hapus-data-pengelola-rancangan-20261129`).
 
 ## Apa yang berubah di revisi ini
 
@@ -37,7 +37,7 @@ Dalam pekerjaan yang sama ada dua permintaan kecil: ikon mata di Keuangan dihapu
 - Menghapus atau mengubah laporan terbit dan salinan beku musim (`farm_season_archives`) dari aplikasi.
 - Menghapus jejak audit (`audit_logs`). Audit penghapusan ditambahkan, jejak lama tidak dibuang.
 - Purge dari HP atau lewat HTTP.
-- Mengubah aturan Keuangan musim kebun (GH aktif saja) atau angka-angka Fase 1–5.
+- Mengubah aturan Keuangan musim kebun (berjalan: GH aktif saja; selesai: semua anggota) atau angka-angka Fase 1–5.
 
 ## Anti-tujuan (gagal walaupun "jalan")
 
@@ -111,7 +111,7 @@ Dalam satu transaksi: hapus baris, tulis `audit_logs` dengan `action = delete` d
 
 - GH harus **nonaktif**. Bila masih aktif: 422 "Nonaktifkan greenhouse dulu sebelum menghapus."
 - GH tidak boleh punya kegiatan, panen, penjualan (termasuk baris `sale_lines.greenhouse_id` di penjualan lintas GH), biaya, alokasi, aset, penyusutan, laporan, skenario investasi atau lampiran. Kelompok tanam kosong dan keanggotaan musim kosong **bukan** rujukan; keduanya ikut terhapus.
-- **Musim kebun**: setiap keanggotaan GH ikut terhapus. Bila GH itu **anggota terakhir** sebuah musim kebun, penghapusan ditolak (409 `in_use`, kind `last_member_of_farm_season`) dengan pesan "Greenhouse ini satu-satunya anggota <musim>. Hapus musimnya dulu." Untuk musim kebun lain yang kehilangan anggota, versi musim kebun dinaikkan dan baris feed tingkat kebun (`greenhouse_id` null, `audience` manager) ditulis, sama seperti `FarmSeasonService::removeMember`, supaya cache musim di HP pengelola berubah.
+- **Musim kebun**: setiap keanggotaan GH ikut terhapus. Bila GH itu **anggota terakhir** sebuah musim kebun, penghapusan ditolak (409 `in_use`, kind `last_member_of_farm_season`) dengan pesan "Greenhouse ini satu-satunya anggota <musim>. Hapus musimnya dulu." Bila GH itu anggota sebuah musim kebun yang **sudah punya salinan beku** (pernah ditutup), penghapusan juga ditolak (409 `in_use`, kind `member_of_closed_farm_season`) dengan pesan "Greenhouse ini anggota <musim> yang sudah ditutup. Angka musim itu harus tetap utuh.", karena musim selesai menghitung semua anggotanya (keputusan 3 Desember) dan menghapus keanggotaan akan mengubah TC-nya. Untuk musim kebun lain yang kehilangan anggota, versi musim kebun dinaikkan dan baris feed tingkat kebun (`greenhouse_id` null, `audience` manager) ditulis, sama seperti `FarmSeasonService::removeMember`, supaya cache musim di HP pengelola berubah.
 - Urutan hapus dalam satu transaksi: kosongkan `greenhouses.running_group_id` → jadwal/target → kelompok tanam → keanggotaan `seasons` (dan perbarui musim kebunnya) → bahan, satuan, varietas, grade, kategori biaya → penugasan → baris `change_feed` milik GH → greenhouse.
 - Feed: baris `change_feed` milik GH dihapus (FK). Klien tahu dari perubahan scope (`ChangeFeedController` memutar ulang bila scopeKey berubah), dan Android membuang cache GH yang tidak ada lagi di scope. Baris feed tidak dikosongkan `greenhouse_id`-nya, karena baris null punya arti "tingkat kebun".
 - `audit_logs`: satu baris `delete` untuk GH dengan `changes.before` berisi GH beserta jumlah anak yang terhapus per tabel dan musim kebun yang terdampak.
@@ -133,7 +133,7 @@ Ikut terhapus: semua keanggotaan (dengan kelompok tanam kosongnya), lembar biaya
 - Halaman musim, Ringkasan panen dan close-check **tetap** menampilkan GH nonaktif dengan label "Greenhouse tidak aktif" (keputusan musim kebun 1 Desember).
 - Kelola → Greenhouse punya bagian **Nonaktif**. Halaman GH nonaktif menampilkan **Aktifkan lagi** dan **Hapus permanen**.
 - Riwayat tetap bisa memfilter GH nonaktif; chip atau pilihan GH itu diberi label "(nonaktif)".
-- Dialog **Nonaktifkan** menyebut akibatnya pada uang: "Biaya standar dan penjualan <GH> tidak lagi dihitung di Keuangan <musim>." Kas Beranda, Keuangan per musim dan Excel tidak diubah (server sudah menghitung GH aktif saja).
+- Dialog **Nonaktifkan** menyebut akibatnya pada uang: "Biaya standar dan penjualan <GH> tidak lagi dihitung di Keuangan <musim>. Musim yang sudah selesai tetap menghitungnya." Kas Beranda, Keuangan per musim dan Excel tidak diubah (server sudah mengatur: musim berjalan GH aktif saja, musim selesai semua anggota).
 
 ### 5. Dialog konfirmasi
 
@@ -150,7 +150,7 @@ Di daftar Bahan (Kelola), pengelola bisa memilih beberapa bahan lalu menekan **H
 - Tanpa `--execute`: hanya mencetak rincian per GH dan per tabel (dry run), termasuk musim kebun yang terdampak dan apakah GH itu anggota terakhirnya.
 - Dengan `--execute`: pengguna mengetik nama tiap GH, lalu semua isinya dihapus dalam satu transaksi per GH, mengikuti urutan FK.
 - Menolak GH yang punya penjualan, biaya, aset atau laporan terbit **kecuali** `--include-finance`. Penjualan lintas GH yang barisnya dari GH lain **selalu** ditolak, juga dengan `--include-finance` (tidak boleh menghapus sebagian satu transaksi).
-- Musim kebun: keanggotaan GH dihapus dan musim kebunnya diperbarui seperti bagian 2. Bila GH adalah anggota terakhir, perintah menolak kecuali GH lain yang dipurge dalam perintah yang sama juga anggota musim itu dan musim kebun itu tidak punya salinan beku; dalam kasus itu musim kebun ikut terhapus. Salinan beku (`farm_season_archives`) tidak pernah diubah atau dihapus.
+- Musim kebun: keanggotaan GH dihapus dan musim kebunnya diperbarui seperti bagian 2. Bila GH adalah anggota terakhir, perintah menolak kecuali GH lain yang dipurge dalam perintah yang sama juga anggota musim itu dan musim kebun itu tidak punya salinan beku; dalam kasus itu musim kebun ikut terhapus. Salinan beku (`farm_season_archives`) tidak pernah diubah atau dihapus. GH yang menjadi anggota musim kebun bersalinan beku **selalu** ditolak, juga dengan `--include-finance`, supaya angka musim yang sudah selesai tetap sama dengan salinan bekunya.
 - Menulis audit `purge` per GH dan tombstone feed, sehingga HP yang sinkron ikut membuang datanya. Lampiran: berkas privat dihapus lewat `PrivateEvidenceStore` sesudah commit.
 - Tidak tersedia lewat HTTP.
 
