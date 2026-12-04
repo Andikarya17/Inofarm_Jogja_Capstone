@@ -364,7 +364,7 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         state.message?.let { Notice(it, true) }
         if (!worker) {
             FarmSummaryCard(parts, vm::backToForm)
-            FarmInfoNote("Disimpan langsung ke server. Bila sinyal putus, catatan menunggu di \"Belum terkirim\".", tone = FarmTone.Info)
+            FarmInfoNote("Bila sinyal putus, catatan menunggu di \"Belum terkirim\" dan dikirim lagi otomatis.", tone = FarmTone.Info)
             return@FarmReviewFrame
         }
         FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {

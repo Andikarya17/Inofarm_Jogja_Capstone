@@ -120,8 +120,8 @@ import java.util.Locale
                 }
             }
             if (session.expired()) item("history-session") { Faded(fade) { ExpiredSessionNotice() }}
-            // "Data sudah diperbarui." is the normal outcome of a sync, not news; the Canopy list keeps only messages that matter.
-            else if ((context.message != null && !(canopy && context.message == "Data sudah diperbarui.")) || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
+            // "Semua sudah terbaru." is the normal outcome of a sync, not news; the Canopy list keeps only messages that matter.
+            else if ((context.message != null && !(canopy && context.message == "Semua sudah terbaru.")) || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
                 FarmRecordCard {
                     context.message?.let { Text(it, Modifier.testTag("finance-sync-message"),
                         style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -427,7 +427,7 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
             var confirm by remember {mutableStateOf(false)}
             OutlinedButton(onClick={confirm=true},enabled=!state.busy,modifier=Modifier.fillMaxWidth().testTag("history-discard-rejected")) {Text("Buang isian yang ditolak")}
             if(confirm) AlertDialog(onDismissRequest={confirm=false},
-                text={Text(if(record.serverVersion==null) "Isian ini belum pernah diterima server dan akan dihapus dari perangkat." else "Perubahan ini dibuang. Catatan kembali ke versi yang sudah diterima server.")},
+                text={Text(if(record.serverVersion==null) "Isian ini belum pernah tersimpan dan akan dihapus dari HP ini." else "Perubahan ini dibuang. Catatan kembali seperti terakhir disimpan.")},
                 confirmButton={TextButton(onClick={confirm=false;vm.discardRejected()}) {Text("Buang")}},
                 dismissButton={TextButton(onClick={confirm=false}) {Text("Batal")}})
         }
@@ -496,7 +496,7 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
     // A worker is never asked for the reference: it is refreshed only when the event time differs from the server revision.
     val chosenPolicy=if(worker) CorrectionReference.policyBetween(reviewed.body.optString("occurred_at").takeIf {it.isNotBlank()},reviewed.serverBody?.optString("occurred_at")) else policy
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        com.inofarm.jogja.core.design.FarmPageTitle("Data ini baru diubah di perangkat lain")
+        com.inofarm.jogja.core.design.FarmPageTitle("Catatan ini baru diubah di HP lain")
         FarmPanel(title = if(worker) "Isian saya" else "Isian saya · versi ${reviewed.baseVersion ?: "belum terkirim"}") {
             RecordFacts(reviewed,session,context,kind)
         }

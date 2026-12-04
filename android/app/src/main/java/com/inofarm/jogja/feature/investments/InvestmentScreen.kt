@@ -177,7 +177,7 @@ private fun LazyListScope.scenarioForm(draft:InvestmentScenarioDraft,state:Inves
     item {FinanceField("Nama skenario",draft.name,{v->vm.editScenario {it.copy(name=v)}},"investment-name",state.errors["name"])}
     item {FinanceDateField("Tanggal dasar (contoh 2026-01-31)",draft.baseDate,{v->vm.editScenario {it.copy(baseDate=v)}},"investment-base-date",state.errors["base_date"])}
     item {FinanceField("Jumlah tahun (1–100)",draft.horizon,{v->vm.editScenario {it.withHorizon(v)}},"investment-horizon",state.errors["horizon"],hint="Tiap tahun dihitung dari tanggal dasar. Kas dicatat di akhir tahun.")}
-    item {FinanceField("Investasi awal (IDR)",draft.initial,{v->vm.editScenario {it.copy(initial=v)}},"investment-initial",state.errors["initial"])}
+    item {FinanceField("Investasi awal (Rp)",draft.initial,{v->vm.editScenario {it.copy(initial=v)}},"investment-initial",state.errors["initial"])}
     item {SourceChoice("Sumber investasi awal",draft.initialKind,"investment-initial-kind") {v->vm.editScenario {it.copy(initialKind=v)}}}
     item {FinanceField("Referensi investasi awal",draft.initialReference,{v->vm.editScenario {it.copy(initialReference=v)}},"investment-initial-reference")}
     item {FinanceField("Dasar investasi awal",draft.initialBasis,{v->vm.editScenario {it.copy(initialBasis=v)}},"investment-initial-basis",state.errors["initial_source"])}
@@ -192,7 +192,7 @@ private fun LazyListScope.scenarioForm(draft:InvestmentScenarioDraft,state:Inves
                 state.errors["flow-$year"]?.let { Notice(it, true) }
             }
         }
-        item(key="year-amount-$year") {FinanceField("Kas neto tahun $year (IDR; boleh negatif)",flow.amount,{v->vm.editScenario {d->d.copy(flows=d.flows.mapIndexed {i,f->if(i==index) f.copy(amount=v) else f})}},"investment-flow-$year", visual = com.inofarm.jogja.core.design.IdrGrouping)}
+        item(key="year-amount-$year") {FinanceField("Kas neto tahun $year (Rp, boleh negatif)",flow.amount,{v->vm.editScenario {d->d.copy(flows=d.flows.mapIndexed {i,f->if(i==index) f.copy(amount=v) else f})}},"investment-flow-$year", visual = com.inofarm.jogja.core.design.IdrGrouping)}
         item(key="year-kind-$year") {SourceChoice("Sumber tahun $year",flow.kind,"investment-flow-kind-$year") {v->vm.editScenario {d->d.copy(flows=d.flows.mapIndexed {i,f->if(i==index) f.copy(kind=v) else f})}}}
         item(key="year-reference-$year") {FinanceField("Referensi tahun $year",flow.reference,{v->vm.editScenario {d->d.copy(flows=d.flows.mapIndexed {i,f->if(i==index) f.copy(reference=v) else f})}},"investment-flow-reference-$year")}
         item(key="year-basis-$year") {FinanceField("Dasar kas neto tahun $year",flow.basis,{v->vm.editScenario {d->d.copy(flows=d.flows.mapIndexed {i,f->if(i==index) f.copy(basis=v) else f})}},"investment-flow-basis-$year")}
@@ -227,7 +227,7 @@ private fun LazyListScope.scenarioSummary(d:InvestmentScenarioDraft,context:Cult
     item {OutlinedButton(onClick={vm.back()},shape=FarmShape.Control,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("investment-scenario-edit")) {Text("Ubah")}}
 }
 private fun LazyListScope.rawScenario(d:InvestmentScenarioDraft) {
-    item {Text("Isian Anda",style=MaterialTheme.typography.titleLarge);Text("${d.name} · tanggal ${d.baseDate} · ${d.horizon} tahun");Text("Investasi awal: ${d.initial.ifBlank {"belum diketahui"}} IDR; ${sourceLabel(d.initialKind)}");Text("${d.initialReference}\n${d.initialBasis}");Text("Diskonto: ${d.discountPercent.ifBlank {"belum diketahui"}}%; cara hitung: ${d.convention.ifBlank {"belum dipilih"}}");Text("${d.notes}\nAlasan: ${d.reason}")}
+    item {Text("Isian Anda",style=MaterialTheme.typography.titleLarge);Text("${d.name} · tanggal ${d.baseDate} · ${d.horizon} tahun");Text("Investasi awal: ${d.initial.ifBlank {"belum diketahui"}} rupiah; ${sourceLabel(d.initialKind)}");Text("${d.initialReference}\n${d.initialBasis}");Text("Diskonto: ${d.discountPercent.ifBlank {"belum diketahui"}}%; cara hitung: ${d.convention.ifBlank {"belum dipilih"}}");Text("${d.notes}\nAlasan: ${d.reason}")}
     d.flows.forEachIndexed {i,f->item {Text(listOf("Tahun ${i+1}: ${f.amount.ifBlank {null}?.let { com.inofarm.jogja.core.design.FarmFormat.money(it.replace(",",".")) } ?: "belum diketahui"} · ${sourceLabel(f.kind)}",f.reference,f.basis).filter {it.isNotBlank()}.joinToString("\n"))}}
 }
 /** Mockup Investasi: hero with the initial outlay, the yearly cash flows with their source, then the formula and assumptions. */
@@ -293,7 +293,7 @@ private fun LazyListScope.scenario(data:JSONObject,greenhouse:String?) {
                 Kv("Cara hitung pengembalian",when(nullable(data,"payback_convention")) {"interpolation"->"Interpolasi bagian tahun";"end_of_year"->"Akhir tahun penerimaan";else->"Belum dipilih"})
                 Kv("Tanggal dasar","${com.inofarm.jogja.core.design.FarmFormat.date(data.getString("base_date"))} · ${data.getInt("horizon_years")} tahun")
                 Text(listOf(if(data.getString("source_provenance")=="declared_complete") "Sumber dan dasar dinyatakan lengkap oleh pengelola." else "Sumber atau dasar belum lengkap.",
-                    "NPV, IRR, PP dan DPP dihitung server saat evaluasi dibuat, bukan dari satu panen.",data.getString("notes"),"Dicatat ${data.getString("recorded_by_name")}")
+                    "NPV, IRR, PP dan DPP dihitung aplikasi saat evaluasi dibuat, bukan dari satu panen.",data.getString("notes"),"Dicatat ${data.getString("recorded_by_name")}")
                     .filter {it.isNotBlank()}.joinToString("\n"),style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -372,10 +372,10 @@ private fun LazyListScope.report(data:JSONObject,accepted:Boolean) {
             FarmFact("Rumus", m.getString("formula"))
             val input = m.getJSONObject("inputs")
             FarmSection("Isian dan arus kas") {
-                FarmFact("Investasi awal (IDR)", nullable(input, "initial_outlay"))
+                FarmFact("Investasi awal (Rp)", nullable(input, "initial_outlay"))
                 val flows = input.getJSONArray("annual_cash_flows")
                 repeat(flows.length()) { year ->
-                    FarmFact("Kas neto tahun ${year + 1} (IDR)", if (flows.isNull(year)) "Belum diketahui" else flows.getString(year))
+                    FarmFact("Kas neto tahun ${year + 1} (Rp)", if (flows.isNull(year)) "Belum diketahui" else flows.getString(year))
                 }
                 FarmFact("Diskonto", if (input.isNull("discount_rate")) "Belum diketahui" else InvestmentInputs.percentFromRate(input.getString("discount_rate")) + "%")
                 FarmFact("Cara hitung pengembalian", when (nullable(input, "payback_convention")) { "interpolation" -> "Interpolasi bagian tahun"; "end_of_year" -> "Akhir tahun penerimaan"; else -> "Belum dipilih" })
@@ -393,7 +393,7 @@ private fun LazyListScope.report(data:JSONObject,accepted:Boolean) {
 }
 @Composable private fun SourceCard(source:JSONObject) {
     val d=source.getJSONObject("data");val year=source.getInt("year")
-    OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {Text(if(year==0) "Investasi awal · tahun 0" else "Kas neto tahun $year",style=MaterialTheme.typography.titleMedium);Text("${nullable(d,"amount")} IDR · ${sourceLabel(d.optString("source_kind"))}");Text(if(year==0) "Tanggal ${d.getString("at_date")}" else "${d.getString("period_start")} sampai ${d.getString("period_end")} · kas akhir periode");Text("Referensi: ${d.getString("source_reference")}\nDasar: ${d.getString("basis")}");Text("Skenario ${source.getString("scenario_id")} · versi ${source.getInt("version")}",style=MaterialTheme.typography.bodySmall)}}
+    OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {Text(if(year==0) "Investasi awal · tahun 0" else "Kas neto tahun $year",style=MaterialTheme.typography.titleMedium);Text("${nullable(d,"amount")} rupiah · ${sourceLabel(d.optString("source_kind"))}");Text(if(year==0) "Tanggal ${d.getString("at_date")}" else "${d.getString("period_start")} sampai ${d.getString("period_end")} · kas akhir periode");Text("Referensi: ${d.getString("source_reference")}\nDasar: ${d.getString("basis")}");Text("Perubahan ke-${source.getInt("version")}",style=MaterialTheme.typography.bodySmall)}}
 }
 @Composable private fun AuditCard(event:JSONObject) {
     var expanded by remember(event.getLong("id")) {mutableStateOf(false)}

@@ -31,7 +31,7 @@ class FinancialEntryRepository(val vault:FinanceSessionVault,private val store:L
             val errors=effective.validation(session.role!=UserRole.MANAGER)
             if(errors.isNotEmpty()) throw FinancialValidationFailure(errors,effective.baseVersion)
             if(draft.kind==RecordKind.COST_ALLOCATION) {
-                val source=store.cachedOne(session.scope.key,"expense",draft.expenseId) ?: error("Pembayaran sumber belum terkirim. Simpan draf dulu.")
+                val source=store.cachedOne(session.scope.key,"expense",draft.expenseId) ?: error("Pembayaran ini belum tersimpan. Simpan pembayarannya dulu.")
                 require(source.getString("greenhouse_id")==draft.greenhouseId && source.getString("record_state")=="active" && source.getString("payment_kind")=="operating") {"Pilih sumber pembayaran operasi aktif dari greenhouse yang sama."}
                 val season=store.cachedOne(session.scope.key,"seasons",draft.seasonId) ?: error("Musim belum tersedia di perangkat. Perbarui dulu.")
                 require(season.getString("greenhouse_id")==draft.greenhouseId && season.getString("status")=="open") {"Musim harus terbuka dan berasal dari greenhouse yang sama."}

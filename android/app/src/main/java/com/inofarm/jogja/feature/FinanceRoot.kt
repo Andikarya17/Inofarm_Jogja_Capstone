@@ -979,7 +979,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             harvestVm.clearMessage()
         }
     }
-    // Pengelola: once a form closes after Simpan, its result ("Tersimpan di server.", or why it is still queued)
+    // Pengelola: once a form closes after Simpan, its result ("Tersimpan.", or why it is still queued)
     // shows here; before, nothing confirmed the save (QA 28 Nov 2026).
     // Which list holds the record, so the snackbar's "Lihat" can open it (UI audit 28 Nov 2026, U6 M4).
     val managerSavedWhere = if (!manager) null else listOfNotNull(
@@ -997,7 +997,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             val accepted = text.startsWith("Tersimpan")
             if (accepted) haptics.confirm()
             // Show first, then clear: clearing first changes the key and cancels this effect before the snackbar shows.
-            val result = snackbar.showSnackbar(text, actionLabel = "Lihat", duration = SnackbarDuration.Short)
+            // A refusal stays until dismissed: a short snackbar vanished before it could be read (QA 4 Dec 2026).
+            val result = snackbar.showSnackbar(text, actionLabel = "Lihat", duration = if (accepted) SnackbarDuration.Short else SnackbarDuration.Long)
             vm.clearMessage(); harvestVm.clearMessage(); saleVm.clearMessage(); financialVm.clearMessage(); asset.vm.clearMessage()
             if (result == SnackbarResult.ActionPerformed) when (where) {
                 "activity", "harvest" -> { historyChip = where; tab = 5 }
@@ -1933,7 +1934,7 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
             if(record.serverVersion==null || record.recorderId()==session.scope.accountId) session.name else "Nama pencatat belum tersedia"
         }
         Text("Pencatat: $recorder")
-        if(session.role==UserRole.MANAGER) Text(record.serverVersion?.let { if(it>1) "Sudah diubah ${it-1} kali" else "Belum pernah diubah" } ?: "Belum diterima server")
+        if(session.role==UserRole.MANAGER) Text(record.serverVersion?.let { if(it>1) "Sudah diubah ${it-1} kali" else "Belum pernah diubah" } ?: "Belum tersimpan")
         val snapshot=record.body.optJSONObject("reference_snapshot")
         snapshot?.let { snap -> val age=snap.optJSONObject("age")
             // A typed plant age (K6) replaces the computed one; the computed age stays for older records only.

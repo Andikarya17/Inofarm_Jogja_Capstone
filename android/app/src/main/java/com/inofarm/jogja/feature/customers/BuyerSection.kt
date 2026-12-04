@@ -78,7 +78,7 @@ internal fun buyerRole(type: String) = when (type) { "partner" -> "Mitra (tengku
     }
     FinanceField("Cari pembeli terdaftar", query, { query = it }, "sale-buyer-search", null, hint = "Nama atau nomor WhatsApp")
     when {
-        search == null || failure != null -> Text("Daftar pembeli butuh koneksi. Isi sebagai pembeli baru; server tidak membuat data ganda untuk nomor yang sama.",
+        search == null || failure != null -> Text("Daftar pembeli perlu internet. Isi sebagai pembeli baru; nomor WhatsApp yang sama tidak akan tercatat dua kali.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         hits == null -> Text("Mencari…", style = MaterialTheme.typography.bodySmall)
         hits!!.isEmpty() -> Text(if (query.isBlank()) "Belum ada pembeli ${com.inofarm.jogja.feature.sales.BuyerTypes.label(draft.buyerType).lowercase()} terdaftar." else "Tidak ada pembeli bernama atau bernomor \"$query\".",

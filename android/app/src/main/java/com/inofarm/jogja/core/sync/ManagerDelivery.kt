@@ -30,7 +30,7 @@ object ManagerDelivery {
 
     fun waits(session: FinanceSession) = session.role == UserRole.MANAGER && sync != null
 
-    suspend fun deliver(session: FinanceSession, ids: Collection<String>, accepted: String = "Tersimpan di server."): Result {
+    suspend fun deliver(session: FinanceSession, ids: Collection<String>, accepted: String = "Tersimpan."): Result {
         val sync = sync; val store = store
         if (session.role != UserRole.MANAGER || sync == null || store == null) return Result.Waiting(QUEUED)
         val outcome = withTimeoutOrNull(WAIT_MILLIS) { sync.run(waitForTurn = true) }
@@ -42,10 +42,10 @@ object ManagerDelivery {
             val code = refused.error?.optString("code")
             val reason = refused.error?.optString("message").orEmpty().ifBlank { "Periksa isian lalu simpan lagi." }
             val replaceable = record != null && ReviewableRejections.mayReplace(record.kind, code, refused.envelope.optString("action"))
-            return Result.Rejected("Belum tersimpan. Server menolak: $reason", record, replaceable)
+            return Result.Rejected("Belum tersimpan: $reason", record, replaceable)
         }
         if (pending.isEmpty()) return Result.Accepted(accepted)
         return Result.Waiting(if (outcome == null || outcome.contextCheck in setOf(ContextCheck.OFFLINE, ContextCheck.FAILED))
-            "Belum terkirim karena koneksi ke server gagal. $QUEUED" else QUEUED)
+            "Belum terkirim karena sinyal putus. $QUEUED" else QUEUED)
     }
 }

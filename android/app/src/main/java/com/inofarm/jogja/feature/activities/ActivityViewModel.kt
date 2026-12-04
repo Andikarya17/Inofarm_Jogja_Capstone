@@ -125,11 +125,14 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
         if(queue || close) mutable.value=state.value.copy(busy=true)
         try {
             val saved=repository.saveEntry(session,ticket,entry,queue)
-            // Pengelola waits for the server. A refused section keeps the entry open with the reason; the sections
-            // already sent stay saved, and the refused one can be fixed from Riwayat.
+            // Pengelola waits for the server. When one section is refused the others are already saved, so the entry
+            // closes: kept open, a second Simpan sent every section again as new records (QA 4 Dec 2026). The refused
+            // section waits in "Belum terkirim" with its reason.
             val delivery=if(queue) com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,saved.sections().map { it.id }) else null
             if(delivery is com.inofarm.jogja.core.sync.ManagerDelivery.Result.Rejected && vault.matches(ticket,session.scope) && state.value.entry?.id==entry.id) {
-                mutable.value=state.value.copy(reviewing=false,message=delivery.message+" Bagian lain sudah tersimpan; perbaiki bagian ini dari Riwayat.");reload();return
+                val reason=delivery.message.removePrefix("Belum tersimpan: ")
+                mutable.value=state.value.copy(entry=null,reviewing=false,errors=emptyMap(),
+                    message="Sebagian isian belum tersimpan: $reason Bagian lain sudah tersimpan. Perbaiki dari \"Belum terkirim\".");reload();return
             }
             if(vault.matches(ticket,session.scope) && state.value.entry?.id==entry.id) {
                 mutable.value=state.value.copy(entry=if(close) null else state.value.entry?.let { if(it==entry) saved else it },

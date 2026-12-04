@@ -48,11 +48,11 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
         if(draft.kind==AssetKind.ASSET) {
             FarmFormSection("Identitas dan nilai aset", com.inofarm.jogja.feature.sectionStatus(listOf("name", "cost"), state.errors, draft.name.isNotBlank() && draft.cost.isNotBlank()), com.inofarm.jogja.core.design.FarmIcon.Asset, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
                 FinanceField("Nama aset",draft.name,{value -> vm.edit {it.copy(name=value)}},"asset-name",state.errors["name"])
-                FinanceField("Harga perolehan (IDR)",draft.cost,{value -> vm.edit {it.copy(cost=value)}},"asset-cost",state.errors["cost"],KeyboardType.Decimal, suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
-                FinanceField("Nilai sisa (IDR)",draft.residual,{value -> vm.edit {it.copy(residual=value)}},"asset-residual",state.errors["cost"],KeyboardType.Decimal, suffix = "IDR", visual = com.inofarm.jogja.core.design.IdrGrouping)
+                FinanceField("Harga perolehan",draft.cost,{value -> vm.edit {it.copy(cost=value)}},"asset-cost",state.errors["cost"],KeyboardType.Decimal, suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
+                FinanceField("Nilai sisa",draft.residual,{value -> vm.edit {it.copy(residual=value)}},"asset-residual",state.errors["cost"],KeyboardType.Decimal, suffix = "Rp", visual = com.inofarm.jogja.core.design.IdrGrouping)
             }
             FarmFormSection("Pembayaran sumber", com.inofarm.jogja.feature.sectionStatus(listOf("expense"), state.errors, draft.expenseId.isNotBlank()), com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-            val sources=context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("payment_kind")=="asset_acquisition" && it.optString("record_state")=="active"}.map {JSONObject(it.toString()).put("name","${moneyLabel(it.optString("amount"))} · ${it.optString("notes")} · ${it.optString("id").take(8)}")}
+            val sources=context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("payment_kind")=="asset_acquisition" && it.optString("record_state")=="active"}.map {JSONObject(it.toString()).put("name","${moneyLabel(it.optString("amount"))} · ${it.optString("notes")} · ${com.inofarm.jogja.core.design.FarmFormat.date(it.optString("paid_at"))}")}
             if(draft.lockedParents) Text("Pembayaran sumber: ${sources.find {it.optString("id")==draft.expenseId}?.optString("name") ?: "terakhir tersimpan"}")
             else Choice("Pembayaran pembelian aset",draft.expenseId,sources,"asset-expense") {value -> vm.edit {it.copy(expenseId=value)}}
             }
@@ -83,12 +83,12 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
                     Box(Modifier.weight(1f)) {FinanceDateField("Sampai (tidak ikut)",draft.periodEnd,{value -> vm.edit {it.copy(periodEnd=value)}},"asset-period-end",null)}
                 }
             }
-            if(draft.usageReference.isBlank()) OutlinedButton(onClick={vm.edit {it.copy(usageReference=UUID.randomUUID().toString())}},modifier=Modifier.testTag("asset-new-usage")) {Text("Buat referensi pemakaian baru")}
+            if(draft.usageReference.isBlank()) OutlinedButton(onClick={vm.edit {it.copy(usageReference=UUID.randomUUID().toString())}},modifier=Modifier.testTag("asset-new-usage")) {Text("Catat pemakaian periode ini")}
             else Text("Pastikan pemakaian aset untuk periode ini belum pernah dicatat.")
             }
             FarmFormSection("Nominal alokasi", com.inofarm.jogja.feature.sectionStatus(listOf("amount"), state.errors, draft.amount.isNotBlank()), com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-            FinanceField("Nominal alokasi (IDR)",draft.amount,{value -> vm.edit {it.copy(amount=value)}},"asset-amount",state.errors["amount"],KeyboardType.Decimal,
-                hint = "Isi nominal pemakaian untuk musim tujuan.", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
+            FinanceField("Nominal penyusutan",draft.amount,{value -> vm.edit {it.copy(amount=value)}},"asset-amount",state.errors["amount"],KeyboardType.Decimal,
+                hint = "Isi nominal pemakaian untuk musim tujuan.", suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
             runCatching {val source=sources.single {it.getString("id")==draft.assetId};DepreciationAmounts.year(source.getString("cost"),source.getString("residual"),source.getInt("life_years"),AssetDraft.year(draft.usageYear),AssetDraft.date(source.getString("in_service_date")))}.getOrNull()?.let {
                 BudgetPanel(it.amount, runCatching {AssetDraft.money(draft.amount)}.getOrNull())
             }
@@ -98,7 +98,7 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
         FinanceField("Dasar pemakaian / pembagian",draft.basis,{value -> vm.edit {it.copy(basis=value)}},"asset-basis",state.errors["basis"],singleLine=false)
         if(draft.baseVersion!=null) FinanceField(vm.reasonLabel,draft.reason,{value -> vm.edit {it.copy(reason=value)}},"asset-reason",state.errors["reason"],singleLine=false)
         }
-        com.inofarm.jogja.feature.FarmInfoNote("Harga pembelian aset terpisah dari biaya operasi dan alokasi penyusutan. Anggaran dan sumber diperiksa ulang saat catatan terkirim.")
+        com.inofarm.jogja.feature.FarmInfoNote("Harga beli aset tidak dihitung dua kali dengan biaya operasi. Anggaran penyusutan dicek lagi saat disimpan.")
         state.errors.values.distinct().forEach {Notice(it,true)};state.message?.let {Notice(it,true)}
     }
 }
@@ -164,9 +164,9 @@ data class AssetWorkspace(val entry:AssetEntryState,val vm:AssetEntryViewModel,v
         }
         val left = amount?.let { budget - it }
         Text(when {
-            left == null -> "Sisa anggaran diperiksa saat catatan terkirim."
+            left == null -> "Sisa anggaran dicek lagi saat disimpan."
             left.signum() < 0 -> "Melebihi anggaran ${moneyLabel(left.negate().toPlainString())}."
-            else -> "Sesudah ini tersisa paling banyak ${moneyLabel(left.toPlainString())}; sisa pasti diperiksa saat terkirim."
+            else -> "Sesudah ini tersisa paling banyak ${moneyLabel(left.toPlainString())}; sisa pastinya dicek lagi saat disimpan."
         }, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
             color = if (left != null && left.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }

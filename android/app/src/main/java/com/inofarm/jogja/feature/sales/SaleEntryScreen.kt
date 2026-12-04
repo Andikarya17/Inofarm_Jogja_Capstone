@@ -404,7 +404,7 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text("Data transaksi", Modifier.padding(horizontal = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text("Rincian penjualan", Modifier.padding(horizontal = FarmSpace.Tiny).semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
             Column(Modifier.padding(horizontal = FarmSpace.Large, vertical = 6.dp)) {
                 val rows = buildList {

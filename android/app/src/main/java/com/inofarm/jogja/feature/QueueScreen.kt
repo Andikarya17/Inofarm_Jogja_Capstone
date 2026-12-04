@@ -224,7 +224,7 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
         when (state) {
             SyncState.AUTH_REQUIRED -> Text("Masuk lagi untuk melanjutkan pengiriman.")
             SyncState.SCOPE_REVOKED -> Text("Greenhouse ini tidak lagi tersedia untuk akun Anda. Catatan tetap tersimpan.")
-            SyncState.EPOCH_REVIEW -> Text("Data di server dipulihkan. Beberapa catatan perlu dicek sebelum dikirim.")
+            SyncState.EPOCH_REVIEW -> Text("Catatan kebun baru dipulihkan dari cadangan. Beberapa catatan perlu dicek sebelum dikirim.")
             else -> Unit
         }
         if (reviewReceipt) OutlinedButton(
@@ -244,7 +244,6 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
         }
         if (expanded && !worker) {
             HorizontalDivider()
-            FarmFact("Percobaan kirim", operation.attempts.toString())
             if (kind in setOf("activity_review", "harvest_review") && payload != null) {
                 val parent = if (kind == "harvest_review") "panen" else "kegiatan"
                 FarmFact("Revisi $parent", payload.optLong("${kind.removeSuffix("_review")}_version").toString())

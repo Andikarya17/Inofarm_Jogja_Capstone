@@ -927,7 +927,7 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
             }
             if (!state.pending) FarmEntrySteps(if (showSummary) 2 else 1)
             if (showSummary) {
-                Text("Periksa sekali lagi. Simpan langsung mengirim perubahan ke server, jadi perlu koneksi internet.",
+                Text("Periksa sekali lagi. Menyimpan perlu internet.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.message?.let { Notice(it, true) }
                 confirmation?.let { Notice(it.second) }

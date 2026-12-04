@@ -182,7 +182,7 @@ internal fun CloseFarmSeasonDialog(
                 "di greenhouse itu sampai ada musim baru atau musim ini dibuka kembali.")
             FinanceField("Catatan penutupan (opsional)", notes, { notes = it }, "farm-season-close-notes", singleLine = false, enabled = !busy,
                 hint = "Misalnya sisa buah dibagikan ke pekerja.")
-            Text("Saat ditutup, server menyimpan salinan ringkasan musim ini. Salinan itu tidak berubah walaupun musim dibuka kembali.",
+            Text("Saat ditutup, aplikasi menyimpan salinan ringkasan musim ini. Salinan itu tidak berubah walaupun musim dibuka kembali.",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Notice(it, true) }
         }

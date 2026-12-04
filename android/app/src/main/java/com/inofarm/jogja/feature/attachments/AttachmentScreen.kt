@@ -92,7 +92,7 @@ val LocalAttachmentAction=staticCompositionLocalOf<((LocalRecord)->Unit)?> {null
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                     com.inofarm.jogja.core.design.FarmIconTile(FarmIcon.Attach, tone = com.inofarm.jogja.core.design.FarmTone.Good)
                     Text("Tambah foto atau PDF", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.SemiBold)
-                    Text(limits ?: "Jenis dan ukuran mengikuti kebijakan server", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    Text(limits ?: "Jenis dan ukuran berkas dibatasi", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

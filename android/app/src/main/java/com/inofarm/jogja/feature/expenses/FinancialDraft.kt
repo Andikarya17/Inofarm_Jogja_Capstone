@@ -20,7 +20,7 @@ data class FinancialDraft(val id:String=UUID.randomUUID().toString(),val kind:Re
     fun paidAt()=ManualTime.encode(date,time)
     fun validation(reasonRequired:Boolean=true):Map<String,String> = buildMap {
         if(runCatching {WireContract.uuid(greenhouseId)}.isFailure) put("greenhouse","Pilih greenhouse.")
-        if(runCatching {money(amount)}.isFailure) put("amount","Isi nominal IDR tidak negatif, maksimal 2 angka di belakang koma; kosong bukan nol.")
+        if(runCatching {money(amount)}.isFailure) put("amount","Isi nominal rupiah, tidak negatif dan maksimal 2 angka di belakang koma.")
         if(kind==RecordKind.EXPENSE) {
             if(runCatching {WireContract.uuid(categoryId)}.isFailure) put("category","Pilih kategori pengeluaran.")
             if(paymentKind !in setOf("operating","asset_acquisition")) put("payment_kind","Pilih pembayaran operasi atau pembelian aset.")

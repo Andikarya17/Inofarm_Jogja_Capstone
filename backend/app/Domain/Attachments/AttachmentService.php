@@ -66,7 +66,7 @@ final class AttachmentService
                 $profile = $this->policy->validateNew($file);
                 $count = DB::table('record_attachments')->where('owner_type', $p['owner_type'])->where('owner_id', $p['owner_id'])->where('record_state', 'active')->count();
                 if ($count >= $profile['max_files']) {
-                    throw new DomainFailure('attachment_limit_reached', 'Jumlah lampiran aktif telah mencapai batas server. Tinjau lampiran terkait melalui pengelola.');
+                    throw new DomainFailure('attachment_limit_reached', 'Jumlah lampiran sudah mencapai batas. Batalkan lampiran yang tidak perlu dulu.');
                 }
                 $this->blobs->put($file);
                 DB::table('record_attachments')->insert(['id' => $op['entity_id'], 'owner_type' => $p['owner_type'], 'owner_id' => $p['owner_id'], 'owner_version' => $p['owner_version'],

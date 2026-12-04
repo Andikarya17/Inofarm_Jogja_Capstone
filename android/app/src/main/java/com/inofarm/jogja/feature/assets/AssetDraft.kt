@@ -16,7 +16,7 @@ data class AssetDraft(val id:String=UUID.randomUUID().toString(),val greenhouseI
     val usageReference:String="",val amount:String="",val basis:String="",val reason:String="",val baseVersion:Long?=null,
     val replaceValidationRejected:Boolean=false,val lockedParents:Boolean=false) {
     fun validation(reasonRequired:Boolean=true):Map<String,String> = buildMap {
-        fun uuid(field:String,value:String) { if(runCatching {WireContract.uuid(value)}.isFailure) put(field,"Pilih identitas sumber yang sah.") }
+        fun uuid(field:String,value:String) { if(runCatching {WireContract.uuid(value)}.isFailure) put(field,"Ketuk Catat pemakaian periode ini dulu.") }
         uuid("greenhouse",greenhouseId)
         if(basis.isBlank() || basis.length>2000) put("basis","Dasar pemakaian/alokasi wajib, maksimal 2.000 karakter.")
         if(reasonRequired && baseVersion!=null && reason.isBlank() || reason.length>2000) put("reason","Isi alasan koreksi, maksimal 2.000 karakter.")
@@ -29,7 +29,7 @@ data class AssetDraft(val id:String=UUID.randomUUID().toString(),val greenhouseI
             uuid("asset",assetId);uuid("season",seasonId);uuid("usage_reference",usageReference)
             if(runCatching {year(usageYear)}.isFailure) put("usage_year","Tahun pemakaian harus bilangan bulat 1–1000.")
             if(runCatching {require(date(periodStart).isBefore(date(periodEnd)))}.isFailure) put("period","Akhir periode harus sesudah awal periode.")
-            if(runCatching {require(money(amount).signum()>0)}.isFailure) put("amount","Alokasi IDR harus positif dan maksimal 2 desimal.")
+            if(runCatching {require(money(amount).signum()>0)}.isFailure) put("amount","Nominal penyusutan harus lebih dari 0, maksimal 2 angka di belakang koma.")
         }
     }
     fun payload():JSONObject {

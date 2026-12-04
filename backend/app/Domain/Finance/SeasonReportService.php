@@ -116,7 +116,7 @@ final class SeasonReportService
             'cost_basis' => 'standard', 'cost_sheet' => $data['cost_sheet'], 'cost_gaps' => $data['cost_gaps'],
             'sources_hash' => $data['sources_hash'], 'source_count' => count($data['sources']), 'source_counts' => $counts,
             'assumptions' => [
-                'Hanya catatan keuangan yang sudah sampai di server saat laporan dibuat yang dihitung; isian yang belum terkirim tidak ikut.',
+                'Hanya catatan keuangan yang sudah tersimpan saat laporan dibuat yang dihitung; isian yang masih menunggu di HP tidak ikut.',
                 'Biaya memakai biaya standar musim yang sama untuk setiap greenhouse; pembayaran, alokasi dan penyusutan nyata hanya sebagai rujukan.',
                 'Pernyataan lengkap dan jumlah catatan belum terkirim adalah penilaian pengelola, bukan pemeriksaan otomatis semua perangkat.',
                 'Pembelian aset dan pemakaian bahan tidak dihitung dua kali sebagai biaya musim.',

@@ -239,7 +239,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
             com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
             FinanceField("Jumlah", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
                 "expense-amount", state.errors["amount"], KeyboardType.Decimal,
-                hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
+                hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
         }
         FarmFormSection("Sumber dan musim tujuan",
             com.inofarm.jogja.feature.sectionStatus(listOf("category", "payment_kind", "paid_at", "expense", "season", "cost_class"), state.errors, draft.date.isNotBlank()),
@@ -251,7 +251,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                 Text(context.seasons.find {it.optString("id")==draft.seasonId}?.optString("name") ?: "Musim tujuan terakhir tersimpan")
                 Notice("Sumber pembayaran dan musim dipertahankan. Perpindahan memerlukan pembatalan lalu alokasi baru.")
             } else {
-                Choice("Pembayaran sumber yang diterima",draft.expenseId,context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("record_state")=="active" && it.optString("payment_kind")=="operating"}.map {option(it.getString("id"),sourceName(it))},"allocation-source",error=state.errors["expense"]) {v -> vm.edit {it.copy(expenseId=v)}}
+                Choice("Pembayaran yang dialokasikan",draft.expenseId,context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("record_state")=="active" && it.optString("payment_kind")=="operating"}.map {option(it.getString("id"),sourceName(it))},"allocation-source",error=state.errors["expense"]) {v -> vm.edit {it.copy(expenseId=v)}}
                 Choice("Musim tujuan",draft.seasonId,context.seasons.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("status")=="open"},"allocation-season",error=state.errors["season"]) {v -> vm.edit {it.copy(seasonId=v)}}
             }
             ExpenseBalanceCard(source,context)
@@ -314,14 +314,14 @@ private val InlineExpenseErrors = setOf("amount", "category", "payment_kind", "p
 
 @Composable fun ExpenseBalanceCard(expense:JSONObject?,context:CultivationUiState) {
     val balance=expense?.let {source -> context.expenseBalances.find {it.optString("expense_id")==source.optString("id") && it.optLong("expense_version")==source.optLong("version")}}
-    if(balance==null) Notice("Saldo alokasi belum tersedia untuk versi pembayaran ini. Perbarui; nilai kosong tidak dianggap nol.")
+    if(balance==null) Notice("Sisa pembayaran ini belum terbaca. Tarik layar ke bawah untuk memuat ulang.")
     else FarmSection("Saldo alokasi") {
         FarmFact("Sisa untuk alokasi", moneyLabel(balance.getString("available_amount")),
             Modifier.testTag("expense-remaining-fact").semantics(mergeDescendants = true) {}, prominent = true)
         FarmFact("Terbayar", moneyLabel(balance.getString("amount")))
         FarmFact("Teralokasi", moneyLabel(balance.getString("allocated_amount")))
         if(!balance.optBoolean("active")) Text("Sumber tidak tersedia untuk alokasi biaya operasi.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Saldo bisa berubah sebelum catatan terkirim.",style=MaterialTheme.typography.bodySmall)
+        Text("Sisa dicek lagi saat disimpan.",style=MaterialTheme.typography.bodySmall)
         Text(context.lastSyncedAt?.let {"Diperbarui: ${timeLabel(java.time.Instant.ofEpochMilli(it).toString())}"} ?: "Waktu pemeriksaan terakhir belum tersedia.",style=MaterialTheme.typography.bodySmall)
     }
 }
@@ -343,7 +343,7 @@ internal object LastFinanceGreenhouse {
     FarmFormSection("Jenis pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("payment_kind"), state.errors, draft.paymentKind.isNotBlank()),
         com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
         if (draft.lockedParents) Text(if (draft.paymentKind == "asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
-        else FarmRadioCards("Jenis pembayaran", draft.paymentKind, listOf(Triple("operating", "Pembayaran operasi", "Masuk biaya musim"),
+        else FarmRadioCards("Jenis pembayaran", draft.paymentKind, listOf(Triple("operating", "Pembayaran operasi", "Pengeluaran harian, sebagai rujukan"),
             Triple("asset_acquisition", "Pembelian aset", "Beban lewat penyusutan")), "expense-payment-kind", state.errors["payment_kind"]) { v -> vm.edit { it.copy(paymentKind = v) } }
     }
     FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("category", "amount", "paid_at", "notes"), state.errors,
@@ -352,7 +352,7 @@ internal object LastFinanceGreenhouse {
         Choice("Kategori biaya",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"],master=com.inofarm.jogja.feature.MasterGap(com.inofarm.jogja.feature.admin.AdminResource.CATEGORY,draft.greenhouseId)) {v -> vm.edit {it.copy(categoryId=v)}}
         FinanceField("Nominal", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
             "expense-amount", state.errors["amount"], KeyboardType.Decimal,
-            hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "IDR", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
+            hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
         FinanceDateField("Tanggal bayar",draft.date,{v -> vm.edit {it.copy(date=v)}},"expense-date",state.errors["paid_at"])
         FinanceTimeField("Jam bayar (WIB)",draft.time,{v -> vm.edit {it.copy(time=v)}},"expense-time")
         FinanceField("Catatan (opsional)",draft.notes,{v -> vm.edit {it.copy(notes=v)}},"expense-notes",state.errors["notes"],singleLine=false,hint="Misalnya nama toko")

@@ -76,7 +76,7 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
             item {Coverage("Biaya dan alokasi",draft.costs,"report-costs") {value->vm.edit {it.copy(costs=value)}}}
             item {Coverage("Penjualan lunas",draft.sales,"report-sales") {value->vm.edit {it.copy(sales=value)}}}
             item {Choice("Status laporan",draft.requestedState,listOf(option("provisional","Sementara"),option("reviewed_final","Akhir")),"report-state") {value->vm.edit {it.copy(requestedState=value)}}}
-            item {FinanceField("Jumlah catatan belum terkirim",draft.pending,{value->vm.edit {it.copy(pending=value)}},"report-pending",state.errors["pending"],KeyboardType.Number,hint="Kosongkan jika belum tahu. Isi 0 jika semua sudah terkirim.")}
+            item {FinanceField("Catatan di HP lain yang belum tersimpan",draft.pending,{value->vm.edit {it.copy(pending=value)}},"report-pending",state.errors["pending"],KeyboardType.Number,hint="Isi jumlahnya. Isi 0 bila tidak ada, kosongkan bila belum tahu.")}
             item {FinanceField("Catatan pengelola",draft.note,{value->vm.edit {it.copy(note=value)}},"report-note",state.errors["note"],singleLine=false)}
             item {Notice("Pilih Sudah lengkap hanya jika semua biaya dan penjualan sudah tercatat, termasuk dari perangkat lain.")}
             state.errors.values.distinct().forEach {message->item {Notice(message,true)}}
@@ -274,7 +274,7 @@ private fun option(id:String,name:String)=JSONObject().put("id",id).put("name",n
         val end = if (season.isNull("end_date")) "belum selesai" else com.inofarm.jogja.feature.dayText(season.getString("end_date"))
         FarmFact("Periode musim", "$start sampai $end")
         val basis = if (data.optString("formula_version") == SeasonReportContract.VERSION) "biaya standar musim" else "biaya yang dibayar"
-        FarmFact("Dasar evaluasi", "${data.getInt("source_count")} sumber · $basis")
+        FarmFact("Dihitung dari", "${data.getInt("source_count")} catatan · $basis")
         Text("Biaya dan alokasi ${coverageLabel(coverage.getString("costs"))}. Penjualan ${coverageLabel(coverage.getString("sales"))}.")
         if (accepted) {
             Text("Diterbitkan ${timeLabel(data.getString("generated_at"))}", style = MaterialTheme.typography.bodySmall)

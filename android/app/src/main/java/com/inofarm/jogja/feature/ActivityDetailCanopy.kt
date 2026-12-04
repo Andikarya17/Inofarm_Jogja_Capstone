@@ -179,7 +179,7 @@ private fun VerdictLine(verdict: Verdict) {
 internal fun RecorderFooter(record: LocalRecord, session: FinanceSession) {
     val recorder = record.body.optString("recorded_by_name").ifBlank { record.serverBody?.optString("recorded_by_name").orEmpty() }
         .ifBlank { if (record.serverVersion == null || record.recorderId() == session.scope.accountId) session.name else "Nama pencatat belum tersedia" }
-    val revisions = record.serverVersion?.let { if (it > 1) "Sudah diubah ${it - 1} kali" else "Belum pernah diubah" } ?: "Belum diterima server"
+    val revisions = record.serverVersion?.let { if (it > 1) "Sudah diubah ${it - 1} kali" else "Belum pernah diubah" } ?: "Belum tersimpan"
     // Mockup DetailKegiatan: the recorder as a row in a card, like the facts above it.
     Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface, border = farmCardEdge()) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Pencatat: $recorder. $revisions" }.padding(horizontal = 16.dp, vertical = 13.dp),
