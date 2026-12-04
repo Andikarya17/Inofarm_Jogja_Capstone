@@ -131,6 +131,29 @@ class RecordPerGreenhouseTest extends FinanceTestCase
             ['running_period_version' => $current - 1])))->assertUnprocessable()->assertJsonPath('code', 'running_period_changed');
     }
 
+    /** QA on the real database, 4 Dec 2026: the spray for the variety that is not "tanam saat ini" was always refused. */
+    public function test_running_period_draft_sprays_every_variety_of_the_running_season(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->twoVarieties($manager);
+        $version = (int) DB::table('greenhouses')->where('id', $ctx['gh']['id'])->value('version');
+        $this->postJson('/api/v2/greenhouses/'.$ctx['gh']['id'].'/running-period', $this->operation('greenhouses',
+            ['planting_group_id' => $ctx['group']['id']], 'designate_period', $ctx['gh']['id'], $version))->assertOk();
+        $current = (int) DB::table('greenhouses')->where('id', $ctx['gh']['id'])->value('version');
+        $batch = (string) Str::uuid();
+        $material = [['material_name' => 'Amistartop', 'unit_id' => null, 'quantity' => null]];
+        foreach ([$ctx['group']['id'], $ctx['group2']['id']] as $group) {
+            $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, $batch, $group, $material,
+                ['running_period_version' => $current])))->assertCreated();
+        }
+
+        // A group of another season is still a different period.
+        $other = $this->context($manager);
+        $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $other['group']['id'],
+            $material, ['season_id' => $other['season']['id'], 'running_period_version' => $current])))
+            ->assertUnprocessable()->assertJsonPath('code', 'running_period_changed');
+    }
+
     public function test_a_typed_spray_name_reaches_every_greenhouse_and_other_users_through_sync(): void
     {
         $manager = $this->account();

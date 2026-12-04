@@ -83,8 +83,11 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
             val totals = SaleFormModel.totals(draft, stock, scope)
             Column {
                 Text("Total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(totals.total?.let(SaleFormModel::money) ?: "Rp0", Modifier.testTag("sale-total"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp,
-                    fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = farmToneColors(FarmTone.Sales).second, maxLines = 1)
+                // The total gets a third of the bar; a sale in the millions shrinks to fit there instead of losing its last digit.
+                androidx.compose.foundation.text.BasicText(totals.total?.let(SaleFormModel::money) ?: "Rp0", Modifier.testTag("sale-total"),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold,
+                        color = farmToneColors(FarmTone.Sales).second), maxLines = 1,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 17.sp))
             }
         }) }) {
         val season = seasonName(context, draft.seasonId)
