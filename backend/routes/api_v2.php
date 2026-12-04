@@ -32,7 +32,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
-    Route::middleware(['auth:sanctum', 'finance-session', 'throttle:120,1'])->group(function () {
+    // Per account. Opening one greenhouse settings page reads about fifteen lists at once, so 120 a minute ran out after a
+    // few pages (4 Dec 2026); 600 still stops a runaway client.
+    Route::middleware(['auth:sanctum', 'finance-session', 'throttle:600,1'])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('greenhouses', [ContextController::class, 'greenhouses']);

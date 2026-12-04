@@ -12,7 +12,10 @@ import java.io.IOException
 
 fun userMessage(error:Throwable):String = when(error) {
     is android.database.sqlite.SQLiteException, is java.security.GeneralSecurityException -> "Belum bisa menyimpan di perangkat. Isian tetap tersedia; coba simpan lagi."
-    is FinanceApiFailure -> {
+    // Laravel's throttle answers in English ("Too Many Attempts."); say it in the app's words with the wait it sent.
+    is FinanceApiFailure -> if (error.status == 429)
+        "Terlalu banyak permintaan dalam waktu singkat. Tunggu ${error.retryAfterSeconds?.takeIf { it > 0 }?.let { "$it detik" } ?: "sebentar"}, lalu coba lagi."
+    else {
         val messages=mutableListOf(error.message.orEmpty())
         error.detail.optJSONArray("reasons")?.let { reasons -> repeat(reasons.length()) { messages.add(reasons.getString(it)) } }
         error.detail.optJSONObject("field_errors")?.let { fields ->
