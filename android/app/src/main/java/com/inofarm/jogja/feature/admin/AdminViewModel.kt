@@ -36,6 +36,8 @@ data class AdminState(val resource:AdminResource=AdminResource.GREENHOUSE,val gr
     val optionsLoading:Boolean=false,
     /** The greenhouse whose settings page is open; its counts are reloaded with the list after every save. */
     val settingsFor:String?=null,val settings:GreenhouseSettings?=null,
+    /** The greenhouse the Nonaktifkan page just turned off; that page leaves itself once and clears it. */
+    val deactivated:String?=null,
     /** The user changed a field since the form opened, so cancelling asks first. */
     val dirty:Boolean=false,
     /** The cancel question is showing. */
@@ -103,7 +105,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
     fun openGreenhouse(id:String) {
         if(state.value.busy) return
         mutable.value=state.value.copy(resource=AdminResource.GREENHOUSE,greenhouse=id,rows=emptyList(),cursor=null,
-            listChecked=false,settingsFor=id,settings=null,message=null)
+            listChecked=false,settingsFor=id,settings=null,message=null,deactivated=null)
         reload()
     }
     /**
@@ -286,15 +288,20 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         val target=edit.copy(values=edit.values+changes)
         if(state.value.form==null) start(target,dirty=true) else mutable.value=state.value.copy(replace=target)
     }
-    /** Turns a record on or off in one step from the list or detail; the caller has already asked the manager. */
-    fun setActive(row:JSONObject,active:Boolean,onAccepted:()->Unit) {
+    fun consumeDeactivated() {mutable.value=state.value.copy(deactivated=null)}
+    /**
+     * Turns a record on or off in one step from the list or detail; the caller has already asked the manager. [leave]
+     * marks a turn-off from the Nonaktifkan page, which goes back to the settings page once the server accepted it.
+     */
+    fun setActive(row:JSONObject,active:Boolean,onAccepted:()->Unit,leave:Boolean=false) {
         if(state.value.busy || !loaded) return
         val edit=AdminForm.edit(state.value.resource,row)
         val target=edit.copy(values=edit.values+("active" to active.toString()))
         if(state.value.form!=null) {request(target);return}
         start(target,dirty=true)
         mutable.value=state.value.copy(editing=false)
-        submit("",onAccepted,done=if(active) "${target.resource.label} aktif lagi." else "${target.resource.label} dinonaktifkan.")
+        submit("",onAccepted,done=if(active) "${target.resource.label} aktif lagi." else "${target.resource.label} dinonaktifkan.",
+            onSuccess=if(leave && !active) {{mutable.value=state.value.copy(deactivated=row.getString("id"))}} else null)
     }
     fun edit(key:String,value:String) {
         if(state.value.pending || state.value.busy) return
@@ -360,7 +367,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         journal=JSONObject();mutable.value=state.value.copy(form=AdminForm.edit(form.resource,row,form.action),pending=false,needsPassword=false,rejected=false,server=null,dirty=false,message="Data terbaru dipakai.")
         flush();loadOptions()
     }
-    fun submit(password:String,onAccepted:()->Unit,done:String?=null) {
+    fun submit(password:String,onAccepted:()->Unit,done:String?=null,onSuccess:(()->Unit)?=null) {
         if(state.value.busy) return
         val form=state.value.form ?: return
         autosave?.cancel();mutable.value=state.value.copy(busy=true,message=null,confirmCancel=false)
@@ -375,6 +382,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
                 persist(snapshot());onAccepted();load()
                 val saved=done ?: if(form.resource==AdminResource.USER && form.version==null) "Akun tersimpan." else "Tersimpan."
                 mutable.value=state.value.copy(message=if(state.value.listChecked) saved else "$saved ${state.value.message ?: "Daftar belum diperbarui."}")
+                onSuccess?.invoke()
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(error:Exception) {
                 // A final refusal never leaves the form stuck on "Kirim ulang". A version conflict waits for the manager

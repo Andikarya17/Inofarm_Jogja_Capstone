@@ -296,6 +296,9 @@ class FinanceAdminUiTest {
         rule.waitUntil(10000) {server.sent.any {it.second=="greenhouses/G1"}}
         val off=server.sent.single {it.second=="greenhouses/G1"}.third
         assertEquals(4,off.getInt("base_version"));assertFalse(off.getJSONObject("payload").getBoolean("active"))
+        // Accepted: the page leaves itself and the settings page is back.
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("deactivate-page").fetchSemanticsNodes().isEmpty() &&
+            rule.onAllNodesWithTag("gh-settings").fetchSemanticsNodes().isNotEmpty()}
     }
     @Test fun accountsMarkTheManagerAndKeepRoleChangesOffTheirOwnAccount() {
         val server=KelolaServer()

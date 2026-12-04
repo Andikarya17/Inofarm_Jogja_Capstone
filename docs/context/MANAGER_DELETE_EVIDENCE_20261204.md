@@ -83,7 +83,17 @@ Temuan saat pelaksanaan (diperbaiki kemudian, lihat bagian berikut): halaman Non
 | 429 "Too Many Attempts" saat membuka/menutup pengaturan GH berturut-turut | Satu halaman pengaturan membaca sekitar 15 daftar sekaligus; batas server 120 permintaan per menit per akun | Batas rute terautentikasi menjadi 600 per menit (`routes/api_v2.php`; login tetap 20). Android menulis 429 dalam bahasa aplikasi: "Terlalu banyak permintaan dalam waktu singkat. Tunggu N detik, lalu coba lagi." | `test_reading_several_settings_pages_in_a_minute_is_not_throttled` (135 baca), `UserMessageTest`. Emulator terhadap `inofarm_finance_local`, hanya baca: pengaturan GH1/GH2 dibuka-tutup 12 kali, semua termuat, tanpa 429; log server 238 permintaan di menit tersibuk |
 | `inofarm:purge-greenhouse --execute` keluar dengan kode 0 walau GH dilewati karena nama tidak cocok | Nama yang tidak cocok hanya memberi peringatan | Perintah kini menulis "N greenhouse dilewati dan tidak dihapus." dan keluar dengan kode 1 | `test_execute_requires_typed_name` kini mengharapkan kode 1 |
 
-Backend 433 tes / 12.199 assertion, JVM 346, lint 0 error / 19 warning. Masalah lama halaman Nonaktifkan yang tidak kembali sendiri sesudah sukses dan tombol terpotong di font 2,0 tidak diubah.
+Backend 433 tes / 12.199 assertion, JVM 346, lint 0 error / 19 warning. Masalah lama halaman Nonaktifkan yang tidak kembali sendiri sesudah sukses dan tombol terpotong di font 2,0 diperbaiki di bagian berikut.
+
+## Halaman Nonaktifkan: kembali sendiri dan huruf besar (4 Desember 2026, branch `nonaktifkan-halaman-kembali`)
+
+| Hal | Sebelum | Sesudah | Bukti |
+|---|---|---|---|
+| Kembali sesudah sukses | Server menonaktifkan GH ("Greenhouse dinonaktifkan."), halaman tetap di Nonaktifkan dengan "Selesaikan dulu yang ditandai". Tanda kirim di layar di-reset oleh efek yang mengamati pesan sebelum baris yang dimuat ulang terbaca | ViewModel menandai `deactivated` sesudah server menerima penonaktifan dari halaman itu; halaman membaca tanda itu sekali lalu kembali ke pengaturan GH. Nonaktifkan dari dialog hapus tidak memakai tanda ini | Emulator: terulang di GH A dengan APK main; dengan APK branch ini GH B dan GH C kembali ke pengaturan berstatus "Nonaktif". `FinanceAdminUiTest.turningAGreenhouseOffWaitsForTheRunningPeriodAndUsesTheFreshVersion` kini juga menunggu halaman pengaturan kembali |
+| Tombol di font 2,0 | "Nonaktifkan" terpotong menjadi "Nonaktifk / an" | Di atas skala 1,3 Batal dan Nonaktifkan bertumpuk, masing-masing selebar layar; di skala normal tetap berdampingan | Emulator font 1,0 dan 2,0 pada GH C |
+| Daftar periksa sesudah "Kosongkan tanam saat ini" | (Perbaikan PR #101) | Jalur normal: langsung "Syarat sudah beres" dan "Tidak ada tanam saat ini" | Emulator pada GH A dan GH B. Jalur muat ulang gagal ("Coba lagi") belum bisa dipicu di emulator |
+
+Uji emulator `Inofarm_Botanical_API30` terhadap `artisan serve --env=testing` (`inofarm_test`) dengan fixture `farm-season-device-fixture.php` (akun pengelola sintetis, GH A–C) ditambah tanam berjalan di GH A dan GH B lewat `MasterService`. Sesudahnya SQL: ketiga GH `active=0`, `running_group_id` null; fixture dibersihkan (sisa change_feed 0). JVM 346, lint 0 error / 19 warning, `FinanceAdminUiTest` + `FinanceAdminTest` 27/27 lewat `am instrument` (aplikasi tidak di-uninstall). Backend tidak berubah.
 
 ## Belum diuji
 

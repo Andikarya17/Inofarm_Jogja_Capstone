@@ -759,9 +759,10 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
     val periodState = period?.optString("state")
     val running = periodState == "ready" || periodState == "needs_review"
     var sent by rememberSaveable { mutableStateOf(false) }
-    // The save succeeded once the reloaded row says inactive; then the settings page shows the new status.
-    LaunchedEffect(row?.optBoolean("active", true), sent) { if (sent && row?.optBoolean("active", true) == false) back() }
-    LaunchedEffect(state.message) { if (state.message != null && row?.optBoolean("active", true) != false) sent = false }
+    // The view model says when the server accepted this turn-off; the settings page then shows the new status. Watching
+    // the row and the message here instead lost the race between the reload and the success message (4 Dec 2026).
+    LaunchedEffect(state.deactivated) { if (state.deactivated == id) { vm.consumeDeactivated(); back() } }
+    LaunchedEffect(state.busy) { if (!state.busy) sent = false }
     val ready = row != null && period != null && row.optBoolean("active", true) && !running && unsent == 0
     KelolaTopBar("Nonaktifkan $name?", if (ready) "Syarat sudah beres" else "Selesaikan dulu yang ditandai", back, "Batal, kembali ke pengaturan", FarmIcon.Close)
     KelolaPageList("deactivate-page") {
@@ -805,16 +806,25 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
             }
         }
     }
-    KelolaBottomBar {
+    // At font 2.0 two buttons side by side broke "Nonaktifkan" mid-word; above 1.3 they stack, each full width.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val cancel: @Composable (Modifier) -> Unit = { m ->
         OutlinedButton(onClick = back, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("deactivate-cancel")) { Text("Batal", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
-        Button(onClick = { if (row != null) { sent = true; vm.setActive(row, false, onAccepted) } }, enabled = ready && !state.busy,
+            modifier = m.heightIn(min = 52.dp).testTag("deactivate-cancel")) { Text("Batal", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
+    }
+    val confirm: @Composable (Modifier) -> Unit = { m ->
+        Button(onClick = { if (row != null) { sent = true; vm.setActive(row, false, onAccepted, leave = true) } }, enabled = ready && !state.busy,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError, disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-toggle-confirm")) {
+            modifier = m.heightIn(min = 52.dp).testTag("admin-toggle-confirm")) {
             Text(if (state.busy && sent) "Menyimpan…" else "Nonaktifkan", fontWeight = FontWeight.Bold)
         }
+    }
+    KelolaBottomBar {
+        if (stacked) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            cancel(Modifier.fillMaxWidth()); confirm(Modifier.fillMaxWidth())
+        } else { cancel(Modifier.weight(1f)); confirm(Modifier.weight(1f)) }
     }
 }
 
