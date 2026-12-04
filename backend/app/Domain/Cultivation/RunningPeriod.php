@@ -75,7 +75,10 @@ final class RunningPeriod
     {
         $gh = $context['greenhouse'];
         // A greenhouse-level record has no group; it only needs the period it was drafted under to be unchanged.
-        if (($context['group'] !== null && $gh->running_group_id !== $context['group']->id) || $gh->version !== $reviewedVersion) {
+        // Every variety of the running season belongs to that period: one entry sprays each of them.
+        $runningSeason = $gh->running_group_id === null ? null
+            : DB::table('planting_groups')->where('id', $gh->running_group_id)->value('season_id');
+        if (($context['group'] !== null && $context['group']->season_id !== $runningSeason) || $gh->version !== $reviewedVersion) {
             throw new DomainFailure('running_period_changed', 'Periode tanam berubah. Tinjau draf dengan konteks aslinya.', 422);
         }
     }
