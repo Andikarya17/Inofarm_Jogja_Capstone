@@ -125,7 +125,7 @@ class PurgeGreenhouseCommandTest extends FinanceTestCase
         $this->records($a, $seasons[$a]);
 
         $this->artisan(self::COMMAND, ['greenhouse_id' => [$a], '--execute' => true])
-            ->expectsQuestion($this->question($a), 'uji pemulihan salah')->expectsOutputToContain('dilewati')->assertExitCode(0);
+            ->expectsQuestion($this->question($a), 'uji pemulihan salah')->expectsOutputToContain('dilewati')->assertExitCode(1);
 
         $this->assertDatabaseHas('greenhouses', ['id' => $a]);
     }

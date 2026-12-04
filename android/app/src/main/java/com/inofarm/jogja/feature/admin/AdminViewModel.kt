@@ -116,15 +116,23 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         if(state.value.busy) return
         viewModelScope.launch {
             mutable.value=state.value.copy(busy=true,message=null)
-            val message=try {
+            val failure=try {
                 val operation=repository.designateOperation(session,ticket,id,row.getLong("version"),null)
                 repository.sendDesignation(session,ticket,id,operation)
                 onAccepted()
-                "Tanam saat ini dikosongkan."
+                null
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(error:Exception) {userMessage(error)}
+            // The old period must not outlive the clear: drop it, so a failed reload shows "Coba lagi" instead of a
+            // checklist that still asks to clear what is already empty.
+            if(failure==null) mutable.value=state.value.copy(settings=null)
             load()
-            mutable.value=state.value.copy(message=message)
+            val reload=state.value.message
+            mutable.value=state.value.copy(message=when {
+                failure!=null -> failure
+                reload!=null -> "Tanam saat ini sudah dikosongkan, tetapi halaman belum termuat ulang. $reload"
+                else -> "Tanam saat ini dikosongkan."
+            })
         }
     }
     fun reload(more:Boolean=false) {if(!state.value.busy) viewModelScope.launch {load(more)}}

@@ -120,6 +120,16 @@ class FinanceAuthScopeTest extends TestCase
         $this->assertDatabaseCount('tanks', 0);
     }
 
+    public function test_reading_several_settings_pages_in_a_minute_is_not_throttled(): void
+    {
+        // One greenhouse settings page reads about fifteen lists; nine of them in a minute must still go through.
+        $token = $this->token($this->account('manager'));
+        for ($i = 0; $i < 135; $i++) {
+            $this->app['auth']->forgetGuards();
+            $this->withToken($token)->getJson('/api/v2/me')->assertOk();
+        }
+    }
+
     public function test_login_errors_do_not_disclose_role_or_activation_and_rate_limit_is_enforced(): void
     {
         $user = $this->account();

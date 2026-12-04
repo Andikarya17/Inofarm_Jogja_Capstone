@@ -59,10 +59,12 @@ final class PurgeGreenhouse extends Command
 
             return self::SUCCESS;
         }
+        $skipped = 0;
         foreach ($names as $id => $name) {
             $typed = (string) $this->ask('Ketik nama greenhouse "'.$name.'" untuk menghapusnya');
             if ($typed !== $name) {
                 $this->warn($name.' dilewati: nama tidak cocok.');
+                $skipped++;
                 continue;
             }
             try {
@@ -73,6 +75,12 @@ final class PurgeGreenhouse extends Command
                 return self::FAILURE;
             }
             $this->info($name.' dihapus.');
+        }
+        if ($skipped > 0) {
+            // A skipped greenhouse must not look like a finished cleanup to a script or a tired operator.
+            $this->error($skipped.' greenhouse dilewati dan tidak dihapus.');
+
+            return self::FAILURE;
         }
 
         return self::SUCCESS;

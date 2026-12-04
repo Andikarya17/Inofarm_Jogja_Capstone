@@ -766,7 +766,14 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
     KelolaTopBar("Nonaktifkan $name?", if (ready) "Syarat sudah beres" else "Selesaikan dulu yang ditandai", back, "Batal, kembali ke pengaturan", FarmIcon.Close)
     KelolaPageList("deactivate-page") {
         state.message?.let { item("message") { Notice(it) } }
-        if (row == null || period == null) { item("loading") { Loading(state, "Memeriksa greenhouse…") }; return@KelolaPageList }
+        if (row == null || period == null) {
+            item("loading") {
+                Loading(state, "Memeriksa greenhouse…")
+                if (!state.busy && state.message != null) TextButton(onClick = { vm.openGreenhouse(id) }, modifier = Modifier.heightIn(min = FarmSpace.Touch)
+                    .testTag("deactivate-retry")) { Text("Coba lagi") }
+            }
+            return@KelolaPageList
+        }
         item("period") {
             fun text(key: String) = period?.optString(key)?.takeIf { !period.isNull(key) && it.isNotBlank() }
             Condition(!running, when (periodState) { "ready" -> "Masih ada tanam saat ini"; "needs_review" -> "Tanam saat ini perlu ditinjau"; else -> "Tidak ada tanam saat ini" },
