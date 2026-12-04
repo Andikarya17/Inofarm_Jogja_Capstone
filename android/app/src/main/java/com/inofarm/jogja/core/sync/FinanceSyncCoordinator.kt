@@ -56,14 +56,14 @@ class FinanceSyncCoordinator(private val api: FinanceApi, private val vault: Fin
                 if(!vault.matches(ticket,session.scope)) return@withContext SyncOutcome(accepted,"Akun berubah. Catatan akun sebelumnya ditahan.")
                 val op=store.next(session.scope.key) ?: run {
                     if(accepted>0) pull(session,ticket)
-                    return@withContext SyncOutcome(accepted,if(accepted>0) "$accepted catatan terkirim." else "Data sudah diperbarui.", ContextCheck.CHECKED)
+                    return@withContext SyncOutcome(accepted,if(accepted>0) "$accepted catatan terkirim." else "Semua sudah terbaru.", ContextCheck.CHECKED)
                 }
                 if(runCatching {WireContract.hash(op.envelope)}.getOrNull() != op.hash) {
                     store.mark(session.scope.key,op,SyncState.REJECTED,JSONObject().put("code","canonical_hash_mismatch").put("message","Catatan ini tidak bisa dikirim karena datanya berubah. Hubungi operator sistem."))
                     return@withContext SyncOutcome(accepted,"Ada catatan yang tidak bisa dikirim. Cek catatan yang belum terkirim.")
                 }
                 if(op.envelope.getString("sync_epoch") != store.epoch(session.scope.key)) {
-                    store.mark(session.scope.key,op,SyncState.EPOCH_REVIEW,JSONObject().put("message","Data di server dipulihkan. Catatan ini perlu dicek."));return@withContext SyncOutcome(accepted,"Data di server dipulihkan. Beberapa catatan perlu dicek sebelum dikirim.")
+                    store.mark(session.scope.key,op,SyncState.EPOCH_REVIEW,JSONObject().put("message","Catatan kebun baru dipulihkan dari cadangan. Catatan ini perlu dicek."));return@withContext SyncOutcome(accepted,"Catatan kebun baru dipulihkan dari cadangan. Beberapa catatan perlu dicek sebelum dikirim.")
                 }
                 try {
                     val route=runCatching {OperationRoute.forOperation(op.envelope.getString("entity_type"),op.envelope.getString("action"),op.entityId,session.role)}.getOrElse {

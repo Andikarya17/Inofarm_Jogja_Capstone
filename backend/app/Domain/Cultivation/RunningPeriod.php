@@ -79,7 +79,7 @@ final class RunningPeriod
         $runningSeason = $gh->running_group_id === null ? null
             : DB::table('planting_groups')->where('id', $gh->running_group_id)->value('season_id');
         if (($context['group'] !== null && $context['group']->season_id !== $runningSeason) || $gh->version !== $reviewedVersion) {
-            throw new DomainFailure('running_period_changed', 'Periode tanam berubah. Tinjau draf dengan konteks aslinya.', 422);
+            throw new DomainFailure('running_period_changed', 'Tanam saat ini di greenhouse ini sudah berganti. Buka catatan ini, periksa lagi, lalu simpan.', 422);
         }
     }
 }

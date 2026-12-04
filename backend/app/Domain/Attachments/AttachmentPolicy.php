@@ -38,10 +38,10 @@ final class AttachmentPolicy
         }
         $errors = [];
         if ($file['bytes'] > $profile['max_bytes']) {
-            $errors['file'][] = 'Ukuran berkas melebihi batas server yang dikonfigurasi.';
+            $errors['file'][] = 'Ukuran berkas melebihi batas.';
         }
         if (! in_array($file['mime'], $profile['allowed_mime_types'], true)) {
-            $errors['file'][] = 'Jenis berkas tidak diizinkan oleh konfigurasi server.';
+            $errors['file'][] = 'Jenis berkas ini tidak bisa dilampirkan.';
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);

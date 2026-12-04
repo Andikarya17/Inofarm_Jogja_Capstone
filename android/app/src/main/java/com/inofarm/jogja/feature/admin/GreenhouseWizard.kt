@@ -338,7 +338,7 @@ fun GreenhouseWizardHost(
                                 }
                                 // Saved at "Simpan dan lanjut", so the note says when, not "saat selesai" (the mockup's wording).
                                 if (plantIn == null && !ghDone) com.inofarm.jogja.feature.FarmInfoNote(
-                                    "Butuh koneksi. Greenhouse tersimpan di server saat Simpan dan lanjut. Langkah musim dan semai boleh dilewati.")
+                                    "Perlu internet. Greenhouse disimpan saat Anda menekan Simpan dan lanjut. Langkah musim dan semai boleh dilewati.")
                             }
                             else -> {
                                 val outside = plantIn != null && seasonId == null && !joining

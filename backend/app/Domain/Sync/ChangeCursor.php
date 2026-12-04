@@ -21,7 +21,7 @@ final class ChangeCursor
         $body = json_decode(base64_decode(strtr($parts[0], '-_', '+/'), true) ?: '', true);
         abort_unless(is_array($body) && ($body['actor'] ?? null) === $actor->public_id && is_int($body['after'] ?? null), 422, 'Cursor bukan milik sesi ini.');
         if ($body['epoch'] !== $epoch) {
-            throw new DomainFailure('epoch_mismatch', 'Epoch server berubah; rekonsiliasi diperlukan.');
+            throw new DomainFailure('epoch_mismatch', 'Catatan kebun baru dipulihkan dari cadangan. Muat ulang aplikasi.');
         }
 
         return $body;

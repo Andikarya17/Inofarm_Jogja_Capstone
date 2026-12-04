@@ -124,7 +124,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
     }
     fun storeRunningPeriodRequest(scope: String, gh: String, operation: JSONObject): JSONObject = transaction {
         runningPeriodRequest(scope, gh)?.let { return@transaction it }
-        require(operation.getString("sync_epoch") == epoch(scope)) { "Data di server dipulihkan. Beberapa catatan perlu dicek." }
+        require(operation.getString("sync_epoch") == epoch(scope)) { "Catatan kebun baru dipulihkan dari cadangan. Beberapa catatan perlu dicek." }
         db.insertOrThrow("running_period_requests", null, values("scope" to scope, "greenhouse_id" to gh, "body" to encrypt(scope, operation)))
         operation
     }
@@ -352,7 +352,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
     fun retryAttachment(scope:String,operationId:String)=transaction {
         val op=db.rawQuery("SELECT * FROM outbox WHERE scope=? AND operation_id=?",arrayOf(scope,operationId)).use {if(it.moveToFirst()) it.operation(scope) else null} ?: error("Catatan kiriman tidak ditemukan.")
         require(op.envelope.getString("entity_type") in AttachmentContract.kinds && op.state=="REJECTED" && op.error?.optString("code") in setOf("attachment_configuration_missing","attachment_limit_reached","season_closed","local_attachment_unavailable")) {"Penolakan ini perlu ditangani dengan cara lain."}
-        require(op.envelope.getString("sync_epoch")==epoch(scope)) {"Data di server dipulihkan. Beberapa catatan perlu dicek."}
+        require(op.envelope.getString("sync_epoch")==epoch(scope)) {"Catatan kebun baru dipulihkan dari cadangan. Beberapa catatan perlu dicek."}
         val row=record(scope,op.entityId)!!;requireMutationKind(scope,row.kind);require(canAccess(scope,row.greenhouseId))
         db.update("outbox",values("state" to "QUEUED","next_attempt_at" to 0L,"error" to null),"scope=? AND operation_id=?",arrayOf(scope,op.id))
         if(row.revision==op.revision) db.update("local_records",values("sync_state" to "QUEUED","error" to null),"scope=? AND entity_id=?",arrayOf(scope,row.id))
@@ -510,7 +510,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
             } else require(db.rawQuery("SELECT role FROM scope_metadata WHERE scope=?",arrayOf(scope)).use {it.moveToFirst() && it.getString(0)=="manager"}) {"Pembatalan lampiran hanya untuk pengelola."}
         } else require(blobId==null)
         val operationId=UUID.randomUUID().toString()
-        val operation=JSONObject().put("schema_version","2").put("sync_epoch",epoch(scope) ?: error("Data server belum dikenal. Perbarui lalu coba lagi."))
+        val operation=JSONObject().put("schema_version","2").put("sync_epoch",epoch(scope) ?: error("Aplikasi belum memuat catatan terbaru. Tarik layar ke bawah, lalu coba lagi."))
             .put("operation_id",operationId).put("entity_id",saved.id).put("entity_type",saved.kind).put("action",action)
             .put("base_version",saved.baseVersion ?: JSONObject.NULL).put("payload",JSONObject(payload.toString()))
         db.insertOrThrow("outbox",null,values("scope" to scope,"operation_id" to operationId,"entity_id" to saved.id,"local_revision" to saved.revision,
@@ -631,7 +631,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
     fun retryClosedSeason(scope:String,operationId:String) = transaction {
         val op=db.rawQuery("SELECT * FROM outbox WHERE scope=? AND operation_id=?",arrayOf(scope,operationId)).use {if(it.moveToFirst()) it.operation(scope) else null} ?: error("Catatan kiriman tidak ditemukan.")
         require(op.state=="REJECTED" && op.error?.optString("code")=="season_closed") {"Catatan ini perlu diperbaiki dengan cara lain."}
-        require(op.envelope.getString("sync_epoch")==epoch(scope)) {"Data di server dipulihkan. Beberapa catatan perlu dicek."}
+        require(op.envelope.getString("sync_epoch")==epoch(scope)) {"Catatan kebun baru dipulihkan dari cadangan. Beberapa catatan perlu dicek."}
         val row=record(scope,op.entityId)!!;require(canAccess(scope,row.greenhouseId)) {"Greenhouse ini tidak lagi tersedia untuk akun Anda."}
         db.update("outbox",values("state" to "QUEUED","next_attempt_at" to 0L,"error" to null),"scope=? AND operation_id=?",arrayOf(scope,operationId))
         if(row.revision==op.revision) db.update("local_records",values("sync_state" to "QUEUED","error" to null),"scope=? AND entity_id=?",arrayOf(scope,row.id))
@@ -701,7 +701,7 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         db.update("local_records",values("sync_state" to state.name,"error" to encrypt(scope,error)),"scope=? AND latest_operation_id IN (SELECT operation_id FROM outbox WHERE scope=? AND state=?)",arrayOf(scope,scope,state.name))
     }
     fun applyPull(scope: String, page: JSONObject) = transaction {
-        require(page.getString("sync_epoch") == epoch(scope)) { "Data di server dipulihkan. Beberapa catatan perlu dicek." }
+        require(page.getString("sync_epoch") == epoch(scope)) { "Catatan kebun baru dipulihkan dari cadangan. Beberapa catatan perlu dicek." }
         val scopes=page.getJSONArray("scope");val visible=(0 until scopes.length()).map { scopes.getJSONObject(it).getString("id") }.toSet()
         if (visible != visibleGreenhouses(scope)) {
             db.delete("manager_home_cache", "scope=?", arrayOf(scope))

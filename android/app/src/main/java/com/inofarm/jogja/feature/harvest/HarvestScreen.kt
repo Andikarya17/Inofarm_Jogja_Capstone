@@ -306,7 +306,7 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
         if(draft.notes.isNotBlank()) Text(draft.notes)
     } else Notice("Isian panen belum dapat dibaca lengkap. Catatan tetap tersimpan.",true)
     val name=record.body.optString("recorded_by_name").ifBlank {record.serverBody?.optString("recorded_by_name").orEmpty()}.ifBlank {if(record.serverVersion==null || record.recorderId()==session.scope.accountId) session.name else "Nama pencatat belum tersedia"}
-    Text("Pencatat: $name");if(session.role==UserRole.MANAGER) Text(record.serverVersion?.let { if(it>1) "Sudah diubah ${it-1} kali" else "Belum pernah diubah" } ?: "Belum diterima server")
+    Text("Pencatat: $name");if(session.role==UserRole.MANAGER) Text(record.serverVersion?.let { if(it>1) "Sudah diubah ${it-1} kali" else "Belum pernah diubah" } ?: "Belum tersimpan")
     // No age computed from the sowing date here: Inofarm types the age (HSS/HST) with each activity (decision 20 Nov
     // 2026), and the computed one contradicted it ("HSS 6" next to "HSS 27", QA 28 Nov 2026).
 }

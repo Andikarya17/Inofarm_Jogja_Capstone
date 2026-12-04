@@ -173,7 +173,7 @@ private fun ConsumerPriceSheet(session: FinanceSession, ticket: Long, repository
                 FarmEntrySteps(if (summary) 2 else 1)
                 failure?.let { Notice(it, true) }
                 if (summary) {
-                    Text("Periksa sekali lagi. Simpan langsung mengirim harga ke server, jadi perlu koneksi internet.",
+                    Text("Periksa sekali lagi. Menyimpan perlu internet.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     KelolaCard {
                         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
@@ -199,7 +199,7 @@ private fun ConsumerPriceSheet(session: FinanceSession, ticket: Long, repository
                     }
                 } else {
                     FinanceField("Harga per kg", price, { price = it; error = null }, "consumer-price-input", error, KeyboardType.Decimal,
-                        hint = previous?.let { "Sekarang ${ConsumerPrices.display(it)}" }, suffix = "IDR/kg", prominent = true, visual = IdrGrouping)
+                        hint = previous?.let { "Sekarang ${ConsumerPrices.display(it)}" }, suffix = "Rp/kg", prominent = true, visual = IdrGrouping)
                     Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                         OutlinedButton(onClick = onDismiss, shape = FarmShape.Control, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("consumer-price-cancel")) { Text("Batal") }
                         Button(onClick = { runCatching { draft.wirePrice() }.onSuccess { summary = true }.onFailure { error = it.message } },

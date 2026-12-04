@@ -76,7 +76,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
         base.lines.forEach { line ->
             runCatching { FinanceHomeRepository.amount(amounts[line.id].orEmpty()) }
                 .onSuccess { sheet = sheet.withAmount(line.id, it) }
-                .onFailure { errors[line.id] = "Isi nominal IDR tidak negatif, maksimal 2 angka di belakang koma; kosong berarti belum diisi." }
+                .onFailure { errors[line.id] = "Isi nominal rupiah, tidak negatif dan maksimal 2 angka di belakang koma. Kosong berarti belum diisi." }
         }
         return sheet to errors
     }
@@ -172,7 +172,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
     adding?.let { first -> AddCostSheet(first, { adding = null }) { costClass, name, amount ->
         val base = draft ?: return@AddCostSheet "Lembar belum dimuat."
         if (base.lines.any { it.name.trim().equals(name.trim(), ignoreCase = true) }) return@AddCostSheet "Nama biaya sudah ada di lembar ini."
-        val value = runCatching { FinanceHomeRepository.amount(amount) }.getOrElse { return@AddCostSheet "Isi nominal IDR tidak negatif; kosong berarti belum diisi." }
+        val value = runCatching { FinanceHomeRepository.amount(amount) }.getOrElse { return@AddCostSheet "Isi nominal rupiah, tidak negatif. Kosong berarti belum diisi." }
         val line = CostLine(UUID.randomUUID().toString(), name.trim(), costClass, value, required = false, sortOrder = base.lines.size)
         draft = base.withLine(line); amounts[line.id] = raw(value); adding = null
         null

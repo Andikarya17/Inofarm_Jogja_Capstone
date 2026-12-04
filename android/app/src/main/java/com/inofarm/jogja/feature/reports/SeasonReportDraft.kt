@@ -11,7 +11,7 @@ data class SeasonReportDraft(val id:String=UUID.randomUUID().toString(),val gree
         if(runCatching {WireContract.uuid(greenhouseId);WireContract.uuid(seasonId)}.isFailure) put("scope","Pilih greenhouse dan musim yang sesuai.")
         if(costs !in coverage || sales !in coverage) put("coverage","Pilih kelengkapan biaya dan penjualan.")
         if(requestedState !in setOf("provisional","reviewed_final")) put("state","Pilih status laporan: sementara atau akhir.")
-        if(pending.isNotBlank() && ( !Regex("0|[1-9][0-9]{0,9}").matches(pending) || pending.toIntOrNull()==null)) put("pending","Jumlah catatan belum terkirim harus angka 0 atau lebih. Kosongkan jika belum tahu.")
+        if(pending.isNotBlank() && ( !Regex("0|[1-9][0-9]{0,9}").matches(pending) || pending.toIntOrNull()==null)) put("pending","Isi angka 0 atau lebih. Kosongkan bila belum tahu.")
         if(requestedState=="reviewed_final" && (costs!="complete" || sales!="complete" || pending!="0")) put("final","Laporan akhir butuh biaya dan penjualan yang sudah lengkap, dan tidak ada catatan belum terkirim.")
         if(note.isBlank() || note.length>2000) put("note","Isi catatan laporan, maksimal 2.000 karakter.")
     }

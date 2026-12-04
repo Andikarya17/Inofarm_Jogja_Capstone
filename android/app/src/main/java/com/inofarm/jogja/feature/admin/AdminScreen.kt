@@ -174,7 +174,7 @@ import org.json.JSONObject
         }
         if (state.confirmCancel) AlertDialog(onDismissRequest = vm::dismissCancel, containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(if (state.pending) "Batalkan pengiriman?" else "Buang perubahan?") },
-            text = { Text(if (state.pending) "Perubahan ini mungkin sudah sampai ke server. Setelah dibatalkan, periksa daftarnya."
+            text = { Text(if (state.pending) "Perubahan ini mungkin sudah tersimpan. Setelah dibatalkan, periksa daftarnya."
                 else "Isian ini belum disimpan dan akan dibuang. Data yang sudah tersimpan tidak berubah.") },
             confirmButton = { TextButton(onClick = vm::discard, modifier = Modifier.testTag("admin-cancel-confirm")) { Text(if (state.pending) "Batalkan pengiriman" else "Buang") } },
             dismissButton = { TextButton(onClick = vm::dismissCancel) { Text("Lanjut mengisi") } })
@@ -321,7 +321,7 @@ internal fun adminConfirmation(form: AdminForm, state: AdminState, password: Str
 @Composable internal fun AdminConflict(state: AdminState, vm: AdminViewModel) {
     val form = state.form ?: return
     state.server?.let { row ->
-        Notice("Data ini sudah berubah di server sejak form dibuka. Isian Anda tetap tersimpan.")
+        Notice("Data ini sudah diubah orang lain sejak form dibuka. Isian Anda tetap tersimpan.")
         form.fields.forEach { field ->
             val value = when {
                 row.isNull(field.key) -> "Belum diisi"
@@ -357,7 +357,7 @@ internal fun adminConfirmation(form: AdminForm, state: AdminState, password: Str
         val subtitle = listOfNotNull(action, form.values["name"]?.takeIf { it.isNotBlank() }).joinToString(" · ")
         FarmReviewFrame(name, subtitle, icon, state.busy, "admin-save", "admin-summary-back", { summary = false }, { vm.submit(password, onAccepted) },
             mainLabel = confirmation?.third ?: "Simpan", summary = true,
-            summaryHint = "Periksa sekali lagi. Simpan langsung mengirim perubahan ke server, jadi perlu koneksi internet.") {
+            summaryHint = "Periksa sekali lagi. Menyimpan perlu internet.") {
             state.message?.let { Notice(it, true) }
             confirmation?.let { Notice(it.second) }
             FarmFormSection("Rincian") {

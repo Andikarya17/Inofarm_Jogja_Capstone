@@ -2192,7 +2192,7 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("sale-paid").performScrollTo().performClick()
         rule.onNodeWithTag("sale-review").performClick()
         readyNode("sale-summary-stock-$inthanonGroup-$gradeCacat").performScrollTo().assertTextContains("20 kg",substring=true)
-        rule.onNodeWithText("Data transaksi").assertExists()
+        rule.onNodeWithText("Rincian penjualan").assertExists()
         rule.onNodeWithTag("sale-total-fact").assertTextEquals("Rp50.000")
     }
     @Test fun salePartnerSplitsGrades() {

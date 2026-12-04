@@ -242,7 +242,7 @@ object FarmSeasonErrors {
         "last_member" -> "Musim harus punya minimal satu greenhouse."
         "use_farm_season" -> "Ubah atau tutup musim ini dari halaman musim kebun."
         "entity_exists" -> "Musim ini sudah tersimpan. Muat ulang daftar musim."
-        "epoch_mismatch" -> "Data server baru dipulihkan. Muat ulang lalu coba lagi."
+        "epoch_mismatch" -> "Catatan kebun baru dipulihkan dari cadangan. Muat ulang lalu coba lagi."
         "version_conflict" -> "Musim ini baru diubah dari HP lain. Muat ulang lalu coba lagi."
         else -> failure.message?.takeIf { it.isNotBlank() } ?: "Permintaan belum berhasil. Coba lagi."
     }

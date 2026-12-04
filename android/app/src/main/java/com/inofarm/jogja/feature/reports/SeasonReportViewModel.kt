@@ -63,7 +63,7 @@ class SeasonReportViewModel(private val repository:SeasonReportRepository):ViewM
         val draft=state.value.draft ?: return;val session=vault.current ?: return;val ticket=vault.generation;pauseAutosave();mutable.value=state.value.copy(busy=true,message=null)
         viewModelScope.launch {try {
             repository.queue(session,ticket,draft)
-            val delivered=com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,listOf(draft.id),"Laporan terbit di server.").message
+            val delivered=com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,listOf(draft.id),"Laporan terbit.").message
             if(vault.matches(ticket,session.scope) && state.value.draft==draft) mutable.value=state.value.copy(draft=null,sources=null,changed=state.value.changed+1,message=delivered)
             reload()
         } catch(c:CancellationException) {throw c} catch(error:Exception) {failure(session,ticket,error)} finally {if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(busy=false)}}

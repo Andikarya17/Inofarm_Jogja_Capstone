@@ -27,7 +27,7 @@ final class MutationLedger
             abort_unless($actor->active && in_array($actor->role, ['worker', 'manager'], true), 403, 'Hak akses akun telah berubah.');
             $authorize($actor);
             if ($state->epoch !== $operation['sync_epoch']) {
-                throw new DomainFailure('epoch_mismatch', 'Epoch server berubah. Tinjau antrean sebelum mengirim kembali.');
+                throw new DomainFailure('epoch_mismatch', 'Catatan kebun baru dipulihkan dari cadangan. Periksa catatan yang belum terkirim sebelum mengirim lagi.');
             }
             $hash = CanonicalJson::hash($operation);
             $receipt = DB::table('sync_operations')->where('actor_id', $actor->id)->where('operation_id', $operation['operation_id'])->first();
@@ -78,7 +78,7 @@ final class MutationLedger
     public function version(object $row, ?int $baseVersion, array $public): void
     {
         if ($row->version !== $baseVersion) {
-            throw new DomainFailure('version_conflict', 'Data telah berubah. Bandingkan versi lokal dan server.', currentVersion: $row->version, currentData: $public);
+            throw new DomainFailure('version_conflict', 'Catatan ini sudah diubah orang lain. Bandingkan isian Anda dengan yang terbaru.', currentVersion: $row->version, currentData: $public);
         }
     }
 }

@@ -30,7 +30,7 @@ data class ConsumerPriceDraft(val id: String?, val varietyName: String, val qual
         val text = price.trim().replace(',', '.')
         require(text.isNotEmpty()) { "Isi harga per kg." }
         require(!text.startsWith("-")) { "Harga tidak boleh negatif." }
-        val value = runCatching { WireContract.decimal(text, 2, 16) }.getOrElse { throw IllegalArgumentException("Isi harga IDR, maksimal 2 angka di belakang koma.") }
+        val value = runCatching { WireContract.decimal(text, 2, 16) }.getOrElse { throw IllegalArgumentException("Isi harga dalam rupiah, maksimal 2 angka di belakang koma.") }
         require(value.signum() > 0) { "Harga harus lebih dari nol." }
         return value.setScale(2).toPlainString()
     }

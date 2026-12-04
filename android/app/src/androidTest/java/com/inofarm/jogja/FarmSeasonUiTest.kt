@@ -171,7 +171,7 @@ class FarmSeasonUiTest {
         val season = repository(api).create(session, vault.generation, id, "Musim 1", LocalDate.of(2026, 9, 8), null, listOf(gh1))
         assertEquals(id, season.id); assertEquals("farm-seasons/$id", api.paths.last())
         assertEquals("Musim ini sudah tersimpan. Muat ulang daftar musim.", FarmSeasonErrors.message(FinanceApiFailure(422, JSONObject().put("code", "entity_exists"))))
-        assertEquals("Data server baru dipulihkan. Muat ulang lalu coba lagi.", FarmSeasonErrors.message(FinanceApiFailure(409, JSONObject().put("code", "epoch_mismatch"))))
+        assertEquals("Catatan kebun baru dipulihkan dari cadangan. Muat ulang lalu coba lagi.", FarmSeasonErrors.message(FinanceApiFailure(409, JSONObject().put("code", "epoch_mismatch"))))
     }
 
     @Test fun closeRetryReusesOperationIdUnlessPayloadChanged() = runBlocking {

@@ -65,7 +65,7 @@ class SeasonReportRepository(val vault:FinanceSessionVault,private val store:Loc
     suspend fun verify(session:FinanceSession,ticket:Long,row:LocalRecord)=withContext(Dispatchers.IO) {
         check(session,ticket);val local=SeasonReportContract.validate(row.serverBody ?: row.body,true)
         val response=SeasonReportContract.validate(api.request(session.scope.server,session.token,"reports/${row.id}"),true)
-        check(session,ticket);require(WireContract.hash(local)==WireContract.hash(response)) {"Isi laporan di server berbeda dari salinan di perangkat. Laporan tidak dihitung ulang."}
+        check(session,ticket);require(WireContract.hash(local)==WireContract.hash(response)) {"Isi laporan berbeda dari salinan di HP ini. Laporan tidak dihitung ulang."}
     }
     suspend fun cachedSources(session:FinanceSession,id:String,hash:String,snapshotHash:String?):ReportSourcePage?=withContext(Dispatchers.IO) {
         val body=store.cachedOne(session.scope.key,"season_report_sources",id) ?: return@withContext null

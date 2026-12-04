@@ -442,7 +442,7 @@ internal fun FarmReviewFrame(
     onBack: () -> Unit, onQueue: () -> Unit, mainLabel: String = "Simpan",
     hint: String = "Pastikan isinya benar. Setelah disimpan, catatan dikirim saat ada koneksi.",
     summary: Boolean = false,
-    summaryHint: String = "Periksa sekali lagi. Setelah disimpan, catatan terkirim otomatis saat ada internet.",
+    summaryHint: String = "Periksa sekali lagi, lalu Simpan.",
     /** The context strip's two lines when they differ from title and subtitle (mockup RingkasanForm: "GH1 · date" / "Satu isian, 4 bagian"). */
     strip: Pair<String, String>? = null,
     rawContent: @Composable ColumnScope.() -> Unit,

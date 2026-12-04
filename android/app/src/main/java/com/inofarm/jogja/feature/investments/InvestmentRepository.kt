@@ -70,7 +70,7 @@ class InvestmentRepository(val vault:FinanceSessionVault,private val store:Local
         check(session,ticket,row.greenhouseId);val local=row.serverBody ?: row.body
         val path=if(row.kind==InvestmentContract.REPORT) "investment-reports" else "investment-scenarios"
         val response=api.request(session.scope.server,session.token,"$path/${row.id}");check(session,ticket,row.greenhouseId)
-        if(row.kind==InvestmentContract.REPORT) {InvestmentContract.report(response,true);require(WireContract.hash(local)==WireContract.hash(response)) {"Isi laporan di server berbeda dari salinan di perangkat. Laporan tidak dihitung ulang."}}
+        if(row.kind==InvestmentContract.REPORT) {InvestmentContract.report(response,true);require(WireContract.hash(local)==WireContract.hash(response)) {"Isi laporan berbeda dari salinan di HP ini. Laporan tidak dihitung ulang."}}
         else {InvestmentContract.scenario(response);require(response.getString("id")==row.id && response.getString("greenhouse_id")==row.greenhouseId);require(WireContract.hash(local)==WireContract.hash(response)) {"Skenario ini baru diubah di perangkat lain. Perbarui untuk melihat versi terbaru."}}
     }
     private fun saveReport(session:FinanceSession,ticket:Long,draft:InvestmentReportDraft):LocalRecord {
