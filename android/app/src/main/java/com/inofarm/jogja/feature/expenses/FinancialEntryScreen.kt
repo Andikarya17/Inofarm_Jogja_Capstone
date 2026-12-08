@@ -155,7 +155,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} �
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
                 verticalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
-                if (!canRecord) Notice("Pilih greenhouse pencatatan di Keuangan untuk mencatat transaksi atau aset.")
+                if (!canRecord) Notice("Pilih greenhouse pencatatan di Keuangan untuk mencatat penjualan.")
                 // Fase 2: assets are bought through Catat → Uang keluar → Beli aset, and depreciation follows the season close.
                 FarmSection("Catat") {
                     Column {

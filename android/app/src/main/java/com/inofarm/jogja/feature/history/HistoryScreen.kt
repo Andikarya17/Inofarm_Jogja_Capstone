@@ -448,7 +448,10 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
             val buy=kind==OperationalKind.ASSET && record.body.optString("origin")=="auto"
             val buyPayment by produceState<LocalRecord?>(null,record.id,record.serverVersion,buy) {value=if(buy) vm.recordOf(record.body.optString("expense_id")) else null}
             val buyReceipts by produceState(false,buyPayment?.id) {value=buyPayment?.let {it.serverVersion!=null && policyCheck?.invoke(it)==true} ?: false}
-            if(kind==OperationalKind.ASSET && record.serverVersion!=null) AssetDepreciation(record,context,vm)
+            val depreciation by produceState<List<JSONObject>?>(null,record.id,record.serverVersion,kind) {value=if(kind==OperationalKind.ASSET && record.serverVersion!=null) vm.depreciationOf(record.greenhouseId,record.id) else null}
+            // The server refuses to cancel an asset with active depreciation (asset_in_use); say why instead of offering it.
+            val depreciated=depreciation.orEmpty().any {it.optString("record_state")=="active"}
+            if(kind==OperationalKind.ASSET && record.serverVersion!=null) AssetDepreciation(depreciation,context)
             com.inofarm.jogja.feature.RecordActions(buildList {
                 if(editable) add {
                     FarmActionRow(if(record.serverVersion==null) "Lanjutkan draf" else "Koreksi catatan", "Membuat revisi baru; versi lama tetap di riwayat",
@@ -466,7 +469,10 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
                     FarmActionRow(if(state.auditLoading) "Memuat…" else "Riwayat perubahan", "Siapa mengubah apa dan kapan", FarmIcon.Schedule,
                         Modifier.testTag("history-audit"), enabled=!state.auditLoading) {vm.audit()}
                 }
-                if(cancellable) add {
+                if(cancellable && depreciated) add {
+                    FarmActionRow("Batalkan catatan", "Sudah disusutkan. Buka kembali musimnya dulu untuk membatalkan aset ini.", FarmIcon.Trash,
+                        Modifier.testTag("history-cancel"), enabled=false, destructive=true) {}
+                } else if(cancellable) add {
                     FarmActionRow("Batalkan catatan", "Catatan tetap ada di riwayat dan tidak dihitung lagi", FarmIcon.Trash,
                         Modifier.testTag("history-cancel"), enabled=!state.busy, destructive=true) {cancelReview=record}
                 }
@@ -511,8 +517,7 @@ internal fun assetBatchSiblings(record:LocalRecord,context:CultivationUiState):L
 }
 
 /** "Penyusutan per musim" of an asset: season, amount and status, from the device cache. */
-@Composable private fun AssetDepreciation(record:LocalRecord,context:CultivationUiState,vm:HistoryViewModel) {
-    val rows by produceState<List<JSONObject>?>(null,record.id,record.serverVersion) {value=vm.depreciationOf(record.greenhouseId,record.id)}
+@Composable private fun AssetDepreciation(rows:List<JSONObject>?,context:CultivationUiState) {
     FarmPanel(title="Penyusutan per musim") {
         Column(Modifier.testTag("asset-depreciation"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             when {
