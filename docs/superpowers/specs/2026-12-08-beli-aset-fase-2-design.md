@@ -1,6 +1,6 @@
 # Fase 2: Beli aset dalam satu form, penyusutan otomatis (KF-09)
 
-Tanggal: 8 Desember 2026. Status: draf, menunggu persetujuan pengguna. Induk: [alur keuangan satu form](2026-12-08-alur-keuangan-satu-form-design.md) (alur disetujui pengguna 8 Desember 2026; Fase 1 di-merge lewat PR #105, main `7b1da7d`).
+Tanggal: 8 Desember 2026. Status: disetujui pengguna 8 Desember 2026; langkah berikutnya superpowers:writing-plans. Induk: [alur keuangan satu form](2026-12-08-alur-keuangan-satu-form-design.md) (alur disetujui pengguna 8 Desember 2026; Fase 1 di-merge lewat PR #105, main `7b1da7d`).
 
 ## Maksud
 
