@@ -34,85 +34,249 @@ final class SpendService
 
     public function mutate(User $actor, array $op): array
     {
-        // Correction and cancellation of spend rows arrive with Task 5; the controller only routes create here.
-        abort_unless($op['action'] === 'create', 422, 'Koreksi belanja belum tersedia.');
-
         return $this->ledger->run($actor, $op, function (User $current) use ($op) {
             $this->access->manager($current);
+            if ($op['action'] !== 'create') {
+                $row = $this->expenses->scope($current)->where('id', $op['entity_id'])->first() ?? abort(404);
+                $this->access->require($current, $row->greenhouse_id);
+                if ($op['action'] === 'cancel' && $this->wholeBatch($op['payload']) && $row->entry_batch_id !== null) {
+                    foreach (DB::table('expenses')->where('entry_batch_id', $row->entry_batch_id)->pluck('greenhouse_id') as $gh) {
+                        $this->access->require($current, $gh);
+                    }
+                }
+
+                return;
+            }
             $this->access->require($current, $op['payload']['greenhouse_id']);
             foreach ($op['payload']['split'] ?? [] as $part) {
                 $this->access->require($current, $part['greenhouse_id']);
             }
-        }, function (User $current) use ($op) {
-            $p = $op['payload'];
-            $this->assertShape($p, $op['entity_id']);
-            $gh = $p['greenhouse_id'];
-            // greenhouse id => expense id; a single-greenhouse spend is a batch of one.
-            $parts = isset($p['split']) ? array_column($p['split'], 'expense_id', 'greenhouse_id') : [$gh => $op['entity_id']];
-            if (DB::table('expenses')->whereIn('id', array_values($parts))->exists()) {
-                throw new DomainFailure('entity_exists', 'Identitas pengeluaran sudah digunakan.');
-            }
-            foreach (array_keys($parts) as $partGh) {
-                $this->expenses->writableGreenhouse($current, $partGh);
-            }
-            $seasons = isset($p['split']) ? $this->batchSeasons($gh, array_keys($parts)) : [$gh => $this->singleSeason($gh)];
-            $farmSeasonId = $seasons[$gh]->farm_season_id;
-            [$lineId, $name, $class] = $this->line($p, $this->sheets->ensureForFarmSeason($farmSeasonId, $current));
-            $shares = SpendSplit::shares(Money::amount($p['amount']), array_keys($seasons));
-
-            // Every validation is done; identities are claimed before the first row is written.
-            $ids = [];
-            foreach ($parts as $partGh => $expenseId) {
-                if ($expenseId !== $op['entity_id']) {
-                    app(EntityIdentity::class)->claim('expense', $expenseId);
-                }
-                $ids[$partGh] = ['expense' => $expenseId, 'balance' => (string) Str::uuid(), 'allocation' => (string) Str::uuid()];
-                app(EntityIdentity::class)->claim('expense_balance', $ids[$partGh]['balance']);
-                app(EntityIdentity::class)->claim('cost_allocation', $ids[$partGh]['allocation']);
-            }
-
-            $now = now();
-            $audits = [];
-            $feed = [];
-            $main = null;
-            foreach ($seasons as $partGh => $season) {
-                $id = $ids[$partGh];
-                DB::table('expenses')->insert(['id' => $id['expense'], 'balance_id' => $id['balance'], 'greenhouse_id' => $partGh,
-                    'category_id' => null, 'category_name' => null, 'category_version' => null,
-                    'cost_line_id' => $lineId, 'cost_line_name' => $name, 'cost_class' => $class, 'farm_season_id' => $farmSeasonId,
-                    'entry_batch_id' => $p['entry_batch_id'] ?? null, 'amount' => $shares[$partGh], 'allocated_amount' => $shares[$partGh], 'currency' => 'IDR',
-                    'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'), 'payment_kind' => 'operating',
-                    'notes' => $p['notes'], 'version' => 1, 'recorded_by' => $current->id, 'created_at' => $now, 'updated_at' => $now]);
-                DB::table('cost_allocations')->insert(['id' => $id['allocation'], 'expense_id' => $id['expense'], 'season_id' => $season->id,
-                    'amount' => $shares[$partGh], 'currency' => 'IDR', 'cost_class' => $class, 'allocation_basis' => 'Otomatis: '.$name,
-                    'season_name' => $season->name, 'season_version' => $season->version, 'origin' => 'auto', 'version' => 1,
-                    'recorded_by' => $current->id, 'created_at' => $now, 'updated_at' => $now]);
-
-                $saved = DB::table('expenses')->where('id', $id['expense'])->first();
-                $this->balance->publish($saved);
-                $expense = $this->expenses->publicRow($saved);
-                $allocation = $this->allocations->publicRow(DB::table('cost_allocations')->where('id', $id['allocation'])->first());
-                // The ledger writes the main payment's audit and feed row; siblings get theirs here, in greenhouse order.
-                if ($id['expense'] === $op['entity_id']) {
-                    $main = $expense;
-                } else {
-                    $audits[] = ['entity_type' => 'expense', 'entity_id' => $id['expense'], 'action' => 'create', 'before' => null, 'after' => $expense];
-                    $feed[] = ['greenhouse_id' => $partGh, 'audience' => 'manager', 'entity_type' => 'expense', 'entity_id' => $id['expense'],
-                        'version' => $expense['version'], 'body' => $expense];
-                }
-                $audits[] = ['entity_type' => 'cost_allocation', 'entity_id' => $id['allocation'], 'action' => 'create', 'before' => null, 'after' => $allocation];
-                $feed[] = ['greenhouse_id' => $partGh, 'audience' => 'manager', 'entity_type' => 'cost_allocation', 'entity_id' => $id['allocation'],
-                    'version' => $allocation['version'], 'body' => $allocation];
-            }
-
-            return ['before' => null, 'after' => $main, 'greenhouse_id' => $gh, 'audience' => 'manager', 'audits' => $audits, 'feed' => $feed];
+        }, fn (User $current) => match ($op['action']) {
+            'create' => $this->create($current, $op),
+            'update' => $this->update($current, $op),
+            'cancel' => $this->cancel($current, $op),
         });
+    }
+
+    private function create(User $current, array $op): array
+    {
+        $p = $op['payload'];
+        $this->assertShape($p, $op['entity_id']);
+        $amount = $this->positive($p['amount']);
+        $gh = $p['greenhouse_id'];
+        // greenhouse id => expense id; a single-greenhouse spend is a batch of one.
+        $parts = isset($p['split']) ? array_column($p['split'], 'expense_id', 'greenhouse_id') : [$gh => $op['entity_id']];
+        if (DB::table('expenses')->whereIn('id', array_values($parts))->exists()) {
+            throw new DomainFailure('entity_exists', 'Identitas pengeluaran sudah digunakan.');
+        }
+        foreach (array_keys($parts) as $partGh) {
+            $this->expenses->writableGreenhouse($current, $partGh);
+        }
+        $seasons = isset($p['split']) ? $this->batchSeasons($gh, array_keys($parts)) : [$gh => $this->singleSeason($gh)];
+        $farmSeasonId = $seasons[$gh]->farm_season_id;
+        [$lineId, $name, $class] = $this->line($p, $this->sheets->ensureForFarmSeason($farmSeasonId, $current));
+        $shares = SpendSplit::shares($amount, array_keys($seasons));
+        if (in_array('0.00', $shares, true)) {
+            throw ValidationException::withMessages(['amount' => 'Nominal terlalu kecil untuk dibagi ke semua greenhouse.']);
+        }
+
+        // Every validation is done; identities are claimed before the first row is written.
+        $ids = [];
+        foreach ($parts as $partGh => $expenseId) {
+            if ($expenseId !== $op['entity_id']) {
+                app(EntityIdentity::class)->claim('expense', $expenseId);
+            }
+            $ids[$partGh] = ['expense' => $expenseId, 'balance' => (string) Str::uuid(), 'allocation' => (string) Str::uuid()];
+            app(EntityIdentity::class)->claim('expense_balance', $ids[$partGh]['balance']);
+            app(EntityIdentity::class)->claim('cost_allocation', $ids[$partGh]['allocation']);
+        }
+
+        $now = now();
+        $audits = [];
+        $feed = [];
+        $main = null;
+        foreach ($seasons as $partGh => $season) {
+            $id = $ids[$partGh];
+            DB::table('expenses')->insert(['id' => $id['expense'], 'balance_id' => $id['balance'], 'greenhouse_id' => $partGh,
+                'category_id' => null, 'category_name' => null, 'category_version' => null,
+                'cost_line_id' => $lineId, 'cost_line_name' => $name, 'cost_class' => $class, 'farm_season_id' => $farmSeasonId,
+                'entry_batch_id' => $p['entry_batch_id'] ?? null, 'amount' => $shares[$partGh], 'allocated_amount' => $shares[$partGh], 'currency' => 'IDR',
+                'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'), 'payment_kind' => 'operating',
+                'notes' => $p['notes'], 'version' => 1, 'recorded_by' => $current->id, 'created_at' => $now, 'updated_at' => $now]);
+            DB::table('cost_allocations')->insert(['id' => $id['allocation'], 'expense_id' => $id['expense'], 'season_id' => $season->id,
+                'amount' => $shares[$partGh], 'currency' => 'IDR', 'cost_class' => $class, 'allocation_basis' => 'Otomatis: '.$name,
+                'season_name' => $season->name, 'season_version' => $season->version, 'origin' => 'auto', 'version' => 1,
+                'recorded_by' => $current->id, 'created_at' => $now, 'updated_at' => $now]);
+
+            $expense = $this->published($id['expense']);
+            // The ledger writes the main payment's audit and feed row; siblings get theirs here, in greenhouse order.
+            if ($id['expense'] === $op['entity_id']) {
+                $main = $expense;
+            } else {
+                $this->companion($audits, $feed, 'expense', $partGh, 'create', null, $expense);
+            }
+            $allocation = $this->allocations->publicRow(DB::table('cost_allocations')->where('id', $id['allocation'])->first());
+            $this->companion($audits, $feed, 'cost_allocation', $partGh, 'create', null, $allocation);
+        }
+
+        return ['before' => null, 'after' => $main, 'greenhouse_id' => $gh, 'audience' => 'manager', 'audits' => $audits, 'feed' => $feed];
+    }
+
+    /**
+     * A correction changes the amount, date, note and line of one payment (one row of a batch at most); its automatic
+     * allocation follows in the same operation. The greenhouse and member season stay.
+     */
+    private function update(User $current, array $op): array
+    {
+        $p = $op['payload'];
+        [$row, $before] = $this->lockedRow($current, $op);
+        $this->assertShape($p, $op['entity_id']);
+        $amount = $this->positive($p['amount']);
+        abort_if($p['greenhouse_id'] !== $row->greenhouse_id, 422, 'Greenhouse tidak dapat dipindah; batalkan lalu catat ulang.');
+        $this->expenses->writableGreenhouse($current, $row->greenhouse_id);
+        [$auto] = $this->lockedSeasons([$row], false);
+        $keep = array_key_exists('cost_line_id', $p) && $p['cost_line_id'] === $row->cost_line_id;
+        // The same line may stay although the sheet has since removed it: the payment keeps its copied name and class.
+        [$lineId, $name, $class] = $keep ? [$row->cost_line_id, $row->cost_line_name, $row->cost_class]
+            : $this->line($p, array_key_exists('cost_line_id', $p) ? $this->sheets->ensureForFarmSeason($row->farm_season_id, $current) : null);
+
+        $now = now();
+        DB::table('expenses')->where('id', $row->id)->update(['cost_line_id' => $lineId, 'cost_line_name' => $name, 'cost_class' => $class,
+            'amount' => $amount, 'allocated_amount' => $amount, 'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'),
+            'notes' => $p['notes'], 'version' => $row->version + 1, 'balance_version' => $row->balance_version + 1, 'updated_at' => $now]);
+        $audits = [];
+        $feed = [];
+        $this->changeAllocation($audits, $feed, $row, $auto, ['amount' => $amount, 'cost_class' => $class, 'allocation_basis' => 'Otomatis: '.$name], $now);
+
+        return ['before' => $before, 'after' => $this->published($row->id), 'greenhouse_id' => $row->greenhouse_id, 'audience' => 'manager',
+            'audits' => $audits, 'feed' => $feed];
+    }
+
+    /**
+     * Cancels the automatic allocation, then the payment. With whole_batch every active row of the batch is cancelled in
+     * this operation, all or none; only the main row's base version is checked.
+     */
+    private function cancel(User $current, array $op): array
+    {
+        [$row, $before] = $this->lockedRow($current, $op);
+        $rows = [$row];
+        if ($this->wholeBatch($op['payload']) && $row->entry_batch_id !== null) {
+            $rows = [...$rows, ...DB::table('expenses')->where('entry_batch_id', $row->entry_batch_id)->where('id', '!=', $row->id)
+                ->where('record_state', 'active')->orderBy('id')->lockForUpdate()->get()->all()];
+        }
+        $named = count($rows) > 1;
+        foreach ($rows as $expense) {
+            $gh = $this->access->require($current, $expense->greenhouse_id);
+            abort_unless($gh->active, 422, $named ? 'Greenhouse '.$gh->name.' tidak aktif.' : 'Greenhouse tidak aktif.');
+        }
+        $autos = $this->lockedSeasons($rows, $named);
+
+        $now = now();
+        $audits = [];
+        $feed = [];
+        $main = null;
+        foreach ($rows as $index => $expense) {
+            // CHECK expense_cancel_unused: a cancelled payment carries no allocated amount, so its allocation goes first.
+            $this->changeAllocation($audits, $feed, $expense, $autos[$index], ['record_state' => 'cancelled'], $now);
+            DB::table('expenses')->where('id', $expense->id)->update(['allocated_amount' => '0.00', 'record_state' => 'cancelled',
+                'version' => $expense->version + 1, 'balance_version' => $expense->balance_version + 1, 'updated_at' => $now]);
+            $after = $this->published($expense->id);
+            if ($expense->id === $row->id) {
+                $main = $after;
+            } else {
+                $this->companion($audits, $feed, 'expense', $expense->greenhouse_id, 'cancel', $this->expenses->publicRow($expense), $after);
+            }
+        }
+
+        return ['before' => $before, 'after' => $main, 'greenhouse_id' => $row->greenhouse_id, 'audience' => 'manager', 'audits' => $audits, 'feed' => $feed];
+    }
+
+    /** @return array{0: object, 1: array} the locked active spend row and its public form before the change */
+    private function lockedRow(User $current, array $op): array
+    {
+        $row = $this->expenses->scope($current)->where('id', $op['entity_id'])->lockForUpdate()->first() ?? abort(404);
+        abort_if($row->cost_line_name === null, 422, 'Pembayaran lama tetap memakai kategori.');
+        $before = $this->expenses->publicRow($row);
+        $this->ledger->version($row, $op['base_version'], $before);
+        abort_if($row->record_state !== 'active', 422, 'Pengeluaran telah dibatalkan.');
+
+        return [$row, $before];
+    }
+
+    /**
+     * Locks each row's automatic allocation, then the farm season and the member seasons in id order (the farm-then-season
+     * order of FarmSeasonService), and checks that both are still open.
+     *
+     * @param  list<object>  $rows  payments of one farm season
+     * @return list<object> the active automatic allocation of each row, in the order of $rows
+     */
+    private function lockedSeasons(array $rows, bool $named): array
+    {
+        $autos = [];
+        foreach ($rows as $expense) {
+            $this->balance->assertConsistent($expense);
+            $autos[] = DB::table('cost_allocations')->where('expense_id', $expense->id)->where('origin', 'auto')->where('record_state', 'active')
+                ->lockForUpdate()->sole();
+        }
+        [$farm, $seasons] = RunningMembership::lock($rows[0]->farm_season_id, array_values(array_unique(array_column($autos, 'season_id'))));
+        $seasons = collect($seasons)->keyBy('id');
+        foreach ($rows as $index => $expense) {
+            $season = $seasons[$autos[$index]->season_id];
+            if ($season->status !== 'open' || $farm->status !== 'open') {
+                $name = DB::table('greenhouses')->where('id', $expense->greenhouse_id)->value('name');
+                throw new DomainFailure('season_closed', $named
+                    ? 'Musim greenhouse '.$name.' ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.'
+                    : ExpenseService::SEASON_CLOSED);
+            }
+        }
+
+        return $autos;
+    }
+
+    /** Updates an automatic allocation and records its revision and feed row in the running operation. */
+    private function changeAllocation(array &$audits, array &$feed, object $expense, object $allocation, array $changes, $now): void
+    {
+        $before = $this->allocations->publicRow($allocation);
+        DB::table('cost_allocations')->where('id', $allocation->id)->update([...$changes, 'version' => $allocation->version + 1, 'updated_at' => $now]);
+        $after = $this->allocations->publicRow(DB::table('cost_allocations')->where('id', $allocation->id)->first());
+        $this->companion($audits, $feed, 'cost_allocation', $expense->greenhouse_id, isset($changes['record_state']) ? 'cancel' : 'update', $before, $after);
+    }
+
+    private function companion(array &$audits, array &$feed, string $type, string $greenhouseId, string $action, ?array $before, array $after): void
+    {
+        $audits[] = ['entity_type' => $type, 'entity_id' => $after['id'], 'action' => $action, 'before' => $before, 'after' => $after];
+        $feed[] = ['greenhouse_id' => $greenhouseId, 'audience' => 'manager', 'entity_type' => $type, 'entity_id' => $after['id'],
+            'version' => $after['version'], 'body' => $after];
+    }
+
+    /** Publishes the payment's balance and returns its public row. */
+    private function published(string $expenseId): array
+    {
+        $saved = DB::table('expenses')->where('id', $expenseId)->first();
+        $this->balance->publish($saved);
+
+        return $this->expenses->publicRow($saved);
+    }
+
+    private function wholeBatch(array $payload): bool
+    {
+        return in_array($payload['whole_batch'] ?? false, [true, 1, '1', 'true'], true);
+    }
+
+    private function positive(mixed $value): string
+    {
+        $amount = Money::amount($value);
+        if (bccomp($amount, '0', 2) <= 0) {
+            throw ValidationException::withMessages(['amount' => 'Nominal harus lebih dari nol.']);
+        }
+
+        return $amount;
     }
 
     /** The greenhouse's running member season, locked, or a refusal when it has none. */
     private function singleSeason(string $greenhouseId): object
     {
-        $season = RunningMembership::forGreenhouse($greenhouseId, true) ?? throw $this->noRunningSeason();
+        $season = RunningMembership::forGreenhouse($greenhouseId, true) ?? throw $this->noRunningSeason($greenhouseId);
         $this->expenses->openSeason($season);
 
         return $season;
@@ -126,16 +290,17 @@ final class SpendService
      */
     private function batchSeasons(string $mainGreenhouseId, array $greenhouseIds): array
     {
-        $running = RunningMembership::forGreenhouse($mainGreenhouseId) ?? throw $this->noRunningSeason();
+        $running = RunningMembership::forGreenhouse($mainGreenhouseId) ?? throw $this->noRunningSeason($mainGreenhouseId);
         [$farm, $locked] = RunningMembership::lock($running->farm_season_id);
         if ($farm?->status !== 'open') {
-            throw $this->noRunningSeason();
+            throw new DomainFailure('season_closed', ExpenseService::SEASON_CLOSED);
         }
         $byGreenhouse = collect($locked)->keyBy('greenhouse_id');
         $stale = fn () => new DomainFailure('members_changed', 'Daftar greenhouse musim berubah. Muat ulang form.', 422);
         foreach ($greenhouseIds as $id) {
             $this->expenses->openSeason($byGreenhouse[$id] ?? throw $stale());
         }
+        // Unlocked but current: see RunningMembership::activeMembers.
         $members = array_column(RunningMembership::activeMembers($farm->id), 'greenhouse_id');
         $sortedMembers = $members;
         $given = $greenhouseIds;
@@ -152,9 +317,12 @@ final class SpendService
         return $ordered;
     }
 
-    private function noRunningSeason(): DomainFailure
+    /** A greenhouse whose latest membership is closed can reopen it; one that never joined a farm season has to start one. */
+    private function noRunningSeason(string $greenhouseId): DomainFailure
     {
-        return new DomainFailure('no_running_season', 'Greenhouse ini belum punya musim berjalan. Mulai musim dulu.', 422);
+        return RunningMembership::latest($greenhouseId) !== null
+            ? new DomainFailure('season_closed', ExpenseService::SEASON_CLOSED)
+            : new DomainFailure('no_running_season', 'Greenhouse ini belum punya musim berjalan. Mulai musim dulu.', 422);
     }
 
     private function assertShape(array $p, string $entityId): void
@@ -185,7 +353,7 @@ final class SpendService
     }
 
     /** @return array{0: ?string, 1: string, 2: string} line id (null for an "other" line), copied name, FC/VC */
-    private function line(array $p, object $sheet): array
+    private function line(array $p, ?object $sheet): array
     {
         $depreciation = StandardCostCatalog::REQUIRED[0]['name'];
         if (! array_key_exists('cost_line_id', $p)) {

@@ -50,10 +50,13 @@ final class CostAllocationService
                 $before = $this->publicRow($row);
                 $this->ledger->version($row, $op['base_version'], $before);
                 abort_if($row->record_state !== 'active', 422, 'Alokasi telah dibatalkan.');
+                // An automatic allocation follows its spend payment; SpendService changes both in one operation.
+                abort_if($row->origin === 'auto', 422, 'Bagian ini ikut belanjanya. Ubah atau batalkan belanjanya.');
             } elseif (DB::table('cost_allocations')->where('id', $op['entity_id'])->exists()) {
                 throw new DomainFailure('entity_exists', 'Identitas alokasi sudah digunakan.');
             }
             $expense = $this->expenses->scope($current)->where('id', $row->expense_id ?? $p['expense_id'])->lockForUpdate()->first() ?? abort(404);
+            abort_if($row === null && $expense->cost_line_name !== null, 422, 'Belanja ini sudah masuk ke musimnya.');
             $this->balance->assertConsistent($expense);
             $seasonId = $op['action'] === 'cancel' ? $row->season_id : $p['season_id'];
             $season = DB::table('seasons')->whereIn('greenhouse_id', $this->access->ids($current))->where('id', $seasonId)->lockForUpdate()->first() ?? abort(404);

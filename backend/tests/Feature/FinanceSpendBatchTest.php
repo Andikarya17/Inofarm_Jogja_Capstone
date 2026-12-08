@@ -93,12 +93,20 @@ class FinanceSpendBatchTest extends FinanceTestCase
         $f = $this->farm();
         // Renaming changes the order: A, C, Z (was B) so the leftover goes to the greenhouse now named last.
         DB::table('greenhouses')->where('id', $f['gh']['B'])->update(['name' => 'GH Z']);
-        $this->postJson('/api/v2/expenses', $this->batch($f, ['A', 'B', 'C'], '0.02'))->assertCreated()->assertJsonPath('data.amount', '0.00');
+        $this->postJson('/api/v2/expenses', $this->batch($f, ['A', 'B', 'C'], '0.05'))->assertCreated()->assertJsonPath('data.amount', '0.01');
 
         $amounts = DB::table('expenses')->pluck('amount', 'greenhouse_id');
-        $this->assertSame('0.00', $amounts[$f['gh']['A']]);
-        $this->assertSame('0.00', $amounts[$f['gh']['C']]);
-        $this->assertSame('0.02', $amounts[$f['gh']['B']]);
+        $this->assertSame('0.01', $amounts[$f['gh']['A']]);
+        $this->assertSame('0.01', $amounts[$f['gh']['C']]);
+        $this->assertSame('0.03', $amounts[$f['gh']['B']]);
+    }
+
+    public function test_batch_refuses_amount_too_small_to_share(): void
+    {
+        $f = $this->farm();
+        $this->postJson('/api/v2/expenses', $this->batch($f, null, '0.02'))
+            ->assertStatus(422)->assertJsonPath('field_errors.amount.0', 'Nominal terlalu kecil untuk dibagi ke semua greenhouse.');
+        $this->assertNothingSaved();
     }
 
     public function test_batch_replay_creates_nothing_twice(): void
@@ -132,6 +140,105 @@ class FinanceSpendBatchTest extends FinanceTestCase
         DB::table('greenhouses')->where('id', $f['gh']['B'])->update(['active' => false]);
         $this->postJson('/api/v2/expenses', $this->batch($f))->assertStatus(422)->assertJsonPath('message', 'Greenhouse tidak aktif.');
         $this->assertNothingSaved();
+        $this->assertSame(0, DB::table('entity_identities')->whereIn('entity_type', ['expense', 'expense_balance', 'cost_allocation'])->count());
+    }
+
+    public function test_batch_asks_to_reopen_when_main_greenhouse_season_is_closed(): void
+    {
+        $f = $this->farm();
+        DB::table('seasons')->where('greenhouse_id', $f['gh']['A'])->update(['status' => 'closed']);
+
+        $this->postJson('/api/v2/expenses', $this->batch($f))->assertStatus(409)->assertJsonPath('code', 'season_closed')
+            ->assertJsonPath('message', 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.');
+        $this->assertNothingSaved();
+    }
+
+    private function cancel(string $id, int $version, array $payload = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/expenses/'.$id.'/cancel', $this->operation('expense', $payload, 'cancel', $id, $version));
+    }
+
+    private function setActive(string $gh, bool $active): void
+    {
+        $row = DB::table('greenhouses')->where('id', $gh)->first();
+        $this->patchJson('/api/v2/greenhouses/'.$gh, $this->operation('greenhouses',
+            ['name' => $row->name, 'active' => $active, 'reason' => null], 'update', $gh, (int) $row->version))->assertOk();
+    }
+
+    public function test_whole_batch_cancel_is_all_or_nothing(): void
+    {
+        $f = $this->farm();
+        $op = $this->batch($f);
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        $this->setActive($f['gh']['B'], false);
+
+        $this->cancel($op['entity_id'], 1, ['whole_batch' => true])->assertStatus(422)->assertJsonPath('message', 'Greenhouse GH B tidak aktif.');
+        $this->assertSame(['active'], DB::table('expenses')->distinct()->pluck('record_state')->all());
+        $this->assertSame(['active'], DB::table('cost_allocations')->distinct()->pluck('record_state')->all());
+        $this->assertSame(0, DB::table('audit_logs')->where('action', 'cancel')->count());
+
+        $this->setActive($f['gh']['B'], true);
+        $cancel = $this->cancel($op['entity_id'], 1, ['whole_batch' => true])->assertOk()->assertJsonPath('data.record_state', 'cancelled');
+
+        $this->assertSame(['cancelled'], DB::table('expenses')->distinct()->pluck('record_state')->all());
+        $this->assertSame(['0.00'], DB::table('expenses')->distinct()->pluck('allocated_amount')->all());
+        $this->assertSame(['cancelled'], DB::table('cost_allocations')->distinct()->pluck('record_state')->all());
+        $audits = DB::table('audit_logs')->where('operation_id', $cancel->json('operation_id'))->get();
+        $this->assertSame(3, $audits->where('entity_type', 'expense')->count());
+        $this->assertSame(3, $audits->where('entity_type', 'cost_allocation')->count());
+        foreach (DB::table('expenses')->get() as $expense) {
+            $feed = DB::table('change_feed')->where('entity_type', 'expense')->where('entity_id', $expense->id)->where('version', 2)->sole();
+            $this->assertSame($expense->greenhouse_id, $feed->greenhouse_id);
+            $this->assertTrue((bool) $feed->tombstone);
+        }
+    }
+
+    public function test_whole_batch_cancel_names_greenhouse_with_closed_season(): void
+    {
+        $f = $this->farm();
+        $op = $this->batch($f);
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        DB::table('seasons')->where('greenhouse_id', $f['gh']['C'])->update(['status' => 'closed']);
+
+        $this->cancel($op['entity_id'], 1, ['whole_batch' => true])->assertStatus(409)->assertJsonPath('code', 'season_closed')
+            ->assertJsonPath('message', 'Musim greenhouse GH C ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.');
+        $this->assertSame(['active'], DB::table('expenses')->distinct()->pluck('record_state')->all());
+    }
+
+    public function test_single_row_cancel_in_batch_leaves_siblings(): void
+    {
+        $f = $this->farm();
+        $op = $this->batch($f);
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        $sibling = collect($op['payload']['split'])->firstWhere('greenhouse_id', $f['gh']['B'])['expense_id'];
+
+        $this->cancel($sibling, 1)->assertOk()->assertJsonPath('data.id', $sibling)->assertJsonPath('data.record_state', 'cancelled');
+
+        $states = DB::table('expenses')->pluck('record_state', 'id');
+        $this->assertSame('cancelled', $states[$sibling]);
+        $this->assertSame(2, $states->filter(fn ($s) => $s === 'active')->count());
+        $this->assertSame(2, DB::table('cost_allocations')->where('record_state', 'active')->count());
+        // The rest of the batch can still be cancelled together; the row already cancelled is left alone.
+        $this->cancel($op['entity_id'], 1, ['whole_batch' => true])->assertOk();
+        $this->assertSame(0, DB::table('expenses')->where('record_state', 'active')->count());
+        $this->assertEquals(2, DB::table('expenses')->where('id', $sibling)->value('version'));
+    }
+
+    public function test_correction_of_one_batch_row_changes_only_that_row(): void
+    {
+        $f = $this->farm();
+        $op = $this->batch($f);
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        $payload = array_diff_key($op['payload'], ['entry_batch_id' => 1, 'split' => 1]);
+
+        $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $this->operation('expense', [...$payload, 'amount' => '50000'], 'update', $op['entity_id'], 1))
+            ->assertOk()->assertJsonPath('data.amount', '50000.00');
+        $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $this->operation('expense', [...$payload, 'amount' => '1', 'entry_batch_id' => $op['payload']['entry_batch_id']], 'update', $op['entity_id'], 2))
+            ->assertStatus(422)->assertJsonValidationErrors(['operation.payload.entry_batch_id'], 'field_errors');
+
+        $amounts = DB::table('expenses')->pluck('amount', 'greenhouse_id');
+        $this->assertSame(['50000.00', '33333.33', '33333.34'], [$amounts[$f['gh']['A']], $amounts[$f['gh']['B']], $amounts[$f['gh']['C']]]);
+        $this->assertSame('50000.00', DB::table('cost_allocations')->where('expense_id', $op['entity_id'])->value('amount'));
     }
 
     public function test_batch_rejects_stale_member_list(): void

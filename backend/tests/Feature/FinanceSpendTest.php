@@ -265,4 +265,215 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame($sheetBefore['lines'], $sheetAfter['lines']);
         $this->assertSame($overviewBefore, $overview());
     }
+
+    /** Records a spend in GH A on the Benih line and returns its operation. */
+    private function recorded(array $f, array $payload = []): array
+    {
+        $op = $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $this->line($f['sheet'], 'Benih')['id'], ...$payload]);
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+
+        return $op;
+    }
+
+    private function correct(array $op, array $payload, int $version = 1): \Illuminate\Testing\TestResponse
+    {
+        $p = array_diff_key($op['payload'], ['entry_batch_id' => 1]);
+
+        return $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $this->operation('expense', [...$p, ...$payload], 'update', $op['entity_id'], $version));
+    }
+
+    private function cancelSpend(string $id, int $version, array $payload = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v2/expenses/'.$id.'/cancel', $this->operation('expense', $payload, 'cancel', $id, $version));
+    }
+
+    private function farmAction(string $farm, string $action, array $payload): void
+    {
+        $this->postJson('/api/v2/farm-seasons/'.$farm.'/'.$action,
+            $this->operation('farm_season', $payload, $action, $farm, (int) DB::table('farm_seasons')->where('id', $farm)->value('version')))->assertOk();
+    }
+
+    public function test_spend_correction_updates_payment_and_auto_allocation_together(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $nutrisi = $this->line($f['sheet'], 'Nutrisi AB Mix');
+
+        $patch = $this->correct($op, ['amount' => '300000', 'cost_line_id' => $nutrisi['id'], 'notes' => 'Salah baris']);
+
+        $patch->assertOk()->assertJsonPath('data.amount', '300000.00')->assertJsonPath('data.cost_line_name', 'Nutrisi AB Mix')
+            ->assertJsonPath('data.cost_class', $nutrisi['cost_class'])->assertJsonPath('data.version', 2);
+        $expense = DB::table('expenses')->sole();
+        $this->assertSame('300000.00', $expense->allocated_amount);
+        $this->assertSame($nutrisi['id'], $expense->cost_line_id);
+        $allocation = DB::table('cost_allocations')->sole();
+        $this->assertSame('300000.00', $allocation->amount);
+        $this->assertSame('Otomatis: Nutrisi AB Mix', $allocation->allocation_basis);
+        $this->assertSame($nutrisi['cost_class'], $allocation->cost_class);
+        $this->assertSame('active', $allocation->record_state);
+        $this->assertEquals(2, $allocation->version);
+        $operation = $patch->json('operation_id');
+        $audit = DB::table('audit_logs')->where('operation_id', $operation)->where('entity_type', 'cost_allocation')->sole();
+        $this->assertEquals(2, $audit->version);
+        $this->assertSame('update', $audit->action);
+        $changes = json_decode($audit->changes, true);
+        $this->assertSame('250000.00', $changes['before']['amount']);
+        $this->assertSame('300000.00', $changes['after']['amount']);
+        $feed = DB::table('change_feed')->where('entity_type', 'cost_allocation')->where('version', 2)->sole();
+        $this->assertSame($f['a']['id'], $feed->greenhouse_id);
+        $this->assertSame($changes['after'], json_decode($feed->body, true));
+        $this->assertSame(2, DB::table('change_feed')->where('entity_type', 'expense_balance')->count());
+    }
+
+    public function test_correction_keeps_copied_line_after_sheet_line_removed(): void
+    {
+        $f = $this->spendFarm();
+        $lines = array_map(fn ($line) => ['id' => $line['id'], 'name' => $line['name'], 'cost_class' => $line['cost_class'],
+            'is_required' => $line['is_required'], 'amount' => $line['amount']], $f['sheet']['lines']);
+        $plastik = (string) Str::uuid();
+        $this->patchJson('/api/v2/season-cost-sheets/'.$f['sheet']['id'], $this->operation('season_cost_sheet',
+            ['lines' => [...$lines, ['id' => $plastik, 'name' => 'Plastik', 'cost_class' => 'FC', 'is_required' => false, 'amount' => '0.00']]],
+            'update', $f['sheet']['id'], $f['sheet']['version']))->assertOk();
+        $op = $this->recorded($f, ['cost_line_id' => $plastik]);
+        $sheet = $this->sheet($f['farm']);
+        $this->patchJson('/api/v2/season-cost-sheets/'.$sheet['id'],
+            $this->operation('season_cost_sheet', ['lines' => $lines], 'update', $sheet['id'], $sheet['version']))->assertOk();
+        $this->assertNotContains('Plastik', array_column($this->sheet($f['farm'])['lines'], 'name'));
+
+        $this->correct($op, ['amount' => '275000'])->assertOk()
+            ->assertJsonPath('data.cost_line_name', 'Plastik')->assertJsonPath('data.cost_class', 'FC')->assertJsonPath('data.cost_line_id', $plastik);
+        $this->assertSame('Otomatis: Plastik', DB::table('cost_allocations')->value('allocation_basis'));
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $plastik]))
+            ->assertStatus(422)->assertJsonPath('field_errors.cost_line_id.0', 'Pilih biaya dari lembar musim ini.');
+    }
+
+    public function test_spend_correction_can_switch_to_typed_line(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $payload = array_diff_key($op['payload'], ['cost_line_id' => 1]);
+
+        $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $this->operation('expense',
+            [...$payload, 'cost_line_name' => 'Tali', 'cost_class' => 'FC'], 'update', $op['entity_id'], 1))
+            ->assertOk()->assertJsonPath('data.cost_line_id', null)->assertJsonPath('data.cost_line_name', 'Tali')->assertJsonPath('data.cost_class', 'FC');
+        $allocation = DB::table('cost_allocations')->sole();
+        $this->assertSame('FC', $allocation->cost_class);
+        $this->assertSame('Otomatis: Tali', $allocation->allocation_basis);
+    }
+
+    public function test_spend_correction_keeps_greenhouse_and_positive_amount(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+
+        $this->correct($op, ['greenhouse_id' => $f['b']['id']])
+            ->assertStatus(422)->assertJsonPath('message', 'Greenhouse tidak dapat dipindah; batalkan lalu catat ulang.');
+        $this->correct($op, ['amount' => '0'])->assertStatus(422)->assertJsonPath('field_errors.amount.0', 'Nominal harus lebih dari nol.');
+        $this->correct($op, ['cost_line_id' => $this->line($f['sheet'], StandardCostCatalog::REQUIRED[0]['name'])['id']])
+            ->assertStatus(422)->assertJsonPath('field_errors.cost_line_id.0', 'Biaya penyusutan dicatat lewat aset, bukan belanja.');
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_name' => 'Tali', 'cost_class' => 'VC', 'amount' => '0.00']))
+            ->assertStatus(422)->assertJsonPath('field_errors.amount.0', 'Nominal harus lebih dari nol.');
+        $this->assertEquals(1, DB::table('expenses')->value('version'));
+        $this->assertSame('250000.00', DB::table('cost_allocations')->sole()->amount);
+    }
+
+    public function test_spend_cancel_cancels_auto_allocation_first(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+
+        $cancel = $this->cancelSpend($op['entity_id'], 1)->assertOk()->assertJsonPath('data.record_state', 'cancelled')->assertJsonPath('data.version', 2);
+
+        $expense = DB::table('expenses')->sole();
+        $this->assertSame('cancelled', $expense->record_state);
+        $this->assertSame('0.00', $expense->allocated_amount);
+        $allocation = DB::table('cost_allocations')->sole();
+        $this->assertSame('cancelled', $allocation->record_state);
+        $this->assertEquals(2, $allocation->version);
+        $audits = DB::table('audit_logs')->where('operation_id', $cancel->json('operation_id'))->orderBy('id')->get();
+        $this->assertSame([['expense', 'cancel'], ['cost_allocation', 'cancel']], $audits->map(fn ($a) => [$a->entity_type, $a->action])->all());
+        $this->assertTrue((bool) DB::table('change_feed')->where('entity_type', 'cost_allocation')->where('version', 2)->value('tombstone'));
+        $this->getJson('/api/v2/expenses/'.$op['entity_id'].'/availability')->assertOk()
+            ->assertJsonPath('data.active', false)->assertJsonPath('data.allocated_amount', '0.00');
+    }
+
+    public function test_auto_allocation_cannot_be_edited_or_cancelled_directly(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $allocation = DB::table('cost_allocations')->sole();
+
+        $this->patchJson('/api/v2/cost-allocations/'.$allocation->id, $this->operation('cost_allocation', ['expense_id' => $op['entity_id'],
+            'season_id' => $allocation->season_id, 'amount' => '100000', 'cost_class' => 'VC', 'allocation_basis' => 'Ubah'], 'update', $allocation->id, 1))
+            ->assertStatus(422)->assertJsonPath('message', 'Bagian ini ikut belanjanya. Ubah atau batalkan belanjanya.');
+        $this->postJson('/api/v2/cost-allocations/'.$allocation->id.'/cancel', $this->operation('cost_allocation', [], 'cancel', $allocation->id, 1))
+            ->assertStatus(422)->assertJsonPath('message', 'Bagian ini ikut belanjanya. Ubah atau batalkan belanjanya.');
+        $this->assertSame('active', DB::table('cost_allocations')->value('record_state'));
+        $this->assertEquals(1, DB::table('cost_allocations')->value('version'));
+    }
+
+    public function test_manual_allocation_to_spend_payment_is_rejected(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $season = DB::table('cost_allocations')->value('season_id');
+
+        $this->postJson('/api/v2/cost-allocations', $this->operation('cost_allocation', ['expense_id' => $op['entity_id'],
+            'season_id' => $season, 'amount' => '1', 'cost_class' => 'VC', 'allocation_basis' => 'Manual']))
+            ->assertStatus(422)->assertJsonPath('message', 'Belanja ini sudah masuk ke musimnya.');
+        $this->assertSame(1, DB::table('cost_allocations')->count());
+    }
+
+    public function test_spend_correction_rejected_while_season_closed_and_allowed_after_reopen(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $this->farmAction($f['farm'], 'close', ['notes' => null]);
+
+        $this->correct($op, ['amount' => '300000'])->assertStatus(409)->assertJsonPath('code', 'season_closed')
+            ->assertJsonPath('message', 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.');
+        $this->cancelSpend($op['entity_id'], 1)->assertStatus(409)->assertJsonPath('code', 'season_closed');
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_name' => 'Tali', 'cost_class' => 'VC']))
+            ->assertStatus(409)->assertJsonPath('code', 'season_closed')
+            ->assertJsonPath('message', 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.');
+        $this->assertSame('250000.00', DB::table('expenses')->sole()->amount);
+
+        $this->farmAction($f['farm'], 'reopen', ['reason' => 'Koreksi belanja']);
+        $this->correct($op, ['amount' => '300000'])->assertOk()->assertJsonPath('data.amount', '300000.00');
+        $this->assertSame('300000.00', DB::table('cost_allocations')->sole()->amount);
+    }
+
+    public function test_spend_in_greenhouse_with_closed_member_season_asks_to_reopen(): void
+    {
+        $f = $this->spendFarm();
+        DB::table('seasons')->where('greenhouse_id', $f['a']['id'])->update(['status' => 'closed']);
+
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_name' => 'Tali', 'cost_class' => 'VC']))
+            ->assertStatus(409)->assertJsonPath('code', 'season_closed');
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['b']['id'], 'cost_line_name' => 'Tali', 'cost_class' => 'VC']))
+            ->assertCreated();
+    }
+
+    public function test_legacy_payment_refuses_spend_keys(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $category = $this->createMaster('expense_categories', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Kategori sintetis']);
+        $payload = ['greenhouse_id' => $ctx['gh']['id'], 'category_id' => $category['id'], 'amount' => '100',
+            'paid_at' => '2026-10-29T00:30:00+07:00', 'payment_kind' => 'operating', 'notes' => ''];
+        $op = $this->operation('expense', $payload);
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        $id = $op['entity_id'];
+
+        foreach ([['cost_class' => 'VC'], ['cost_line_name' => 'Tali'], ['cost_line_id' => (string) Str::uuid()],
+            ['cost_line_name' => 'Tali', 'cost_class' => 'VC', 'category_id' => null, 'payment_kind' => null]] as $extra) {
+            $body = array_filter([...$payload, ...$extra], fn ($v) => $v !== null);
+            $this->patchJson('/api/v2/expenses/'.$id, $this->operation('expense', $body, 'update', $id, 1))
+                ->assertStatus(422)->assertJsonPath('message', 'Pembayaran lama tetap memakai kategori.');
+        }
+        $this->cancelSpend($id, 1, ['whole_batch' => true])->assertStatus(422)->assertJsonPath('message', 'Pembayaran lama tetap memakai kategori.');
+        $this->assertEquals(1, DB::table('expenses')->value('version'));
+        $this->patchJson('/api/v2/expenses/'.$id, $this->operation('expense', [...$payload, 'amount' => '120'], 'update', $id, 1))->assertOk();
+        $this->cancelSpend($id, 2)->assertOk()->assertJsonPath('data.record_state', 'cancelled');
+    }
 }

@@ -134,18 +134,25 @@ final class ExpenseController extends Controller
     private function perform(Request $request, string $financeResource, string $action, ?string $id = null)
     {
         $payload = $request->input('payload');
-        // Belanja (8 Dec 2026): a create naming a cost sheet line goes to SpendService; correction/cancel of those rows follows in Task 5.
-        $spend = $financeResource === 'expenses' && $action === 'create' && is_array($payload) && SpendService::isSpendPayload($payload);
-        $oldShape = $spend ? 'sometimes' : 'required';
-        // Batch and FC/VC fields belong to a spend create only; an old-shape payload carrying them is refused, not silently dropped.
-        $onlySpend = $spend ? 'sometimes' : 'prohibited';
-        $rules = $action === 'cancel' ? ($financeResource === 'expenses' ? ['whole_batch' => 'sometimes|boolean'] : []) : ($financeResource === 'expenses' ? [
+        $expenses = $financeResource === 'expenses';
+        // Belanja (8 Dec 2026): a create naming a cost sheet line, and every correction or cancel of a row saved that way,
+        // goes to SpendService. The row decides before the rules: a spend row accepts FC/VC, a category row refuses it.
+        $spendRow = $expenses && $action !== 'create' && $id !== null && SpendService::isSpendRow($id);
+        $spend = $spendRow || ($expenses && $action === 'create' && is_array($payload) && SpendService::isSpendPayload($payload));
+        // An old row corrected with spend keys reaches ExpenseService, which names the problem instead of a missing category.
+        $legacyWithSpendKeys = ! $spend && $action !== 'create' && is_array($payload)
+            && array_intersect_key($payload, array_flip(['cost_line_id', 'cost_line_name', 'cost_class'])) !== [];
+        $oldShape = $spend || $legacyWithSpendKeys ? 'sometimes' : 'required';
+        $spendClass = $spend || $legacyWithSpendKeys ? 'sometimes' : 'prohibited';
+        // Batch fields belong to a spend create only; an old-shape payload carrying them is refused, not silently dropped.
+        $onlySpendCreate = $spend && $action === 'create' ? 'sometimes' : 'prohibited';
+        $rules = $action === 'cancel' ? ($expenses ? ['whole_batch' => 'sometimes|boolean'] : []) : ($expenses ? [
             'greenhouse_id' => ['required', OperationInput::UUID], 'category_id' => [$oldShape, OperationInput::UUID],
             'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal pembayaran')], 'amount' => 'required|string|max:30',
             'payment_kind' => $oldShape.'|in:operating,asset_acquisition', 'notes' => 'present|string|max:2000',
             'cost_line_id' => ['sometimes', OperationInput::UUID], 'cost_line_name' => ['sometimes', 'filled', 'string', 'max:150', 'regex:/\S/u'],
-            'cost_class' => $onlySpend.'|in:FC,VC', 'entry_batch_id' => [$onlySpend, OperationInput::UUID],
-            'split' => $onlySpend.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,expense_id',
+            'cost_class' => $spendClass.'|in:FC,VC', 'entry_batch_id' => [$onlySpendCreate, OperationInput::UUID],
+            'split' => $onlySpendCreate.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,expense_id',
             'split.*.greenhouse_id' => ['required', OperationInput::UUID, 'distinct'], 'split.*.expense_id' => ['required', OperationInput::UUID, 'distinct'],
         ] : ['expense_id' => ['required', OperationInput::UUID], 'season_id' => ['required', OperationInput::UUID],
             'amount' => 'required|string|max:30', 'cost_class' => 'required|in:FC,VC', 'allocation_basis' => ['required', 'string', 'max:2000', 'regex:/\S/u']]);

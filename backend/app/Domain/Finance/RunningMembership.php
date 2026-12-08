@@ -47,9 +47,21 @@ final class RunningMembership
         return [$farm, $query->get()->all()];
     }
 
+    /** The greenhouse's most recent membership (highest sequence), open or not, or null when it never joined a farm season. */
+    public static function latest(string $greenhouseId): ?object
+    {
+        return DB::table('seasons')->join('farm_seasons', 'farm_seasons.id', '=', 'seasons.farm_season_id')
+            ->where('seasons.greenhouse_id', $greenhouseId)->orderByDesc('seasons.sequence')->orderByDesc('seasons.id')
+            ->select('seasons.id', 'seasons.status', 'farm_seasons.status as farm_status')->first();
+    }
+
     /**
      * Active greenhouses whose member season is open, ordered by name then id with PHP strcmp so the order (and the
      * greenhouse that takes the leftover cents of a split) does not depend on the MySQL collation.
+     *
+     * The read takes no lock and is still current: MutationLedger::run locks sync_state FOR UPDATE before any consistent
+     * read, so this REPEATABLE READ transaction's snapshot starts after every committed operation, and every writer of
+     * memberships, season status or greenhouse activity goes through that ledger.
      *
      * @return list<object{greenhouse_id: string, name: string, season_id: string}>
      */
