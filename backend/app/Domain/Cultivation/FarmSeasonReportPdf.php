@@ -26,7 +26,7 @@ final class FarmSeasonReportPdf
             .'@page{margin:38px 42px 56px}body{font-family:"DejaVu Sans",sans-serif;font-size:11px;line-height:1.45;color:#172a24}'
             .'h1{font-size:21px;color:#14532d;margin:4px 0 4px}h2{font-size:13px;color:#14532d;margin:18px 0 6px;page-break-after:avoid}'
             .'p{margin:4px 0}.brand{font-size:9px;letter-spacing:2px;color:#527060}.muted{color:#527060}'
-            .'table{border-collapse:collapse;width:100%;margin:4px 0;page-break-inside:auto}tr{page-break-inside:avoid}'
+            .'table{border-collapse:collapse;width:100%;margin:4px 0 16px;page-break-inside:auto}tr{page-break-inside:avoid}'
             .'th{text-align:left;font-weight:bold;color:#527060;border-bottom:1px solid #c8d9ce;padding:4px 6px}'
             .'td{padding:4px 6px;border-bottom:1px solid #e1ebe4;vertical-align:top}.n{text-align:right;white-space:nowrap}'
             .'tr.total td{font-weight:bold;border-top:1px solid #c8d9ce;border-bottom:none}'

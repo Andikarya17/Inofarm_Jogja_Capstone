@@ -42,8 +42,11 @@ import java.math.BigDecimal
 /** One line of a frozen card: a muted label and its value. */
 internal data class ArchiveLine(val label: String, val value: String)
 
-/** Uang keluar nyata of a frozen copy: spend per cost line, then depreciation and assets bought, and the spend total. */
-internal data class ArchiveSpending(val lines: List<ArchiveLine>, val total: ArchiveLine)
+/**
+ * Uang keluar nyata of a frozen copy: spend per cost line adding up to [total], then depreciation and assets bought
+ * ([besides]), which are not part of that sum.
+ */
+internal data class ArchiveSpending(val lines: List<ArchiveLine>, val total: ArchiveLine, val besides: List<ArchiveLine>)
 
 /** What the frozen copy shows, read from the archive snapshot alone (never from live data). */
 internal data class ArchiveView(
@@ -112,9 +115,10 @@ internal data class ArchiveView(
                 spending = snapshot.optJSONObject("spending")?.let { spent ->
                     val sums = spent.getJSONObject("totals")
                     ArchiveSpending(
-                        spent.optJSONArray("lines").objects().map { ArchiveLine("${it.optString("name")} · ${it.optString("cost_class")}", FarmFormat.money(it.optString("amount"))) } +
-                            listOf(ArchiveLine("Penyusutan", money(sums, "depreciation")), ArchiveLine("Aset dibeli", money(sums, "assets_bought"))),
+                        spent.optJSONArray("lines").objects().map { ArchiveLine("${it.optString("name")} · ${it.optString("cost_class")}", FarmFormat.money(it.optString("amount"))) }
+                            .ifEmpty { listOf(ArchiveLine("Belum ada belanja tercatat", FarmFormat.money("0"))) },
                         ArchiveLine("Total belanja", money(sums, "spend")),
+                        listOf(ArchiveLine("Penyusutan", money(sums, "depreciation")), ArchiveLine("Aset dibeli", money(sums, "assets_bought"))),
                     )
                 },
             )
@@ -192,7 +196,8 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
         }
     }
 
-    val subtitle = view?.let { "${it.seasonName} · ${it.closedAt} · Salinan ke-${it.copyNumber}" }
+    // The copy number before the date: the shell bar keeps one line, and the date is also in the report itself.
+    val subtitle = view?.let { "${it.seasonName} · Salinan ke-${it.copyNumber} · ${it.closedAt}" }
     val inBar = rememberShellBar("Laporan musim", subtitle, backLabel, "farm-season-archive-back", onBack = onBack)
     Column(Modifier.fillMaxWidth().testTag("farm-season-archive-screen")) {
         if (!inBar) Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).padding(horizontal = FarmSpace.Tiny), verticalAlignment = Alignment.CenterVertically) {
@@ -216,7 +221,7 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
                     FrozenCard("Biaya standar", shown.costs, shown.costTotal, "farm-season-archive-costs")
                     shown.spending?.let {
                         FrozenCard("Uang keluar nyata", it.lines, it.total, "farm-season-archive-spending",
-                            note = "Pembanding saja. Angka resmi musim memakai biaya standar di atas.")
+                            note = "Pembanding saja. Angka resmi musim memakai biaya standar di atas.", besides = it.besides)
                     }
                     FrozenCard("Kegiatan tercatat", shown.activities.ifEmpty { listOf(ArchiveLine("Belum ada kegiatan tercatat", "0")) }, null, "farm-season-archive-activities")
                     ClosingNote(shown)
@@ -249,9 +254,10 @@ private fun DownloadButton(label: String, downloading: String?, format: String, 
     }
 }
 
-/** Mockup `.card.cp`: title, an optional muted note, muted label rows, a divider and the bold total. */
+/** Mockup `.card.cp`: title, an optional muted note, muted label rows, a divider and the bold total, then rows outside the total. */
 @Composable
-private fun FrozenCard(title: String, lines: List<ArchiveLine>, total: ArchiveLine?, tag: String, note: String? = null) {
+private fun FrozenCard(title: String, lines: List<ArchiveLine>, total: ArchiveLine?, tag: String, note: String? = null,
+                       besides: List<ArchiveLine> = emptyList()) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.farmCardShadow().fillMaxWidth().testTag(tag), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -262,6 +268,9 @@ private fun FrozenCard(title: String, lines: List<ArchiveLine>, total: ArchiveLi
                 HorizontalDivider(color = colors.surfaceVariant)
                 LineRow(it, colors.onSurface, bold = true)
             }
+            // Figures shown next to the total but not summed into it.
+            if (besides.isNotEmpty()) HorizontalDivider(color = colors.surfaceVariant)
+            besides.forEach { LineRow(it, colors.onSurfaceVariant, bold = false) }
         }
     }
 }

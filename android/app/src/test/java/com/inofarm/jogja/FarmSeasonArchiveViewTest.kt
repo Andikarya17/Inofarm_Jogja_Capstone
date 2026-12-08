@@ -34,13 +34,16 @@ class FarmSeasonArchiveViewTest {
     @Test fun spendingCardListsLinesDepreciationAssetsAndTotal() {
         val card = ArchiveView.from(archive(spending)).spending!!
 
+        // The rows above the line add up to Total belanja; depreciation and assets bought sit below it, outside the sum.
         assertEquals(listOf(
             ArchiveLine("Lainnya · FC", FarmFormat.money("50000.00")),
             ArchiveLine("Nutrisi AB Mix · VC", FarmFormat.money("450000.00")),
-            ArchiveLine("Penyusutan", FarmFormat.money("200000.00")),
-            ArchiveLine("Aset dibeli", FarmFormat.money("2000000.00")),
         ), card.lines)
         assertEquals(ArchiveLine("Total belanja", FarmFormat.money("500000.00")), card.total)
+        assertEquals(listOf(
+            ArchiveLine("Penyusutan", FarmFormat.money("200000.00")),
+            ArchiveLine("Aset dibeli", FarmFormat.money("2000000.00")),
+        ), card.besides)
     }
 
     @Test fun copyWithoutSpendingHasNoCardAndKeepsCopyNumber() {
