@@ -50,6 +50,13 @@ final class MutationLedger
                 'entity_type' => $operation['entity_type'], 'entity_id' => $operation['entity_id'], 'action' => $operation['action'],
                 'version' => $after['version'], 'reason' => $operation['payload']['reason'] ?? null,
                 'changes' => json_encode(['before' => $change['before'], 'after' => $after], JSON_THROW_ON_ERROR), 'server_at' => $now]);
+            // Companion records created in the same operation (e.g. an automatic cost allocation) need their own revision row.
+            foreach ($change['audits'] ?? [] as $audit) {
+                DB::table('audit_logs')->insert(['actor_id' => $actor->id, 'operation_id' => $operation['operation_id'],
+                    'entity_type' => $audit['entity_type'], 'entity_id' => $audit['entity_id'], 'action' => $audit['action'],
+                    'version' => $audit['after']['version'], 'reason' => $operation['payload']['reason'] ?? null,
+                    'changes' => json_encode(['before' => $audit['before'], 'after' => $audit['after']], JSON_THROW_ON_ERROR), 'server_at' => $now]);
+            }
             // Farm-wide records (cost sheets, customers) belong to no greenhouse feed; Android reads them online.
             // A farm_feed record (a sale spanning greenhouses) gets one greenhouse-less row that only managers pull.
             $farmFeed = $change['greenhouse_id'] === null && ($change['farm_feed'] ?? false) === true;

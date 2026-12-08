@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Sync\MutationLedger;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\FinanceTestCase;
 
 class FinanceSpendTest extends FinanceTestCase
@@ -31,6 +33,30 @@ class FinanceSpendTest extends FinanceTestCase
         $checks = collect(DB::select("SELECT CONSTRAINT_NAME n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()"))->pluck('n');
         $this->assertTrue($checks->contains('expense_source_shape'));
         $this->assertTrue($checks->contains('cost_allocation_origin'));
+    }
+
+    public function test_ledger_writes_extra_audits_with_the_same_operation(): void
+    {
+        $manager = $this->account();
+        $operation = $this->operation('expense', ['notes' => 'Pembayaran sintetis']);
+        $companionId = (string) Str::uuid();
+
+        app(MutationLedger::class)->run($manager, $operation, fn () => null, fn () => [
+            'greenhouse_id' => null, 'before' => null,
+            'after' => ['id' => $operation['entity_id'], 'version' => 1],
+            'audits' => [['entity_type' => 'cost_allocation', 'entity_id' => $companionId, 'action' => 'create',
+                'before' => null, 'after' => ['id' => $companionId, 'version' => 1]]],
+        ]);
+
+        $rows = DB::table('audit_logs')->where('operation_id', $operation['operation_id'])->orderBy('id')->get();
+        $this->assertCount(2, $rows);
+        $this->assertSame('expense', $rows[0]->entity_type);
+        $this->assertSame('cost_allocation', $rows[1]->entity_type);
+        $this->assertSame($companionId, $rows[1]->entity_id);
+        $this->assertEquals(1, $rows[1]->version);
+        $this->assertSame($rows[0]->actor_id, $rows[1]->actor_id);
+        $this->assertEquals($rows[0]->server_at, $rows[1]->server_at);
+        $this->assertSame($companionId, json_decode($rows[1]->changes, true)['after']['id']);
     }
 
     public function test_migration_27_checks_reject_bad_rows(): void
