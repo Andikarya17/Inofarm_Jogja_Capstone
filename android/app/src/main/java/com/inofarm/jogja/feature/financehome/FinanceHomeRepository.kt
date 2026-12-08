@@ -37,7 +37,7 @@ class FinanceHomeRepository(private val vault: FinanceSessionVault, private val 
         val operation = JSONObject().put("schema_version", "2").put("sync_epoch", epoch).put("operation_id", UUID.randomUUID().toString())
             .put("entity_id", sheet.id).put("entity_type", "season_cost_sheet").put("action", "update").put("base_version", sheet.version)
             .put("payload", JSONObject().put("lines", sheet.payloadLines()))
-        CostSheet.from(api.request(session.scope.server, session.token, "season-cost-sheets/${sheet.id}", "PATCH", operation).getJSONObject("data"))
+        CostSheet.from(api.request(session.scope.server, session.token, "season-cost-sheets/${sheet.id}", "PATCH", operation).getJSONObject("data")).keepRecordedFrom(sheet)
     }
 
     /**
