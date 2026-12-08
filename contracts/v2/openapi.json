@@ -24897,7 +24897,12 @@
           "updated_at",
           "balance_id",
           "category_name",
-          "category_version"
+          "category_version",
+          "cost_line_id",
+          "cost_line_name",
+          "cost_class",
+          "farm_season_id",
+          "entry_batch_id"
         ],
         "properties": {
           "greenhouse_id": {
@@ -24905,8 +24910,16 @@
             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
           },
           "category_id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null pada pembayaran belanja (cost_line_name terisi)."
           },
           "paid_at": {
             "type": "string",
@@ -24964,11 +24977,85 @@
             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
           },
           "category_name": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "category_version": {
-            "type": "integer",
-            "minimum": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_line_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Baris lembar biaya yang disalin; null untuk biaya Lainnya dan pembayaran lama."
+          },
+          "cost_line_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nama biaya yang disalin saat dicatat; terisi hanya pada belanja."
+          },
+          "cost_class": {
+            "anyOf": [
+              {
+                "enum": [
+                  "FC",
+                  "VC"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "farm_season_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_batch_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sama untuk semua pembayaran satu isian Semua GH."
           }
         }
       },
@@ -25140,7 +25227,8 @@
           "created_at",
           "updated_at",
           "season_name",
-          "season_version"
+          "season_version",
+          "origin"
         ],
         "properties": {
           "expense_id": {
@@ -25205,6 +25293,13 @@
           "season_version": {
             "type": "integer",
             "minimum": 1
+          },
+          "origin": {
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "description": "auto: dibuat server dari belanja, tidak bisa diubah atau dibatalkan lewat cost-allocations; data lama manual."
           }
         }
       },
@@ -34934,6 +35029,45 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "recorded": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lines",
+              "other"
+            ],
+            "description": "Belanja tercatat rata-rata per GH (HALF_UP 2 angka), hanya pada GET season-cost-sheets?farm_season_id= dan GET season-cost-sheets/{id}. Pembanding tampilan: tidak masuk totals, laporan, hash sumber atau PATCH.",
+            "properties": {
+              "lines": {
+                "description": "line_id lembar -> rata-rata per GH. Kosong dikirim sebagai [] (PHP), bukan {}.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[0-9]+\\.[0-9]{2}$"
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "maxItems": 0
+                  }
+                ]
+              },
+              "other": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Rata-rata biaya Lainnya (cost_line_id null) per GH; null bila tidak ada."
+              }
             }
           }
         }

@@ -1,0 +1,31 @@
+{
+  "operation": {
+    "schema_version": "2",
+    "sync_epoch": "10000000-0000-4000-8000-000000000004",
+    "entity_type": "expense",
+    "action": "create",
+    "base_version": null,
+    "operation_id": "10000000-0000-4000-8000-000000000022",
+    "entity_id": "10000000-0000-4000-8000-000000000012",
+    "payload": {
+      "greenhouse_id": "10000000-0000-4000-8000-000000000001",
+      "cost_line_name": "Ongkos kirim",
+      "cost_class": "VC",
+      "paid_at": "2026-12-08T09:30:00+07:00",
+      "amount": "100.01",
+      "notes": "Belanja Semua GH sintetis — bukan nilai produksi",
+      "entry_batch_id": "10000000-0000-4000-8000-000000000040",
+      "split": [
+        {
+          "greenhouse_id": "10000000-0000-4000-8000-000000000001",
+          "expense_id": "10000000-0000-4000-8000-000000000012"
+        },
+        {
+          "greenhouse_id": "10000000-0000-4000-8000-000000000003",
+          "expense_id": "10000000-0000-4000-8000-000000000013"
+        }
+      ]
+    }
+  },
+  "canonical_sha256": "3ef58e4ba5cfe37a70559ad1d92b62b0334aacb4b85099e16adef45cc68858f4"
+}

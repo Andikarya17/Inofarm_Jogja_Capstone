@@ -120,6 +120,26 @@
   ],
   "$defs": {
     "create": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/legacyCreate"
+        },
+        {
+          "$ref": "#/$defs/spendCreate"
+        }
+      ]
+    },
+    "update": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/legacyUpdate"
+        },
+        {
+          "$ref": "#/$defs/spendUpdate"
+        }
+      ]
+    },
+    "legacyCreate": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -158,9 +178,10 @@
           "type": "string",
           "maxLength": 2000
         }
-      }
+      },
+      "description": "Bentuk lama: kategori + jenis pembayaran. Tetap diterima; tidak membuat alokasi."
     },
-    "update": {
+    "legacyUpdate": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -205,7 +226,186 @@
           "maxLength": 1000,
           "pattern": "\\S"
         }
-      }
+      },
+      "description": "Koreksi pembayaran bentuk lama (baris dengan category_id). Kunci belanja (cost_line_*, cost_class) ditolak."
+    },
+    "spendCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "greenhouse_id",
+        "paid_at",
+        "amount",
+        "notes"
+      ],
+      "properties": {
+        "greenhouse_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "paid_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,2})?$",
+          "description": "Nominal ketikan pengelola; server menolak nol (422 amount)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "cost_line_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Baris aktif lembar biaya musim kebun GH ini; bukan 'Biaya penyusutan'."
+        },
+        "cost_line_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "pattern": "\\S",
+          "description": "Biaya Lainnya yang diketik; dipangkas spasi, bukan 'Biaya penyusutan'."
+        },
+        "cost_class": {
+          "enum": [
+            "FC",
+            "VC"
+          ]
+        },
+        "entry_batch_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Wajib bila ada split."
+        },
+        "split": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "greenhouse_id",
+              "expense_id"
+            ],
+            "properties": {
+              "greenhouse_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "expense_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          },
+          "description": "Semua GH aktif musim kebun, satu pembayaran per GH; harus memuat entity_id operasi untuk greenhouse_id. Nominal dibagi rata sen; sisa sen ke GH terakhir menurut nama lalu id."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "cost_line_id"
+          ],
+          "properties": {
+            "cost_line_name": false,
+            "cost_class": false
+          }
+        },
+        {
+          "required": [
+            "cost_line_name",
+            "cost_class"
+          ],
+          "properties": {
+            "cost_line_id": false
+          }
+        }
+      ],
+      "dependentRequired": {
+        "split": [
+          "entry_batch_id"
+        ]
+      },
+      "description": "Belanja dari lembar biaya: cost_line_id XOR (cost_line_name + cost_class). Server membuat satu alokasi otomatis penuh per pembayaran."
+    },
+    "spendUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "greenhouse_id",
+        "paid_at",
+        "amount",
+        "notes"
+      ],
+      "properties": {
+        "greenhouse_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "paid_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,2})?$",
+          "description": "Nominal ketikan pengelola; server menolak nol (422 amount)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "cost_line_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Baris aktif lembar biaya musim kebun GH ini; bukan 'Biaya penyusutan'."
+        },
+        "cost_line_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "pattern": "\\S",
+          "description": "Biaya Lainnya yang diketik; dipangkas spasi, bukan 'Biaya penyusutan'."
+        },
+        "cost_class": {
+          "enum": [
+            "FC",
+            "VC"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "\\S"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "cost_line_id"
+          ],
+          "properties": {
+            "cost_line_name": false,
+            "cost_class": false
+          }
+        },
+        {
+          "required": [
+            "cost_line_name",
+            "cost_class"
+          ],
+          "properties": {
+            "cost_line_id": false
+          }
+        }
+      ],
+      "description": "Koreksi belanja: GH tidak boleh pindah; alokasi otomatis ikut berubah. Tanpa entry_batch_id dan split."
     },
     "cancel": {
       "type": "object",
@@ -217,6 +417,10 @@
           "minLength": 1,
           "maxLength": 1000,
           "pattern": "\\S"
+        },
+        "whole_batch": {
+          "type": "boolean",
+          "description": "Hanya untuk baris belanja: batalkan semua baris aktif batch yang sama. Pembayaran bentuk lama menolak whole_batch dengan nilai apa pun, jadi jangan dikirim sama sekali."
         }
       }
     }
