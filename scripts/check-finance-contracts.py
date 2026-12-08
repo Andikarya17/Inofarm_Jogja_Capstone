@@ -331,7 +331,7 @@ legacy = json.loads((root / 'fixtures/expense-operation.json').read_text(encodin
 assert spend_validator.is_valid(legacy)
 line = one['payload']['cost_line_id']
 for patch in ({'category_id': legacy['payload']['category_id']}, {'cost_line_name': 'Lain', 'cost_class': 'VC'}, {'cost_line_id': None}, {'payment_kind': 'operating'}, {'split': batch['payload']['split']},
-              {'entry_batch_id': 'x'}):
+              {'entry_batch_id': 'x'}, {'entry_batch_id': batch['payload']['entry_batch_id']}):
     assert not spend_validator.is_valid({**one, 'payload': {**one['payload'], **patch}}), patch
 for patch in ({'cost_class': 'XX'}, {'cost_line_name': ' '}, {'cost_line_name': 'x' * 151}, {'cost_line_id': line},
               {'split': batch['payload']['split'][:1]}, {'split': [{**batch['payload']['split'][0], 'extra': 1}, batch['payload']['split'][1]]}):

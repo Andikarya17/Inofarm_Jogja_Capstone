@@ -288,6 +288,31 @@ class FinanceSpendBatchTest extends FinanceTestCase
         $this->assertNothingSaved();
     }
 
+    public function test_batch_id_only_with_split(): void
+    {
+        $f = $this->farm();
+        $op = $this->batch($f);
+        unset($op['payload']['split']);
+        $this->postJson('/api/v2/expenses', $op)->assertStatus(422)
+            ->assertJsonPath('field_errors.entry_batch_id.0', 'ID batch hanya untuk belanja beberapa greenhouse.');
+        $this->assertNothingSaved();
+    }
+
+    public function test_batch_id_already_used_is_refused_but_replay_succeeds(): void
+    {
+        $f = $this->farm();
+        $first = $this->batch($f);
+        $this->postJson('/api/v2/expenses', $first)->assertCreated();
+        $this->postJson('/api/v2/expenses', $first)->assertCreated();
+
+        $reused = $this->batch($f);
+        $reused['payload']['entry_batch_id'] = $first['payload']['entry_batch_id'];
+        $this->postJson('/api/v2/expenses', $reused)->assertStatus(422)
+            ->assertJsonPath('field_errors.entry_batch_id.0', 'ID batch ini sudah dipakai belanja lain. Muat ulang form.');
+        $this->assertSame(3, DB::table('expenses')->count());
+        $this->assertSame(3, DB::table('cost_allocations')->count());
+    }
+
     public function test_legacy_create_rejects_spend_only_fields(): void
     {
         $this->asUser($this->account());

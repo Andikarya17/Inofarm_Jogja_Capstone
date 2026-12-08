@@ -20,7 +20,7 @@ import java.util.UUID
 data class SpendEntryState(
     val draft: SpendDraft? = null, val errors: Map<String, String> = emptyMap(), val busy: Boolean = false,
     val reviewing: Boolean = false, val saved: Boolean = false, val message: String? = null, val changed: Long = 0,
-    /** Opened from a saved record (a correction or a refused send): its greenhouse and Semua GH stay as they are. */
+    /** Opened from a record the server accepted (a correction): its greenhouse and Semua GH stay as they are. */
     val locked: Boolean = false,
     /** The sheet line of the record being corrected, kept even when it has left the sheet. */
     val keptLine: KeptLine? = null,
@@ -62,7 +62,9 @@ class SpendEntryViewModel(private val repository: SpendRepository) : ViewModel()
         val draft = SpendDraft.from(record.id, record.greenhouseId, record.body, record.baseVersion ?: record.serverVersion)
         writtenGh = record.greenhouseId
         mutable.value = state.value.copy(draft = draft, errors = SpendErrors.fromServer(record.error), reviewing = false, saved = true, message = null,
-            locked = true, replaceRejected = replaceRejected,
+            // A refused new spend (members_changed, season_closed, no_running_season) stays open to fix: only a record the
+            // server holds keeps its greenhouse.
+            locked = record.serverVersion != null, replaceRejected = replaceRejected,
             keptLine = SpendOptions.keptLine(record.serverBody ?: record.body.takeUnless { it.has("_local_form") }))
         entry.start(record, draft)
     }
@@ -73,7 +75,8 @@ class SpendEntryViewModel(private val repository: SpendRepository) : ViewModel()
         if (state.value.locked) return
         val updated = change(draft)
         if (updated == draft) return
-        if (entry.touched) return edit { updated }
+        // A record already on the device (a refused send) cannot move to another greenhouse in place; edit re-creates it.
+        if (entry.touched || writtenGh != null) return edit { updated }
         mutable.value = state.value.copy(draft = updated); entry.start(null, updated)
     }
 
@@ -86,6 +89,8 @@ class SpendEntryViewModel(private val repository: SpendRepository) : ViewModel()
             val fresh = UUID.randomUUID().toString()
             updated = updated.copy(id = fresh, splitIds = updated.splitIds.mapValues { (_, id) -> if (id == draft.id) fresh else id })
             pauseAutosave(); writtenGh = null
+            // The new id has no refused send to replace; the refused one stays in Belum terkirim to be discarded.
+            mutable.value = state.value.copy(replaceRejected = false)
             entry.undo(viewModelScope, vault, draft.id, { session, ticket, id, origin -> repository.discard(session, ticket, id, origin) }) {
                 mutable.value = state.value.copy(changed = state.value.changed + 1, message = it)
             }

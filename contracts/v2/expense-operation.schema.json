@@ -278,7 +278,7 @@
         "entry_batch_id": {
           "type": "string",
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-          "description": "Wajib bila ada split."
+          "description": "Wajib bila ada split dan hanya bersama split; ID yang sudah dipakai belanja lain ditolak (422 entry_batch_id)."
         },
         "split": {
           "type": "array",
@@ -328,6 +328,9 @@
       "dependentRequired": {
         "split": [
           "entry_batch_id"
+        ],
+        "entry_batch_id": [
+          "split"
         ]
       },
       "description": "Belanja dari lembar biaya: cost_line_id XOR (cost_line_name + cost_class). Server membuat satu alokasi otomatis penuh per pembayaran."

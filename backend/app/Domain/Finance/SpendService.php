@@ -69,6 +69,10 @@ final class SpendService
         if (DB::table('expenses')->whereIn('id', array_values($parts))->exists()) {
             throw new DomainFailure('entity_exists', 'Identitas pengeluaran sudah digunakan.');
         }
+        // A replay never gets here (the ledger answers from its receipt), so a batch id already in use is another spend's.
+        if (isset($p['entry_batch_id']) && DB::table('expenses')->where('entry_batch_id', $p['entry_batch_id'])->exists()) {
+            throw ValidationException::withMessages(['entry_batch_id' => 'ID batch ini sudah dipakai belanja lain. Muat ulang form.']);
+        }
         foreach (array_keys($parts) as $partGh) {
             $this->expenses->writableGreenhouse($current, $partGh);
         }
@@ -337,6 +341,9 @@ final class SpendService
             if (! isset($p['entry_batch_id'])) {
                 $errors['entry_batch_id'] = 'Belanja beberapa greenhouse wajib punya ID batch.';
             }
+        } elseif (isset($p['entry_batch_id'])) {
+            // A batch id groups the rows of one Semua GH spend; on a single row it would let whole-batch cancel reach others.
+            $errors['entry_batch_id'] = 'ID batch hanya untuk belanja beberapa greenhouse.';
         }
         if (array_key_exists('category_id', $p)) {
             $errors['cost_line_id'] = 'Pilih salah satu: biaya dari lembar atau kategori lama.';

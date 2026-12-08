@@ -508,4 +508,26 @@ class FinanceStandardCostTest extends FinanceTestCase
         $this->assertSame($sorted([$line('Benih') => '300000.00', $line('Tenaga kerja') => '50000.00']), $sorted($solo['lines']));
         $this->assertSame('1000.00', $solo['other']);
     }
+    public function test_recorded_spend_on_a_removed_line_counts_as_other(): void
+    {
+        $this->asUser($this->account());
+        $gh = $this->createMaster('greenhouses', ['name' => 'GH A'])['id'];
+        $farm = $this->newFarm([$gh], 'Musim Baris Hilang', '2026-10-20');
+        $sheet = $this->farmSheet($farm['id']);
+        $tali = (string) Str::uuid();
+        $this->save($sheet, [...$this->lines($sheet), ['id' => $tali, 'name' => 'Tali', 'cost_class' => 'VC', 'amount' => '0', 'is_required' => false]])->assertOk();
+        $paidAt = \Carbon\CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'T10:00:00+07:00';
+        foreach ([['cost_line_id' => $tali, 'amount' => '2000'], ['cost_line_name' => 'Plastik', 'cost_class' => 'VC', 'amount' => '1000']] as $payload) {
+            $this->postJson('/api/v2/expenses', $this->operation('expense', ['greenhouse_id' => $gh, 'paid_at' => $paidAt, 'notes' => '', ...$payload]))->assertCreated();
+        }
+        $this->assertSame([$tali => '2000.00'], $this->farmSheet($farm['id'])['recorded']['lines']);
+
+        // Tali leaves the sheet: its spend is still shown, under Lainnya, so the recorded total does not drop.
+        $sheet = $this->farmSheet($farm['id']);
+        $this->save($sheet, array_values(array_filter($this->lines($sheet), fn ($line) => $line['id'] !== $tali)))->assertOk();
+        $after = $this->farmSheet($farm['id']);
+        $this->assertNotContains($tali, array_column($after['lines'], 'id'));
+        $this->assertSame([], $after['recorded']['lines']);
+        $this->assertSame('3000.00', $after['recorded']['other']);
+    }
 }

@@ -59,4 +59,23 @@ class FinancialDraftTest {
         assertTrue(com.inofarm.jogja.feature.history.batchSiblings(record(old),context).isEmpty())
         assertTrue(com.inofarm.jogja.feature.history.batchSiblings(record(row("e",batchId=org.json.JSONObject.NULL)),context).isEmpty())
     }
+    @Test fun new_payment_is_an_asset_purchase_and_an_unsent_draft_reopens_as_one() {
+        assertEquals("asset_acquisition",FinancialDraft.newPayment(gh).paymentKind)
+        // An autosaved new draft (never sent) reopens asset-only, even one kept as an operating payment before Belanja.
+        val draft=payment()
+        fun record(server:Long?,operation:String?)=com.inofarm.jogja.core.database.LocalRecord(draft.id,"expense",gh,1,null,server,draft.localJson(),null,operation,
+            com.inofarm.jogja.core.contracts.SyncState.LOCAL,null)
+        val (unsent,assetOnly)=FinancialDraft.opened(record(null,null))
+        assertTrue(assetOnly);assertEquals("asset_acquisition",unsent.paymentKind);assertFalse(unsent.lockedParents)
+        // A sent or saved old payment opens for correction with its own kind.
+        for(sent in listOf(record(3,null),record(null,UUID.randomUUID().toString()))) {
+            val (opened,fixed)=FinancialDraft.opened(sent,replaceRejected=true)
+            assertFalse(fixed);assertEquals("operating",opened.paymentKind);assertTrue(opened.lockedParents);assertTrue(opened.replaceValidationRejected)
+        }
+        // An allocation is never asset-only.
+        val allocation=allocation()
+        val (reopened,allocationOnly)=FinancialDraft.opened(com.inofarm.jogja.core.database.LocalRecord(allocation.id,"cost_allocation",gh,1,null,null,allocation.localJson(),null,null,
+            com.inofarm.jogja.core.contracts.SyncState.LOCAL,null))
+        assertFalse(allocationOnly);assertEquals("",reopened.paymentKind)
+    }
 }

@@ -178,7 +178,7 @@ final class SeasonCostSheetService
 
     /**
      * Spend recorded for the farm season, as an average per counted greenhouse (HALF_UP, 2 decimals): active auto allocations of
-     * active spend payments, keyed by cost line id; payments without a line ("Lainnya") go to `other`. Kept out of publicSheet so
+     * active spend payments, keyed by active cost line id; payments without a line ("Lainnya") or on a line since removed go to `other`. Kept out of publicSheet so
      * sheet audit rows and report source hashes stay as they were.
      *
      * @return array{lines: array<string,string>, other: ?string}
@@ -200,14 +200,23 @@ final class SeasonCostSheetService
             ->where('expenses.record_state', 'active')->whereNotNull('expenses.cost_line_name')
             ->where('expenses.farm_season_id', $sheet->farm_season_id)->whereIn('expenses.greenhouse_id', $ghIds)
             ->groupBy('expenses.cost_line_id')->selectRaw('expenses.cost_line_id as line_id, SUM(cost_allocations.amount) as total')->get();
-        $out = $empty;
+        // Spend on a line later removed from the sheet would show nowhere (only active lines are listed), so it joins Lainnya.
+        $active = DB::table('season_cost_lines')->where('sheet_id', $sheet->id)->where('active', true)->pluck('id')->flip();
+        $totals = [];
+        $other = null;
         foreach ($sums as $row) {
-            $average = self::halfUpDivide((string) $row->total, $count);
-            if ($row->line_id === null) {
-                $out['other'] = $average;
+            if ($row->line_id !== null && $active->has($row->line_id)) {
+                $totals[$row->line_id] = (string) $row->total;
             } else {
-                $out['lines'][$row->line_id] = $average;
+                $other = bcadd($other ?? '0', (string) $row->total, 2);
             }
+        }
+        $out = $empty;
+        foreach ($totals as $lineId => $total) {
+            $out['lines'][$lineId] = self::halfUpDivide($total, $count);
+        }
+        if ($other !== null) {
+            $out['other'] = self::halfUpDivide($other, $count);
         }
 
         return $out;

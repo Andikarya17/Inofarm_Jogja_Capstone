@@ -235,13 +235,14 @@ class FinanceSpendTest extends FinanceTestCase
     public function test_spend_replay_returns_same_receipt_without_second_allocation(): void
     {
         $f = $this->spendFarm();
-        $op = $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $this->line($f['sheet'], 'Benih')['id'], 'entry_batch_id' => (string) Str::uuid()]);
+        // A single-greenhouse spend has no batch id (review akhir F2: entry_batch_id only with split).
+        $op = $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $this->line($f['sheet'], 'Benih')['id']]);
 
         $first = $this->postJson('/api/v2/expenses', $op)->assertCreated()->json();
         $second = $this->postJson('/api/v2/expenses', $op)->assertCreated()->json();
 
         $this->assertEquals($first, $second);
-        $this->assertSame($op['payload']['entry_batch_id'], $first['data']['entry_batch_id']);
+        $this->assertNull($first['data']['entry_batch_id']);
         $this->assertSame(1, DB::table('cost_allocations')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('entity_type', 'cost_allocation')->count());
     }

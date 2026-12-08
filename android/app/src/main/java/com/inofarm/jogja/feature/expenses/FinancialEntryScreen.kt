@@ -67,7 +67,9 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     initialKind: String = RecordKind.EXPENSE.wire, linkRevision: Int = 0,
     homeRepository: com.inofarm.jogja.feature.managerhome.ManagerHomeRepository? = null, ticket: Long = 0L, syncUpdate: Long = 0L,
     /** Opens an expense for correction; spend records go to the Belanja form. */
-    openExpense: (LocalRecord, Boolean) -> Unit = entry::open) {
+    openExpense: (LocalRecord, Boolean) -> Unit = entry::open,
+    /** "Catat pembayaran": the Belanja form, as Catat â†’ Uang keluar; [String] is the greenhouse picked here. */
+    onNewPayment: (String) -> Unit) {
     // The greenhouse picked for real costs stays picked while the app runs (per account), instead of resetting to
     // "Belum dipilih" each time the tab is left (QA 28 Nov 2026).
     var gh by rememberSaveable {mutableStateOf(LastFinanceGreenhouse.of(session.scope.key))}
@@ -129,7 +131,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                                 modifier=Modifier.weight(1f).heightIn(min=FarmSpace.Touch).testTag("finance-tools")) {
                                 Text("Alat keuangan", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                             }
-                            Button(onClick={entry.new(RecordKind.EXPENSE,gh)},enabled=canRecord,shape=RoundedCornerShape(14.dp), contentPadding = pad,
+                            Button(onClick={onNewPayment(gh)},enabled=canRecord,shape=RoundedCornerShape(14.dp), contentPadding = pad,
                                 modifier=Modifier.weight(1.25f).heightIn(min=FarmSpace.Touch).testTag("expense-new")) {
                                 Text("Catat pembayaran", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
