@@ -41,6 +41,15 @@ Emulator `Inofarm_Botanical_API30`, mode terang, APK `56304f0`. Laravel dari `ba
 
 Total alokasi aktif akhir: GH A 800000.00, GH B 425000.00.
 
+## Perbaikan dari review akhir (`be62138`, sesudah uji emulator di atas)
+
+- Tombol "Catat pembayaran" di layar Biaya nyata kini membuka form Belanja (sama dengan Catat → Uang keluar). Form lama hanya untuk pembelian aset pada catatan baru, termasuk draf baru yang dibuka ulang; koreksi pembayaran kategori lama tetap memakai form lama. Dicek di emulator: "Catat pembayaran" dengan GH A terpilih membuka "Catat belanja" dengan GH A terpilih; "Catat pembayaran aset" menampilkan "Jenis pembayaran: Pembelian aset" tanpa pilihan Operasi.
+- `entry_batch_id` hanya diterima bersama `split` dan ditolak bila sudah dipakai (422), replay operasi yang sama tetap 201.
+- Belanja pada baris yang kemudian dihapus dari lembar masuk ke `recorded.other`.
+- Belanja baru yang ditolak server (`members_changed`, `season_closed`, `no_running_season`) dibuka kembali tanpa terkunci sehingga bisa diperbaiki.
+- Sesudah perbaikan: backend **481 tes / 13.166 assertion**, JVM **369**, lint 0 error, checker kontrak lulus.
+- Instrumentasi yang memakai `expense-new` untuk mengisi form operasi lama (`FinanceEntryUiTest` sekitar baris 998 dan helper `financialForm()`, `FinanceBackendDeviceTest.queueFinancialPaymentWithBackendOffline`) kini mendarat di form Belanja dan perlu diperbarui; belum dijalankan.
+
 ## Temuan selama uji
 
 - `php artisan serve` membuang variabel lingkungan yang juga ada di `.env` (Laravel hanya meneruskan daftar tertentu ke proses anak), sehingga `DB_DATABASE=inofarm_test` di depan `artisan serve` **tidak** berlaku dan server membaca `.env` (`inofarm_finance_local`). Ini terjadi sekali selama uji ini. Permintaan yang masuk hanya baca dari sesi lama aplikasi (sudah kedaluwarsa), satu logout dan dua login gagal; token terakhir dipakai 7 Desember, tidak ada data yang ditulis (dicek baca-saja). Server kemudian dijalankan dengan `php -S ... server.php` langsung, dan login akun fixture (hanya ada di `inofarm_test`) membuktikan koneksinya. Untuk uji berikutnya: jangan memakai `artisan serve` dengan override env; pakai `--env=testing` dengan `.env.testing` atau `php -S` langsung, lalu buktikan database dengan login akun fixture.
