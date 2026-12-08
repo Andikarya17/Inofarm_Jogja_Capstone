@@ -22,6 +22,13 @@ Fase 4 membuat satu halaman **Kelayakan kebun**:
 - **Tidak ada nilai bawaan untuk bunga dan proyeksi.** Aturan proyek: diskonto, harga dan target tidak boleh jadi default produksi. Kosong berarti indikator yang membutuhkannya "Belum bisa dihitung".
 - **Tanpa laba, R/C, B/C, BEP** (keputusan 8 Desember).
 
+Empat keputusan berikut dijawab pengguna pada 9 Desember 2026, sebelum plan ditulis. Bila bertentangan dengan bagian lain spec ini, keputusan ini yang berlaku.
+
+- **K1. Penjualan sama dengan Keuangan** (mempersempit "Seluruh kebun" di aturan hitung 5). Penjualan musim kebun yang masih **berjalan** hanya dihitung dari GH aktif, memakai `SaleShares::counted`: penjualan satu GH dihitung bila GH-nya aktif; penjualan lintas GH dihitung utuh bila ada baris di GH aktif anggota. Penjualan musim kebun yang **selesai** dihitung semua. Berlaku untuk `sales` di tahun `actual` maupun angka info di tahun `projection`.
+- **K2. Modal awal Rp0** (belum ada aset): angka NPV tetap tampil, tetapi kalimat dari `investmentConclusion` tidak ditampilkan; gantinya "Kesimpulan muncul setelah ada aset tercatat." Bila NPV belum bisa dihitung, tidak ada kalimat kesimpulan maupun pengganti. Teks kecil "Bahan pertimbangan, …" tetap.
+- **K3. PP dan DPP diformat dengan `investmentValue` apa adanya:** "3 tahun", "2,5 tahun". Menggantikan tulisan "3,0 tahun" di bagian Verifikasi akhir.
+- **K4. Lembar biaya belum lengkap** pada tahun `actual`: baris rincian tetap tampil sebagai "Penjualan Rp… − biaya musim belum diketahui − aset Rp…", dengan alasan bernada amber di bawahnya.
+
 ## Pendekatan
 
 | Pilihan | Isi | Untung/rugi |
