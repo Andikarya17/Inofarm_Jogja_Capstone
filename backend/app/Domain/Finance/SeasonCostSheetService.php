@@ -211,6 +211,15 @@ final class SeasonCostSheetService
                 $other = bcadd($other ?? '0', (string) $row->total, 2);
             }
         }
+        // Depreciation (Fase 2): active allocations, automatic and manual, into the counted member seasons. Asset
+        // purchases themselves are never summed on any line.
+        $depreciation = (string) DB::table('depreciation_allocations')->where('record_state', 'active')
+            ->whereIn('season_id', $this->countedMembers($sheet, $farm)->select('seasons.id'))->sum('amount');
+        $depreciationLine = DB::table('season_cost_lines')->where('sheet_id', $sheet->id)->where('active', true)
+            ->where('name', StandardCostCatalog::REQUIRED[0]['name'])->value('id');
+        if ($depreciationLine !== null && bccomp($depreciation, '0', 2) > 0) {
+            $totals[$depreciationLine] = bcadd($totals[$depreciationLine] ?? '0', $depreciation, 2);
+        }
         $out = $empty;
         foreach ($totals as $lineId => $total) {
             $out['lines'][$lineId] = self::halfUpDivide($total, $count);

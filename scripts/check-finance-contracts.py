@@ -344,3 +344,27 @@ upd = {k: v for k, v in one['payload'].items()}
 assert spend_validator.is_valid({**one, 'action': 'update', 'base_version': 1, 'payload': {**upd, 'reason': 'Koreksi'}})
 assert not spend_validator.is_valid({**one, 'action': 'update', 'base_version': 1, 'payload': {**upd, 'entry_batch_id': batch['payload']['entry_batch_id']}})
 print('Expense spend envelope, cost line xor typed line, batch split and whole_batch cancel: PASS')
+
+asset_schema = json.loads((root / 'asset-operation.schema.json').read_text(encoding='utf-8'))
+asset_validator = Draft202012Validator(asset_schema, format_checker=wire_formats)
+for name in ('asset-purchase-operation', 'asset-purchase-batch-operation'):
+    asset_fixture = json.loads((root / f'fixtures/{name}.json').read_text(encoding='utf-8'))
+    asset_validator.validate(asset_fixture['operation'])
+    assert hashlib.sha256(json.dumps(asset_fixture['operation'], sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest() == asset_fixture['canonical_sha256'], name
+buy = json.loads((root / 'fixtures/asset-purchase-operation.json').read_text(encoding='utf-8'))['operation']
+buy_batch = json.loads((root / 'fixtures/asset-purchase-batch-operation.json').read_text(encoding='utf-8'))['operation']
+old_asset = {**buy, 'payload': {'expense_id': buy['entity_id'], 'name': 'Pompa', 'cost': '100.00', 'residual': '0.00', 'life_years': 3,
+                                'in_service_date': '2026-01-01', 'usage_basis': 'Manual'}}
+assert asset_validator.is_valid(old_asset)
+for patch in ({'expense_id': buy['entity_id']}, {'life_years': 0}, {'life_years': 101}, {'name': ' '}, {'cost': '1e2'}, {'residual': '-1'},
+              {'paid_at': '2026-12-08'}, {'in_service_date': '2026-12-08'}, {'split': buy_batch['payload']['split']}, {'entry_batch_id': buy_batch['payload']['entry_batch_id']}):
+    assert not asset_validator.is_valid({**buy, 'payload': {**buy['payload'], **patch}}), patch
+for patch in ({'split': buy_batch['payload']['split'][:1]}, {'split': [{**buy_batch['payload']['split'][0], 'expense_id': buy['entity_id']}, buy_batch['payload']['split'][1]]}):
+    assert not asset_validator.is_valid({**buy_batch, 'payload': {**buy_batch['payload'], **patch}}), patch
+assert not asset_validator.is_valid({**buy_batch, 'payload': {k: v for k, v in buy_batch['payload'].items() if k != 'entry_batch_id'}})
+buy_update = {**buy['payload'], 'reason': 'Koreksi nota'}
+assert asset_validator.is_valid({**buy, 'action': 'update', 'base_version': 1, 'payload': buy_update})
+assert not asset_validator.is_valid({**buy, 'action': 'update', 'base_version': 1, 'payload': {**buy_update, 'split': buy_batch['payload']['split']}})
+assert asset_validator.is_valid({**buy, 'action': 'cancel', 'base_version': 1, 'payload': {'whole_batch': True}})
+assert not asset_validator.is_valid({**buy, 'action': 'cancel', 'base_version': 1, 'payload': {'whole_batch': 'ya'}})
+print('Asset purchase envelope, split and whole_batch cancel: PASS')

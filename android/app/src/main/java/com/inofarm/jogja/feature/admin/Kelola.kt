@@ -395,7 +395,8 @@ internal fun ColumnScope.GreenhouseSettingsPage(
                     chip = if (settings.targets == 0) "Belum diatur" else null) { push(listRoute(AdminResource.TARGET, id)) }
             }
         }
-        item("supply-title") { KelolaGroupTitle("Bahan, panen dan biaya") }
+        // Fase 2: no screen uses expense categories any more, so their row is gone.
+        item("supply-title") { KelolaGroupTitle("Bahan dan panen") }
         item("supply") {
             KelolaCard {
                 KelolaRow("Bahan", "${settings.materials} aktif", Modifier.testTag("gh-materials"), enabled, tile = FarmIcon.Flask to FarmTone.Neutral) { push(listRoute(AdminResource.MATERIAL, id)) }
@@ -403,8 +404,6 @@ internal fun ColumnScope.GreenhouseSettingsPage(
                 KelolaRow("Satuan", shortNames(settings.units), Modifier.testTag("gh-units"), enabled, tile = FarmIcon.BarChart to FarmTone.Neutral) { push(listRoute(AdminResource.UNIT, id)) }
                 FarmRowDivider(FarmSpace.Large)
                 KelolaRow("Kualitas panen", shortNames(settings.grades), Modifier.testTag("gh-grades"), enabled, tile = FarmIcon.Basket to FarmTone.Good) { push(listRoute(AdminResource.GRADE, id)) }
-                FarmRowDivider(FarmSpace.Large)
-                KelolaRow("Kategori biaya", "${settings.categories}", Modifier.testTag("gh-categories"), enabled, tile = FarmIcon.Wallet to FarmTone.Neutral) { push(listRoute(AdminResource.CATEGORY, id)) }
             }
         }
         if (state.options["greenhouses"].orEmpty().any { it.optString("id") != id }) item("copy") {

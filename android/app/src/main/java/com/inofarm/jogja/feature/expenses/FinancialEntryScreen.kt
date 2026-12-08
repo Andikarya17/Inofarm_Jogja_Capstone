@@ -68,6 +68,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     homeRepository: com.inofarm.jogja.feature.managerhome.ManagerHomeRepository? = null, ticket: Long = 0L, syncUpdate: Long = 0L,
     /** Opens an expense for correction; spend records go to the Belanja form. */
     openExpense: (LocalRecord, Boolean) -> Unit = entry::open,
+    openAsset: (LocalRecord, Boolean) -> Unit = asset.vm::open,
     /** "Catat pembayaran": the Belanja form, as Catat â†’ Uang keluar; [String] is the greenhouse picked here. */
     onNewPayment: (String) -> Unit) {
     // The greenhouse picked for real costs stays picked while the app runs (per account), instead of resetting to
@@ -90,7 +91,7 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
     key(kind) {
         HistoryScreen(session,context,when(kind) {RecordKind.ASSET -> asset.history;RecordKind.DEPRECIATION -> asset.depreciation;RecordKind.EXPENSE -> expense;RecordKind.SALE -> saleHistory;else -> allocation},when(kind) {RecordKind.ASSET -> asset.historyVm;RecordKind.DEPRECIATION -> asset.depreciationVm;RecordKind.EXPENSE -> expenseVm;RecordKind.SALE -> saleHistoryVm;else -> allocationVm},queue,
-            canopy=true,onEdit={record,replace -> if(kind in setOf(RecordKind.ASSET,RecordKind.DEPRECIATION)) {asset.vm.open(record,replace);if(kind==RecordKind.ASSET) asset.historyVm.close() else asset.depreciationVm.close()} else if(kind==RecordKind.SALE) {sales.open(record,replace,com.inofarm.jogja.feature.sales.saleStock(context));saleHistoryVm.close()} else if(kind==RecordKind.EXPENSE) {openExpense(record,replace);expenseVm.close()} else {entry.open(record,replace);allocationVm.close()}},kind=kind,onSync=onSync,contentFade=kindChanged,
+            canopy=true,onEdit={record,replace -> if(kind in setOf(RecordKind.ASSET,RecordKind.DEPRECIATION)) {if(kind==RecordKind.ASSET) openAsset(record,replace) else asset.vm.open(record,replace);if(kind==RecordKind.ASSET) asset.historyVm.close() else asset.depreciationVm.close()} else if(kind==RecordKind.SALE) {sales.open(record,replace,com.inofarm.jogja.feature.sales.saleStock(context));saleHistoryVm.close()} else if(kind==RecordKind.EXPENSE) {openExpense(record,replace);expenseVm.close()} else {entry.open(record,replace);allocationVm.close()}},kind=kind,onSync=onSync,contentFade=kindChanged,
             historyKindPicker={
                 FarmChoiceChips("Riwayat keuangan",selected,listOf(option(RecordKind.EXPENSE.wire,"Pembayaran"),option(RecordKind.SALE.wire,"Penjualan lunas"),option(RecordKind.COST_ALLOCATION.wire,"Alokasi biaya"),option(RecordKind.ASSET.wire,"Aset"),option(RecordKind.DEPRECIATION.wire,"Penyusutan")),"expense-history-kind",scroll=true) {
                     if (it != selected) { kindChanged = true; haptics.segmentTick() }
@@ -154,21 +155,10 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
                 verticalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
-                if (!canRecord) Notice("Pilih greenhouse pencatatan di Keuangan untuk mencatat transaksi atau aset.")
-                FarmSection("Catat dan alokasi") {
+                if (!canRecord) Notice("Pilih greenhouse pencatatan di Keuangan untuk mencatat penjualan.")
+                // Fase 2: assets are bought through Catat â†’ Uang keluar â†’ Beli aset, and depreciation follows the season close.
+                FarmSection("Catat") {
                     Column {
-                        FinanceTool("Catat pembayaran aset", "Pembelian alat atau bangunan, bebannya lewat penyusutan", FarmIcon.Wallet, "expense-asset-new", canRecord) {
-                            showTools = false; entry.newAsset(gh)
-                        }
-                        FarmRowDivider(44.dp + FarmSpace.Medium)
-                        FinanceTool("Catat perolehan aset", "Pilih pembayaran aset, nilai sisa, dan umur pakai", FarmIcon.Asset, "asset-new", canRecord) {
-                            showTools = false; asset.vm.new(gh, com.inofarm.jogja.feature.assets.AssetKind.ASSET)
-                        }
-                        FarmRowDivider(44.dp + FarmSpace.Medium)
-                        FinanceTool("Alokasi penyusutan", "Catat beban pemakaian aset per musim", FarmIcon.Depreciation, "depreciation-new", canRecord) {
-                            showTools = false; asset.vm.new(gh, com.inofarm.jogja.feature.assets.AssetKind.ALLOCATION)
-                        }
-                        FarmRowDivider(44.dp + FarmSpace.Medium)
                         FinanceTool("Catat penjualan lunas", "Pilih rincian panen, kg terjual, harga, dan waktu pelunasan", FarmIcon.Payment, "sale-new", canRecord) {
                             showTools = false; sales.new(gh)
                         }
@@ -390,7 +380,7 @@ internal object LastFinanceGreenhouse {
     FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("category", "amount", "paid_at", "notes"), state.errors,
         draft.categoryId.isNotBlank() && draft.amount.isNotBlank() && draft.date.isNotBlank()),
         com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-        Choice("Kategori biaya",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"],master=com.inofarm.jogja.feature.MasterGap(com.inofarm.jogja.feature.admin.AdminResource.CATEGORY,draft.greenhouseId)) {v -> vm.edit {it.copy(categoryId=v)}}
+        Choice("Kategori biaya",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"]) {v -> vm.edit {it.copy(categoryId=v)}}
         FinanceField("Nominal", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
             "expense-amount", state.errors["amount"], KeyboardType.Decimal,
             hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)

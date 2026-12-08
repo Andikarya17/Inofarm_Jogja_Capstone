@@ -1,0 +1,21 @@
+{
+  "operation": {
+    "schema_version": "2",
+    "sync_epoch": "10000000-0000-4000-8000-000000000004",
+    "entity_type": "asset",
+    "action": "create",
+    "base_version": null,
+    "operation_id": "10000000-0000-4000-8000-000000000050",
+    "entity_id": "10000000-0000-4000-8000-000000000051",
+    "payload": {
+      "greenhouse_id": "10000000-0000-4000-8000-000000000001",
+      "name": "Mesin diesel",
+      "cost": "1000000",
+      "residual": "200000",
+      "life_years": 2,
+      "paid_at": "2026-12-08T10:00:00+07:00",
+      "notes": "Aset sintetis — bukan nilai produksi"
+    }
+  },
+  "canonical_sha256": "9e195e7e288eb8fc9b4e738aa77a8e2a98e89fb704cc4cb2991d131dff3b0fe8"
+}

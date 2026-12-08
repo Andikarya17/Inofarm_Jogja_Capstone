@@ -90,10 +90,16 @@ class HistoryRepository(val vault:FinanceSessionVault,private val store:LocalFin
         require(reason.length<=1000) {"Catatan maksimal 1.000 karakter."}
         require(reviewed.syncState==SyncState.ACCEPTED && reviewed.body.optString("record_state")!="cancelled") {"Catatan harus sudah terkirim dan masih aktif."}
         require(reviewed.kind==kind.wire)
-        require(!wholeBatch || (kind==OperationalKind.EXPENSE && com.inofarm.jogja.feature.expenses.SpendRepository.isSpend(reviewed) && !reviewed.body.isNull("entry_batch_id") && reviewed.body.optString("entry_batch_id").isNotBlank())) {"Belanja ini tidak dicatat untuk beberapa greenhouse."}
+        require(!wholeBatch || (((kind==OperationalKind.EXPENSE && com.inofarm.jogja.feature.expenses.SpendRepository.isSpend(reviewed)) || (kind==OperationalKind.ASSET && com.inofarm.jogja.feature.assets.AssetRepository.isBuy(reviewed))) && !reviewed.body.isNull("entry_batch_id") && reviewed.body.optString("entry_batch_id").isNotBlank())) {"Catatan ini tidak dicatat untuk beberapa greenhouse."}
         val payload=JSONObject().apply {if(reason.isNotBlank()) put("reason",reason);if(wholeBatch) put("whole_batch",true)}
         store.queueAction(session.scope.key,reviewed.id,reviewed.greenhouseId,kind.wire,reviewed.body,payload,"cancel",reviewed.serverVersion!!,reviewed.revision)
     }
+    /** The asset's depreciation rows from the device cache (Fase 2: made when a season closes), newest period first. */
+    suspend fun depreciationOf(session:FinanceSession,greenhouseId:String,assetId:String):List<JSONObject> = withContext(Dispatchers.IO) {
+        store.cachedAll(session.scope.key,"depreciation_allocation",greenhouseId).filter {it.optString("asset_id")==assetId}.sortedByDescending {it.optString("period_start")}
+    }
+    /** A record on the device by id, for a payment that belongs to an asset bought through Catat aset. */
+    suspend fun recordOf(session:FinanceSession,id:String):LocalRecord? = withContext(Dispatchers.IO) { if(id.isBlank()) null else store.record(session.scope.key,id) }
     suspend fun season(session:FinanceSession,ticket:Long,reviewed:JSONObject,reason:String)=withContext(Dispatchers.IO) {
         check(session,ticket);require(session.role==UserRole.MANAGER) {"Tindakan ini memerlukan pengelola."}
         require(reason.length<=1000) {"Catatan maksimal 1.000 karakter."}

@@ -561,8 +561,10 @@ class FinanceBackendDeviceTest {
     @Test fun queueFinancialPaymentWithBackendOffline() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="payment-queue")
         val f=fixture();login(f,"manager");val a=f.getJSONArray("contexts").getJSONObject(0)
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",a.getString("greenhouse_id"))
-        rule.onNodeWithTag("expense-new").performClick();choose("expense-category",a.getString("category_id"));choose("expense-payment-kind","operating")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",a.getString("greenhouse_id"))
+        // "Catat pembayaran" opens Belanja since Fase 1; this phase proves the old category payment, opened directly.
+        val payments=financeEditor();rule.runOnIdle {payments.new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE,a.getString("greenhouse_id"))}
+        choose("expense-category",a.getString("category_id"));choose("expense-payment-kind","operating")
         rule.onNodeWithTag("expense-date").performScrollTo().performTextReplacement("2026-10-30");rule.onNodeWithTag("expense-time").performScrollTo().performTextReplacement("08:12:34")
         rule.onNodeWithTag("expense-amount").performScrollTo().performTextReplacement("100,01");rule.onNodeWithTag("expense-notes").performScrollTo().performTextReplacement("DEVICE EXPENSE — ${f.getString("fixture_id")}");hideKeyboard()
         financialOfflineBarrier(f,"payment")
@@ -630,7 +632,7 @@ class FinanceBackendDeviceTest {
         val balance=model.api.request(session.scope.server,session.token,"expenses/${proof.getString("expense_id")}/availability").getJSONObject("data")
         assertEquals("60.01",balance.getString("allocated_amount"));assertEquals("40.00",balance.getString("available_amount"));assertEquals(1,balance.getInt("expense_version"));assertEquals(2,balance.getInt("version"))
         val attachmentIds=verifyPrivateAttachments(proof)
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-history-kind","cost_allocation")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-history-kind","cost_allocation")
         rule.waitUntil(15000) {runCatching {rule.onNodeWithTag("finance-history-list").performScrollToNode(hasTestTag("finance-record-${op.entityId}"))}.isSuccess}
         rule.onNodeWithTag("finance-record-${op.entityId}").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("history-audit").fetchSemanticsNodes().isNotEmpty()}
@@ -709,7 +711,7 @@ class FinanceBackendDeviceTest {
         rule.waitUntil(20000) {model.store.record(session.scope.key,id)?.syncState==com.inofarm.jogja.core.contracts.SyncState.ACCEPTED}
         val op=model.store.outbox(session.scope.key).single {it.id==proof.getString("sale_op")};assertEquals(proof.getString("sale_hash"),op.hash)
         val receipt=model.api.request(session.scope.server,session.token,"sales","POST",op.envelope);assertEquals("0.01",receipt.getJSONObject("data").getString("total_amount"))
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-history-kind","sale")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-history-kind","sale")
         rule.waitUntil(15000) {runCatching {rule.onNodeWithTag("finance-history-list").performScrollToNode(hasTestTag("finance-record-$id"))}.isSuccess}
         rule.onNodeWithTag("finance-record-$id").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("history-audit").fetchSemanticsNodes().isNotEmpty()}

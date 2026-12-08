@@ -3,6 +3,7 @@
 namespace App\Domain\Cultivation;
 
 use App\Domain\Contracts\DomainFailure;
+use App\Domain\Finance\SeasonDepreciation;
 use App\Domain\Harvest\HarvestProgress;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Domain\Identity\EntityIdentity;
@@ -137,8 +138,10 @@ final class MasterService
                 }
                 if ($action === 'close') {
                     $this->assertSoldOut($id, $payload['reason'] ?? null);
+                    $depreciation = app(SeasonDepreciation::class)->onClose($current, [$row], CarbonImmutable::now('UTC'));
                 } else {
                     FarmSeasonService::assertNoOpenSeason([$gh]);
+                    $depreciation = app(SeasonDepreciation::class)->onReopen($current, [$row]);
                 }
                 $data = ['status' => $newStatus];
             } elseif ($table === 'planting_groups') {
@@ -222,7 +225,8 @@ final class MasterService
             $after = $this->publicRow($table, DB::table($table)->where('id', $id)->first());
 
             return ['before' => $before, 'after' => $after, 'greenhouse_id' => $gh,
-                'audience' => in_array($table, ['greenhouse_assignments', 'expense_categories'], true) ? 'manager' : 'all'];
+                'audience' => in_array($table, ['greenhouse_assignments', 'expense_categories'], true) ? 'manager' : 'all',
+                'audits' => $depreciation['audits'] ?? [], 'feed' => $depreciation['feed'] ?? []];
         });
     }
 

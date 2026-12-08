@@ -109,9 +109,26 @@ internal fun FinanceTestRule.prepareChoice(tag: String) {
         "finance-gh", "finance-season", "finance-group" -> {
             if (onAllNodesWithTag("finance-context-close").fetchSemanticsNodes().isEmpty()) openHomeContext()
         }
-        "expense-gh", "expense-history-kind" ->
+        "expense-gh", "expense-history-kind" -> {
+            openFinanceLedger()
             onNodeWithTag("finance-history-list").performScrollToNode(hasTestTag(tag))
+        }
     }
+}
+
+/**
+ * Biaya nyata moved inside Keuangan (21 Nov 2026): the tab opens the season overview, and the ledger with its
+ * greenhouse chips, kind chips and Alat keuangan sits behind "Buka riwayat biaya nyata". No-op when already open.
+ */
+internal fun FinanceTestRule.openFinanceLedger() {
+    waitUntil(15_000) {
+        onAllNodesWithTag("finance-overview").fetchSemanticsNodes().isNotEmpty() ||
+            onAllNodesWithTag("finance-history-list").fetchSemanticsNodes().isNotEmpty()
+    }
+    if (onAllNodesWithTag("finance-overview").fetchSemanticsNodes().isEmpty()) return
+    waitUntil(15_000) { runCatching { onNodeWithTag("finance-overview").performScrollToNode(hasTestTag("finance-open-ledger")) }.isSuccess }
+    onNodeWithTag("finance-open-ledger").performClick()
+    waitUntil(10_000) { onAllNodesWithTag("finance-history-list").fetchSemanticsNodes().isNotEmpty() }
 }
 
 internal fun FinanceTestRule.finishChoice(tag: String) {
@@ -121,6 +138,7 @@ internal fun FinanceTestRule.finishChoice(tag: String) {
 }
 
 internal fun FinanceTestRule.openFinanceTools() {
+    openFinanceLedger()
     onNodeWithTag("finance-history-list").performScrollToNode(hasTestTag("finance-tools"))
     onNodeWithTag("finance-tools").performScrollTo().performClick()
 }

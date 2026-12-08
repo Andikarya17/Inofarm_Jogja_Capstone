@@ -472,6 +472,27 @@ class FinanceStandardCostTest extends FinanceTestCase
         $this->getJson('/api/v2/season-cost-sheets?sequence=1&farm_season_id='.Str::uuid())->assertUnprocessable();
     }
 
+    public function test_recorded_depreciation_on_depreciation_line(): void
+    {
+        $this->asUser($this->account());
+        $ids = array_map(fn ($name) => $this->createMaster('greenhouses', ['name' => $name])['id'], ['GH A', 'GH B']);
+        $farm = $this->newFarm($ids, 'Musim Penyusutan', '2026-10-20');
+        $today = \Carbon\CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d');
+        foreach ($ids as $id) {
+            $this->postJson('/api/v2/assets', $this->operation('asset', ['greenhouse_id' => $id, 'name' => 'Mesin diesel', 'cost' => '1000000',
+                'residual' => '200000', 'life_years' => 2, 'paid_at' => $today.'T00:00:00+07:00', 'notes' => '']))->assertCreated();
+        }
+        $this->assertSame(['lines' => [], 'other' => null], $this->farmSheet($farm['id'])['recorded']);
+
+        $version = (int) DB::table('farm_seasons')->where('id', $farm['id'])->value('version');
+        $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => null], 'close', $farm['id'], $version))->assertOk();
+
+        $sheet = $this->farmSheet($farm['id']);
+        $depreciation = collect($sheet['lines'])->firstWhere('name', 'Biaya penyusutan')['id'];
+        $this->assertSame([$depreciation => '100000.00'], $sheet['recorded']['lines']);
+        $this->assertNull($sheet['recorded']['other']);
+    }
+
     public function test_sheet_shows_recorded_average_per_greenhouse(): void
     {
         $this->asUser($this->account());

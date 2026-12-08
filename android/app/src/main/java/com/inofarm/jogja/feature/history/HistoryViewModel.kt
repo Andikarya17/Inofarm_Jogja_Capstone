@@ -160,6 +160,8 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
             finally {if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(busy=false)}
         }
     }
+    suspend fun depreciationOf(greenhouseId:String,assetId:String):List<org.json.JSONObject> = vault.current?.let {repository.depreciationOf(it,greenhouseId,assetId)}.orEmpty()
+    suspend fun recordOf(id:String):LocalRecord? = vault.current?.let {repository.recordOf(it,id)}
     fun cancel(reviewed:LocalRecord,reason:String,wholeBatch:Boolean=false)=mutate("Catatan dibatalkan.",reviewed.id) {session,ticket -> repository.cancel(session,ticket,reviewed,reason,wholeBatch)}
     fun season(reviewed:JSONObject,reason:String)=mutate {session,ticket -> repository.season(session,ticket,reviewed,reason)}
     fun retryClosed() {val reviewed=state.value.selected ?: return;mutate {session,ticket -> repository.retryClosed(session,ticket,reviewed)}}

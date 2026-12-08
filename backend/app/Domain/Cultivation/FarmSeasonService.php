@@ -4,6 +4,7 @@ namespace App\Domain\Cultivation;
 
 use App\Domain\Contracts\DomainFailure;
 use App\Domain\Finance\SaleShares;
+use App\Domain\Finance\SeasonDepreciation;
 use App\Domain\Identity\EntityIdentity;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Domain\Sync\MutationLedger;
@@ -375,12 +376,15 @@ final class FarmSeasonService
         $archive = app(FarmSeasonArchive::class);
         // No sale can commit between this read and the member close: every mutation, sales included, runs in MutationLedger::run, which locks sync_state id=1 first.
         $snapshot = $archive->snapshot($farm->id, $current, $closedAt, $op['payload']['notes']);
+        // Depreciation is booked while the members are still open; it never enters the frozen copy's money.
+        $depreciation = app(SeasonDepreciation::class)->onClose($current, $this->members($farm->id), $closedAt);
         $feed = $this->setMemberStatus($current, $op, $farm, 'closed');
         $after = $this->bumpFarm($farm, ['status' => 'closed', 'closed_at' => $closedAt, 'closed_by' => $current->id]);
         $archive->write($farm->id, $current, $after['version'], $closedAt, $snapshot);
         $after['close_notes'] = $op['payload']['notes'];
 
-        return ['before' => $before, 'after' => $after, 'greenhouse_id' => null, 'feed' => $feed];
+        return ['before' => $before, 'after' => $after, 'greenhouse_id' => null, 'feed' => [...$feed, ...$depreciation['feed']],
+            'audits' => $depreciation['audits']];
     }
 
     private function reopen(User $current, array $op): array
@@ -388,10 +392,17 @@ final class FarmSeasonService
         $farm = $this->lockedFarm($op);
         abort_if($farm->status === 'open', 422, 'Status musim sudah sesuai permintaan.');
         $before = $this->publicRow($farm);
+        $depreciation = app(SeasonDepreciation::class)->onReopen($current, $this->members($farm->id));
         $feed = $this->setMemberStatus($current, $op, $farm, 'open');
 
         return ['before' => $before, 'after' => $this->bumpFarm($farm, ['status' => 'open', 'closed_at' => null, 'closed_by' => null]),
-            'greenhouse_id' => null, 'feed' => $feed];
+            'greenhouse_id' => null, 'feed' => [...$feed, ...$depreciation['feed']], 'audits' => $depreciation['audits']];
+    }
+
+    /** @return list<object> the farm season's member seasons */
+    private function members(string $farmId): array
+    {
+        return DB::table('seasons')->where('farm_season_id', $farmId)->orderBy('id')->get()->all();
     }
 
     /** Sets every member season to the status and returns the feed of the changed seasons and greenhouses. */
