@@ -1,6 +1,6 @@
 # Fase 3: Laporan musim dari salinan saat ditutup (KF-10)
 
-Status: draf 9 Desember 2026, menunggu persetujuan pengguna. Bagian dari [alur keuangan satu form](2026-12-08-alur-keuangan-satu-form-design.md). Bergantung pada [Fase 2 beli aset](2026-12-08-beli-aset-fase-2-design.md) (PR #106, branch `beli-aset-fase-2`), karena laporan memuat penyusutan otomatis yang dibuat saat musim ditutup.
+Status: disetujui pengguna 9 Desember 2026; langkah berikutnya superpowers:writing-plans. Bagian dari [alur keuangan satu form](2026-12-08-alur-keuangan-satu-form-design.md). Bergantung pada [Fase 2 beli aset](2026-12-08-beli-aset-fase-2-design.md) (PR #106, branch `beli-aset-fase-2`), karena laporan memuat penyusutan otomatis yang dibuat saat musim ditutup.
 
 ## Maksud
 
