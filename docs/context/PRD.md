@@ -94,7 +94,7 @@ Identitas pencatat berasal dari sesi server. `performed_by`/petugas bila berbeda
 | KF-07 | Pengeluaran, bukti, kategori, alokasi | Alokasi gabungan tidak melebihi sumber termasuk request bersamaan | FIN-09 |
 | KF-08 | Panen grade dan penjualan lunas | Penjualan bertahap, sumber satu musim, saldo tidak negatif | FIN-08, FIN-10 |
 | KF-09 | Aset dan penyusutan teralokasi | Umur >0, 0≤nilai sisa≤harga, tidak double-count pembelian/penyusutan | FIN-11 |
-| KF-10 | Evaluasi musim | TC/TR/L/rasio/BEP sesuai fixture; indikator invalid punya alasan | FIN-12 |
+| KF-10 | Laporan musim | FC, VC, TC dan penjualan per GH dan kebun sesuai sumber; laporan dari salinan yang tidak berubah (keputusan pengguna 8 Des 2026 menggantikan "TC/TR/L/rasio/BEP sesuai fixture", lihat DECISIONS) | FIN-12, Fase 3 |
 | KF-11 | Investasi tahunan | NPV/IRR/PP/DPP sesuai input, asumsi dan syarat per indikator | FIN-13 |
 | KF-12 | Ringkasan dan PDF/CSV | Export menggunakan snapshot yang dilihat, bukan data terbaru diam-diam | FIN-14 |
 | KF-13 | Local durable, idempotensi, pull, konflik | Process death tidak hilang; commit+response lost tidak duplicate; akun terisolasi | FIN-05, FIN-07 |

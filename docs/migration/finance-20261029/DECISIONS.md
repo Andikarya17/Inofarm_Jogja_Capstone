@@ -1,5 +1,11 @@
 # Decision register target baru
 
+## Laporan musim tanpa rasio (KF-10), 8–9 Desember 2026
+
+Keputusan pengguna 8 Desember 2026: laba (L), R/C, B/C, BEP kuantitas dan BEP harga tidak tampil di layar dan tidak dicetak di PDF. Acceptance KF-10 di PRD ("TC/TR/L/rasio/BEP sesuai fixture") diganti dengan: **FC, VC, TC dan penjualan per GH dan kebun sesuai sumber; laporan dari salinan yang tidak berubah**. Persetujuan dosen pembimbing diurus pengguna sendiri, di luar kode.
+
+Pelaksanaan Fase 3 (9 Desember 2026, spec [laporan musim](../../superpowers/specs/2026-12-09-laporan-musim-fase-3-design.md), [bukti](../../context/LAPORAN_MUSIM_FASE_3_EVIDENCE_20261209.md)): laporan musim adalah salinan saat ditutup (`farm_season_archives`) plus PDF-nya (`farm-season-archives/{id}/pdf`); "terbitkan" terjadi saat Tutup musim, buka lalu tutup lagi menulis salinan baru dan salinan lama tetap. Salinan memuat uang keluar nyata (`spending`) sebagai pembanding yang tidak masuk TC; angka resmi tetap biaya standar, dan musim selesai menghitung semua anggota. PDF evaluasi musim lama (`season_report`) tidak lagi mencetak rasio sejak ekspor v2; CSV dan snapshot tetap utuh. Route dan layar evaluasi lama belum dihapus (Fase 5).
+
 ## Hapus data oleh pengelola, 2–4 Desember 2026
 
 Keputusan pemilik (pendekatan C, rancangan 29 November direvisi 2 Desember untuk musim kebun). Pengecualian sempit atas aturan "tidak ada hard delete":
