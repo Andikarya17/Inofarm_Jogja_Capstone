@@ -21862,6 +21862,101 @@
         }
       }
     },
+    "/farm-season-archives/{id}/pdf": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_farm_season_archive_pdf",
+        "summary": "Unduh PDF laporan musim dari salinan saat ditutup: biaya musim (biaya standar), penjualan, panen, uang keluar nyata bila ada; tanpa laba atau rasio (pengelola)",
+        "responses": {
+          "200": {
+            "description": "Berkas PDF dari isi salinan saja; khusus pengelola. Header X-Content-SHA256 sama dengan unduhan Excel salinan.",
+            "headers": {
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "private, no-store"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/planting-groups/{id}/delete": {
       "parameters": [
         {
@@ -37953,6 +38048,7 @@
           "id",
           "farm_season_id",
           "closed_version",
+          "copy_number",
           "closed_at",
           "snapshot_hash",
           "snapshot"
@@ -37969,6 +38065,11 @@
           "closed_version": {
             "type": "integer",
             "minimum": 1
+          },
+          "copy_number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Urutan salinan musim kebun ini (1, 2, ...), untuk teks \"Salinan ke-n\"; closed_version adalah versi musim kebun."
           },
           "closed_at": {
             "type": "string",

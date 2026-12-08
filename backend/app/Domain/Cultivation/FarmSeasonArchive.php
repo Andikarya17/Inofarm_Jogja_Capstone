@@ -183,7 +183,10 @@ final class FarmSeasonArchive
         $this->access->manager($actor);
         $a = DB::table('farm_season_archives')->where('id', $id)->first() ?? abort(404, 'Data tidak ditemukan.');
 
-        return ['id' => $a->id, 'farm_season_id' => $a->farm_season_id, 'closed_version' => (int) $a->closed_version, 'closed_at' => self::iso($a->closed_at),
+        // closed_version is the farm season's version (the first close is 2); copy_number is what a person counts: 1, 2, ...
+        $copy = DB::table('farm_season_archives')->where('farm_season_id', $a->farm_season_id)->where('closed_version', '<=', $a->closed_version)->count();
+
+        return ['id' => $a->id, 'farm_season_id' => $a->farm_season_id, 'closed_version' => (int) $a->closed_version, 'copy_number' => $copy, 'closed_at' => self::iso($a->closed_at),
             'snapshot_hash' => $a->snapshot_hash, 'snapshot' => json_decode($a->snapshot, true, 512, JSON_THROW_ON_ERROR)];
     }
 
@@ -202,6 +205,15 @@ final class FarmSeasonArchive
 
         return ['bytes' => SeasonWorkbook::render($sheets),
             'name' => 'inofarm-arsip-'.SeasonExport::slug($s['farm_season']['name']).'-v'.$archive['closed_version'].'.xlsx'];
+    }
+
+    /** @return array{bytes: string, name: string} Laporan musim, built from the snapshot only */
+    public function pdf(User $actor, string $id): array
+    {
+        $archive = $this->show($actor, $id);
+
+        return ['bytes' => app(FarmSeasonReportPdf::class)->pdf($archive),
+            'name' => 'inofarm-laporan-'.SeasonExport::slug($archive['snapshot']['farm_season']['name']).'-v'.$archive['closed_version'].'.pdf'];
     }
 
     private static function harvestRows(array $harvest): array

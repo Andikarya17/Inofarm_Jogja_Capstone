@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Domain\Contracts\CanonicalJson;
+use App\Domain\Cultivation\FarmSeasonArchive;
+use App\Domain\Cultivation\FarmSeasonReportPdf;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +187,8 @@ class FarmSeasonClosingReportTest extends FinanceTestCase
         $this->assertSame($one['snapshot']['spending']['totals'], $two['snapshot']['spending']['totals']);
         $this->assertSame($first['snapshot_hash'], $one['snapshot_hash']);
         $this->assertSame($one['snapshot_hash'], CanonicalJson::hash($one['snapshot']));
+        $this->assertSame(2, $this->getJson('/api/v2/farm-season-archives/'.$two['id'])->assertOk()->json('data.copy_number'));
+        $this->assertStringContainsString('Salinan ke-2', (new FarmSeasonReportPdf)->html(app(FarmSeasonArchive::class)->show($this->manager, $two['id'])));
     }
 
     public function test_legacy_close_copy_has_spending(): void
@@ -230,5 +234,76 @@ class FarmSeasonClosingReportTest extends FinanceTestCase
         $this->farmAction($farm, 'close', ['notes' => null]);
 
         $this->assertSame('1000000.00', $this->archives($farm)[0]['snapshot']['spending']['totals']['assets_bought']);
+    }
+
+    /** Every sheet line at 100.000, so TC per GH is 700.000 and TC kebun for two greenhouses 1.400.000. */
+    private function fillSheet(string $farmId): void
+    {
+        $sheet = $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farmId)->assertOk()->json('data.0');
+        $lines = array_map(fn ($line) => ['id' => $line['id'], 'name' => $line['name'], 'cost_class' => $line['cost_class'],
+            'is_required' => $line['is_required'], 'amount' => '100000.00'], $sheet['lines']);
+        $this->patchJson('/api/v2/season-cost-sheets/'.$sheet['id'],
+            $this->operation('season_cost_sheet', ['lines' => $lines], 'update', $sheet['id'], $sheet['version']))->assertOk();
+    }
+
+    /** The seeded farm closed with spend and a filled sheet; returns the archive as `show` gives it. */
+    private function closedReport(): array
+    {
+        $f = $this->seeded();
+        $this->fillSheet($f['farm']);
+        $this->spendAll($f['gh'], $f['farm'], 'Nutrisi AB Mix', '450000');
+        $this->at('2026-04-01 10:00');
+        $this->farmAction($f['farm'], 'close', ['notes' => 'Panen selesai']);
+
+        return app(FarmSeasonArchive::class)->show($this->manager, $this->archives($f['farm'])[0]['id']);
+    }
+
+    public function test_archive_pdf_downloads_from_snapshot(): void
+    {
+        $archive = $this->closedReport();
+
+        $response = $this->get('/api/v2/farm-season-archives/'.$archive['id'].'/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $body = $response->getContent();
+        $this->assertStringStartsWith('%PDF', $body);
+        $this->assertSame(hash('sha256', $body), $response->headers->get('X-Content-SHA256'));
+        $this->assertSame((string) strlen($body), $response->headers->get('Content-Length'));
+        $this->assertSame('attachment; filename="inofarm-laporan-musim-aset-v'.$archive['closed_version'].'.pdf"', $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->get('/api/v2/farm-season-archives/'.Str::uuid().'/pdf')->assertNotFound();
+        $this->asUser($this->account('worker'));
+        $this->get('/api/v2/farm-season-archives/'.$archive['id'].'/pdf')->assertForbidden();
+    }
+
+    public function test_report_html_has_costs_sales_and_no_ratio_words(): void
+    {
+        $archive = $this->closedReport();
+
+        $html = (new FarmSeasonReportPdf)->html($archive);
+
+        foreach (['Laporan musim Musim Aset', 'Biaya musim', 'TC kebun', 'Rp 1.400.000', 'Penjualan', 'Panen', 'Uang keluar nyata',
+            'Pembanding saja. Angka resmi musim memakai biaya standar di atas.', 'Rp 450.000', 'Panen selesai', 'Salinan ke-1',
+            'hash '.substr($archive['snapshot_hash'], 0, 8)] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        foreach (['Laba', 'R/C', 'B/C', 'BEP', 'Penerimaan', '>TR<'] as $text) {
+            $this->assertStringNotContainsString($text, $html);
+        }
+        unset($archive['snapshot']['spending']);
+        $this->assertStringNotContainsString('Uang keluar nyata', (new FarmSeasonReportPdf)->html($archive));
+    }
+
+    public function test_report_html_escapes_text_and_survives_empty_sheet(): void
+    {
+        $archive = $this->closedReport();
+        $archive['snapshot']['farm_season']['name'] = '<b>Musim & "1"</b>';
+        $archive['snapshot']['finance']['cost_sheet']['farm']['tc'] = null;
+
+        $html = (new FarmSeasonReportPdf)->html($archive);
+
+        $this->assertStringNotContainsString('<b>Musim', $html);
+        $this->assertStringContainsString('&lt;b&gt;Musim &amp; &quot;1&quot;&lt;/b&gt;', $html);
+        $this->assertStringContainsString('Belum diisi', $html);
+        $this->assertStringStartsWith('%PDF', (new FarmSeasonReportPdf)->pdf($archive));
     }
 }

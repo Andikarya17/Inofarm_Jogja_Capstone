@@ -172,7 +172,8 @@ class FarmSeasonArchiveTest extends FinanceTestCase
         $this->assertSame([['id' => $row->id, 'closed_version' => $closed['version'], 'closed_at' => $closed['closed_at'],
             'closed_by_name' => 'Akun sintetis', 'snapshot_hash' => $row->snapshot_hash]], $list);
         $detail = $this->getJson('/api/v2/farm-season-archives/'.$row->id)->assertOk()->json('data');
-        $this->assertSame(['id', 'farm_season_id', 'closed_version', 'closed_at', 'snapshot_hash', 'snapshot'], array_keys($detail));
+        $this->assertSame(1, $detail['copy_number']);
+        $this->assertSame(['id', 'farm_season_id', 'closed_version', 'copy_number', 'closed_at', 'snapshot_hash', 'snapshot'], array_keys($detail));
         $this->assertSame($row->snapshot_hash, CanonicalJson::hash($detail['snapshot']));
         $this->getJson('/api/v2/farm-season-archives/'.Str::uuid())->assertNotFound();
         $this->assertSame('farm_season_archive', DB::table('entity_identities')->where('entity_id', $row->id)->value('entity_type'));
