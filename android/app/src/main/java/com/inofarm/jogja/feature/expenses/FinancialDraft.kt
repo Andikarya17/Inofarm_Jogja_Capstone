@@ -62,11 +62,13 @@ data class FinancialDraft(val id:String=UUID.randomUUID().toString(),val kind:Re
         }
         fun from(id:String,kind:RecordKind,gh:String,body:JSONObject,base:Long?):FinancialDraft {
             val local=body.optJSONObject("_local_form");val raw=local ?: body
+            // Spend rows carry category_id null; Android's optString turns null into the text "null".
+            fun text(key:String)=if(raw.isNull(key)) "" else raw.optString(key)
             val stamp=if(kind==RecordKind.EXPENSE) {
                 if(local==null) ManualTime.decode(body.getString("paid_at")) else local.getString("date") to local.getString("time")
             } else "" to ""
-            return FinancialDraft(id,kind,gh,com.inofarm.jogja.core.design.FarmFormat.input(raw.optString("amount")),raw.optString("category_id"),raw.optString("payment_kind"),raw.optString("notes"),stamp.first,stamp.second,
-                raw.optString("expense_id"),raw.optString("season_id"),raw.optString("cost_class"),raw.optString("allocation_basis"),raw.optString("reason"),base,
+            return FinancialDraft(id,kind,gh,com.inofarm.jogja.core.design.FarmFormat.input(text("amount")),text("category_id"),text("payment_kind"),text("notes"),stamp.first,stamp.second,
+                text("expense_id"),text("season_id"),text("cost_class"),text("allocation_basis"),text("reason"),base,
                 local?.optBoolean("replace_validation_rejected")==true,local?.optBoolean("locked_parents") ?: (base!=null))
         }
     }

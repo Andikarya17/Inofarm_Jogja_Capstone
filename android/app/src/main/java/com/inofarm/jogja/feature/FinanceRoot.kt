@@ -262,7 +262,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 Box(Modifier.fillMaxSize().farmFadeEntrance()) {
                     val addMaster: ((AdminResource, String) -> Unit)? = if (session.role == UserRole.MANAGER)
                         ({ resource, greenhouse -> adminGreenhouse = greenhouse; adminEdit = true; adminEntry = resource }) else null
-                    CompositionLocalProvider(LocalAttachmentAction provides attachments::open, LocalAddMaster provides addMaster) {
+                    val attachmentConfigured: suspend (LocalRecord) -> Boolean = { record ->
+                        val live = runCatching { runtime.attachments.policy(session, runtime.vault.generation, record) }.getOrNull()
+                        (live ?: runCatching { runtime.attachments.cachedPolicy(session, record) }.getOrNull())?.optBoolean("configured") == true
+                    }
+                    CompositionLocalProvider(LocalAttachmentAction provides attachments::open, LocalAddMaster provides addMaster,
+                        com.inofarm.jogja.feature.attachments.LocalAttachmentConfigured provides attachmentConfigured) {
                         com.inofarm.jogja.feature.exports.ReportExportHost(session, runtime.reportExports) {
                             com.inofarm.jogja.feature.recovery.RecoveryHost(session, runtime.recovery, activities::reload) {
                                 FinanceHome(session, contextState, activityState, context::refresh, logout, activities,

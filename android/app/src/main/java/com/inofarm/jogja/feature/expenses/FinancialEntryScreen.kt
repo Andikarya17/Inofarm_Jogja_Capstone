@@ -155,8 +155,8 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                 if (!canRecord) Notice("Pilih greenhouse pencatatan di Keuangan untuk mencatat transaksi atau aset.")
                 FarmSection("Catat dan alokasi") {
                     Column {
-                        FinanceTool("Alokasikan biaya ke musim", "Pilih pembayaran sumber dan kelas biaya tetap atau variabel", FarmIcon.Allocate, "allocation-new", canRecord) {
-                            showTools = false; entry.new(RecordKind.COST_ALLOCATION, gh)
+                        FinanceTool("Catat pembayaran aset", "Pembelian alat atau bangunan, bebannya lewat penyusutan", FarmIcon.Wallet, "expense-asset-new", canRecord) {
+                            showTools = false; entry.newAsset(gh)
                         }
                         FarmRowDivider(44.dp + FarmSpace.Medium)
                         FinanceTool("Catat perolehan aset", "Pilih pembayaran aset, nilai sisa, dan umur pakai", FarmIcon.Asset, "asset-new", canRecord) {
@@ -301,6 +301,7 @@ private val InlineExpenseErrors = setOf("amount", "category", "payment_kind", "p
 
 @Composable fun FinancialFacts(record:LocalRecord,context:CultivationUiState) {
     val kind=RecordKind.entries.single {it.wire==record.kind}
+    if(kind==RecordKind.EXPENSE && isSpendBody(record.body)) {SpendFacts(record,context);return}
     val draft=runCatching {FinancialDraft.from(record.id,kind,record.greenhouseId,record.body,record.baseVersion)}.getOrNull()
     if(draft==null) {Notice("Isi catatan belum dapat dibaca lengkap. Data tetap tersimpan.",true);return}
     FinancialDraftFacts(draft,context)
@@ -312,6 +313,42 @@ private val InlineExpenseErrors = setOf("amount", "category", "payment_kind", "p
     if(kind==RecordKind.EXPENSE && record.body.has("version")) ExpenseBalanceCard(record.body,context)
     // A manager detail shows "Dibatalkan" in its header; elsewhere (audit, review) the notice stays.
     if(record.body.optString("record_state")=="cancelled" && !LocalRecordHeaderShown.current) Notice("Catatan telah dibatalkan.",true)
+}
+
+/**
+ * A payment of the Belanja shape: a server row with a cost line (cost_line_name/cost_class, or cost_line_id in a payload
+ * waiting to be sent) or a local Belanja draft. Old payments carry a category instead.
+ */
+internal fun isSpendBody(body:JSONObject):Boolean {
+    fun has(key:String)=body.has(key) && !body.isNull(key)
+    return body.optJSONObject("_local_form")?.optString("form")=="spend" || has("cost_line_name") || has("cost_class") || has("cost_line_id")
+}
+
+/** Belanja facts: what it was for, fixed or variable, and the farm season; no category and no allocation balance. */
+@Composable private fun SpendFacts(record:LocalRecord,context:CultivationUiState) {
+    val body=record.body
+    val local=body.optJSONObject("_local_form")?.takeIf {it.optString("form")=="spend"}
+    fun text(source:JSONObject?,key:String)=if(source==null || source.isNull(key)) "" else source.optString(key)
+    val draft=runCatching {SpendDraft.from(record.id,record.greenhouseId,body,record.baseVersion)}.getOrNull()
+    if(draft==null) {Notice("Isi catatan belum dapat dibaca lengkap. Data tetap tersimpan.",true);return}
+    // A typed Lainnya keeps its own name and class; a picked line's name comes from the server row of the same line.
+    val lineId=if(local!=null) (if(local.optBoolean("other")) "" else draft.costLineId) else text(body,"cost_line_id")
+    val server=record.serverBody?.takeIf {lineId.isNotBlank() && text(it,"cost_line_id")==lineId}
+    val name=if(local?.optBoolean("other")==true) draft.otherName.trim() else text(body,"cost_line_name").ifBlank {text(server,"cost_line_name")}
+    val costClass=if(local?.optBoolean("other")==true) draft.otherClass else text(body,"cost_class").ifBlank {text(server,"cost_class")}
+    val farmSeasonId=text(body,"farm_season_id").ifBlank {draft.farmSeasonId}
+    val season=context.seasons.firstOrNull {it.optString("farm_season_id")==farmSeasonId && !it.isNull("farm_season_name")}?.optString("farm_season_name")
+    FarmFact("Nominal", runCatching { moneyLabel(FinancialDraft.money(draft.amount).toPlainString()) }
+        .getOrDefault("Belum lengkap: ${draft.amount}"), Modifier.testTag("expense-amount-fact"), prominent = true)
+    FarmFact("Greenhouse", context.greenhouses.find {it.optString("id")==record.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan")
+    FarmFact("Untuk apa", name.ifBlank {"Belum tersedia pada data tersimpan"})
+    FarmFact("Jenis", when(costClass) {"FC" -> "Biaya tetap";"VC" -> "Biaya variabel";else -> "Belum tersedia pada data tersimpan"})
+    FarmFact("Musim", season?.takeIf {it.isNotBlank()} ?: "Belum tersedia pada data tersimpan")
+    FarmFact("Dibayar", "${com.inofarm.jogja.core.design.FarmFormat.date(draft.date)} Â· ${draft.time} WIB")
+    if(draft.notes.isNotBlank()) FarmFact("Keterangan", draft.notes)
+    if(draft.reason.isNotBlank()) Text("Alasan koreksi: ${draft.reason}")
+    body.optString("recorded_by_name").takeIf {it.isNotBlank()}?.let {FarmFact("Dicatat oleh", it)}
+    if(body.optString("record_state")=="cancelled" && !LocalRecordHeaderShown.current) Notice("Catatan telah dibatalkan.",true)
 }
 
 @Composable fun ExpenseBalanceCard(expense:JSONObject?,context:CultivationUiState) {
@@ -344,7 +381,7 @@ internal object LastFinanceGreenhouse {
                                         @Suppress("UNUSED_PARAMETER") greenhouse: String) {
     FarmFormSection("Jenis pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("payment_kind"), state.errors, draft.paymentKind.isNotBlank()),
         com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-        if (draft.lockedParents) Text(if (draft.paymentKind == "asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
+        if (draft.lockedParents || state.assetOnly) Text(if (draft.paymentKind == "asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
         else FarmRadioCards("Jenis pembayaran", draft.paymentKind, listOf(Triple("operating", "Pembayaran operasi", "Pengeluaran harian, sebagai rujukan"),
             Triple("asset_acquisition", "Pembelian aset", "Beban lewat penyusutan")), "expense-payment-kind", state.errors["payment_kind"]) { v -> vm.edit { it.copy(paymentKind = v) } }
     }

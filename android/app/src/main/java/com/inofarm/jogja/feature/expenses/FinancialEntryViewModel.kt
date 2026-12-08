@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 data class FinancialEntryState(val draft:FinancialDraft?=null,val errors:Map<String,String> = emptyMap(),val busy:Boolean=false,
-    val reviewing:Boolean=false,val saved:Boolean=false,val message:String?=null,val changed:Long=0)
+    val reviewing:Boolean=false,val saved:Boolean=false,val message:String?=null,val changed:Long=0,
+    /** Opened from "Catat pembayaran aset": the kind is fixed, so the form shows it without the choice. */
+    val assetOnly:Boolean=false)
 class FinancialEntryViewModel(private val repository:FinancialEntryRepository):ViewModel() {
     private val vault get()=repository.vault
     private val reasonRequired get()=vault.current?.role!=com.inofarm.jogja.core.contracts.UserRole.MANAGER
@@ -27,11 +29,13 @@ class FinancialEntryViewModel(private val repository:FinancialEntryRepository):V
         scope=session?.scope?.key;pauseAutosave();mutable.value=FinancialEntryState()
     }
     private val entry=EntryOrigin<FinancialDraft>()
-    fun new(kind:RecordKind,gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=FinancialDraft(kind=kind,greenhouseId=gh),errors=emptyMap(),reviewing=false,saved=false,message=null);entry.start(null,state.value.draft)}
+    fun new(kind:RecordKind,gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=FinancialDraft(kind=kind,greenhouseId=gh),errors=emptyMap(),reviewing=false,saved=false,message=null,assetOnly=false);entry.start(null,state.value.draft)}
+    /** A payment for an asset; its kind cannot be changed in the form. */
+    fun newAsset(gh:String) {new(RecordKind.EXPENSE,gh);mutable.value=state.value.copy(draft=state.value.draft?.copy(paymentKind="asset_acquisition"),assetOnly=true);entry.start(null,state.value.draft)}
     fun open(record:LocalRecord,replaceRejected:Boolean=false) {
         pauseAutosave();val kind=RecordKind.entries.single {it.wire==record.kind}
         val draft=FinancialDraft.from(record.id,kind,record.greenhouseId,record.body,record.baseVersion ?: record.serverVersion)
-        mutable.value=state.value.copy(draft=draft.copy(replaceValidationRejected=replaceRejected,lockedParents=draft.lockedParents || record.serverVersion!=null || record.latestOperationId!=null),errors=emptyMap(),reviewing=false,saved=true,message=null)
+        mutable.value=state.value.copy(draft=draft.copy(replaceValidationRejected=replaceRejected,lockedParents=draft.lockedParents || record.serverVersion!=null || record.latestOperationId!=null),errors=emptyMap(),reviewing=false,saved=true,message=null,assetOnly=false)
         entry.start(record,state.value.draft)
     }
     fun hasChanges()=entry.changed(state.value.draft)

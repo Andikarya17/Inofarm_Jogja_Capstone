@@ -40,4 +40,23 @@ class FinancialDraftTest {
             assertFalse(corrected.payload().has("reference_policy"));assertEquals("Koreksi eksplisit",corrected.payload().getString("reason"))
         }
     }
+    @Test fun from_spend_row_without_category_does_not_crash() {
+        val row=org.json.JSONObject().put("id",UUID.randomUUID().toString()).put("greenhouse_id",gh).put("amount","150000.00").put("paid_at","2026-12-07T03:00:00.000000Z")
+            .put("notes","").put("payment_kind","operating").put("category_id",org.json.JSONObject.NULL).put("category_name",org.json.JSONObject.NULL)
+            .put("cost_line_id",org.json.JSONObject.NULL).put("cost_line_name","Pupuk").put("cost_class","VC").put("entry_batch_id",org.json.JSONObject.NULL).put("version",1)
+        val draft=FinancialDraft.from(row.getString("id"),RecordKind.EXPENSE,gh,row,1)
+        assertEquals("",draft.categoryId);assertEquals("2026-12-07",draft.date)
+    }
+    @Test fun batch_cancel_choice_only_for_spend_with_active_siblings() {
+        val batch=UUID.randomUUID().toString()
+        fun row(id:String,state:String="active",batchId:Any=batch)=org.json.JSONObject().put("id",id).put("greenhouse_id",gh).put("cost_line_name","Pupuk").put("cost_class","VC")
+            .put("entry_batch_id",batchId).put("record_state",state)
+        val main=row("a");val sibling=row("b");val cancelled=row("c","cancelled")
+        fun record(body:org.json.JSONObject)=com.inofarm.jogja.core.database.LocalRecord(body.getString("id"),"expense",gh,1,1,1,body,body,null,com.inofarm.jogja.core.contracts.SyncState.ACCEPTED,null)
+        val context=com.inofarm.jogja.feature.context.CultivationUiState(expenses=listOf(main,sibling,cancelled))
+        assertEquals(listOf("b"),com.inofarm.jogja.feature.history.batchSiblings(record(main),context).map {it.getString("id")})
+        val old=org.json.JSONObject().put("id","d").put("greenhouse_id",gh).put("category_id",category).put("payment_kind","operating").put("record_state","active")
+        assertTrue(com.inofarm.jogja.feature.history.batchSiblings(record(old),context).isEmpty())
+        assertTrue(com.inofarm.jogja.feature.history.batchSiblings(record(row("e",batchId=org.json.JSONObject.NULL)),context).isEmpty())
+    }
 }

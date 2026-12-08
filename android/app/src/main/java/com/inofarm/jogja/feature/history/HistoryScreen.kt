@@ -440,14 +440,19 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         if(manager) {
             // UI audit 28 Nov 2026 (U3): follow-ups are rows in one card, Batalkan last and in red.
             val editable=record.body.optString("record_state")!="cancelled"
-            val attach=attachments.takeIf {kind in setOf(OperationalKind.ACTIVITY,OperationalKind.HARVEST,OperationalKind.EXPENSE) && record.serverVersion!=null}
+            // A Belanja offers "Tambah foto nota" only once the server takes files (attachments/policy `configured`).
+            val spend=kind==OperationalKind.EXPENSE && com.inofarm.jogja.feature.expenses.isSpendBody(record.body)
+            val policyCheck=com.inofarm.jogja.feature.attachments.LocalAttachmentConfigured.current
+            val receipts by produceState(false,record.id,record.serverVersion,spend) {value=spend && record.serverVersion!=null && policyCheck?.invoke(record)==true}
+            val attach=attachments.takeIf {kind in setOf(OperationalKind.ACTIVITY,OperationalKind.HARVEST,OperationalKind.EXPENSE) && record.serverVersion!=null && (!spend || receipts)}
             com.inofarm.jogja.feature.RecordActions(buildList {
                 if(editable) add {
                     FarmActionRow(if(record.serverVersion==null) "Lanjutkan draf" else "Koreksi catatan", "Membuat revisi baru; versi lama tetap di riwayat",
                         FarmIcon.Edit, Modifier.testTag("finance-edit"), enabled=!state.busy) {onEdit(record,reviewable)}
                 }
                 if(attach!=null) add {
-                    FarmActionRow("Lampiran dan bukti", "Foto nota atau dokumen pendukung", FarmIcon.Attach, Modifier.testTag("history-attachments")) {attach(record)}
+                    if(spend) FarmActionRow("Tambah foto nota", "Foto nota belanja ini", FarmIcon.Attach, Modifier.testTag("history-attachments")) {attach(record)}
+                    else FarmActionRow("Lampiran dan bukti", "Foto nota atau dokumen pendukung", FarmIcon.Attach, Modifier.testTag("history-attachments")) {attach(record)}
                 }
                 if(record.serverVersion!=null) add {
                     FarmActionRow(if(state.auditLoading) "Memuat…" else "Riwayat perubahan", "Siapa mengubah apa dan kapan", FarmIcon.Schedule,
@@ -474,7 +479,33 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
             if(expanded) RecordFacts(record.copy(body=body),session,context,kind)
         }
     }
-    cancelReview?.let {reviewed -> ReasonDialog("Batalkan catatan?","Catatan tetap ada di riwayat.","Batalkan catatan",state.busy,onDismiss={cancelReview=null},onConfirm={vm.cancel(reviewed,it);cancelReview=null})}
+    cancelReview?.let {reviewed ->
+        val siblings=if(kind==OperationalKind.EXPENSE) batchSiblings(reviewed,context) else emptyList()
+        if(siblings.isEmpty()) ReasonDialog("Batalkan catatan?","Catatan tetap ada di riwayat.","Batalkan catatan",state.busy,onDismiss={cancelReview=null},onConfirm={vm.cancel(reviewed,it);cancelReview=null})
+        else BatchCancelDialog(reviewed,siblings,context,state.busy,onDismiss={cancelReview=null}) {reason,whole -> vm.cancel(reviewed,reason,whole);cancelReview=null}
+    }
+}
+
+/** Other active payments of the same Semua GH Belanja, from the device cache. Old payments have no batch. */
+internal fun batchSiblings(record:LocalRecord,context:CultivationUiState):List<JSONObject> {
+    val body=record.body
+    if(!com.inofarm.jogja.feature.expenses.isSpendBody(body) || body.isNull("entry_batch_id")) return emptyList()
+    val batch=body.optString("entry_batch_id").takeIf {it.isNotBlank()} ?: return emptyList()
+    return context.expenses.filter {!it.isNull("entry_batch_id") && it.optString("entry_batch_id")==batch && it.optString("id")!=record.id && it.optString("record_state")=="active"}
+}
+
+/** Cancel for a Belanja split over several greenhouses: all of them, or only this one. The note stays optional. */
+@Composable private fun BatchCancelDialog(record:LocalRecord,siblings:List<JSONObject>,context:CultivationUiState,busy:Boolean,onDismiss:()->Unit,onConfirm:(String,Boolean)->Unit) {
+    var reason by rememberSaveable(record.id) {mutableStateOf("")}
+    var choice by rememberSaveable(record.id) {mutableStateOf<String?>(null)}
+    val names=siblings.map {row -> context.greenhouses.find {it.optString("id")==row.optString("greenhouse_id")}?.optString("name")?.takeIf {it.isNotBlank()} ?: "greenhouse lain"}.distinct()
+    AlertDialog(onDismissRequest={if(!busy) onDismiss()},title={Text("Batalkan catatan?")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text("Belanja ini juga dicatat di ${names.joinToString(", ")}. Catatan tetap ada di riwayat.")
+        com.inofarm.jogja.feature.FarmRadioCards("Yang dibatalkan",choice,listOf(Triple("all","Batalkan semua GH","${names.joinToString(", ")} ikut dibatalkan"),
+            Triple("one","Hanya GH ini","Greenhouse lain tetap tercatat")),"history-cancel-scope") {choice=it}
+        FinanceField("Catatan (opsional)",reason,{reason=it},"history-action-reason",singleLine=false)
+    }},confirmButton={TextButton(onClick={onConfirm(reason,choice=="all")},enabled=!busy && choice!=null && reason.length<=1000,modifier=Modifier.testTag("history-action-confirm")) {Text("Batalkan catatan")}},
+        dismissButton={TextButton(onClick=onDismiss,enabled=!busy) {Text("Batal")}})
 }
 
 @Composable private fun AuditCard(entry:AuditEntry,record:LocalRecord,session:FinanceSession,context:CultivationUiState,kind:OperationalKind) {
