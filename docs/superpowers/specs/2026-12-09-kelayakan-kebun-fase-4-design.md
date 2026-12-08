@@ -1,6 +1,6 @@
 # Fase 4: Kelayakan kebun (KF-11)
 
-Status: draf 9 Desember 2026, menunggu persetujuan pengguna.
+Status: disetujui pengguna 9 Desember 2026; langkah berikutnya superpowers:writing-plans.
 
 - Induk: [alur keuangan satu form](2026-12-08-alur-keuangan-satu-form-design.md).
 - Dasar di `main` `ada4253`: Fase 1 belanja, Fase 2 beli aset dan penyusutan, Fase 3 laporan musim.
