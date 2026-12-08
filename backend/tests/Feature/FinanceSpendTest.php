@@ -524,4 +524,81 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame('300000.00', DB::table('cost_allocations')->sole()->amount);
         $this->assertEquals(2, DB::table('cost_allocations')->value('version'));
     }
+
+    private function fillSheet(array $f): void
+    {
+        $lines = array_map(fn ($line) => ['id' => $line['id'], 'name' => $line['name'], 'cost_class' => $line['cost_class'],
+            'is_required' => $line['is_required'], 'amount' => '100000.00'], $f['sheet']['lines']);
+        $this->patchJson('/api/v2/season-cost-sheets/'.$f['sheet']['id'],
+            $this->operation('season_cost_sheet', ['lines' => $lines], 'update', $f['sheet']['id'], $f['sheet']['version']))->assertOk();
+    }
+
+    private function recordSpendInBothGreenhouses(array $f): void
+    {
+        $op = $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $this->line($f['sheet'], 'Benih')['id'], 'entry_batch_id' => (string) Str::uuid()]);
+        $op['payload']['split'] = [['greenhouse_id' => $f['a']['id'], 'expense_id' => $op['entity_id']], ['greenhouse_id' => $f['b']['id'], 'expense_id' => (string) Str::uuid()]];
+        $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_name' => 'Plastik mulsa', 'cost_class' => 'FC']))->assertCreated();
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['b']['id'], 'cost_line_id' => $this->line($f['sheet'], 'Benih')['id']]))->assertCreated();
+    }
+
+    public function test_season_report_preview_reads_spend_sources(): void
+    {
+        $f = $this->spendFarm();
+        $this->fillSheet($f);
+        $season = DB::table('seasons')->where('greenhouse_id', $f['a']['id'])->value('id');
+        $input = ['season_id' => $season, 'coverage' => ['costs' => 'complete', 'sales' => 'complete'], 'known_pending_count' => 0,
+            'requested_state' => 'provisional', 'review_note' => 'Tinjauan sintetis'];
+        $totals = fn (array $p) => [$p['metrics']['FC']['value'], $p['metrics']['VC']['value'], $p['metrics']['TC']['value']];
+        $before = $this->postJson('/api/v2/season-reports/preview', $input)->assertOk()->json();
+
+        $this->recordSpendInBothGreenhouses($f);
+
+        $after = $this->postJson('/api/v2/season-reports/preview', $input)->assertOk()->json();
+        $this->assertSame($totals($before), $totals($after));
+        $this->assertNotSame($before['sources_hash'], $after['sources_hash']);
+        $sources = $this->getJson('/api/v2/season-reports/preview/sources?'.http_build_query(['season_id' => $season, 'sources_hash' => $after['sources_hash'], 'limit' => 100]))
+            ->assertOk()->json('data');
+        $allocationIds = DB::table('cost_allocations')->where('season_id', $season)->where('origin', 'auto')->pluck('id')->all();
+        $this->assertNotEmpty($allocationIds);
+        $kinds = collect($sources)->groupBy('kind');
+        $this->assertEqualsCanonicalizing($allocationIds, $kinds->get('cost_allocation', collect())->pluck('id')->all());
+        $expenseIds = DB::table('cost_allocations')->whereIn('id', $allocationIds)->pluck('expense_id')->all();
+        $this->assertEqualsCanonicalizing($expenseIds, $kinds->get('expense', collect())->pluck('id')->all());
+    }
+
+    public function test_farm_season_close_and_archive_ignore_spend_amounts(): void
+    {
+        $f = $this->spendFarm();
+        $this->fillSheet($f);
+        $view = fn () => $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$f['farm'])->assertOk()->json('data.selected');
+        $before = $view();
+        $this->recordSpendInBothGreenhouses($f);
+
+        $closed = $this->postJson('/api/v2/farm-seasons/'.$f['farm'].'/close', $this->operation('farm_season', ['notes' => 'Selesai'], 'close', $f['farm'],
+            (int) DB::table('farm_seasons')->where('id', $f['farm'])->value('version')))->assertOk()->json('data');
+
+        $archive = DB::table('farm_season_archives')->where('farm_season_id', $f['farm'])->sole();
+        $finance = json_decode($archive->snapshot, true)['finance'];
+        $this->assertSame($closed['version'], (int) $archive->closed_version);
+        $strip = fn (array $x) => array_diff_key($x, ["date_range" => 1, "weekly" => 1, "farm_season_id" => 1]);
+        $this->assertEquals($strip($before), $strip($finance));
+        $this->assertNotNull($before['cost_sheet']['farm']['tc']);
+        $this->assertEquals($before['cost_sheet']['per_greenhouse'], $finance['cost_sheet']['per_greenhouse']);
+        $this->assertEquals($before['cost_sheet']['farm'], $finance['cost_sheet']['farm']);
+        $this->assertSame($before['sales']['amount'], $finance['sales']['amount']);
+    }
+
+    public function test_member_with_spend_cannot_be_removed(): void
+    {
+        $f = $this->spendFarm();
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['b']['id'], 'cost_line_id' => $this->line($f['sheet'], 'Benih')['id']]))->assertCreated();
+
+        $response = $this->postJson('/api/v2/farm-seasons/'.$f['farm'].'/members/'.$f['b']['id'].'/remove',
+            $this->operation('farm_season', [], 'remove_member', $f['farm'], 1));
+
+        $response->assertStatus(422)->assertJsonPath('code', 'member_has_records');
+        $this->assertSame(1, DB::table('seasons')->where('greenhouse_id', $f['b']['id'])->count());
+        $this->assertSame(1, DB::table('cost_allocations')->where('record_state', 'active')->count());
+    }
 }
