@@ -74,19 +74,25 @@ class HistoryRepository(val vault:FinanceSessionVault,private val store:LocalFin
             when(kind) {
                 OperationalKind.ACTIVITY -> ActivityDraft.from(reviewed.id,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason,referencePolicy=policy).payload()
                 OperationalKind.HARVEST -> HarvestDraft.from(reviewed.id,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason,referencePolicy=policy).payload()
-                OperationalKind.EXPENSE,OperationalKind.COST_ALLOCATION -> FinancialDraft.from(reviewed.id,kind,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason).payload()
+                // A Belanja keeps its own shape; the old form would send a category it never had.
+                OperationalKind.EXPENSE -> if(com.inofarm.jogja.feature.expenses.SpendRepository.isSpend(reviewed)) com.inofarm.jogja.feature.expenses.SpendDraft.from(reviewed.id,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason).payload()
+                    else FinancialDraft.from(reviewed.id,kind,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason).payload()
+                OperationalKind.COST_ALLOCATION -> FinancialDraft.from(reviewed.id,kind,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason).payload()
                 OperationalKind.ASSET,OperationalKind.DEPRECIATION -> com.inofarm.jogja.feature.assets.AssetDraft.from(reviewed.id,reviewed.greenhouseId,com.inofarm.jogja.feature.assets.AssetKind.entries.single {it.wire==kind.wire},reviewed.body,version).copy(reason=reason).payload()
                 OperationalKind.SALE -> com.inofarm.jogja.feature.sales.SaleDraft.from(reviewed.id,reviewed.greenhouseId,reviewed.body,version).copy(reason=reason).payload()
             }
         } else null
         store.resolveConflict(session.scope.key,reviewed.id,version,reviewed.revision,payload)
     }
-    suspend fun cancel(session:FinanceSession,ticket:Long,reviewed:LocalRecord,reason:String)=withContext(Dispatchers.IO) {
+    /** [wholeBatch]: "Batalkan semua GH", every active payment of the Belanja's entry batch. Old payments refuse the key, so it is sent only when true. */
+    suspend fun cancel(session:FinanceSession,ticket:Long,reviewed:LocalRecord,reason:String,wholeBatch:Boolean=false)=withContext(Dispatchers.IO) {
         check(session,ticket);require(session.role==UserRole.MANAGER) {"Pembatalan memerlukan pengelola."}
         require(reason.length<=1000) {"Catatan maksimal 1.000 karakter."}
         require(reviewed.syncState==SyncState.ACCEPTED && reviewed.body.optString("record_state")!="cancelled") {"Catatan harus sudah terkirim dan masih aktif."}
         require(reviewed.kind==kind.wire)
-        store.queueAction(session.scope.key,reviewed.id,reviewed.greenhouseId,kind.wire,reviewed.body,JSONObject().apply {if(reason.isNotBlank()) put("reason",reason)},"cancel",reviewed.serverVersion!!,reviewed.revision)
+        require(!wholeBatch || (kind==OperationalKind.EXPENSE && com.inofarm.jogja.feature.expenses.SpendRepository.isSpend(reviewed) && !reviewed.body.isNull("entry_batch_id") && reviewed.body.optString("entry_batch_id").isNotBlank())) {"Belanja ini tidak dicatat untuk beberapa greenhouse."}
+        val payload=JSONObject().apply {if(reason.isNotBlank()) put("reason",reason);if(wholeBatch) put("whole_batch",true)}
+        store.queueAction(session.scope.key,reviewed.id,reviewed.greenhouseId,kind.wire,reviewed.body,payload,"cancel",reviewed.serverVersion!!,reviewed.revision)
     }
     suspend fun season(session:FinanceSession,ticket:Long,reviewed:JSONObject,reason:String)=withContext(Dispatchers.IO) {
         check(session,ticket);require(session.role==UserRole.MANAGER) {"Tindakan ini memerlukan pengelola."}

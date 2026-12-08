@@ -40,6 +40,8 @@ import org.json.JSONObject
 import java.time.Instant
 
 val LocalAttachmentAction=staticCompositionLocalOf<((LocalRecord)->Unit)?> {null}
+/** Whether the server accepts files for a record (`attachments/policy` says `configured`); the last stored answer when offline. */
+val LocalAttachmentConfigured=staticCompositionLocalOf<(suspend (LocalRecord)->Boolean)?> {null}
 
 @Composable fun AttachmentScreen(session:FinanceSession,context:CultivationUiState,state:AttachmentUiState,vm:AttachmentViewModel,ticket:Long) {
     val parent=state.parent ?: return

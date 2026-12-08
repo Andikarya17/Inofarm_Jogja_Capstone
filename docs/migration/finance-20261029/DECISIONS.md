@@ -94,6 +94,8 @@ Checkpoint30 Oktober 2026: pengguna meminta berhenti aman setelah perubahan FIN1
 
 Q02 disetujui pengguna30 Oktober 2026: **alokasi penyusutan manual eksplisit**. Pengelola wajib mengisi nominal, periode pemakaian, referensi pemakaian unik, dan alasan/basis pembagian. Server membatasi anggaran tahunan dan kumulatif A−S, tanpa pembagian rata otomatis. Ini persetujuan pendekatan FIN11, belum bukti kode/test penyusutan. Detail kontrak tahun/precision/rounding tahunan harus dibekukan saat FIN11 dan dilabeli; jangan menganggap semua kebijakan Q02 lainnya otomatis disahkan.
 
+Q02 digantikan untuk belanja baru pada 8 Desember 2026 (spec [alur keuangan satu form](../../superpowers/specs/2026-12-08-alur-keuangan-satu-form-design.md), [bukti Fase 1](../../context/SPEND_FASE_1_EVIDENCE_20261208.md)): belanja yang dicatat dari baris lembar biaya atau "Lainnya" langsung menjadi pembayaran plus alokasi otomatis ke musim berjalan GH itu (`origin = 'auto'`, basis `Otomatis: <nama baris>`), dan belanja Semua GH dibagi rata dengan sisa sen di GH terakhir menurut nama. Pengelola tidak lagi mengisi alokasi biaya untuk belanja baru. Alokasi manual lama (`origin = 'manual'`) dan API `cost-allocations` tetap sah dan diterima. Keputusan Q02 untuk penyusutan (alokasi manual eksplisit) tidak berubah.
+
 Q07 diperjelas pengguna pada30 Oktober 2026: **"Konfigurasi produksi belum ditetapkan"**. Usulan JPG/PNG/PDF5MB dan5 berkas belum disahkan sebagai nilai produksi. Implementasi akses privat/configuration dan uji dengan batas fixture tetap dapat dilanjutkan; jangan mengaktifkan upload produksi memakai angka usulan tersebut secara otomatis.
 
 | ID | Keputusan | Dasar/status |

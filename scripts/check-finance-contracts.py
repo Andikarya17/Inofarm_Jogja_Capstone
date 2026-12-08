@@ -318,3 +318,29 @@ for patch in ({'action': 'update'}, {'base_version': 1}, {'entity_type': 'season
               {'action': 'remove_member', 'base_version': 1, 'payload': {'notes': None}}, {'action': 'add_members', 'base_version': 1, 'payload': {'greenhouse_ids': farm_ids, 'notes': None}}):
     assert not farm_validator.is_valid({**farm_fixture['operation'], **patch}), patch
 print('Farm season envelope, per-action payloads and create/update base_version: PASS')
+
+spend_schema = json.loads((root / 'expense-operation.schema.json').read_text(encoding='utf-8'))
+spend_validator = Draft202012Validator(spend_schema, format_checker=wire_formats)
+for name in ('expense-spend-operation', 'expense-spend-batch-operation'):
+    spend_fixture = json.loads((root / f'fixtures/{name}.json').read_text(encoding='utf-8'))
+    spend_validator.validate(spend_fixture['operation'])
+    assert hashlib.sha256(json.dumps(spend_fixture['operation'], sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest() == spend_fixture['canonical_sha256'], name
+one = json.loads((root / 'fixtures/expense-spend-operation.json').read_text(encoding='utf-8'))['operation']
+batch = json.loads((root / 'fixtures/expense-spend-batch-operation.json').read_text(encoding='utf-8'))['operation']
+legacy = json.loads((root / 'fixtures/expense-operation.json').read_text(encoding='utf-8'))['operation']
+assert spend_validator.is_valid(legacy)
+line = one['payload']['cost_line_id']
+for patch in ({'category_id': legacy['payload']['category_id']}, {'cost_line_name': 'Lain', 'cost_class': 'VC'}, {'cost_line_id': None}, {'payment_kind': 'operating'}, {'split': batch['payload']['split']},
+              {'entry_batch_id': 'x'}, {'entry_batch_id': batch['payload']['entry_batch_id']}):
+    assert not spend_validator.is_valid({**one, 'payload': {**one['payload'], **patch}}), patch
+for patch in ({'cost_class': 'XX'}, {'cost_line_name': ' '}, {'cost_line_name': 'x' * 151}, {'cost_line_id': line},
+              {'split': batch['payload']['split'][:1]}, {'split': [{**batch['payload']['split'][0], 'extra': 1}, batch['payload']['split'][1]]}):
+    assert not spend_validator.is_valid({**batch, 'payload': {**batch['payload'], **patch}}), patch
+no_batch = {k: v for k, v in batch['payload'].items() if k != 'entry_batch_id'}
+assert not spend_validator.is_valid({**batch, 'payload': no_batch})
+assert spend_validator.is_valid({**one, 'action': 'cancel', 'base_version': 1, 'payload': {'whole_batch': True, 'reason': 'Salah catat'}})
+assert not spend_validator.is_valid({**one, 'action': 'cancel', 'base_version': 1, 'payload': {'whole_batch': 'ya'}})
+upd = {k: v for k, v in one['payload'].items()}
+assert spend_validator.is_valid({**one, 'action': 'update', 'base_version': 1, 'payload': {**upd, 'reason': 'Koreksi'}})
+assert not spend_validator.is_valid({**one, 'action': 'update', 'base_version': 1, 'payload': {**upd, 'entry_batch_id': batch['payload']['entry_batch_id']}})
+print('Expense spend envelope, cost line xor typed line, batch split and whole_batch cancel: PASS')

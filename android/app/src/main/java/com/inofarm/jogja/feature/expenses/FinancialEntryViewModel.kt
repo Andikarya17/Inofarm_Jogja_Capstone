@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 data class FinancialEntryState(val draft:FinancialDraft?=null,val errors:Map<String,String> = emptyMap(),val busy:Boolean=false,
-    val reviewing:Boolean=false,val saved:Boolean=false,val message:String?=null,val changed:Long=0)
+    val reviewing:Boolean=false,val saved:Boolean=false,val message:String?=null,val changed:Long=0,
+    /** A new payment (an asset purchase): the kind is fixed, so the form shows it without the choice. */
+    val assetOnly:Boolean=false)
 class FinancialEntryViewModel(private val repository:FinancialEntryRepository):ViewModel() {
     private val vault get()=repository.vault
     private val reasonRequired get()=vault.current?.role!=com.inofarm.jogja.core.contracts.UserRole.MANAGER
@@ -27,11 +29,16 @@ class FinancialEntryViewModel(private val repository:FinancialEntryRepository):V
         scope=session?.scope?.key;pauseAutosave();mutable.value=FinancialEntryState()
     }
     private val entry=EntryOrigin<FinancialDraft>()
-    fun new(kind:RecordKind,gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=FinancialDraft(kind=kind,greenhouseId=gh),errors=emptyMap(),reviewing=false,saved=false,message=null);entry.start(null,state.value.draft)}
+    /** A new payment is an asset purchase whose kind cannot be changed in the form; operating costs go to Belanja. */
+    fun new(kind:RecordKind,gh:String) {
+        pauseAutosave();val asset=kind==RecordKind.EXPENSE
+        mutable.value=state.value.copy(draft=if(asset) FinancialDraft.newPayment(gh) else FinancialDraft(kind=kind,greenhouseId=gh),errors=emptyMap(),reviewing=false,saved=false,message=null,assetOnly=asset)
+        entry.start(null,state.value.draft)
+    }
+    fun newAsset(gh:String)=new(RecordKind.EXPENSE,gh)
     fun open(record:LocalRecord,replaceRejected:Boolean=false) {
-        pauseAutosave();val kind=RecordKind.entries.single {it.wire==record.kind}
-        val draft=FinancialDraft.from(record.id,kind,record.greenhouseId,record.body,record.baseVersion ?: record.serverVersion)
-        mutable.value=state.value.copy(draft=draft.copy(replaceValidationRejected=replaceRejected,lockedParents=draft.lockedParents || record.serverVersion!=null || record.latestOperationId!=null),errors=emptyMap(),reviewing=false,saved=true,message=null)
+        pauseAutosave();val (draft,assetOnly)=FinancialDraft.opened(record,replaceRejected)
+        mutable.value=state.value.copy(draft=draft,errors=emptyMap(),reviewing=false,saved=true,message=null,assetOnly=assetOnly)
         entry.start(record,state.value.draft)
     }
     fun hasChanges()=entry.changed(state.value.draft)

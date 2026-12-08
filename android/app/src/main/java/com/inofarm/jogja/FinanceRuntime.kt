@@ -55,6 +55,8 @@ class FinanceDependencies(application:Application) {
     val sales=com.inofarm.jogja.feature.sales.SaleRepository(vault,store) {session,ticket -> farmSeasons.cached(session,ticket)?.seasons.orEmpty()}
     val saleHistory=HistoryRepository(vault,store,api,OperationalKind.SALE)
     val financialEntry=FinancialEntryRepository(vault,store)
+    val spend=com.inofarm.jogja.feature.expenses.SpendRepository(vault,store) {session,ticket,id ->
+        com.inofarm.jogja.feature.financehome.FinanceHomeRepository(vault,api).sheets(session,ticket,id)}
     val expenseHistory=HistoryRepository(vault,store,api,OperationalKind.EXPENSE)
     val allocationHistory=HistoryRepository(vault,store,api,OperationalKind.COST_ALLOCATION)
     /** One instance for the whole app: its retry memory (same operation id for an unchanged resend) lives here. */
@@ -88,6 +90,7 @@ class FinanceRuntime(application:Application):AndroidViewModel(application) {
     val farmSeasons get()=dependencies.farmSeasons
     val saleHistory get()=dependencies.saleHistory
     val financialEntry get()=dependencies.financialEntry
+    val spend get()=dependencies.spend
     val expenseHistory get()=dependencies.expenseHistory
     val allocationHistory get()=dependencies.allocationHistory
     val files get()=dependencies.files

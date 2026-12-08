@@ -471,4 +471,63 @@ class FinanceStandardCostTest extends FinanceTestCase
         $this->asUser($this->account());
         $this->getJson('/api/v2/season-cost-sheets?sequence=1&farm_season_id='.Str::uuid())->assertUnprocessable();
     }
+
+    public function test_sheet_shows_recorded_average_per_greenhouse(): void
+    {
+        $this->asUser($this->account());
+        $ids = array_map(fn ($name) => $this->createMaster('greenhouses', ['name' => $name])['id'], ['GH A', 'GH B']);
+        $farm = $this->newFarm($ids, 'Musim Tercatat', '2026-10-20');
+        $before = $this->farmSheet($farm['id']);
+        $this->assertSame(['lines' => [], 'other' => null], $before['recorded']);
+        $line = fn (string $name) => collect($before['lines'])->firstWhere('name', $name)['id'];
+        $paidAt = \Carbon\CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'T10:00:00+07:00';
+
+        $spend = function (array $payload, ?array $letters = null) use ($ids, $paidAt) {
+            $op = $this->operation('expense', ['greenhouse_id' => $ids[0], 'paid_at' => $paidAt, 'notes' => '', ...$payload]);
+            if ($letters) {
+                $op['payload']['entry_batch_id'] = (string) Str::uuid();
+                $op['payload']['split'] = array_map(fn ($i) => ['greenhouse_id' => $ids[$i], 'expense_id' => $i === 0 ? $op['entity_id'] : (string) Str::uuid()], $letters);
+            }
+            $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        };
+        $sorted = function (array $map) { ksort($map); return $map; };
+        $spend(['cost_line_id' => $line('Benih'), 'amount' => '300000']);
+        $spend(['cost_line_id' => $line('Tenaga kerja'), 'amount' => '100000'], [0, 1]);
+        $spend(['cost_line_name' => 'Lainnya', 'cost_class' => 'VC', 'amount' => '1000']);
+
+        $after = $this->farmSheet($farm['id']);
+        $this->assertSame($sorted([$line('Benih') => '150000.00', $line('Tenaga kerja') => '50000.00']), $sorted($after['recorded']['lines']));
+        $this->assertSame('500.00', $after['recorded']['other']);
+        $unchanged = fn (array $sheet) => array_diff_key($sheet, ['recorded' => 1]);
+        $this->assertSame($unchanged($before), $unchanged($after));
+        $this->assertSame($after['recorded'], $this->getJson('/api/v2/season-cost-sheets/'.$after['id'])->assertOk()->json('data.recorded'));
+
+        // Running farm season: an inactive greenhouse neither divides nor contributes (GH B's half of Tenaga kerja drops out).
+        DB::table('greenhouses')->where('id', $ids[1])->update(['active' => false]);
+        $solo = $this->farmSheet($farm['id'])['recorded'];
+        $this->assertSame($sorted([$line('Benih') => '300000.00', $line('Tenaga kerja') => '50000.00']), $sorted($solo['lines']));
+        $this->assertSame('1000.00', $solo['other']);
+    }
+    public function test_recorded_spend_on_a_removed_line_counts_as_other(): void
+    {
+        $this->asUser($this->account());
+        $gh = $this->createMaster('greenhouses', ['name' => 'GH A'])['id'];
+        $farm = $this->newFarm([$gh], 'Musim Baris Hilang', '2026-10-20');
+        $sheet = $this->farmSheet($farm['id']);
+        $tali = (string) Str::uuid();
+        $this->save($sheet, [...$this->lines($sheet), ['id' => $tali, 'name' => 'Tali', 'cost_class' => 'VC', 'amount' => '0', 'is_required' => false]])->assertOk();
+        $paidAt = \Carbon\CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'T10:00:00+07:00';
+        foreach ([['cost_line_id' => $tali, 'amount' => '2000'], ['cost_line_name' => 'Plastik', 'cost_class' => 'VC', 'amount' => '1000']] as $payload) {
+            $this->postJson('/api/v2/expenses', $this->operation('expense', ['greenhouse_id' => $gh, 'paid_at' => $paidAt, 'notes' => '', ...$payload]))->assertCreated();
+        }
+        $this->assertSame([$tali => '2000.00'], $this->farmSheet($farm['id'])['recorded']['lines']);
+
+        // Tali leaves the sheet: its spend is still shown, under Lainnya, so the recorded total does not drop.
+        $sheet = $this->farmSheet($farm['id']);
+        $this->save($sheet, array_values(array_filter($this->lines($sheet), fn ($line) => $line['id'] !== $tali)))->assertOk();
+        $after = $this->farmSheet($farm['id']);
+        $this->assertNotContains($tali, array_column($after['lines'], 'id'));
+        $this->assertSame([], $after['recorded']['lines']);
+        $this->assertSame('3000.00', $after['recorded']['other']);
+    }
 }

@@ -77,4 +77,19 @@ class StandardCostModelTest {
         assertEquals("Musim Akhir 2026", sheet.title())
         assertEquals("Musim 2", CostSheet.from(wire(inofarm)).title())
     }
+
+    @Test fun recorded_is_read_and_kept_after_save() {
+        val id = "00000000-0000-4000-8000-000000000001"
+        val body = wire(inofarm).put("recorded", JSONObject().put("lines", JSONObject().put(id, "125000.50")).put("other", "40000.00"))
+        val sheet = CostSheet.from(body)
+        assertEquals(BigDecimal("125000.50"), sheet.recorded[id])
+        assertEquals(BigDecimal("40000.00"), sheet.recordedOther)
+        assertNull(sheet.recorded["00000000-0000-4000-8000-000000000002"])
+        val saved = CostSheet.from(wire(inofarm)).keepRecordedFrom(sheet)
+        assertEquals(sheet.recorded, saved.recorded)
+        assertEquals(BigDecimal("40000.00"), saved.recordedOther)
+        val empty = CostSheet.from(wire(inofarm).put("recorded", JSONObject().put("lines", JSONArray()).put("other", JSONObject.NULL)))
+        assertEquals(emptyMap<String, BigDecimal>(), empty.recorded)
+        assertNull(empty.recordedOther)
+    }
 }

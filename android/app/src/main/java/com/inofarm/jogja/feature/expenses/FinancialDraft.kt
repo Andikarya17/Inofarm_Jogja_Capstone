@@ -55,6 +55,20 @@ data class FinancialDraft(val id:String=UUID.randomUUID().toString(),val kind:Re
         return body
     }
     companion object {
+        /** A new payment in this form: an asset purchase, since operating costs are recorded in Belanja (Fase 1). */
+        fun newPayment(gh:String)=FinancialDraft(kind=RecordKind.EXPENSE,greenhouseId=gh,paymentKind="asset_acquisition")
+        /**
+         * [record] as this form opens it, and whether the payment kind is fixed to an asset purchase: true for a payment
+         * never sent (an autosaved new draft). A sent or saved record keeps its kind and the form shows it as it was.
+         */
+        fun opened(record:com.inofarm.jogja.core.database.LocalRecord,replaceRejected:Boolean=false):Pair<FinancialDraft,Boolean> {
+            val kind=RecordKind.entries.single {it.wire==record.kind}
+            val draft=from(record.id,kind,record.greenhouseId,record.body,record.baseVersion ?: record.serverVersion)
+            val sent=record.serverVersion!=null || record.latestOperationId!=null
+            val assetOnly=kind==RecordKind.EXPENSE && !sent
+            return draft.copy(paymentKind=if(assetOnly) "asset_acquisition" else draft.paymentKind,replaceValidationRejected=replaceRejected,
+                lockedParents=draft.lockedParents || sent) to assetOnly
+        }
         fun money(text:String):BigDecimal {
             val value=text.trim().replace(',','.')
             require(!value.startsWith('-')) {"Nominal tidak boleh negatif."}
@@ -62,11 +76,13 @@ data class FinancialDraft(val id:String=UUID.randomUUID().toString(),val kind:Re
         }
         fun from(id:String,kind:RecordKind,gh:String,body:JSONObject,base:Long?):FinancialDraft {
             val local=body.optJSONObject("_local_form");val raw=local ?: body
+            // Spend rows carry category_id null; Android's optString turns null into the text "null".
+            fun text(key:String)=if(raw.isNull(key)) "" else raw.optString(key)
             val stamp=if(kind==RecordKind.EXPENSE) {
                 if(local==null) ManualTime.decode(body.getString("paid_at")) else local.getString("date") to local.getString("time")
             } else "" to ""
-            return FinancialDraft(id,kind,gh,com.inofarm.jogja.core.design.FarmFormat.input(raw.optString("amount")),raw.optString("category_id"),raw.optString("payment_kind"),raw.optString("notes"),stamp.first,stamp.second,
-                raw.optString("expense_id"),raw.optString("season_id"),raw.optString("cost_class"),raw.optString("allocation_basis"),raw.optString("reason"),base,
+            return FinancialDraft(id,kind,gh,com.inofarm.jogja.core.design.FarmFormat.input(text("amount")),text("category_id"),text("payment_kind"),text("notes"),stamp.first,stamp.second,
+                text("expense_id"),text("season_id"),text("cost_class"),text("allocation_basis"),text("reason"),base,
                 local?.optBoolean("replace_validation_rejected")==true,local?.optBoolean("locked_parents") ?: (base!=null))
         }
     }

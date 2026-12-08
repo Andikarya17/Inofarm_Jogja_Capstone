@@ -13,7 +13,13 @@ data class CostLine(val id: String, val name: String, val costClass: String, val
 data class CostSheet(val id: String, val sequence: Int?, val version: Int, val lines: List<CostLine>, val greenhouseCount: Int,
     val locked: Boolean = false, val closedGreenhouses: List<String> = emptyList(),
     /** Fase 4: the sheet of a farm season; [sequence] is null for a farm season created after musim kebun. */
-    val farmSeasonId: String? = null, val farmSeasonName: String? = null) {
+    val farmSeasonId: String? = null, val farmSeasonName: String? = null,
+    /** Belanja tercatat rata-rata per GH, per id baris; [recordedOther] untuk biaya Lainnya. [recordedKnown] false bila server tidak mengirim `recorded` (respons tulis). */
+    val recorded: Map<String, BigDecimal> = emptyMap(), val recordedOther: BigDecimal? = null, val recordedKnown: Boolean = false) {
+    /** A write response carries no `recorded`; keep what [previous] showed. */
+    fun keepRecordedFrom(previous: CostSheet): CostSheet =
+        if (recordedKnown) this else copy(recorded = previous.recorded, recordedOther = previous.recordedOther, recordedKnown = previous.recordedKnown)
+
     /** "Musim Akhir 2026" for a farm season's sheet, "Musim 2" for an older numbered one. */
     fun title(): String = farmSeasonName?.takeIf { it.isNotBlank() } ?: "Musim ${sequence ?: ""}".trim()
 
@@ -68,9 +74,14 @@ data class CostSheet(val id: String, val sequence: Int?, val version: Int, val l
             }
             val closed = body.optJSONArray("closed_greenhouse_names")
             fun text(key: String) = body.optString(key).takeUnless { body.isNull(key) || it.isBlank() }
+            val recordedBody = body.optJSONObject("recorded")
+            val recordedLines = recordedBody?.optJSONObject("lines")
+            val recorded = recordedLines?.keys()?.asSequence()?.associateWith { BigDecimal(recordedLines.getString(it)) }.orEmpty()
+            val other = recordedBody?.takeUnless { it.isNull("other") }?.optString("other")?.takeIf { it.isNotBlank() }?.let(::BigDecimal)
             return CostSheet(body.getString("id"), if (body.isNull("sequence") || !body.has("sequence")) null else body.getInt("sequence"), body.getInt("version"),
                 lines, body.optInt("greenhouse_count", 0), body.optBoolean("locked", false),
-                closed?.let { names -> (0 until names.length()).map { names.getString(it) } }.orEmpty(), text("farm_season_id"), text("farm_season_name"))
+                closed?.let { names -> (0 until names.length()).map { names.getString(it) } }.orEmpty(), text("farm_season_id"), text("farm_season_name"),
+                recorded, other, recordedBody != null)
         }
     }
 }

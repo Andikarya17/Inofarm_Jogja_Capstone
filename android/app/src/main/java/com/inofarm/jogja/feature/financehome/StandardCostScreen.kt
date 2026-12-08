@@ -131,8 +131,13 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                         val lines = (if (summary) preview else sheet).lines.filter { it.costClass == costClass }
                         lines.forEachIndexed { index, line ->
                             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                            CostRow(line, summary, amounts[line.id].orEmpty(), { amounts[line.id] = it }, errors[line.id],
+                            CostRow(line, summary, amounts[line.id].orEmpty(), { amounts[line.id] = it }, errors[line.id], sheet.recorded[line.id],
                                 onRemove = if (line.required || summary) null else ({ draft = sheet.withoutLine(line.id); amounts.remove(line.id) }))
+                        }
+                        if (costClass == "VC") sheet.recordedOther?.let { other ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                            Text("Belanja lain tercatat rata-rata per GH ${rupiah(other)}", Modifier.padding(horizontal = 16.dp, vertical = 13.dp).testTag("cost-recorded-other"),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -221,13 +226,15 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
 }
 
 /** Name on the left, a compact right-aligned amount on the right; the summary step shows the amount as text. */
-@Composable private fun CostRow(line: CostLine, summary: Boolean, value: String, onChange: (String) -> Unit, error: String?, onRemove: (() -> Unit)?) {
+@Composable private fun CostRow(line: CostLine, summary: Boolean, value: String, onChange: (String) -> Unit, error: String?, recorded: BigDecimal?, onRemove: (() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error).padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(line.name, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.5.sp), fontWeight = FontWeight.SemiBold)
                 if (!line.required) Text("Tambahan", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
+                recorded?.let { Text("tercatat rata-rata per GH ${rupiah(it)}", Modifier.testTag("cost-recorded-${line.id}"),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant) }
             }
             if (summary) Text(line.amount?.let(::rupiah) ?: "Belum diisi", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold, color = if (line.amount == null) colors.onSurfaceVariant else colors.onSurface)

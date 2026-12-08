@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 
 final class ExpenseService
 {
+    public const SEASON_CLOSED = 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.';
+
     public function __construct(private GreenhouseAccess $access, private MutationLedger $ledger, private ExpenseBalance $balance) {}
 
     public function scope(User $actor)
@@ -44,7 +46,7 @@ final class ExpenseService
     public function openSeason(object $season): void
     {
         if ($season->status !== 'open') {
-            throw new DomainFailure('season_closed', 'Musim ditutup. Buka kembali dengan alasan sebelum mengubah biaya terkait.');
+            throw new DomainFailure('season_closed', self::SEASON_CLOSED);
         }
     }
 
@@ -55,6 +57,9 @@ final class ExpenseService
             $gh = $op['action'] === 'create' ? $op['payload']['greenhouse_id'] : ($this->scope($current)->where('id', $op['entity_id'])->first() ?? abort(404))->greenhouse_id;
             $this->access->require($current, $gh);
         }, function (User $current) use ($op) {
+            // A payment saved with a category keeps it; the cost sheet line, FC/VC and batch cancel belong to spend rows.
+            abort_if($op['action'] !== 'create' && array_intersect_key($op['payload'], array_flip(['cost_line_id', 'cost_line_name', 'cost_class', 'whole_batch'])) !== [],
+                422, 'Pembayaran lama tetap memakai kategori.');
             $before = null;
             $row = null;
             if ($op['action'] !== 'create') {

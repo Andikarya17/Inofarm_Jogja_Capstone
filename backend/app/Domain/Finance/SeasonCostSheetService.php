@@ -143,15 +143,7 @@ final class SeasonCostSheetService
         $farm = $sheet->farm_season_id ? DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first() : null;
         // Only active greenhouses count, for a farm-season sheet as for a numbered one (owner ruling 1 Dec 2026), except that a
         // closed farm season counts every member (owner ruling 3 Dec 2026), as SeasonOverview::selectedFarm.
-        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id');
-        if ($farm === null || $farm->status !== 'closed') {
-            $members->where('greenhouses.active', true);
-        }
-        if ($farm) {
-            $members->where('seasons.farm_season_id', $farm->id);
-        } else {
-            $members->where('seasons.sequence', $sheet->sequence);
-        }
+        $members = $this->countedMembers($sheet, $farm);
         $seasons = $members->orderBy('greenhouses.name')->get(['greenhouses.name', 'seasons.status']);
         $closed = $seasons->where('status', 'closed')->pluck('name')->values()->all();
         $farmClosed = $farm !== null && $farm->status === 'closed';
@@ -166,6 +158,75 @@ final class SeasonCostSheetService
             // Editing is refused while an active greenhouse has closed this season number; inactive greenhouses do not lock it.
             'locked' => $farmClosed || $numberClosed, 'closed_greenhouse_names' => $closed,
             'updated_at' => CarbonImmutable::parse($sheet->updated_at, 'UTC')->toISOString()];
+    }
+
+    /** Member seasons whose greenhouses count on this sheet: active only, except a closed farm season counts every member. */
+    private function countedMembers(object $sheet, ?object $farm): \Illuminate\Database\Query\Builder
+    {
+        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id');
+        if ($farm === null || $farm->status !== 'closed') {
+            $members->where('greenhouses.active', true);
+        }
+        if ($farm) {
+            $members->where('seasons.farm_season_id', $farm->id);
+        } else {
+            $members->where('seasons.sequence', $sheet->sequence);
+        }
+
+        return $members;
+    }
+
+    /**
+     * Spend recorded for the farm season, as an average per counted greenhouse (HALF_UP, 2 decimals): active auto allocations of
+     * active spend payments, keyed by active cost line id; payments without a line ("Lainnya") or on a line since removed go to `other`. Kept out of publicSheet so
+     * sheet audit rows and report source hashes stay as they were.
+     *
+     * @return array{lines: array<string,string>, other: ?string}
+     */
+    public function recorded(object $sheet): array
+    {
+        $empty = ['lines' => [], 'other' => null];
+        if (! $sheet->farm_season_id) {
+            return $empty;
+        }
+        $farm = DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first();
+        $ghIds = $this->countedMembers($sheet, $farm)->distinct()->pluck('seasons.greenhouse_id')->all();
+        if (! $ghIds) {
+            return $empty;
+        }
+        $count = (string) count($ghIds);
+        $sums = DB::table('cost_allocations')->join('expenses', 'expenses.id', '=', 'cost_allocations.expense_id')
+            ->where('cost_allocations.origin', 'auto')->where('cost_allocations.record_state', 'active')
+            ->where('expenses.record_state', 'active')->whereNotNull('expenses.cost_line_name')
+            ->where('expenses.farm_season_id', $sheet->farm_season_id)->whereIn('expenses.greenhouse_id', $ghIds)
+            ->groupBy('expenses.cost_line_id')->selectRaw('expenses.cost_line_id as line_id, SUM(cost_allocations.amount) as total')->get();
+        // Spend on a line later removed from the sheet would show nowhere (only active lines are listed), so it joins Lainnya.
+        $active = DB::table('season_cost_lines')->where('sheet_id', $sheet->id)->where('active', true)->pluck('id')->flip();
+        $totals = [];
+        $other = null;
+        foreach ($sums as $row) {
+            if ($row->line_id !== null && $active->has($row->line_id)) {
+                $totals[$row->line_id] = (string) $row->total;
+            } else {
+                $other = bcadd($other ?? '0', (string) $row->total, 2);
+            }
+        }
+        $out = $empty;
+        foreach ($totals as $lineId => $total) {
+            $out['lines'][$lineId] = self::halfUpDivide($total, $count);
+        }
+        if ($other !== null) {
+            $out['other'] = self::halfUpDivide($other, $count);
+        }
+
+        return $out;
+    }
+
+    /** Non-negative decimal string divided by a positive integer string, rounded HALF_UP to 2 decimals. */
+    private static function halfUpDivide(string $total, string $divisor): string
+    {
+        // bcdiv truncates, so add half a cent to a 6-decimal quotient before truncating to 2.
+        return bcadd(bcadd(bcdiv($total, $divisor, 6), '0.005', 6), '0', 2);
     }
 
     /** What a season report depends on: the sheet's own inputs, not other greenhouses' names or statuses. */
