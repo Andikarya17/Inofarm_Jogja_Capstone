@@ -1,5 +1,7 @@
 # Inofarm: konteks untuk Claude Code
 
+**Alur keuangan satu form, 8 Desember 2026 (branch `alur-keuangan-satu-form`, worktree `D:/Semester 7/Capstone 2/inofarm-keuangan`): mulai dari [serah terima](docs/context/HANDOFF_ALUR_KEUANGAN_20261208.md) dan [spec](docs/superpowers/specs/2026-12-08-alur-keuangan-satu-form-design.md).** Angka resmi tetap FC/VC/TC per musim kebun (utuh per GH) + penjualan; KF-07..KF-11 lewat satu form per kejadian; Q02 digantikan untuk belanja baru. Belum ada kode yang diubah.
+
 **Diminta pull/update dari main?** Ikuti langkah di [README → Setelah pull dari main](README.md#setelah-pull-dari-main): cek `git status` dulu, kerjakan sesuai file yang berubah, backup sebelum `migrate`, `adb install -r`, dan patuhi daftar larangannya.
 
 **Sesi baru, termasuk dari akun Claude lain: mulai dari [serah terima 17 November 2026](docs/context/HANDOFF_20261117.md).** Isinya posisi kode (`github/main` `52c8ab9`, semua branch fitur sampai PR #70 sudah di-merge), kronologi 10–17 November dengan tautan bukti, hasil tes terakhir, pekerjaan terbuka, cara menjalankan dan preferensi kerja pengguna.
