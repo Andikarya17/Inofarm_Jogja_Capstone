@@ -445,10 +445,18 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
             val policyCheck=com.inofarm.jogja.feature.attachments.LocalAttachmentConfigured.current
             val receipts by produceState(false,record.id,record.serverVersion,spend) {value=spend && record.serverVersion!=null && policyCheck?.invoke(record)==true}
             val attach=attachments.takeIf {kind in setOf(OperationalKind.ACTIVITY,OperationalKind.HARVEST,OperationalKind.EXPENSE) && record.serverVersion!=null && (!spend || receipts)}
+            val buy=kind==OperationalKind.ASSET && record.body.optString("origin")=="auto"
+            val buyPayment by produceState<LocalRecord?>(null,record.id,record.serverVersion,buy) {value=if(buy) vm.recordOf(record.body.optString("expense_id")) else null}
+            val buyReceipts by produceState(false,buyPayment?.id) {value=buyPayment?.let {it.serverVersion!=null && policyCheck?.invoke(it)==true} ?: false}
+            if(kind==OperationalKind.ASSET && record.serverVersion!=null) AssetDepreciation(record,context,vm)
             com.inofarm.jogja.feature.RecordActions(buildList {
                 if(editable) add {
                     FarmActionRow(if(record.serverVersion==null) "Lanjutkan draf" else "Koreksi catatan", "Membuat revisi baru; versi lama tetap di riwayat",
                         FarmIcon.Edit, Modifier.testTag("finance-edit"), enabled=!state.busy) {onEdit(record,reviewable)}
+                }
+                // Catat aset (Fase 2): the nota belongs to the asset's payment, offered once the server takes files.
+                if(buyPayment!=null && attachments!=null && buyReceipts) add {
+                    FarmActionRow("Tambah foto nota", "Foto nota pembelian aset ini", FarmIcon.Attach, Modifier.testTag("history-asset-attachments")) {attachments(buyPayment!!)}
                 }
                 if(attach!=null) add {
                     if(spend) FarmActionRow("Tambah foto nota", "Foto nota belanja ini", FarmIcon.Attach, Modifier.testTag("history-attachments")) {attach(record)}
@@ -480,7 +488,7 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         }
     }
     cancelReview?.let {reviewed ->
-        val siblings=if(kind==OperationalKind.EXPENSE) batchSiblings(reviewed,context) else emptyList()
+        val siblings=when(kind) {OperationalKind.EXPENSE -> batchSiblings(reviewed,context);OperationalKind.ASSET -> assetBatchSiblings(reviewed,context);else -> emptyList()}
         if(siblings.isEmpty()) ReasonDialog("Batalkan catatan?","Catatan tetap ada di riwayat.","Batalkan catatan",state.busy,onDismiss={cancelReview=null},onConfirm={vm.cancel(reviewed,it);cancelReview=null})
         else BatchCancelDialog(reviewed,siblings,context,state.busy,onDismiss={cancelReview=null}) {reason,whole -> vm.cancel(reviewed,reason,whole);cancelReview=null}
     }
@@ -494,13 +502,39 @@ internal fun batchSiblings(record:LocalRecord,context:CultivationUiState):List<J
     return context.expenses.filter {!it.isNull("entry_batch_id") && it.optString("entry_batch_id")==batch && it.optString("id")!=record.id && it.optString("record_state")=="active"}
 }
 
+/** Other active assets of the same Semua GH purchase (Catat aset), from the device cache. */
+internal fun assetBatchSiblings(record:LocalRecord,context:CultivationUiState):List<JSONObject> {
+    val body=record.body
+    if(body.optString("origin")!="auto" || body.isNull("entry_batch_id")) return emptyList()
+    val batch=body.optString("entry_batch_id").takeIf {it.isNotBlank()} ?: return emptyList()
+    return context.assets.filter {!it.isNull("entry_batch_id") && it.optString("entry_batch_id")==batch && it.optString("id")!=record.id && it.optString("record_state")=="active"}
+}
+
+/** "Penyusutan per musim" of an asset: season, amount and status, from the device cache. */
+@Composable private fun AssetDepreciation(record:LocalRecord,context:CultivationUiState,vm:HistoryViewModel) {
+    val rows by produceState<List<JSONObject>?>(null,record.id,record.serverVersion) {value=vm.depreciationOf(record.greenhouseId,record.id)}
+    FarmPanel(title="Penyusutan per musim") {
+        Column(Modifier.testTag("asset-depreciation"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            when {
+                rows==null -> Text("Memuat…",style=MaterialTheme.typography.bodyMedium)
+                rows!!.isEmpty() -> Text("Belum ada. Penyusutan dicatat otomatis saat musim greenhouse ini ditutup.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> rows!!.forEach {row ->
+                    val season=context.seasons.find {it.optString("id")==row.optString("season_id")}?.optString("name")?.takeIf {it.isNotBlank()} ?: "Musim"
+                    val active=row.optString("record_state")=="active"
+                    com.inofarm.jogja.core.design.FarmFact(season,"${runCatching {com.inofarm.jogja.core.design.FarmFormat.money(java.math.BigDecimal(row.optString("amount")))}.getOrDefault(row.optString("amount"))}${if(active) "" else " · dibatalkan (musim dibuka lagi)"}",Modifier.testTag("asset-depreciation-row"))
+                }
+            }
+        }
+    }
+}
+
 /** Cancel for a Belanja split over several greenhouses: all of them, or only this one. The note stays optional. */
 @Composable private fun BatchCancelDialog(record:LocalRecord,siblings:List<JSONObject>,context:CultivationUiState,busy:Boolean,onDismiss:()->Unit,onConfirm:(String,Boolean)->Unit) {
     var reason by rememberSaveable(record.id) {mutableStateOf("")}
     var choice by rememberSaveable(record.id) {mutableStateOf<String?>(null)}
     val names=siblings.map {row -> context.greenhouses.find {it.optString("id")==row.optString("greenhouse_id")}?.optString("name")?.takeIf {it.isNotBlank()} ?: "greenhouse lain"}.distinct()
     AlertDialog(onDismissRequest={if(!busy) onDismiss()},title={Text("Batalkan catatan?")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Belanja ini juga dicatat di ${names.joinToString(", ")}. Catatan tetap ada di riwayat.")
+        Text("${if(record.kind=="asset") "Aset" else "Belanja"} ini juga dicatat di ${names.joinToString(", ")}. Catatan tetap ada di riwayat.")
         com.inofarm.jogja.feature.FarmRadioCards("Yang dibatalkan",choice,listOf(Triple("all","Batalkan semua GH","${names.joinToString(", ")} ikut dibatalkan"),
             Triple("one","Hanya GH ini","Greenhouse lain tetap tercatat")),"history-cancel-scope") {choice=it}
         FinanceField("Catatan (opsional)",reason,{reason=it},"history-action-reason",singleLine=false)

@@ -894,7 +894,18 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     // A spend record (cost sheet line, or a Belanja draft) opens the Belanja form; older payments keep their form.
     fun openExpense(record: LocalRecord, replace: Boolean) {
+        // A payment made by Catat aset (Fase 2) is corrected through its asset, which carries price and date for both.
+        if (record.body.optInt("asset_purchase") == 1) {
+            val asset = context.assets.firstOrNull { it.optString("expense_id") == record.id }?.optString("id")
+            val stored = asset?.let { id -> runCatching { runtime.store.record(session.scope.key, id) }.getOrNull() }
+            if (stored != null) buyVm.open(stored, false)
+            return
+        }
         if (com.inofarm.jogja.feature.expenses.SpendRepository.isSpend(record)) spendVm.open(record, replace) else financialVm.open(record, replace)
+    }
+    // An asset bought through Catat aset (or its draft) opens that form; older assets keep theirs.
+    fun openAsset(record: LocalRecord, replace: Boolean) {
+        if (com.inofarm.jogja.feature.assets.AssetRepository.isBuy(record)) buyVm.open(record, replace) else asset.vm.open(record, replace)
     }
     // "Mulai musim dulu" in Catat belanja: the running season's page, or Buat musim when none runs.
     fun openSeasonsForSpend() {
@@ -1147,7 +1158,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     skipped = runSkipped.split('|').filter { it.isNotBlank() }, notReady = runNotReady.split('|').filter { it.isNotBlank() },
                     busy = activity.busy || runPhase == 4, onExit = { runEnd() }, onSend = { runPhase = 4 })
                 session.role==UserRole.MANAGER && asset.entry.draft!=null -> if(asset.entry.reviewing) FarmReviewEntrance { AssetReview(asset.entry.draft,context,asset.entry.busy,asset.vm::backToForm,asset.vm::queue) } else AssetForm(asset.entry,context,asset.vm)
-                session.role==UserRole.MANAGER && asset.history.selected!=null -> HistoryScreen(session,context,asset.history,asset.historyVm,activity.queue,onEdit={record,replace -> asset.vm.open(record,replace);asset.historyVm.close()},kind=OperationalKind.ASSET,returnToQueue=tab==1)
+                session.role==UserRole.MANAGER && asset.history.selected!=null -> HistoryScreen(session,context,asset.history,asset.historyVm,activity.queue,onEdit={record,replace -> openAsset(record,replace);asset.historyVm.close()},kind=OperationalKind.ASSET,returnToQueue=tab==1)
                 session.role==UserRole.MANAGER && asset.depreciation.selected!=null -> HistoryScreen(session,context,asset.depreciation,asset.depreciationVm,activity.queue,onEdit={record,replace -> asset.vm.open(record,replace);asset.depreciationVm.close()},kind=OperationalKind.DEPRECIATION,returnToQueue=tab==1)
                 activity.entry!=null -> if(activity.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.activities.EntryReview(activity,context,vm,worker = !manager) }
                     else com.inofarm.jogja.feature.activities.EntryForm(activity,context,vm,worker = !manager,run = nutritionForm)
@@ -1361,7 +1372,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             // The real-cost ledger names itself in the bar; the arrow returns to the season overview.
                             rememberShellBar("Biaya nyata", "Rujukan, tidak dipakai angka musim", "Kembali ke ringkasan keuangan", onBack = onBack)
                             FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,reports,investments,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates,
-                                openExpense = ::openExpense, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) })
+                                openExpense = ::openExpense, openAsset = ::openAsset, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) })
                         }
                     }
                  }}
