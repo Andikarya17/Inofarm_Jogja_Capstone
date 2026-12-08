@@ -41,6 +41,16 @@ Emulator `Inofarm_Botanical_API30`, mode terang, APK `56304f0`. Laravel dari `ba
 
 Total alokasi aktif akhir: GH A 800000.00, GH B 425000.00.
 
+## Migration 27 di `inofarm_finance_local` (8 Desember 2026, atas izin pengguna)
+
+- Sebelum: 62 tabel, 31 migration, hanya `2026_12_08_000027_spend_from_cost_sheet` yang tertunda; `expenses` 9 baris, `cost_allocations` 3 baris. Jumlah baris dan `CHECKSUM TABLE` semua tabel direkam.
+- Backup `scripts/backup-mysql.ps1` ke `D:/Semester 7/Capstone 2/inofarm-backup/migration-27-20261208/inofarm_finance_local-20261208-205108.sql` (di luar repo, penanda `-- Dump completed` ada), SHA-256 `4f60f8e01ce540e1dae1c6729a05783d73130fe9b9a97e04f5f0a8c7bc0f428f`.
+- `php artisan migrate` dari `backend/` worktree: migration 27 DONE (623 ms); `migrate:status --pending=1` → tidak ada yang tertunda. Sesudah: 62 tabel, 32 migration.
+- Jumlah baris semua tabel sama kecuali `migrations` (+1). Checksum hanya berubah di `expenses`, `cost_allocations` (kolom baru) dan `migrations`.
+- Kolom lama `expenses` dan `cost_allocations` dibandingkan per baris dengan isi backup (dimuat sebagai tabel sementara `verify27_*` di `inofarm_test` dengan `TIME_ZONE='+00:00'` seperti dump, lalu dihapus): 9/9 dan 3/3 baris identik di semua kolom lama, tidak ada baris hilang. Kolom baru kosong; ketiga alokasi lama `origin = 'manual'`.
+- Struktur: `category_id`/`category_name`/`category_version` nullable, `category_name` tetap 150 karakter; CHECK `expense_source_shape` dan `cost_allocation_origin` ada.
+- Belum: belanja nyata dicatat dari aplikasi pada data asli, dan restore backup ini belum diuji.
+
 ## Perbaikan dari review akhir (`be62138`, sesudah uji emulator di atas)
 
 - Tombol "Catat pembayaran" di layar Biaya nyata kini membuka form Belanja (sama dengan Catat → Uang keluar). Form lama hanya untuk pembelian aset pada catatan baru, termasuk draf baru yang dibuka ulang; koreksi pembayaran kategori lama tetap memakai form lama. Dicek di emulator: "Catat pembayaran" dengan GH A terpilih membuka "Catat belanja" dengan GH A terpilih; "Catat pembayaran aset" menampilkan "Jenis pembayaran: Pembelian aset" tanpa pilihan Operasi.
@@ -61,5 +71,5 @@ Total alokasi aktif akhir: GH A 800000.00, GH B 425000.00.
 
 - Belum ponsel fisik, TalkBack, mode gelap, font besar.
 - "Hanya GH ini", koreksi baris yang sudah dihapus dari lembar, dan antrean offline belanja hanya teruji JVM/PHPUnit, tidak di emulator.
-- **Migration 27 belum diterapkan ke `inofarm_finance_local`.** Perlu backup dan izin pengguna.
+- Migration 27 sudah di `inofarm_finance_local` (bagian di atas); restore backupnya belum diuji.
 - Temuan kecil yang ditunda tercatat di bagian PR branch ini.
