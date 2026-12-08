@@ -306,4 +306,16 @@ class FarmSeasonClosingReportTest extends FinanceTestCase
         $this->assertStringContainsString('Belum diisi', $html);
         $this->assertStringStartsWith('%PDF', (new FarmSeasonReportPdf)->pdf($archive));
     }
+
+    public function test_harvest_without_quality_is_not_printed_under_cacat(): void
+    {
+        $archive = $this->closedReport();
+        $archive['snapshot']['harvest']['totals']['unknown_kg'] = '2.500000';
+
+        $html = (new FarmSeasonReportPdf)->html($archive);
+
+        // Kg whose quality was never recorded is neither Layak nor Cacat; it gets its own column, not the Cacat one.
+        $this->assertStringContainsString('<th class="n">Kualitas tidak tercatat</th>', $html);
+        $this->assertStringContainsString('<td class="n">2,5 kg</td></tr></table>', $html);
+    }
 }

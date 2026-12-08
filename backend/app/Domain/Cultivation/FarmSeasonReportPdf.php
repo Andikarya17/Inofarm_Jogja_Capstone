@@ -58,12 +58,13 @@ final class FarmSeasonReportPdf
 
         $html .= '<h2>Panen</h2>';
         $harvest = $s['harvest'];
-        $rows = array_map(fn ($g) => [$g['name'], self::kg($g['saleable_kg']), self::kg($g['defective_kg'])], $harvest['greenhouses']);
         $t = $harvest['totals'];
-        if (bccomp((string) ($t['unknown_kg'] ?? '0'), '0', 6) > 0) {
-            $rows[] = ['Kualitas tidak tercatat', '', self::kg($t['unknown_kg'])];
-        }
-        $html .= self::table(['Greenhouse', 'Layak', 'Cacat'], $rows, [['Total', self::kg($t['saleable_kg']), self::kg($t['defective_kg'])]], [1, 2]);
+        // Kg whose quality was never recorded is neither Layak nor Cacat, so it gets its own column only when there is some.
+        $unknown = bccomp((string) ($t['unknown_kg'] ?? '0'), '0', 6) > 0;
+        $row = fn (string $name, array $g) => [$name, self::kg($g['saleable_kg']), self::kg($g['defective_kg']),
+            ...($unknown ? [self::kg($g['unknown_kg'] ?? '0')] : [])];
+        $html .= self::table(['Greenhouse', 'Layak', 'Cacat', ...($unknown ? ['Kualitas tidak tercatat'] : [])],
+            array_map(fn ($g) => $row($g['name'], $g), $harvest['greenhouses']), [$row('Total', $t)], $unknown ? [1, 2, 3] : [1, 2]);
 
         if (isset($s['spending'])) {
             $sp = $s['spending'];

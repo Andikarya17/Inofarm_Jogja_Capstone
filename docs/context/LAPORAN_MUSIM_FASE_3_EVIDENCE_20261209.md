@@ -15,8 +15,8 @@ Tanggal: 9 Desember 2026. Branch `laporan-musim-fase-3` dari `beli-aset-fase-2` 
 
 | Pemeriksaan | Hasil |
 |---|---|
-| `scripts/test-backend.ps1` penuh | Guard 4/4; **521 tes / 13.728 assertion lulus**, dua kali: sesudah Task 5 dan lagi di commit `90a382c` (perbaikan uji layar). |
-| `FarmSeasonClosingReportTest` (baru, 9 tes) | spending dengan penyusutan penutupan ini (Lainnya FC 50.000 lalu Nutrisi AB Mix VC 450.000; penyusutan 200.000; aset dibeli 2.000.000; GH1 275.000, GH2 225.000; TC tidak berubah), GH nonaktif tetap dihitung, belanja dibatalkan dan musim lain tidak, buka-tutup lagi tidak menggandakan penyusutan dan salinan 1 tetap (hash sama), jalur tutup lama punya spending, nol ditulis `"0.00"`, aset dibayar 06.00 WIB di hari mulai ikut, unduh PDF (200, `%PDF`, SHA-256, nama, pekerja 403, id asing 404), isi HTML tanpa kata rasio, escape teks dan lembar kosong "Belum diisi", `copy_number` 2 di salinan kedua |
+| `scripts/test-backend.ps1` penuh | Guard 4/4; **522 tes / 13.740 assertion lulus** sesudah perbaikan tinjauan akhir (sebelumnya 521 / 13.728, dua kali). |
+| `FarmSeasonClosingReportTest` (baru, 10 tes) | spending dengan penyusutan penutupan ini (Lainnya FC 50.000 lalu Nutrisi AB Mix VC 450.000; penyusutan 200.000; aset dibeli 2.000.000; GH1 275.000, GH2 225.000; TC tidak berubah), GH nonaktif tetap dihitung, belanja dibatalkan dan musim lain tidak, buka-tutup lagi tidak menggandakan penyusutan dan salinan 1 tetap (hash sama), jalur tutup lama punya spending, nol ditulis `"0.00"`, aset dibayar 06.00 WIB di hari mulai ikut, unduh PDF (200, `%PDF`, SHA-256, nama, pekerja 403, id asing 404), isi HTML tanpa kata rasio, escape teks dan lembar kosong "Belum diisi", `copy_number` 2 di salinan kedua, kg tanpa kualitas di kolom sendiri, bukan di bawah Cacat |
 | `ReportDocumentRendererTest::test_season_report_pdf_drops_ratio_rows` | Fixture `season-report-public.json` tanpa R/C, B/C sederhana, BEP kuantitas, BEP harga, Surplus; TC tetap; investasi tetap NPV; CSV tetap memuat `/metrics/RC` |
 | Tes lama disesuaikan | `FarmSeasonArchiveTest` (kunci `spending`, `copy_number`), `FinanceSeasonDepreciationTest::test_finance_numbers_unchanged` (membandingkan salinan tanpa `spending`, yang memang menampilkan penyusutan) |
 | JVM Android | **382 lulus**, lint 0 error, `assembleDebug` dan kompilasi androidTest lulus. Baru: `FarmSeasonArchiveViewTest` (2), `SeasonReportListTest` (2), `SeasonExportTransportTest` +2 (path/MIME/nama PDF, nama aneh jatuh ke `inofarm-laporan.pdf`) |
@@ -35,7 +35,7 @@ Emulator `Inofarm_Botanical_API30` (`-gpu swiftshader_indirect`), mode terang, A
 | Unduh Excel | "Unduh Excel · Excel tersimpan: inofarm-arsip-…-v2.xlsx" | berkas 3,4 KB di Download |
 | Font 2,0 dan 360 dp | Baris daftar dan kartu Uang keluar nyata membungkus tanpa terpotong; angka utuh | — |
 
-Temuan uji layar yang langsung diperbaiki (commit `90a382c`): Penyusutan dan Aset dibeli semula di atas Total belanja sehingga Rp500.000 terlihat tidak cocok dengan baris di atasnya (kini di bawah garis total); "Salinan ke-n" terpotong di bar atas (kini sebelum tanggal); dua tabel berturutan di PDF menempel (kini berjarak).
+Temuan uji layar yang langsung diperbaiki (commit `90a382c`): Penyusutan dan Aset dibeli semula di atas Total belanja sehingga Rp500.000 terlihat tidak cocok dengan baris di atasnya (kini di bawah garis total); "Salinan ke-n" terpotong di bar atas (kini sebelum tanggal); dua tabel berturutan di PDF menempel (kini berjarak). Tinjauan akhir menemukan kg panen tanpa kualitas tercetak di kolom Cacat pada PDF; kini kolom sendiri "Kualitas tidak tercatat" bila ada.
 
 ## Batas
 
