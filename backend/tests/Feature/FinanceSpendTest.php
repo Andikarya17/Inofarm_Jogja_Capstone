@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\FinanceTestCase;
@@ -18,6 +19,10 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame(['YES'], $nullable);
         $this->assertSame('manual', DB::selectOne("SELECT COLUMN_DEFAULT d FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cost_allocations' AND COLUMN_NAME = 'origin'")->d);
 
+        $name = DB::selectOne("SELECT CHARACTER_MAXIMUM_LENGTH l FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses' AND COLUMN_NAME = 'category_name'");
+        $this->assertEquals(150, $name->l);
+        $this->assertSame('int unsigned', strtolower(DB::selectOne("SELECT COLUMN_TYPE t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses' AND COLUMN_NAME = 'category_version'")->t));
+
         $fks = collect(DB::select("SELECT COLUMN_NAME c, REFERENCED_TABLE_NAME t FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses' AND REFERENCED_TABLE_NAME IS NOT NULL"))->pluck('t', 'c');
         $this->assertSame('expense_categories', $fks['category_id']);
         $this->assertSame('season_cost_lines', $fks['cost_line_id']);
@@ -26,5 +31,31 @@ class FinanceSpendTest extends FinanceTestCase
         $checks = collect(DB::select("SELECT CONSTRAINT_NAME n FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()"))->pluck('n');
         $this->assertTrue($checks->contains('expense_source_shape'));
         $this->assertTrue($checks->contains('cost_allocation_origin'));
+    }
+
+    public function test_migration_27_checks_reject_bad_rows(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $category = $this->createMaster('expense_categories', ['greenhouse_id' => $ctx['gh']['id'], 'name' => 'Kategori sintetis']);
+        $expense = $this->operation('expense', ['greenhouse_id' => $ctx['gh']['id'], 'category_id' => $category['id'], 'amount' => '100',
+            'paid_at' => '2026-10-29T00:30:00+07:00', 'payment_kind' => 'operating', 'notes' => 'Pembayaran sintetis']);
+        $this->postJson('/api/v2/expenses', $expense)->assertCreated();
+        $allocation = $this->operation('cost_allocation', ['expense_id' => $expense['entity_id'], 'season_id' => $ctx['season']['id'], 'amount' => '60',
+            'cost_class' => 'VC', 'allocation_basis' => 'Nominal sintetis']);
+        $this->postJson('/api/v2/cost-allocations', $allocation)->assertCreated();
+
+        try {
+            DB::table('expenses')->where('id', $expense['entity_id'])->update(['cost_line_name' => 'Baris sintetis']);
+            $this->fail('expense_source_shape harus menolak kategori dan baris biaya sekaligus');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('expense_source_shape', $e->getMessage());
+        }
+        try {
+            DB::table('cost_allocations')->where('id', $allocation['entity_id'])->update(['origin' => 'other']);
+            $this->fail('cost_allocation_origin harus menolak nilai lain');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('cost_allocation_origin', $e->getMessage());
+        }
     }
 }

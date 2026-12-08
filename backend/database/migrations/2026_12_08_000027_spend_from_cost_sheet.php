@@ -29,7 +29,7 @@ return new class extends Migration
         if ($this->notNull('expenses', 'category_id') || $this->notNull('expenses', 'category_name') || $this->notNull('expenses', 'category_version')) {
             Schema::table('expenses', function (Blueprint $t) {
                 $t->uuid('category_id')->nullable()->change();
-                $t->string('category_name', 120)->nullable()->change();
+                $t->string('category_name', 150)->nullable()->change();
                 $t->unsignedInteger('category_version')->nullable()->change();
             });
         }
@@ -69,7 +69,7 @@ return new class extends Migration
         }
         Schema::table('expenses', function (Blueprint $t) {
             $t->uuid('category_id')->nullable(false)->change();
-            $t->string('category_name', 120)->nullable(false)->change();
+            $t->string('category_name', 150)->nullable(false)->change();
             $t->unsignedInteger('category_version')->nullable(false)->change();
         });
     }
