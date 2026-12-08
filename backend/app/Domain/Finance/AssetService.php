@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\DB;
 
 final class AssetService
 {
+    public const PURCHASE_ROW = 'Aset ini diubah lewat Catat aset.';
+
+    public const AUTO_DEPRECIATION = 'Penyusutan ini ikut musimnya. Buka kembali musimnya untuk membatalkan.';
+
     public function __construct(private GreenhouseAccess $access, private MutationLedger $ledger, private ExpenseService $expenses) {}
 
     public function table(string $kind): string
@@ -61,6 +65,8 @@ final class AssetService
             if ($row) {
                 $this->ledger->version($row, $op['base_version'], $before);
                 abort_unless($row->record_state === 'active', 422, 'Catatan telah dibatalkan.');
+                // Rows made by Catat aset or by closing a season follow their own flow (Fase 2).
+                abort_if($row->origin === 'auto', 422, $kind === 'asset' ? self::PURCHASE_ROW : self::AUTO_DEPRECIATION);
             }
             $data = $kind === 'asset' ? $this->asset($current, $op, $row) : $this->allocation($current, $op, $row);
             $data['version'] = ($row->version ?? 0) + 1;

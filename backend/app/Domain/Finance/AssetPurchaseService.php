@@ -38,11 +38,127 @@ final class AssetPurchaseService
     {
         return $this->ledger->run($actor, $op, function (User $current) use ($op) {
             $this->access->manager($current);
+            if ($op['action'] !== 'create') {
+                $row = $this->assets->scope($current, 'asset')->where('id', $op['entity_id'])->first() ?? abort(404);
+                if ($op['action'] === 'cancel' && $this->wholeBatch($op['payload']) && $row->entry_batch_id !== null) {
+                    foreach (DB::table('assets')->where('entry_batch_id', $row->entry_batch_id)->pluck('greenhouse_id') as $gh) {
+                        $this->access->require($current, $gh);
+                    }
+                }
+
+                return;
+            }
             $this->access->require($current, $op['payload']['greenhouse_id']);
             foreach ($op['payload']['split'] ?? [] as $part) {
                 $this->access->require($current, $part['greenhouse_id']);
             }
-        }, fn (User $current) => $this->create($current, $op));
+        }, fn (User $current) => match ($op['action']) {
+            'create' => $this->create($current, $op),
+            'update' => $this->update($current, $op),
+            'cancel' => $this->cancel($current, $op),
+        });
+    }
+
+    /**
+     * A correction of one asset row: name and note always; price, residual, life and purchase date only while the asset
+     * has no active depreciation. Its payment follows in the same operation. The greenhouse stays.
+     */
+    private function update(User $current, array $op): array
+    {
+        $p = $op['payload'];
+        [$row, $before] = $this->lockedRow($current, $op);
+        abort_if($p['greenhouse_id'] !== $row->greenhouse_id, 422, 'Greenhouse tidak dapat dipindah; batalkan lalu catat ulang.');
+        $this->expenses->writableGreenhouse($current, $row->greenhouse_id);
+        $expense = DB::table('expenses')->where('id', $row->expense_id)->lockForUpdate()->sole();
+        $cost = $this->positive($p['cost']);
+        $residual = Money::amount($p['residual'], 'residual');
+        DepreciationMath::base($cost, $residual);
+        $paidAt = CarbonImmutable::parse($p['paid_at']);
+        $inService = $paidAt->setTimezone('Asia/Jakarta')->toDateString();
+        if ($row->cost !== $cost || $row->residual !== $residual || (int) $row->life_years !== $p['life_years'] || $row->in_service_date !== $inService) {
+            $this->assertNotDepreciated([$row], 'Untuk mengubah harga, buka kembali musim itu.');
+        }
+
+        $now = now();
+        DB::table('assets')->where('id', $row->id)->update(['name' => trim($p['name']), 'cost' => $cost, 'residual' => $residual,
+            'life_years' => $p['life_years'], 'in_service_date' => $inService, 'version' => $row->version + 1, 'updated_at' => $now]);
+        $expenseBefore = $this->expenses->publicRow($expense);
+        DB::table('expenses')->where('id', $expense->id)->update(['amount' => $cost, 'paid_at' => $paidAt->utc()->format('Y-m-d H:i:s.u'),
+            'notes' => $p['notes'], 'version' => $expense->version + 1, 'balance_version' => $expense->balance_version + 1, 'updated_at' => $now]);
+        $audits = [];
+        $feed = [];
+        $this->companion($audits, $feed, 'expense', $row->greenhouse_id, 'update', $expenseBefore, $this->publishedExpense($expense->id));
+
+        return ['before' => $before, 'after' => $this->assets->publicRow(DB::table('assets')->where('id', $row->id)->first()),
+            'greenhouse_id' => $row->greenhouse_id, 'audience' => 'manager', 'audits' => $audits, 'feed' => $feed];
+    }
+
+    /**
+     * Cancels the asset, then its payment. With whole_batch every active row of the batch is cancelled in this operation,
+     * all or none; only the main row's base version is checked.
+     */
+    private function cancel(User $current, array $op): array
+    {
+        [$row, $before] = $this->lockedRow($current, $op);
+        $rows = [$row];
+        if ($this->wholeBatch($op['payload']) && $row->entry_batch_id !== null) {
+            $rows = [...$rows, ...DB::table('assets')->where('entry_batch_id', $row->entry_batch_id)->where('id', '!=', $row->id)
+                ->where('record_state', 'active')->orderBy('id')->lockForUpdate()->get()->all()];
+        }
+        $named = count($rows) > 1;
+        foreach ($rows as $asset) {
+            $gh = $this->access->require($current, $asset->greenhouse_id);
+            abort_unless($gh->active, 422, $named ? 'Greenhouse '.$gh->name.' tidak aktif.' : 'Greenhouse tidak aktif.');
+        }
+        $this->assertNotDepreciated($rows, 'Untuk membatalkan, buka kembali musim itu.');
+
+        $now = now();
+        $audits = [];
+        $feed = [];
+        $main = null;
+        foreach ($rows as $asset) {
+            DB::table('assets')->where('id', $asset->id)->update(['record_state' => 'cancelled', 'version' => $asset->version + 1, 'updated_at' => $now]);
+            $after = $this->assets->publicRow(DB::table('assets')->where('id', $asset->id)->first());
+            if ($asset->id === $row->id) {
+                $main = $after;
+            } else {
+                $this->companion($audits, $feed, 'asset', $asset->greenhouse_id, 'cancel', $this->assets->publicRow($asset), $after);
+            }
+            $expense = DB::table('expenses')->where('id', $asset->expense_id)->lockForUpdate()->sole();
+            DB::table('expenses')->where('id', $expense->id)->update(['record_state' => 'cancelled', 'version' => $expense->version + 1,
+                'balance_version' => $expense->balance_version + 1, 'updated_at' => $now]);
+            $this->companion($audits, $feed, 'expense', $asset->greenhouse_id, 'cancel', $this->expenses->publicRow($expense), $this->publishedExpense($expense->id));
+        }
+
+        return ['before' => $before, 'after' => $main, 'greenhouse_id' => $row->greenhouse_id, 'audience' => 'manager', 'audits' => $audits, 'feed' => $feed];
+    }
+
+    /** @return array{0: object, 1: array} the locked active purchase row and its public form before the change */
+    private function lockedRow(User $current, array $op): array
+    {
+        $row = $this->assets->scope($current, 'asset')->where('id', $op['entity_id'])->lockForUpdate()->first() ?? abort(404);
+        abort_if($row->origin !== 'auto', 422, 'Aset lama diubah lewat form aset lama.');
+        $before = $this->assets->publicRow($row);
+        $this->ledger->version($row, $op['base_version'], $before);
+        abort_if($row->record_state !== 'active', 422, 'Aset telah dibatalkan.');
+
+        return [$row, $before];
+    }
+
+    /** Refuses when any of the assets has active depreciation, naming the season it was depreciated in. */
+    private function assertNotDepreciated(array $rows, string $hint): void
+    {
+        $season = DB::table('depreciation_allocations')->join('seasons', 'seasons.id', '=', 'depreciation_allocations.season_id')
+            ->whereIn('depreciation_allocations.asset_id', array_column($rows, 'id'))->where('depreciation_allocations.record_state', 'active')
+            ->orderBy('depreciation_allocations.period_start')->value('seasons.name');
+        if ($season !== null) {
+            throw new DomainFailure('asset_in_use', 'Sudah disusutkan di '.$season.'. '.$hint);
+        }
+    }
+
+    private function wholeBatch(array $payload): bool
+    {
+        return in_array($payload['whole_batch'] ?? false, [true, 1, '1', 'true'], true);
     }
 
     private function create(User $current, array $op): array
