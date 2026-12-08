@@ -900,8 +900,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 val seasons = farmSeasons?.list?.seasons
                 if (seasons == null) spendVm.new(target.orEmpty(), "")
                 else {
-                    val (greenhouse, season) = com.inofarm.jogja.feature.expenses.SpendOptions.start(
-                        com.inofarm.jogja.feature.expenses.SpendOptions.eligibleGreenhouses(seasons, context.greenhouses), seasons, target, farmSeasonId ?: recordFarmSeason)
+                    val eligible = com.inofarm.jogja.feature.expenses.SpendOptions.eligibleGreenhouses(seasons, context.greenhouses)
+                    // A season picked in the sheet wins: the greenhouse is kept only when it belongs to that season, as for a sale.
+                    val preferred = if (farmSeasonId == null) target else target?.takeIf { id -> eligible.any { it.id == id && it.farmSeasonId == farmSeasonId } }
+                    val (greenhouse, season) = com.inofarm.jogja.feature.expenses.SpendOptions.start(eligible, seasons, preferred, farmSeasonId ?: recordFarmSeason)
                     spendVm.new(greenhouse, season)
                 }
             }

@@ -22,6 +22,8 @@ data class SpendEntryState(
     val reviewing: Boolean = false, val saved: Boolean = false, val message: String? = null, val changed: Long = 0,
     /** Opened from a saved record (a correction or a refused send): its greenhouse and Semua GH stay as they are. */
     val locked: Boolean = false,
+    /** The sheet line of the record being corrected, kept even when it has left the sheet. */
+    val keptLine: KeptLine? = null,
     /** The refused send this form replaces; Simpan supersedes it instead of queueing next to it. */
     val replaceRejected: Boolean = false,
     /** The cost sheet of [sheetFor], read online; [sheetError] when that failed. */
@@ -51,7 +53,7 @@ class SpendEntryViewModel(private val repository: SpendRepository) : ViewModel()
         pauseAutosave(); writtenGh = null
         val draft = SpendDraft(greenhouseId = gh, farmSeasonId = farmSeasonId)
         mutable.value = state.value.copy(draft = draft, errors = emptyMap(), reviewing = false, saved = false, message = null,
-            locked = false, replaceRejected = false)
+            locked = false, replaceRejected = false, keptLine = null)
         entry.start(null, draft)
     }
 
@@ -60,7 +62,8 @@ class SpendEntryViewModel(private val repository: SpendRepository) : ViewModel()
         val draft = SpendDraft.from(record.id, record.greenhouseId, record.body, record.baseVersion ?: record.serverVersion)
         writtenGh = record.greenhouseId
         mutable.value = state.value.copy(draft = draft, errors = SpendErrors.fromServer(record.error), reviewing = false, saved = true, message = null,
-            locked = true, replaceRejected = replaceRejected)
+            locked = true, replaceRejected = replaceRejected,
+            keptLine = SpendOptions.keptLine(record.serverBody ?: record.body.takeUnless { it.has("_local_form") }))
         entry.start(record, draft)
     }
 

@@ -11,6 +11,9 @@ import java.util.UUID
 /** An active greenhouse that is an open member of a running farm season, so a spend can be filed for it. */
 data class EligibleGh(val id: String, val name: String, val farmSeasonId: String)
 
+/** The sheet line a saved spend row was filed under, copied on the row; it may have left the sheet since. */
+data class KeptLine(val id: String, val name: String, val costClass: String)
+
 /** What the Belanja form offers: greenhouses, seasons and sheet lines, and the Semua GH split. */
 object SpendOptions {
     /** First required sheet line; the server refuses it as a spend target. */
@@ -97,6 +100,21 @@ object SpendOptions {
         val ordered = draft.splitIds.keys.sortedWith(compareBy<String>({ names[it] ?: "" }, { it }))
         return shares(total, ordered).map { (id, part) -> (names[id] ?: "Greenhouse") to part }
     }
+
+    /** The line of a saved spend row ([row] is the server copy); null for Lainnya or a row without one. */
+    fun keptLine(row: JSONObject?): KeptLine? {
+        if (row == null || row.isNull("cost_line_id") || row.isNull("cost_line_name")) return null
+        val id = row.optString("cost_line_id"); val name = row.optString("cost_line_name")
+        return if (id.isBlank() || name.isBlank()) null else KeptLine(id, name, row.optString("cost_class", "VC"))
+    }
+
+    /** "Untuk apa" chips: the sheet's lines, plus the corrected row's own line when it has left the sheet (the server keeps it). */
+    fun lineChoices(lines: List<CostLine>, kept: KeptLine?): List<Pair<String, String>> =
+        lines.map { it.id to it.name } + listOfNotNull(kept?.takeIf { k -> lines.none { it.id == k.id } }?.let { it.id to it.name })
+
+    /** A chosen line that is no longer on the sheet and is not the corrected row's own line. */
+    fun lineGone(draft: SpendDraft, lines: List<CostLine>, kept: KeptLine?): Boolean =
+        !draft.other && draft.costLineId.isNotBlank() && lines.none { it.id == draft.costLineId } && kept?.id != draft.costLineId
 
     /** Even split in cents; leftover cents go to the last id of [orderedIds] (same rule as the server's SpendSplit). */
     fun shares(total: BigDecimal, orderedIds: List<String>): Map<String, BigDecimal> {

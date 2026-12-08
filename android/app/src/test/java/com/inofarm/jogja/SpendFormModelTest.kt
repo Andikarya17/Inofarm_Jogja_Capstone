@@ -1,6 +1,8 @@
 package com.inofarm.jogja
 
 import com.inofarm.jogja.feature.expenses.EligibleGh
+import com.inofarm.jogja.feature.expenses.KeptLine
+import com.inofarm.jogja.feature.financehome.CostLine
 import com.inofarm.jogja.feature.expenses.SpendDraft
 import com.inofarm.jogja.feature.expenses.SpendErrors
 import com.inofarm.jogja.feature.expenses.SpendOptions
@@ -124,5 +126,22 @@ class SpendFormModelTest {
         assertEquals("Tanggal salah.", mapped["paid_at"])
         assertEquals("Lainnya.", mapped["form"])
         assertTrue(SpendErrors.fromServer(null).isEmpty())
+    }
+
+    @Test fun corrected_row_keeps_its_line_after_it_left_the_sheet() {
+        val removed = UUID.randomUUID().toString()
+        val lines = listOf(CostLine(line, "Sewa tanah", "FC", null, true, 2))
+        val row = JSONObject().put("cost_line_id", removed).put("cost_line_name", "Benih lama").put("cost_class", "VC")
+        val kept = SpendOptions.keptLine(row)
+        assertEquals(KeptLine(removed, "Benih lama", "VC"), kept)
+        assertNull(SpendOptions.keptLine(JSONObject().put("cost_line_id", JSONObject.NULL).put("cost_line_name", "Ongkos")))
+        assertEquals(listOf(line to "Sewa tanah", removed to "Benih lama"), SpendOptions.lineChoices(lines, kept))
+        assertEquals(listOf(line to "Sewa tanah"), SpendOptions.lineChoices(lines, KeptLine(line, "Sewa tanah", "FC")))
+        val correction = draft().copy(costLineId = removed, baseVersion = 2)
+        assertFalse(SpendOptions.lineGone(correction, lines, kept))
+        // Another removed line, or a new form without a kept line, is refused before Simpan.
+        assertTrue(SpendOptions.lineGone(correction.copy(costLineId = UUID.randomUUID().toString()), lines, kept))
+        assertTrue(SpendOptions.lineGone(correction, lines, null))
+        assertFalse(SpendOptions.lineGone(correction.copy(other = true), lines, null))
     }
 }

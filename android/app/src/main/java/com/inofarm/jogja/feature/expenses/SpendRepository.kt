@@ -23,7 +23,7 @@ class SpendRepository(
 
     /** The standard cost sheet of [farmSeasonId], made on the server when it is read for the first time. */
     suspend fun sheet(session: FinanceSession, ticket: Long, farmSeasonId: String): CostSheet? =
-        sheets(session, ticket, farmSeasonId).let { all -> all.firstOrNull { it.farmSeasonId == farmSeasonId } ?: all.firstOrNull() }
+        sheets(session, ticket, farmSeasonId).firstOrNull { it.farmSeasonId == farmSeasonId }
 
     suspend fun flush(session: FinanceSession, ticket: Long, draft: SpendDraft) = save(session, ticket, draft, queue = false, onlyIfChanged = true)
 

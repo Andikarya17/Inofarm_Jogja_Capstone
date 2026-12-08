@@ -69,7 +69,7 @@ private class SpendScope(seasons: List<FarmSeason>, greenhouses: List<JSONObject
             if (!empty) FarmEntrySteps(1)
         }
     }, bar = {
-        if (!empty) FarmFormBar("spend-cancel", cancel, "spend-review", "Simpan", { vm.review(reviewProblems(draft, scope, lines, sheet != null, correcting)) },
+        if (!empty) FarmFormBar("spend-cancel", cancel, "spend-review", "Simpan", { vm.review(reviewProblems(draft, scope, lines, sheet != null, correcting, state.keptLine)) },
             enabled = !state.busy, busy = state.busy, saveLabel = "Batal")
     }) {
         when {
@@ -77,7 +77,7 @@ private class SpendScope(seasons: List<FarmSeason>, greenhouses: List<JSONObject
                 val running = SpendOptions.runningSeasons(seasons.orEmpty()).isNotEmpty()
                 FarmEmptyState(FarmIcon.Calendar, "Mulai musim dulu",
                     if (running) "Belanja masuk ke musim berjalan. Belum ada greenhouse aktif yang ikut musim berjalan."
-                    else "Belanja masuk ke musim berjalan greenhouse. Belum ada musim yang berjalan.",
+                    else "Belanja masuk ke musim yang sedang berjalan. Belum ada musim yang berjalan.",
                     Modifier.testTag("spend-no-season"), tone = FarmTone.Amber,
                     action = (if (running) "Buka halaman musim" else "Buat musim") to onOpenSeasons, actionTag = "spend-open-seasons")
                 return@FarmFormFrame
@@ -95,15 +95,13 @@ private class SpendScope(seasons: List<FarmSeason>, greenhouses: List<JSONObject
             }
             // Lainnya stays available without the sheet: it needs only a name and FC/VC.
             FarmChoiceChips("Untuk apa", if (draft.other) OTHER else draft.costLineId.ifBlank { null },
-                lines.map { option(it.id, it.name) } + option(OTHER, "Lainnya"), "spend-line", error = state.errors["line"], showLabel = false) { id ->
+                SpendOptions.lineChoices(lines, state.keptLine).map { (id, name) -> option(id, name) } + option(OTHER, "Lainnya"), "spend-line", error = state.errors["line"], showLabel = false) { id ->
                 vm.edit { if (id == OTHER) it.copy(other = true) else it.copy(other = false, costLineId = id) }
             }
-            state.errors["line"]?.let { FieldError(it) }
             if (draft.other) {
                 FinanceField("Nama", draft.otherName, { value -> vm.edit { it.copy(otherName = value.take(150)) } }, "spend-other-name", state.errors["other_name"])
                 FarmChoiceChips("Jenis biaya", draft.otherClass, listOf(option("FC", "Biaya tetap"), option("VC", "Biaya variabel")), "spend-other-class",
                     error = state.errors["other_class"], showLabel = false) { value -> vm.edit { it.copy(otherClass = value) } }
-                state.errors["other_class"]?.let { FieldError(it) }
             }
         }
 
@@ -125,10 +123,10 @@ private class SpendScope(seasons: List<FarmSeason>, greenhouses: List<JSONObject
 
 /** Problems only the screen can see: a greenhouse that left its season, a line no longer on the sheet. */
 private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<com.inofarm.jogja.feature.financehome.CostLine>, sheetRead: Boolean,
-                           correcting: Boolean): Map<String, String> = buildMap {
+                           correcting: Boolean, kept: KeptLine?): Map<String, String> = buildMap {
     if (!correcting && scope != null && draft.greenhouseId.isNotBlank() && scope.eligible.none { it.id == draft.greenhouseId })
         put("greenhouse", "Greenhouse ini tidak lagi ikut musim berjalan. Pilih greenhouse lain.")
-    if (!draft.other && sheetRead && draft.costLineId.isNotBlank() && lines.none { it.id == draft.costLineId })
+    if (sheetRead && SpendOptions.lineGone(draft, lines, kept))
         put("line", "Pilihan ini tidak ada lagi di lembar biaya. Pilih yang lain.")
 }
 
@@ -141,6 +139,8 @@ private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<co
             Fact("Greenhouse", name, "spend-gh-fixed")
             Text("Greenhouse tidak bisa diganti. Untuk greenhouse lain, batalkan belanja ini lalu catat ulang.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // No chips here to carry the error, so it is written under the fact.
+            state.errors["greenhouse"]?.let { FieldError(it) }
         } else {
             // Two running seasons: the season comes first, then its greenhouses (spec, Semua GH).
             if (scope.running.size > 1) FarmChoiceChips("Musim", draft.farmSeasonId.ifBlank { null }, scope.running.map { option(it.id, it.name) }, "spend-season") { id ->
@@ -153,7 +153,6 @@ private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<co
                 else scope.members.firstOrNull { it.id == id }?.let { gh -> vm.edit { SpendOptions.pickGreenhouse(it, gh) } }
             }
         }
-        state.errors["greenhouse"]?.let { FieldError(it) }
         if (seasonName != null && (state.locked || scope == null || scope.running.size <= 1))
             Fact("Musim", seasonName, "spend-season-name", if (state.locked) null else "Otomatis, dari greenhouse")
     }
@@ -197,7 +196,8 @@ private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<co
             FarmFact("Nominal", runCatching { FarmFormat.money(SpendDraft.money(draft.amount)) }.getOrDefault("Belum lengkap: ${draft.amount}"),
                 Modifier.testTag("spend-amount-fact"), prominent = true)
             FarmFact("Untuk apa", if (draft.other) "${draft.otherName.trim()} · ${classLabel(draft.otherClass)}"
-                else line?.let { "${it.name} · ${classLabel(it.costClass)}" } ?: "Baris lembar biaya")
+                else line?.let { "${it.name} · ${classLabel(it.costClass)}" }
+                    ?: state.keptLine?.takeIf { it.id == draft.costLineId }?.let { "${it.name} · ${classLabel(it.costClass)}" } ?: "Baris lembar biaya")
             FarmFact("Greenhouse", if (shares.isNotEmpty()) "Semua GH (${shares.size} greenhouse)" else where)
             FarmFact("Musim", season, Modifier.testTag("spend-season-fact"))
             FarmFact("Dibayar", whenLabel(draft.date, draft.time))
