@@ -562,7 +562,9 @@ class FinanceBackendDeviceTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="payment-queue")
         val f=fixture();login(f,"manager");val a=f.getJSONArray("contexts").getJSONObject(0)
         rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",a.getString("greenhouse_id"))
-        rule.onNodeWithTag("expense-new").performClick();choose("expense-category",a.getString("category_id"));choose("expense-payment-kind","operating")
+        // "Catat pembayaran" opens Belanja since Fase 1; this phase proves the old category payment, opened directly.
+        val payments=financeEditor();rule.runOnIdle {payments.new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE,a.getString("greenhouse_id"))}
+        choose("expense-category",a.getString("category_id"));choose("expense-payment-kind","operating")
         rule.onNodeWithTag("expense-date").performScrollTo().performTextReplacement("2026-10-30");rule.onNodeWithTag("expense-time").performScrollTo().performTextReplacement("08:12:34")
         rule.onNodeWithTag("expense-amount").performScrollTo().performTextReplacement("100,01");rule.onNodeWithTag("expense-notes").performScrollTo().performTextReplacement("DEVICE EXPENSE — ${f.getString("fixture_id")}");hideKeyboard()
         financialOfflineBarrier(f,"payment")

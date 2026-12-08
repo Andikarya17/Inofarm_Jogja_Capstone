@@ -991,7 +991,7 @@ class FinanceEntryUiTest {
         Espresso.pressBack()
         rule.selectFinanceTab(2);choose("expense-gh",gh);capture("manager-finance")
         rule.openFinanceTools()
-        readyText("Catat dan alokasi").assertExists()
+        for (gone in listOf("expense-asset-new", "asset-new", "depreciation-new")) rule.onNodeWithTag(gone).assertDoesNotExist()
         readyNode("sale-new").performScrollTo().assertIsEnabled().assertIsDisplayed()
         captureWindow("manager-finance-tools")
         rule.onNodeWithTag("finance-tools-close").performScrollTo().performClick()
@@ -1502,7 +1502,7 @@ class FinanceEntryUiTest {
         historyList.assertIsDisplayed()
         captureSecondary("finance-responsive")
         rule.openFinanceTools()
-        readyText("Catat dan alokasi").assertExists()
+        for (gone in listOf("expense-asset-new", "asset-new", "depreciation-new")) rule.onNodeWithTag(gone).assertDoesNotExist()
         captureSecondary("tools-responsive")
         readyNode("investment-open").performScrollTo().assertIsDisplayed()
         Espresso.pressBack()
@@ -2294,7 +2294,21 @@ class FinanceEntryUiTest {
     }
     private fun financialForm(allocation:Boolean=false) {
         rule.selectFinanceTab(2);choose("expense-gh",gh)
-        if(allocation) rule.clickFinanceTool("allocation-new") else rule.onNodeWithTag("expense-new").performClick()
+        // "Catat pembayaran" opens Belanja since Fase 1; the old category payment form has no screen entry any more, so it
+        // is opened directly to keep the API shape that old payments still use covered.
+        if(allocation) rule.clickFinanceTool("allocation-new")
+        else rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java].new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE,gh)}
+    }
+    /** Catat → Uang keluar → Beli aset (Fase 2), for greenhouse [gh]. */
+    private fun openAssetBuy() {
+        readyNode("finance-record-fab").performClick();readyNode("record-expense").performScrollTo().performClick()
+        readyNode("money-out-asset").performClick();readyNode("asset-buy-name")
+        if(rule.onAllNodesWithTag("asset-buy-gh-option-$gh").fetchSemanticsNodes().isNotEmpty()) choose("asset-buy-gh",gh)
+    }
+    /** The old asset and depreciation forms (manual, Fase 2 keeps their API), opened directly: no screen offers them now. */
+    private fun oldAssetForm(kind:com.inofarm.jogja.feature.assets.AssetKind) {
+        rule.selectFinanceTab(2);choose("expense-gh",gh)
+        rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.assets.AssetEntryViewModel::class.java].new(gh,kind)}
     }
     private fun fillPayment() {
         choose("expense-category",category);choose("expense-payment-kind","operating")
@@ -2452,14 +2466,15 @@ class FinanceEntryUiTest {
         return expense
     }
     @Test fun assetFormReviewRecreationAndAcceptedHistoryUseDedicatedFlow() {
-        val expense=assetSources();rule.logoutFromAccount();login("manager@example.invalid")
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",gh);rule.clickFinanceTool("asset-new");choose("asset-expense",expense)
-        for((tag,value) in listOf("asset-name" to "Pompa UI sintetis","asset-cost" to "100,00","asset-residual" to "0","asset-life" to "3","asset-start" to "2026-01-01","asset-basis" to "Basis manual eksplisit")) {rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)}
-        hideKeyboard();rule.activityRule.scenario.recreate();rule.onNodeWithTag("asset-name").performScrollTo().assertTextContains("Pompa UI sintetis")
+        rule.logoutFromAccount();login("manager@example.invalid")
+        openAssetBuy()
+        for((tag,value) in listOf("asset-buy-name" to "Pompa UI sintetis","asset-buy-cost" to "100,00","asset-buy-life" to "3","asset-buy-residual" to "0")) {rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)}
+        hideKeyboard();rule.activityRule.scenario.recreate();rule.onNodeWithTag("asset-buy-name").performScrollTo().assertTextContains("Pompa UI sintetis")
+        readyNode("asset-buy-estimate").assertExists()
         captureSecondary("asset-form")
-        rule.onNodeWithTag("asset-review").scrollIfScrollable().performClick()
+        rule.onNodeWithTag("asset-buy-review").scrollIfScrollable().performClick()
         captureSecondary("asset-review")
-        rule.onNodeWithTag("asset-queue").scrollIfScrollable().performClick()
+        rule.onNodeWithTag("asset-buy-queue").scrollIfScrollable().performClick()
         rule.waitUntil(15000) {financeKinds.values.count {it=="asset"}==1};val id=financeKinds.entries.single {it.value=="asset"}.key
         choose("expense-history-kind","asset")
         awaitRecord("finance-record-$id");rule.onNodeWithTag("finance-record-$id").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -2469,7 +2484,7 @@ class FinanceEntryUiTest {
     }
     @Test fun depreciationRequiresExplicitUsagePeriodBasisAndDoesNotInventAmount() {
         val asset=assetSources(true);rule.logoutFromAccount();login("manager@example.invalid")
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",gh);rule.clickFinanceTool("depreciation-new");choose("asset-source",asset);choose("asset-season",season)
+        oldAssetForm(com.inofarm.jogja.feature.assets.AssetKind.ALLOCATION);choose("asset-source",asset);choose("asset-season",season)
         assertEquals("",rule.onNodeWithTag("asset-amount").performScrollTo().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
         for((tag,value) in listOf("asset-usage-year" to "1","asset-period-start" to "2026-01-01","asset-period-end" to "2027-01-01","asset-amount" to "33,33","asset-basis" to "Pemakaian musim sintetis")) {rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)}
         hideKeyboard();rule.onNodeWithTag("asset-new-usage").performScrollTo().performClick()
@@ -2487,8 +2502,12 @@ class FinanceEntryUiTest {
         captureSecondary("depreciation-detail")
     }
     @Test fun assetImmediateLogoutFlushesLatestIncompleteRawInput() {
-        assetSources();rule.logoutFromAccount();login("manager@example.invalid");rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",gh);rule.clickFinanceTool("asset-new")
-        rule.onNodeWithTag("asset-name").performScrollTo().performTextReplacement("Terakhir sebelum logout");hideKeyboard();rule.logoutFromAccount()
+        rule.logoutFromAccount();login("manager@example.invalid");openAssetBuy()
+        rule.onNodeWithTag("asset-buy-name").performScrollTo().performTextReplacement("Terakhir sebelum logout");hideKeyboard()
+        // The open form hides the account button, so logout runs as the shell runs it: flush the open draft, then sign out.
+        val buyer=ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.assets.AssetBuyViewModel::class.java]
+        rule.runOnIdle {buyer.pauseAutosave();val session=runtime().vault.current!!;val ticket=runtime().vault.generation;val draft=buyer.state.value.draft!!
+            ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.auth.AuthViewModel::class.java].logout {runtime().assets.flushBuy(session,ticket,draft)}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
         login("manager@example.invalid");val model=runtime();val session=model.vault.current!!
         val row=model.store.records(session.scope.key,kind="asset").single();assertEquals("Terakhir sebelum logout",row.body.getJSONObject("_local_form").getString("name"));assertTrue(model.store.outbox(session.scope.key).none {it.envelope.optString("entity_type")=="asset"})
@@ -2501,12 +2520,12 @@ class FinanceEntryUiTest {
         }
         rule.waitForIdle();rule.selectFinanceTab(2);choose("expense-gh",gh)
         rule.openFinanceTools()
-        readyNode("asset-new").performScrollTo().assertIsDisplayed();rule.onNodeWithTag("depreciation-new").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("asset-new").assertDoesNotExist();rule.onNodeWithTag("depreciation-new").assertDoesNotExist()
         rule.onNodeWithTag("finance-tools-close").performScrollTo().performClick()
-        choose("expense-history-kind","asset");rule.clickFinanceTool("asset-new")
-        rule.onNodeWithTag("asset-name").performScrollTo().performTextReplacement("Isian 200 persen")
-        rule.onNodeWithTag("asset-basis").performScrollTo().performTextReplacement("Basis tetap bisa dijangkau");hideKeyboard()
-        rule.onNodeWithTag("asset-cancel").scrollIfScrollable().assertIsDisplayed().performClick();rule.onNodeWithTag("entry-discard-confirm").performClick()
+        openAssetBuy()
+        rule.onNodeWithTag("asset-buy-name").performScrollTo().performTextReplacement("Isian 200 persen")
+        rule.onNodeWithTag("asset-buy-notes").performScrollTo().performTextReplacement("Catatan tetap bisa dijangkau");hideKeyboard()
+        rule.onNodeWithTag("asset-buy-cancel").scrollIfScrollable().assertIsDisplayed().performClick();rule.onNodeWithTag("entry-discard-confirm").performClick()
     }
 
     @Test fun assetConflictReviewPreservesRawLocalNameAndOldOperation() {
@@ -2535,7 +2554,7 @@ class FinanceEntryUiTest {
 
     @Test fun assetQueueRechecksPaymentAndReturnsFailureReasonWithoutLosingRawInput() {
         val expense=assetSources();rule.logoutFromAccount();login("manager@example.invalid")
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",gh);rule.clickFinanceTool("asset-new");choose("asset-expense",expense)
+        oldAssetForm(com.inofarm.jogja.feature.assets.AssetKind.ASSET);choose("asset-expense",expense)
         for((tag,value) in listOf("asset-name" to "Aset sumber berubah","asset-cost" to "100","asset-residual" to "0","asset-life" to "3","asset-start" to "2026-01-01","asset-basis" to "Basis manual")) {rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)}
         hideKeyboard();rule.onNodeWithTag("asset-review").scrollIfScrollable().performClick()
         val model=runtime();val session=model.vault.current!!;val cancelled=JSONObject(model.store.cachedOne(session.scope.key,"expense",expense)!!.toString()).put("version",2).put("record_state","cancelled")
