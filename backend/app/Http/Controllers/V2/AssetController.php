@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V2;
 
+use App\Domain\Finance\AssetPurchaseService;
 use App\Domain\Finance\AssetService;
 use App\Domain\Sync\AcceptedSnapshot;
 use App\Domain\Sync\ScopedRead;
@@ -88,6 +89,11 @@ final class AssetController extends Controller
 
     private function perform(Request $request, string $resource, string $action, ?string $id = null)
     {
+        $payload = $request->input('payload');
+        // Catat aset (Fase 2): a create naming a greenhouse instead of a payment goes to AssetPurchaseService.
+        if ($resource === 'assets' && $action === 'create' && is_array($payload) && AssetPurchaseService::isPurchasePayload($payload)) {
+            return $this->purchase($request, $action, $id);
+        }
         $text = ['required', 'string', 'max:2000', 'regex:/\S/u'];
         $rules = $action === 'cancel' ? [] : ($resource === 'assets' ? [
             'expense_id' => ['required', OperationInput::UUID], 'name' => 'required|string|max:150', 'cost' => 'required|string|max:30',
@@ -105,6 +111,23 @@ final class AssetController extends Controller
             abort_if(isset($op['payload'][$key]) && ! is_int($op['payload'][$key]), 422, 'Tahun harus integer JSON.');
         }
         $result = app(AssetService::class)->mutate($request->user(), $op);
+
+        return response()->json($result['body'], $result['status']);
+    }
+
+    private function purchase(Request $request, string $action, ?string $id)
+    {
+        $create = $action === 'create' ? 'sometimes' : 'prohibited';
+        $rules = [
+            'greenhouse_id' => ['required', OperationInput::UUID], 'name' => 'required|string|max:150|regex:/\S/u',
+            'cost' => 'required|string|max:30', 'residual' => 'required|string|max:30', 'life_years' => 'required|integer|min:1|max:100',
+            'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal beli')], 'notes' => 'present|string|max:2000',
+            'entry_batch_id' => [$create, OperationInput::UUID], 'split' => $create.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,asset_id',
+            'split.*.greenhouse_id' => ['required', OperationInput::UUID, 'distinct'], 'split.*.asset_id' => ['required', OperationInput::UUID, 'distinct'],
+        ];
+        $op = OperationInput::read($request, 'asset', $action, $rules, $id);
+        abort_if(! is_int($op['payload']['life_years']), 422, 'Tahun harus integer JSON.');
+        $result = app(AssetPurchaseService::class)->mutate($request->user(), $op);
 
         return response()->json($result['body'], $result['status']);
     }
