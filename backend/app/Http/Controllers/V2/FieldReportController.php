@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V2;
 
+use App\Domain\Finance\FarmFeasibility;
 use App\Domain\Finance\FieldReports;
 use App\Domain\Finance\SeasonExport;
 use App\Domain\Finance\SeasonOverview;
@@ -46,6 +47,21 @@ final class FieldReportController extends Controller
         }
 
         return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => $overview->build($actor, isset($input['sequence']) ? (int) $input['sequence'] : null)]);
+    }
+
+    public function farmFeasibility(Request $request, FarmFeasibility $feasibility)
+    {
+        $input = $request->validate([
+            // The bounds are what a MySQL DATE can hold once up to 30 years are added.
+            'base_date' => 'nullable|date_format:Y-m-d|after_or_equal:1000-01-01|before_or_equal:9900-12-31',
+            'horizon_years' => 'sometimes|integer|min:1|max:30',
+            'rate_percent' => ['nullable', 'string', 'regex:/^(?:0|[1-9][0-9]?|100)(?:\.[0-9]{1,4})?$/D',
+                fn ($attribute, $value, $fail) => is_numeric($value) && $value > 100 ? $fail('Bunga paling besar 100 persen.') : null],
+            'projection' => ['nullable', 'string', 'regex:/^-?(?:0|[1-9][0-9]{0,17})(?:\.[0-9]{1,2})?$/D'],
+        ]);
+
+        return app(ScopedRead::class)->run($request, fn (User $actor) => ['data' => $feasibility->build($actor, $input['base_date'] ?? null,
+            (int) ($input['horizon_years'] ?? 5), $input['rate_percent'] ?? null, $input['projection'] ?? null)]);
     }
 
     public function seasonExport(Request $request, SeasonExport $export)

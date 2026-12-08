@@ -287,4 +287,29 @@ class FarmFeasibilityTest extends FinanceTestCase
         $this->assertSame(['2025-02-28', '2026-02-27'], [$years[1]['period_start'], $years[1]['period_end']]);
         $this->assertSame(['actual', '0.00'], [$years[1]['kind'], $years[1]['amount']]);
     }
+
+    public function test_http_validation_and_access(): void
+    {
+        $this->example();
+        $this->at('2027-03-01 10:00');
+        $url = '/api/v2/reports/farm-feasibility';
+        $query = ['base_date' => '2025-01-01', 'horizon_years' => 3, 'rate_percent' => '6', 'projection' => '5000000'];
+
+        $data = $this->getJson($url.'?'.http_build_query($query))->assertOk()->json('data');
+        $this->assertSame(['10000000.00', '-1245121.81', '2027-03-01'], [$data['initial']['amount'], $data['metrics']['NPV']['value'], $data['today']]);
+        // No parameters: base date from the earliest farm season, five years, no rate and no projection.
+        $default = $this->getJson($url)->assertOk()->json('data');
+        $this->assertSame(['2025-02-01', 5, null, null], [$default['base_date'], $default['horizon_years'], $default['rate_percent'], $default['projection']]);
+        foreach ([['rate_percent' => '101'], ['rate_percent' => '100.5'], ['rate_percent' => '6,5'], ['projection' => 'abc'],
+            ['horizon_years' => 31], ['base_date' => '01-01-2025'], ['base_date' => '9999-12-31']] as $bad) {
+            $this->getJson($url.'?'.http_build_query([...$query, ...$bad]))->assertUnprocessable();
+        }
+        $this->getJson($url.'?'.http_build_query([...$query, 'rate_percent' => '100', 'projection' => '-1500000']))->assertOk()
+            ->assertJsonPath('data.projection', '-1500000.00');
+
+        $this->asUser($this->account('worker'));
+        $this->getJson($url)->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders()->getJson($url)->assertUnauthorized();
+    }
 }
