@@ -95,6 +95,29 @@ class SeasonExportTransportTest {
         assertEquals(before, server.requestCount)
     }
 
+    private fun fetchReport() =
+        runBlocking { FinanceHttpApi(true).exportFarmArchive(server.url("/api/v2/").toString(), "synthetic-token", archiveId, "pdf") }
+
+    @Test fun archivePdfUsesPdfPathMimeAndName() {
+        server.enqueue(response("%PDF-fixture", "application/pdf", disposition = "attachment; filename=\"inofarm-laporan-musim-1-v2.pdf\""))
+        val file = fetchReport()
+        assertEquals("%PDF-fixture", file.bytes.toString(Charsets.UTF_8))
+        assertEquals("inofarm-laporan-musim-1-v2.pdf", file.fileName)
+        val request = server.takeRequest()
+        assertEquals("/api/v2/farm-season-archives/$archiveId/pdf", request.requestUrl!!.encodedPath)
+        assertEquals("application/pdf", request.getHeader("Accept"))
+        // A workbook where a PDF was asked for is refused.
+        server.enqueue(response())
+        assertThrows(IllegalArgumentException::class.java) { fetchReport() }
+    }
+
+    @Test fun archivePdfOddNameFallsBackToPdfName() {
+        server.enqueue(response("%PDF-fixture", "application/pdf", disposition = "attachment; filename=\"../x.pdf\""))
+        assertEquals("inofarm-laporan.pdf", fetchReport().fileName)
+        server.enqueue(response("%PDF-fixture", "application/pdf", disposition = null))
+        assertEquals("inofarm-laporan.pdf", fetchReport().fileName)
+    }
+
     @Test fun oversizedFileIsRejected() {
         server.enqueue(response().setHeader("Content-Length", SeasonExportTransport.MAX_BYTES.toLong() + 1))
         assertThrows(IllegalArgumentException::class.java) { fetch() }

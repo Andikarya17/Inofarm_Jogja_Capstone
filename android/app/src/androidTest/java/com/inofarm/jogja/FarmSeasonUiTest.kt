@@ -598,7 +598,7 @@ class FarmSeasonUiTest {
         /** When set, a write waits here, so a test can look at the screen while the save runs. */
         @Volatile var gate: CompletableDeferred<Unit>? = null
         var export: () -> ExportFile = { throw FinanceApiFailure(503, JSONObject().put("message", "Server sedang sibuk.")) }
-        override suspend fun exportFarmArchive(base: String, token: String, archiveId: String): ExportFile { calls += "GET farm-season-archives/$archiveId/xlsx"; return export() }
+        override suspend fun exportFarmArchive(base: String, token: String, archiveId: String, format: String): ExportFile { calls += "GET farm-season-archives/$archiveId/$format"; return export() }
         val posts = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
         val calls = java.util.Collections.synchronizedList(mutableListOf<String>())
         override fun validateBase(base: String) = base

@@ -42,6 +42,9 @@ import java.math.BigDecimal
 /** One line of a frozen card: a muted label and its value. */
 internal data class ArchiveLine(val label: String, val value: String)
 
+/** Uang keluar nyata of a frozen copy: spend per cost line, then depreciation and assets bought, and the spend total. */
+internal data class ArchiveSpending(val lines: List<ArchiveLine>, val total: ArchiveLine)
+
 /** What the frozen copy shows, read from the archive snapshot alone (never from live data). */
 internal data class ArchiveView(
     val seasonName: String,
@@ -55,6 +58,10 @@ internal data class ArchiveView(
     val activities: List<ArchiveLine>,
     val warnings: List<String>,
     val closeNotes: String?,
+    /** Which copy of this farm season, 1, 2, ...; the server's closed_version is the season's version, not this. */
+    val copyNumber: Int,
+    /** Uang keluar nyata; null on a copy written before Fase 3, which then shows no card. */
+    val spending: ArchiveSpending?,
 ) {
     companion object {
         private val ACTIVITY_LABELS = linkedMapOf("measurement" to "Pengukuran EC/PPM", "nutrition" to "Nutrisi", "spray" to "Penyemprotan",
@@ -101,6 +108,15 @@ internal data class ArchiveView(
                 warnings = warnings?.optJSONArray("unfinished_greenhouses").objects().map { "${it.optString("name")} · panen ${it.optInt("open_groups")} kelompok belum selesai" } +
                     warnings?.optJSONArray("unsold").objects().map { "${it.optString("name")} · ${FarmFormat.kg(it.optString("saleable_kg"))} buah belum terjual" },
                 closeNotes = if (snapshot.isNull("close_notes")) null else snapshot.optString("close_notes").takeIf { it.isNotBlank() },
+                copyNumber = archive.optInt("copy_number", 1),
+                spending = snapshot.optJSONObject("spending")?.let { spent ->
+                    val sums = spent.getJSONObject("totals")
+                    ArchiveSpending(
+                        spent.optJSONArray("lines").objects().map { ArchiveLine("${it.optString("name")} · ${it.optString("cost_class")}", FarmFormat.money(it.optString("amount"))) } +
+                            listOf(ArchiveLine("Penyusutan", money(sums, "depreciation")), ArchiveLine("Aset dibeli", money(sums, "assets_bought"))),
+                        ArchiveLine("Total belanja", money(sums, "spend")),
+                    )
+                },
             )
         }
 
@@ -114,12 +130,13 @@ internal data class ArchiveView(
 }
 
 /**
- * Salinan saat ditutup (mockup SalinanBeku): the numbers the server froze when the season closed. Only the archive is
- * read; nothing live is shown, so a reopened and corrected season does not change this page. "Unduh Excel salinan ini"
- * fetches the archive workbook, then asks Android where to save it, as the season export does.
+ * Laporan musim (mockup SalinanBeku, Fase 3): the numbers the server froze when the season closed. Only the archive is
+ * read; nothing live is shown, so a reopened and corrected season does not change this page. "Unduh PDF laporan" and
+ * "Unduh Excel" fetch the file made from that copy, then ask Android where to save it, as the season export does.
  */
 @Composable
-internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repository: FarmSeasonRepository, archiveId: String, onBack: () -> Unit) {
+internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repository: FarmSeasonRepository, archiveId: String,
+                                     onBack: () -> Unit, backLabel: String = "Kembali ke halaman musim") {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var view by remember(archiveId) { mutableStateOf<ArchiveView?>(null) }
@@ -135,47 +152,53 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
         }
     }
 
-    var downloading by remember { mutableStateOf(false) }
+    // The format being fetched ("pdf" or "xlsx"), so only the pressed button says Menyiapkan.
+    var downloading by remember { mutableStateOf<String?>(null) }
     var downloadFailure by remember { mutableStateOf<String?>(null) }
-    var result by remember { mutableStateOf<String?>(null) }
-    // The workbook waits here between the download and the picker's answer, and is dropped with the screen.
+    var result by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // The file waits here between the download and the picker's answer, and is dropped with the screen.
     var waiting by remember { mutableStateOf<ExportFile?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SeasonExportTransport.MIME)) { uri ->
+    fun saved(kind: String, uri: android.net.Uri?) {
         val file = waiting; waiting = null
         when {
-            uri == null -> result = "Belum disimpan. File Excel tidak dibuat."
-            file == null || !repository.signedIn(session, ticket) -> result = "Hasil unduhan sudah hilang. Unduh lagi."
+            uri == null -> result = kind to "Belum disimpan. File $kind tidak dibuat."
+            file == null || !repository.signedIn(session, ticket) -> result = kind to "Hasil unduhan sudah hilang. Unduh lagi."
             else -> scope.launch {
-                result = runCatching { withContext(Dispatchers.IO) { writeExportFile(context, uri, file) } }
-                    .fold({ "Excel tersimpan: $it" }, { "Berkas belum terkonfirmasi tersimpan lengkap. ${userMessage(it)}" })
+                result = kind to runCatching { withContext(Dispatchers.IO) { writeExportFile(context, uri, file) } }
+                    .fold({ "$kind tersimpan: $it" }, { "Berkas belum terkonfirmasi tersimpan lengkap. ${userMessage(it)}" })
             }
         }
     }
-    fun download() {
-        if (downloading) return
-        downloading = true; downloadFailure = null
+    val excelLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SeasonExportTransport.MIME)) { saved("Excel", it) }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SeasonExportTransport.PDF_MIME)) { saved("PDF", it) }
+    fun download(format: String) {
+        if (downloading != null) return
+        val kind = if (format == "pdf") "PDF" else "Excel"
+        downloading = format; downloadFailure = null
         scope.launch {
             try {
-                val file = repository.exportArchive(session, ticket, archiveId)
+                val file = repository.exportArchive(session, ticket, archiveId, format)
                 waiting = file
-                runCatching { launcher.launch(file.fileName) }.onFailure { waiting = null; downloadFailure = userMessage(it) }
+                runCatching { (if (format == "pdf") pdfLauncher else excelLauncher).launch(file.fileName) }
+                    .onFailure { waiting = null; downloadFailure = "$kind belum bisa diunduh. ${userMessage(it)}" }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                downloadFailure = if (error is IOException) "Butuh koneksi internet untuk mengunduh Excel." else FarmSeasonErrors.message(error)
+                downloadFailure = "$kind belum bisa diunduh. " +
+                    if (error is IOException) "Butuh koneksi internet untuk mengunduh $kind." else FarmSeasonErrors.message(error)
             } finally {
-                downloading = false
+                downloading = null
             }
         }
     }
 
-    val subtitle = view?.let { "${it.seasonName} · ${it.closedAt}" }
-    val inBar = rememberShellBar("Salinan saat ditutup", subtitle, "Kembali ke halaman musim", "farm-season-archive-back", onBack = onBack)
+    val subtitle = view?.let { "${it.seasonName} · ${it.closedAt} · Salinan ke-${it.copyNumber}" }
+    val inBar = rememberShellBar("Laporan musim", subtitle, backLabel, "farm-season-archive-back", onBack = onBack)
     Column(Modifier.fillMaxWidth().testTag("farm-season-archive-screen")) {
         if (!inBar) Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).padding(horizontal = FarmSpace.Tiny), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack, Modifier.testTag("farm-season-archive-back")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali ke halaman musim") }
+            IconButton(onBack, Modifier.testTag("farm-season-archive-back")) { FarmControlIcon(FarmIcon.ChevronLeft, backLabel) }
             Column(Modifier.weight(1f).padding(vertical = FarmSpace.Small)) {
-                Text("Salinan saat ditutup", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp), fontWeight = FontWeight.Bold)
+                Text("Laporan musim", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp), fontWeight = FontWeight.Bold)
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
@@ -191,14 +214,15 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
                     FrozenCard("Panen", shown.harvest, shown.harvestTotal, "farm-season-archive-harvest")
                     FrozenCard("Penjualan", shown.sales, shown.salesTotal, "farm-season-archive-sales")
                     FrozenCard("Biaya standar", shown.costs, shown.costTotal, "farm-season-archive-costs")
+                    shown.spending?.let {
+                        FrozenCard("Uang keluar nyata", it.lines, it.total, "farm-season-archive-spending",
+                            note = "Pembanding saja. Angka resmi musim memakai biaya standar di atas.")
+                    }
                     FrozenCard("Kegiatan tercatat", shown.activities.ifEmpty { listOf(ArchiveLine("Belum ada kegiatan tercatat", "0")) }, null, "farm-season-archive-activities")
                     ClosingNote(shown)
-                    downloadFailure?.let { Notice("Excel belum bisa diunduh. $it", true) }
-                    OutlinedButton(::download, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("farm-season-archive-download"), enabled = !downloading,
-                        shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                        if (!downloading) { Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.Download, null) }; Spacer(Modifier.width(8.dp)) }
-                        Text(if (downloading) "Menyiapkan…" else "Unduh Excel salinan ini", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    }
+                    downloadFailure?.let { Notice(it, true) }
+                    DownloadButton("Unduh PDF laporan", downloading, "pdf", "farm-season-archive-download-pdf", ::download)
+                    DownloadButton("Unduh Excel", downloading, "xlsx", "farm-season-archive-download", ::download)
                 }
                 failure != null -> FarmEmptyState(FarmIcon.Report, "Salinan belum bisa dibuka", failure.orEmpty(), tone = FarmTone.Amber,
                     action = "Coba lagi" to { failure = null; attempt++ }, actionTag = "farm-season-archive-retry")
@@ -208,20 +232,31 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
             }
         }
     }
-    result?.let { text ->
-        AlertDialog(onDismissRequest = { result = null }, containerColor = MaterialTheme.colorScheme.surface, title = { Text("Unduh Excel") },
+    result?.let { (kind, text) ->
+        AlertDialog(onDismissRequest = { result = null }, containerColor = MaterialTheme.colorScheme.surface, title = { Text("Unduh $kind") },
             text = { Text(text, Modifier.testTag("farm-season-archive-result")) },
             confirmButton = { TextButton({ result = null }, Modifier.heightIn(min = FarmSpace.Touch)) { Text("Tutup") } })
     }
 }
 
-/** Mockup `.card.cp`: title, muted label rows, a divider and the bold total. */
+/** The archive's outlined download button; while any file is being fetched both wait, and the pressed one says so. */
 @Composable
-private fun FrozenCard(title: String, lines: List<ArchiveLine>, total: ArchiveLine?, tag: String) {
+private fun DownloadButton(label: String, downloading: String?, format: String, tag: String, onClick: (String) -> Unit) {
+    OutlinedButton({ onClick(format) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag), enabled = downloading == null,
+        shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        if (downloading != format) { Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.Download, null) }; Spacer(Modifier.width(8.dp)) }
+        Text(if (downloading == format) "Menyiapkan…" else label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** Mockup `.card.cp`: title, an optional muted note, muted label rows, a divider and the bold total. */
+@Composable
+private fun FrozenCard(title: String, lines: List<ArchiveLine>, total: ArchiveLine?, tag: String, note: String? = null) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.farmCardShadow().fillMaxWidth().testTag(tag), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
+            note?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant) }
             lines.forEach { LineRow(it, colors.onSurfaceVariant, bold = false) }
             total?.let {
                 HorizontalDivider(color = colors.surfaceVariant)
