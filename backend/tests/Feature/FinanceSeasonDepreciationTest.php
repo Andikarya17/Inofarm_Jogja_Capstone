@@ -280,7 +280,8 @@ class FinanceSeasonDepreciationTest extends FinanceTestCase
             $read[$farm] = [
                 'overview' => $this->numbers($this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farm)->assertOk()->json('data')),
                 'sheet' => $this->numbers($this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farm)->assertOk()->json('data.0')),
-                'archive' => $this->numbers(json_decode((string) DB::table('farm_season_archives')->where('farm_season_id', $farm)->value('snapshot'), true)),
+                // Uang keluar nyata (Fase 3) shows the depreciation on purpose; every official number must not move.
+                'archive' => $this->numbers(array_diff_key(json_decode((string) DB::table('farm_season_archives')->where('farm_season_id', $farm)->value('snapshot'), true), ['spending' => 1])),
             ];
         }
         $this->assertNotEmpty($read[$with]['overview']);

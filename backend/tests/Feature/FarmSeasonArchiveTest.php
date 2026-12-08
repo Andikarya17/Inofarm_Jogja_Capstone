@@ -152,7 +152,7 @@ class FarmSeasonArchiveTest extends FinanceTestCase
         $this->assertSame($closed['version'], (int) $row->closed_version);
         $snapshot = json_decode($row->snapshot, true);
         $this->assertSame($row->snapshot_hash, CanonicalJson::hash($snapshot));
-        $this->assertEqualsCanonicalizing(['farm_season', 'greenhouses', 'harvest', 'finance', 'sales', 'activities', 'warnings', 'close_notes'], array_keys($snapshot));
+        $this->assertEqualsCanonicalizing(['farm_season', 'greenhouses', 'harvest', 'finance', 'sales', 'activities', 'warnings', 'close_notes', 'spending'], array_keys($snapshot));
         $this->assertEquals(['id' => $this->farmId, 'name' => 'Musim Akhir 2026', 'start_date' => '2026-10-20', 'closed_at' => $closed['closed_at'],
             'closed_by_name' => 'Akun sintetis', 'notes' => 'Catatan musim'], $snapshot['farm_season']);
         $this->assertSame('Musim selesai', $snapshot['close_notes']);

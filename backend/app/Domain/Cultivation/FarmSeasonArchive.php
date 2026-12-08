@@ -107,6 +107,55 @@ final class FarmSeasonArchive
         ];
     }
 
+    /**
+     * Uang keluar nyata (Fase 3): what was really paid, only as a comparison to the standard cost; it never enters TC.
+     * Every member counts, inactive greenhouses too. Read after this close's depreciation is booked.
+     */
+    public function spending(string $farmSeasonId, CarbonImmutable $closedAt): array
+    {
+        $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->first() ?? abort(404, 'Data tidak ditemukan.');
+        $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('seasons.farm_season_id', $farmSeasonId)
+            ->orderBy('greenhouses.name')->orderBy('seasons.id')->get(['seasons.id', 'seasons.greenhouse_id', 'greenhouses.name']);
+        $ghIds = $members->pluck('greenhouse_id')->all() ?: [''];
+        // Same rows as SeasonCostSheetService::recorded: automatic allocations of active spend payments of this farm season.
+        $spend = DB::table('cost_allocations')->join('expenses', 'expenses.id', '=', 'cost_allocations.expense_id')
+            ->where('cost_allocations.origin', 'auto')->where('cost_allocations.record_state', 'active')->where('expenses.record_state', 'active')
+            ->where('expenses.farm_season_id', $farmSeasonId)->whereIn('expenses.greenhouse_id', $ghIds)
+            ->groupBy('expenses.greenhouse_id', 'expenses.cost_line_name', 'expenses.cost_class')
+            ->selectRaw("expenses.greenhouse_id, COALESCE(expenses.cost_line_name, 'Lainnya') AS name, expenses.cost_class, SUM(cost_allocations.amount) AS total")->get();
+        $depreciation = DB::table('depreciation_allocations')->where('record_state', 'active')->whereIn('season_id', $members->pluck('id')->all() ?: [''])
+            ->groupBy('greenhouse_id')->selectRaw('greenhouse_id, SUM(amount) AS total')->pluck('total', 'greenhouse_id');
+        // Paid dates are WIB days: from the start day to the closing day, both included.
+        $from = CarbonImmutable::parse($farm->start_date, 'Asia/Jakarta')->startOfDay()->utc();
+        $until = $closedAt->setTimezone('Asia/Jakarta')->startOfDay()->addDay()->utc();
+        $bought = DB::table('expenses')->where('record_state', 'active')->where('asset_purchase', true)->whereIn('greenhouse_id', $ghIds)
+            ->where('paid_at', '>=', $from)->where('paid_at', '<', $until)
+            ->groupBy('greenhouse_id')->selectRaw('greenhouse_id, SUM(amount) AS total')->pluck('total', 'greenhouse_id');
+
+        $lines = [];
+        $perGh = [];
+        foreach ($spend as $row) {
+            $key = $row->cost_class.'|'.$row->name;
+            $lines[$key] = ['name' => $row->name, 'cost_class' => $row->cost_class, 'amount' => bcadd($lines[$key]['amount'] ?? '0', (string) $row->total, 2)];
+            $perGh[$row->greenhouse_id] = bcadd($perGh[$row->greenhouse_id] ?? '0', (string) $row->total, 2);
+        }
+        $lines = array_values($lines);
+        usort($lines, fn ($a, $b) => [$a['cost_class'], $a['name'] === 'Lainnya', $a['name']] <=> [$b['cost_class'], $b['name'] === 'Lainnya', $b['name']]);
+        $totals = ['spend' => '0.00', 'depreciation' => '0.00', 'assets_bought' => '0.00'];
+        $greenhouses = [];
+        foreach ($members->unique('greenhouse_id') as $m) {
+            $row = ['greenhouse_id' => $m->greenhouse_id, 'name' => $m->name, 'spend' => bcadd($perGh[$m->greenhouse_id] ?? '0', '0', 2),
+                'depreciation' => bcadd((string) ($depreciation[$m->greenhouse_id] ?? '0'), '0', 2),
+                'assets_bought' => bcadd((string) ($bought[$m->greenhouse_id] ?? '0'), '0', 2)];
+            foreach ($totals as $k => $v) {
+                $totals[$k] = bcadd($v, $row[$k], 2);
+            }
+            $greenhouses[] = $row;
+        }
+
+        return ['lines' => $lines, 'greenhouses' => $greenhouses, 'totals' => $totals];
+    }
+
     /** Inserts the archive in the caller's transaction, after the close with the farm season's new version. The hash is over the canonical form, so it survives MySQL's JSON key order. */
     public function write(string $farmSeasonId, User $actor, int $closedVersion, CarbonImmutable $closedAt, array $snapshot): void
     {

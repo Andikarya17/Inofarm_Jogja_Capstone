@@ -37845,6 +37845,103 @@
                 "type": "null"
               }
             ]
+          },
+          "spending": {
+            "description": "Uang keluar nyata saat ditutup (Fase 3, 9 Des 2026): pembanding saja, tidak masuk TC. Salinan sebelum Fase 3 tidak memilikinya.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lines",
+              "greenhouses",
+              "totals"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "cost_class",
+                    "amount"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "cost_class": {
+                      "enum": [
+                        "FC",
+                        "VC"
+                      ]
+                    },
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    }
+                  }
+                }
+              },
+              "greenhouses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "greenhouse_id",
+                    "name",
+                    "spend",
+                    "depreciation",
+                    "assets_bought"
+                  ],
+                  "properties": {
+                    "greenhouse_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "spend": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "depreciation": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    "assets_bought": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    }
+                  }
+                }
+              },
+              "totals": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "spend",
+                  "depreciation",
+                  "assets_bought"
+                ],
+                "properties": {
+                  "spend": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "depreciation": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  },
+                  "assets_bought": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                  }
+                }
+              }
+            }
           }
         },
         "description": "Keadaan musim kebun saat ditutup. sales memuat baris penjualan lunas aktif, sehingga xlsx arsip tidak membaca data hidup."
