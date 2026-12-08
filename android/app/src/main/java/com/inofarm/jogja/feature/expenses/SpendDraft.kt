@@ -13,7 +13,8 @@ import java.util.UUID
 
 /**
  * Belanja picked from the cost sheet (or a typed Lainnya). Raw text stays local; only [payload] yields a wire operation.
- * [splitIds] maps greenhouse id to its expense id for Semua GH and includes the main one ([greenhouseId] to [id]).
+ * [splitIds] maps greenhouse id to its expense id for Semua GH and must include the main one ([greenhouseId] to [id]);
+ * the split sent is [splitIds] as is. [farmSeasonId] is the farm season the form reads its sheet from, local only.
  */
 data class SpendDraft(
     val id: String = UUID.randomUUID().toString(),
@@ -31,6 +32,7 @@ data class SpendDraft(
     val time: String = LocalTime.now(ManualTime.WIB).format(DateTimeFormatter.ofPattern("HH:mm")),
     val reason: String = "",
     val baseVersion: Long? = null,
+    val farmSeasonId: String = "",
 ) {
     private val batch get() = allGreenhouses && baseVersion == null
 
@@ -38,11 +40,13 @@ data class SpendDraft(
 
     fun validation(reasonRequired: Boolean = false): Map<String, String> = buildMap {
         if (runCatching { WireContract.uuid(greenhouseId) }.isFailure) put("greenhouse", "Pilih greenhouse.")
-        else if (batch && (splitIds.size < 2 || runCatching { WireContract.uuid(entryBatchId) }.isFailure)) put("greenhouse", "Pilih greenhouse.")
+        else if (batch && (splitIds.size < 2 || splitIds[greenhouseId] != id || runCatching { WireContract.uuid(entryBatchId) }.isFailure))
+            put("greenhouse", "Pilih greenhouse.")
         if (other) {
             val name = otherName.trim()
             if (name.isEmpty() || name.length > 150 || name.equals(SpendOptions.DEPRECIATION_LINE, ignoreCase = true))
                 put("other_name", "Isi nama belanja, maksimal 150 karakter.")
+            if (otherClass !in setOf("FC", "VC")) put("other_class", "Pilih biaya tetap atau biaya variabel.")
         } else if (runCatching { WireContract.uuid(costLineId) }.isFailure) put("line", "Pilih untuk apa belanja ini.")
         val total = runCatching { money(amount) }.getOrNull()
         if (total == null || total.signum() <= 0) put("amount", "Isi nominal rupiah lebih dari nol, maksimal 2 angka di belakang koma.")
@@ -63,7 +67,7 @@ data class SpendDraft(
         if (batch) {
             result.put("entry_batch_id", entryBatchId)
             val split = JSONArray()
-            (splitIds + (greenhouseId to id)).forEach { (gh, expense) ->
+            splitIds.forEach { (gh, expense) ->
                 split.put(JSONObject().put("greenhouse_id", gh).put("expense_id", expense))
             }
             result.put("split", split)
@@ -75,7 +79,7 @@ data class SpendDraft(
     fun localJson(): JSONObject {
         val form = JSONObject().put("form", "spend").put("amount", amount).put("notes", notes).put("date", date).put("time", time)
             .put("cost_line_id", costLineId).put("other", other).put("cost_line_name", otherName).put("cost_class", otherClass)
-            .put("all_greenhouses", allGreenhouses).put("entry_batch_id", entryBatchId).put("reason", reason)
+            .put("all_greenhouses", allGreenhouses).put("entry_batch_id", entryBatchId).put("reason", reason).put("farm_season_id", farmSeasonId)
             .put("split_ids", JSONObject().also { map -> splitIds.forEach { (gh, expense) -> map.put(gh, expense) } })
         return JSONObject().put("greenhouse_id", greenhouseId).put("amount", amount).put("notes", notes).put("completeness", "draft")
             .put("paid_at", runCatching { paidAt() }.getOrNull() ?: JSONObject.NULL).put("_local_form", form)
@@ -93,14 +97,14 @@ data class SpendDraft(
                     ids?.keys()?.asSequence()?.associateWith { ids.getString(it) } ?: emptyMap(), local.optString("entry_batch_id"),
                     local.optString("cost_line_id"), local.optString("cost_line_name"), local.optString("cost_class", "VC").ifBlank { "VC" },
                     local.optBoolean("other"), FarmFormat.input(local.optString("amount")), local.optString("notes"),
-                    local.getString("date"), local.getString("time"), local.optString("reason"), base)
+                    local.getString("date"), local.getString("time"), local.optString("reason"), base, local.optString("farm_season_id"))
             }
             fun text(key: String) = if (body.isNull(key)) "" else body.optString(key)
             val (date, time) = ManualTime.decode(body.getString("paid_at"))
             val lineId = text("cost_line_id")
             return SpendDraft(id, gh, false, emptyMap(), text("entry_batch_id"), lineId, if (lineId.isEmpty()) text("cost_line_name") else "",
                 text("cost_class").ifBlank { "VC" }, lineId.isEmpty(), FarmFormat.input(text("amount")), text("notes"), date, time,
-                text("reason"), base)
+                text("reason"), base, text("farm_season_id"))
         }
     }
 }
