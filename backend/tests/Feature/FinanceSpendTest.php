@@ -141,7 +141,7 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame('Otomatis: Benih', $allocation->allocation_basis);
         $this->assertSame('auto', $allocation->origin);
         $this->assertSame('250000.00', DB::table('expenses')->where('id', $op['entity_id'])->value('allocated_amount'));
-        $audits = DB::table('audit_logs')->where('operation_id', $op['operation_id'])->pluck('entity_type')->all();
+        $audits = DB::table('audit_logs')->where('operation_id', $op['operation_id'])->orderBy('id')->pluck('entity_type')->all();
         $this->assertSame(['expense', 'cost_allocation'], $audits);
         $audit = json_decode(DB::table('audit_logs')->where('operation_id', $op['operation_id'])->where('entity_type', 'cost_allocation')->value('changes'), true);
         $this->assertSame($allocation->id, $audit['after']['id']);
@@ -222,14 +222,10 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame(0, DB::table('expenses')->count());
     }
 
-    public function test_spend_rejects_inactive_greenhouse_and_split_for_now(): void
+    public function test_spend_rejects_inactive_greenhouse(): void
     {
         $f = $this->spendFarm();
         $benih = $this->line($f['sheet'], 'Benih')['id'];
-        $split = [['greenhouse_id' => $f['a']['id'], 'expense_id' => (string) Str::uuid()], ['greenhouse_id' => $f['b']['id'], 'expense_id' => (string) Str::uuid()]];
-        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $benih, 'split' => $split]))
-            ->assertStatus(422)->assertJsonPath('message', 'Belanja beberapa greenhouse belum tersedia.');
-
         DB::table('greenhouses')->where('id', $f['b']['id'])->update(['active' => false]);
         $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['b']['id'], 'cost_line_id' => $benih]))
             ->assertStatus(422)->assertJsonPath('message', 'Greenhouse tidak aktif.');

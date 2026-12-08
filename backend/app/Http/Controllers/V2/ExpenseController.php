@@ -137,14 +137,15 @@ final class ExpenseController extends Controller
         // Belanja (8 Dec 2026): a create naming a cost sheet line goes to SpendService; correction/cancel of those rows follows in Task 5.
         $spend = $financeResource === 'expenses' && $action === 'create' && is_array($payload) && SpendService::isSpendPayload($payload);
         $oldShape = $spend ? 'sometimes' : 'required';
-        $onlyCreate = $action === 'create' ? 'sometimes' : 'prohibited';
+        // Batch and FC/VC fields belong to a spend create only; an old-shape payload carrying them is refused, not silently dropped.
+        $onlySpend = $spend ? 'sometimes' : 'prohibited';
         $rules = $action === 'cancel' ? ($financeResource === 'expenses' ? ['whole_batch' => 'sometimes|boolean'] : []) : ($financeResource === 'expenses' ? [
             'greenhouse_id' => ['required', OperationInput::UUID], 'category_id' => [$oldShape, OperationInput::UUID],
             'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal pembayaran')], 'amount' => 'required|string|max:30',
             'payment_kind' => $oldShape.'|in:operating,asset_acquisition', 'notes' => 'present|string|max:2000',
             'cost_line_id' => ['sometimes', OperationInput::UUID], 'cost_line_name' => ['sometimes', 'filled', 'string', 'max:150', 'regex:/\S/u'],
-            'cost_class' => 'sometimes|in:FC,VC', 'entry_batch_id' => [$onlyCreate, OperationInput::UUID],
-            'split' => $onlyCreate.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,expense_id',
+            'cost_class' => $onlySpend.'|in:FC,VC', 'entry_batch_id' => [$onlySpend, OperationInput::UUID],
+            'split' => $onlySpend.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,expense_id',
             'split.*.greenhouse_id' => ['required', OperationInput::UUID, 'distinct'], 'split.*.expense_id' => ['required', OperationInput::UUID, 'distinct'],
         ] : ['expense_id' => ['required', OperationInput::UUID], 'season_id' => ['required', OperationInput::UUID],
             'amount' => 'required|string|max:30', 'cost_class' => 'required|in:FC,VC', 'allocation_basis' => ['required', 'string', 'max:2000', 'regex:/\S/u']]);
