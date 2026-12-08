@@ -6,6 +6,7 @@ use App\Domain\Cultivation\MasterService;
 use App\Domain\Finance\CostAllocationService;
 use App\Domain\Finance\ExpenseBalance;
 use App\Domain\Finance\ExpenseService;
+use App\Domain\Finance\SpendService;
 use App\Domain\Sync\AcceptedSnapshot;
 use App\Domain\Sync\ScopedRead;
 use App\Http\Controllers\Controller;
@@ -132,16 +133,26 @@ final class ExpenseController extends Controller
 
     private function perform(Request $request, string $financeResource, string $action, ?string $id = null)
     {
-        $rules = $action === 'cancel' ? [] : ($financeResource === 'expenses' ? [
-            'greenhouse_id' => ['required', OperationInput::UUID], 'category_id' => ['required', OperationInput::UUID],
+        $payload = $request->input('payload');
+        // Belanja (8 Dec 2026): a create naming a cost sheet line goes to SpendService; correction/cancel of those rows follows in Task 5.
+        $spend = $financeResource === 'expenses' && $action === 'create' && is_array($payload) && SpendService::isSpendPayload($payload);
+        $oldShape = $spend ? 'sometimes' : 'required';
+        $onlyCreate = $action === 'create' ? 'sometimes' : 'prohibited';
+        $rules = $action === 'cancel' ? ($financeResource === 'expenses' ? ['whole_batch' => 'sometimes|boolean'] : []) : ($financeResource === 'expenses' ? [
+            'greenhouse_id' => ['required', OperationInput::UUID], 'category_id' => [$oldShape, OperationInput::UUID],
             'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal pembayaran')], 'amount' => 'required|string|max:30',
-            'payment_kind' => 'required|in:operating,asset_acquisition', 'notes' => 'present|string|max:2000',
+            'payment_kind' => $oldShape.'|in:operating,asset_acquisition', 'notes' => 'present|string|max:2000',
+            'cost_line_id' => ['sometimes', OperationInput::UUID], 'cost_line_name' => ['sometimes', 'filled', 'string', 'max:150', 'regex:/\S/u'],
+            'cost_class' => 'sometimes|in:FC,VC', 'entry_batch_id' => [$onlyCreate, OperationInput::UUID],
+            'split' => $onlyCreate.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,expense_id',
+            'split.*.greenhouse_id' => ['required', OperationInput::UUID, 'distinct'], 'split.*.expense_id' => ['required', OperationInput::UUID, 'distinct'],
         ] : ['expense_id' => ['required', OperationInput::UUID], 'season_id' => ['required', OperationInput::UUID],
             'amount' => 'required|string|max:30', 'cost_class' => 'required|in:FC,VC', 'allocation_basis' => ['required', 'string', 'max:2000', 'regex:/\S/u']]);
         if ($action !== 'create') {
             $rules['reason'] = OperationInput::reasonRule($request, ['required', 'string', 'max:1000', 'regex:/\S/u']);
         }
-        $result = $this->service($financeResource)->mutate($request->user(), OperationInput::read($request, $this->kind($financeResource), $action, $rules, $id));
+        $service = $spend ? app(SpendService::class) : $this->service($financeResource);
+        $result = $service->mutate($request->user(), OperationInput::read($request, $this->kind($financeResource), $action, $rules, $id));
 
         return response()->json($result['body'], $result['status']);
     }

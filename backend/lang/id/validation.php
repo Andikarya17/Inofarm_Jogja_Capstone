@@ -2,6 +2,7 @@
 
 return [
     'required' => ':attribute wajib diisi.',
+    'filled' => ':attribute wajib diisi.',
     'present' => ':attribute harus disertakan, gunakan null bila belum berlaku.',
     'prohibited' => ':attribute tidak boleh diisi untuk aksi ini.',
     'array' => ':attribute harus berupa daftar/objek dengan kolom yang diizinkan.',
@@ -33,6 +34,8 @@ return [
         'operation.payload.asset_id' => 'Aset',
         'operation.payload.category_id' => 'Kategori',
         'operation.payload.cost_class' => 'Jenis biaya',
+        'operation.payload.cost_line_id' => 'Untuk apa',
+        'operation.payload.cost_line_name' => 'Nama biaya',
         'operation.payload.customer_name' => 'Nama pembeli',
         'operation.payload.decision' => 'Keputusan',
         'operation.payload.discount_rate' => 'Suku diskonto',
