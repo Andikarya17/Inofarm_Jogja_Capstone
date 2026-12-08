@@ -1815,7 +1815,7 @@ class FinanceEntryUiTest {
         Espresso.pressBack()
         choose("expense-gh", gh)
         for ((tool, destination) in listOf(
-            "report-open" to "report-list",
+            "report-open" to "season-report-list",
             "investment-open" to "investment-list",
             "recovery-open" to "recovery"
         )) {
@@ -1824,6 +1824,8 @@ class FinanceEntryUiTest {
             else readyNode(destination).assertIsDisplayed()
             captureWindow("manager-walk-$destination")
             Espresso.pressBack()
+            // Laporan musim lives on the Beranda tab (Fase 3), so Back lands there.
+            if (destination == "season-report-list") rule.selectFinanceTab(2)
         }
 
         readyNode("finance-tab-3").performClick()

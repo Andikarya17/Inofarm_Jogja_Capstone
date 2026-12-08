@@ -344,7 +344,7 @@ private fun SeasonBody(
             FarmControlIcon(FarmIcon.Trash, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Hapus musim", fontWeight = FontWeight.SemiBold)
         }
     } else {
-        SectionTitle("Salinan saat ditutup", Modifier.padding(top = FarmSpace.Small, start = FarmSpace.Tiny))
+        SectionTitle("Laporan musim", Modifier.padding(top = FarmSpace.Small, start = FarmSpace.Tiny))
         when {
             archives == null && archivesFailed -> Text("Daftar salinan belum bisa dimuat. Buka halaman ini lagi saat ada koneksi.",
                 Modifier.padding(horizontal = FarmSpace.Tiny), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
