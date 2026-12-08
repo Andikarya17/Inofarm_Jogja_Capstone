@@ -471,4 +471,41 @@ class FinanceStandardCostTest extends FinanceTestCase
         $this->asUser($this->account());
         $this->getJson('/api/v2/season-cost-sheets?sequence=1&farm_season_id='.Str::uuid())->assertUnprocessable();
     }
+
+    public function test_sheet_shows_recorded_average_per_greenhouse(): void
+    {
+        $this->asUser($this->account());
+        $ids = array_map(fn ($name) => $this->createMaster('greenhouses', ['name' => $name])['id'], ['GH A', 'GH B']);
+        $farm = $this->newFarm($ids, 'Musim Tercatat', '2026-10-20');
+        $before = $this->farmSheet($farm['id']);
+        $this->assertSame(['lines' => [], 'other' => null], $before['recorded']);
+        $line = fn (string $name) => collect($before['lines'])->firstWhere('name', $name)['id'];
+        $paidAt = \Carbon\CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'T10:00:00+07:00';
+
+        $spend = function (array $payload, ?array $letters = null) use ($ids, $paidAt) {
+            $op = $this->operation('expense', ['greenhouse_id' => $ids[0], 'paid_at' => $paidAt, 'notes' => '', ...$payload]);
+            if ($letters) {
+                $op['payload']['entry_batch_id'] = (string) Str::uuid();
+                $op['payload']['split'] = array_map(fn ($i) => ['greenhouse_id' => $ids[$i], 'expense_id' => $i === 0 ? $op['entity_id'] : (string) Str::uuid()], $letters);
+            }
+            $this->postJson('/api/v2/expenses', $op)->assertCreated();
+        };
+        $sorted = function (array $map) { ksort($map); return $map; };
+        $spend(['cost_line_id' => $line('Benih'), 'amount' => '300000']);
+        $spend(['cost_line_id' => $line('Tenaga kerja'), 'amount' => '100000'], [0, 1]);
+        $spend(['cost_line_name' => 'Lainnya', 'cost_class' => 'VC', 'amount' => '1000']);
+
+        $after = $this->farmSheet($farm['id']);
+        $this->assertSame($sorted([$line('Benih') => '150000.00', $line('Tenaga kerja') => '50000.00']), $sorted($after['recorded']['lines']));
+        $this->assertSame('500.00', $after['recorded']['other']);
+        $unchanged = fn (array $sheet) => array_diff_key($sheet, ['recorded' => 1]);
+        $this->assertSame($unchanged($before), $unchanged($after));
+        $this->assertSame($after['recorded'], $this->getJson('/api/v2/season-cost-sheets/'.$after['id'])->assertOk()->json('data.recorded'));
+
+        // Running farm season: an inactive greenhouse neither divides nor contributes (GH B's half of Tenaga kerja drops out).
+        DB::table('greenhouses')->where('id', $ids[1])->update(['active' => false]);
+        $solo = $this->farmSheet($farm['id'])['recorded'];
+        $this->assertSame($sorted([$line('Benih') => '300000.00', $line('Tenaga kerja') => '50000.00']), $sorted($solo['lines']));
+        $this->assertSame('1000.00', $solo['other']);
+    }
 }

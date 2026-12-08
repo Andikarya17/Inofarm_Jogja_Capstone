@@ -21,7 +21,9 @@ final class SeasonCostSheetController extends Controller
             if (isset($input['farm_season_id'])) {
                 DB::table('farm_seasons')->where('id', $input['farm_season_id'])->exists() || abort(404);
 
-                return ['data' => [$service->publicSheet($service->ensureForFarmSeason($input['farm_season_id'], $actor))]];
+                $sheet = $service->ensureForFarmSeason($input['farm_season_id'], $actor);
+
+                return ['data' => [[...$service->publicSheet($sheet), 'recorded' => $service->recorded($sheet)]]];
             }
             $sheets = $service->all($actor);
             if (isset($input['sequence'])) {
@@ -38,7 +40,9 @@ final class SeasonCostSheetController extends Controller
             app(SeasonCostSheetService::class)->all($actor);
             $sheet = DB::table('season_cost_sheets')->where('id', $id)->first() ?? abort(404);
 
-            return ['data' => app(SeasonCostSheetService::class)->publicSheet($sheet)];
+            $service = app(SeasonCostSheetService::class);
+
+            return ['data' => [...$service->publicSheet($sheet), 'recorded' => $service->recorded($sheet)]];
         });
     }
 
