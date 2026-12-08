@@ -205,7 +205,8 @@ final class SpendService
 
     /**
      * Locks each row's automatic allocation, then the farm season and the member seasons in id order (the farm-then-season
-     * order of FarmSeasonService), and checks that both are still open.
+     * order of FarmSeasonService), and checks that both are still open. Create locks the farm season first and takes no
+     * expense lock; the two orders cannot deadlock only because every writer first takes the ledger's sync_state FOR UPDATE.
      *
      * @param  list<object>  $rows  payments of one farm season
      * @return list<object> the active automatic allocation of each row, in the order of $rows
@@ -341,8 +342,13 @@ final class SpendService
             $errors['cost_line_id'] = 'Pilih salah satu: biaya dari lembar atau kategori lama.';
         } elseif (array_key_exists('cost_line_id', $p) && (array_key_exists('cost_line_name', $p) || array_key_exists('cost_class', $p))) {
             $errors['cost_line_id'] = 'Pilih biaya dari lembar atau ketik biaya lain, jangan keduanya.';
-        } elseif (! array_key_exists('cost_line_id', $p) && ! array_key_exists('cost_class', $p)) {
-            $errors['cost_class'] = 'Pilih biaya tetap atau biaya variabel.';
+        } elseif (! array_key_exists('cost_line_id', $p)) {
+            if (! array_key_exists('cost_line_name', $p)) {
+                $errors['cost_line_name'] = 'Ketik nama biaya.';
+            }
+            if (! array_key_exists('cost_class', $p)) {
+                $errors['cost_class'] = 'Pilih biaya tetap atau biaya variabel.';
+            }
         }
         if (array_key_exists('payment_kind', $p) && $p['payment_kind'] !== 'operating') {
             $errors['payment_kind'] = 'Belanja hanya untuk biaya operasi.';

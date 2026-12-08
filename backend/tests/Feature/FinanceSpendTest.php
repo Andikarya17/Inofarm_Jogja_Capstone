@@ -476,4 +476,52 @@ class FinanceSpendTest extends FinanceTestCase
         $this->patchJson('/api/v2/expenses/'.$id, $this->operation('expense', [...$payload, 'amount' => '120'], 'update', $id, 1))->assertOk();
         $this->cancelSpend($id, 2)->assertOk()->assertJsonPath('data.record_state', 'cancelled');
     }
+
+    public function test_spend_correction_with_class_but_no_line_is_refused(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $payload = array_diff_key($op['payload'], ['cost_line_id' => 1]);
+
+        $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $this->operation('expense', [...$payload, 'cost_class' => 'FC'], 'update', $op['entity_id'], 1))
+            ->assertStatus(422)->assertJsonPath('field_errors.cost_line_name.0', 'Ketik nama biaya.');
+        $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $this->operation('expense', $payload, 'update', $op['entity_id'], 1))
+            ->assertStatus(422)->assertJsonPath('field_errors.cost_line_name.0', 'Ketik nama biaya.')
+            ->assertJsonPath('field_errors.cost_class.0', 'Pilih biaya tetap atau biaya variabel.');
+        // A create with only cost_class is an old-shape payload: FC/VC without a line is refused there.
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_class' => 'FC']))
+            ->assertStatus(422)->assertJsonValidationErrors(['operation.payload.cost_class'], 'field_errors');
+        $this->assertEquals(1, DB::table('expenses')->value('version'));
+    }
+
+    public function test_spend_update_and_cancel_replay_return_same_receipt(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $update = $this->operation('expense', [...array_diff_key($op['payload'], ['entry_batch_id' => 1]), 'amount' => '300000'], 'update', $op['entity_id'], 1);
+
+        $first = $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $update)->assertOk()->json();
+        $audits = DB::table('audit_logs')->count();
+        $this->assertEquals($first, $this->patchJson('/api/v2/expenses/'.$op['entity_id'], $update)->assertOk()->json());
+        $this->assertEquals(2, DB::table('cost_allocations')->value('version'));
+        $this->assertSame($audits, DB::table('audit_logs')->count());
+
+        $cancel = $this->operation('expense', [], 'cancel', $op['entity_id'], 2);
+        $first = $this->postJson('/api/v2/expenses/'.$op['entity_id'].'/cancel', $cancel)->assertOk()->json();
+        $audits = DB::table('audit_logs')->count();
+        $this->assertEquals($first, $this->postJson('/api/v2/expenses/'.$op['entity_id'].'/cancel', $cancel)->assertOk()->json());
+        $this->assertEquals(3, DB::table('cost_allocations')->value('version'));
+        $this->assertSame($audits, DB::table('audit_logs')->count());
+    }
+
+    public function test_spend_correction_with_stale_version_conflicts(): void
+    {
+        $f = $this->spendFarm();
+        $op = $this->recorded($f);
+        $this->correct($op, ['amount' => '300000'])->assertOk();
+
+        $this->correct($op, ['amount' => '275000'], 1)->assertStatus(409)->assertJsonPath('code', 'version_conflict');
+        $this->assertSame('300000.00', DB::table('cost_allocations')->sole()->amount);
+        $this->assertEquals(2, DB::table('cost_allocations')->value('version'));
+    }
 }

@@ -153,6 +153,19 @@ class FinanceSpendBatchTest extends FinanceTestCase
         $this->assertNothingSaved();
     }
 
+    public function test_batch_from_greenhouse_without_any_membership_needs_a_season(): void
+    {
+        $f = $this->farm();
+        $op = $this->batch($f);
+        $outsider = $this->createMaster('greenhouses', ['name' => 'GH Luar'])['id'];
+        $op['payload']['greenhouse_id'] = $outsider;
+        $op['payload']['split'][1] = ['greenhouse_id' => $outsider, 'expense_id' => $op['entity_id']];
+        $op['payload']['split'] = array_values(array_filter($op['payload']['split'], fn ($part) => $part['greenhouse_id'] !== $f['gh']['A']));
+
+        $this->postJson('/api/v2/expenses', $op)->assertStatus(422)->assertJsonPath('code', 'no_running_season');
+        $this->assertNothingSaved();
+    }
+
     private function cancel(string $id, int $version, array $payload = []): \Illuminate\Testing\TestResponse
     {
         return $this->postJson('/api/v2/expenses/'.$id.'/cancel', $this->operation('expense', $payload, 'cancel', $id, $version));
