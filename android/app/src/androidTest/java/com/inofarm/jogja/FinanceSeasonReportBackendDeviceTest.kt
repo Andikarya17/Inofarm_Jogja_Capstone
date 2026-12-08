@@ -61,7 +61,9 @@ class FinanceSeasonReportBackendDeviceTest {
     private fun scroll(tag:String) {rule.onNodeWithTag("report-list").performScrollToNode(hasTestTag(tag))}
     private fun click(tag:String) {scroll(tag);rule.onNodeWithTag(tag).performClick()}
     private fun open(f:JSONObject) {
-        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",f.getString("greenhouse_id"));rule.clickFinanceTool("report-open")
+        // Fase 3: the finance tools card opens Laporan musim; the old evaluation screen has no entry left until Fase 5 removes it.
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",f.getString("greenhouse_id"))
+        val model=reports();rule.runOnIdle {model.show(f.getString("greenhouse_id"))}
         rule.waitUntil(10000) {reports().state.value.active}
     }
     private fun fill(f:JSONObject) {

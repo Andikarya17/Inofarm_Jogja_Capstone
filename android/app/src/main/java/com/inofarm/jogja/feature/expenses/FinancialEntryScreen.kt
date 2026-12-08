@@ -70,7 +70,9 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     openExpense: (LocalRecord, Boolean) -> Unit = entry::open,
     openAsset: (LocalRecord, Boolean) -> Unit = asset.vm::open,
     /** "Catat pembayaran": the Belanja form, as Catat â†’ Uang keluar; [String] is the greenhouse picked here. */
-    onNewPayment: (String) -> Unit) {
+    onNewPayment: (String) -> Unit,
+    /** Laporan musim (Fase 3): the list of closed farm seasons on the Beranda tab. */
+    onSeasonReports: () -> Unit = { reports.vm.show("") }) {
     // The greenhouse picked for real costs stays picked while the app runs (per account), instead of resetting to
     // "Belum dipilih" each time the tab is left (QA 28 Nov 2026).
     var gh by rememberSaveable {mutableStateOf(LastFinanceGreenhouse.of(session.scope.key))}
@@ -167,8 +169,8 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                 FarmSection("Hitung hasil") {
                     val stack = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
                     val cards: @Composable (Modifier) -> Unit = { m ->
-                        ResultCard("Evaluasi musim", "Biaya tetap, biaya variabel dan penjualan per musim", FarmIcon.Report, "report-open", m) {
-                            showTools = false; reports.vm.show(gh)
+                        ResultCard("Laporan musim", "Biaya musim dan penjualan per greenhouse, dari salinan saat ditutup", FarmIcon.Report, "report-open", m) {
+                            showTools = false; onSeasonReports()
                         }
                         ResultCard("Analisis investasi", "Investasi awal dan arus kas tahunan", FarmIcon.Investment, "investment-open", m) {
                             showTools = false; investments.vm.show(gh)

@@ -659,7 +659,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val previewBack = !writing && !comparing && !ime && !queueOpening && destination != FinanceDestination.Detail("verification") &&
         (destination == FinanceDestination.Page("greenhouse") || destination is FinanceDestination.Detail ||
             destination == FinanceDestination.Page("farm-season") || destination == FinanceDestination.Page("farm-season-archive") ||
-            destination == FinanceDestination.Page("farm-harvest-summary"))
+            destination == FinanceDestination.Page("farm-harvest-summary") || destination == FinanceDestination.Page("season-report-list"))
     var backPreview by remember { mutableFloatStateOf(0f) }
     var backFromLeft by remember { mutableStateOf(true) }
     val backScope = rememberCoroutineScope()
@@ -1186,7 +1186,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     focusFromList = measurementFromList)
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.archive != null ->
                     com.inofarm.jogja.feature.farmseason.FarmSeasonArchiveScreen(session, ticket, runtime.farmSeasons, farmSeasonNav.archive,
-                        onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
+                        onBack = { onFarmSeasonNav(farmSeasonNav.back()) },
+                        backLabel = if (farmSeasonNav.reports && farmSeasonNav.open == null) "Kembali ke Laporan musim" else "Kembali ke halaman musim")
+                tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.reports && farmSeasonNav.open == null ->
+                    com.inofarm.jogja.feature.farmseason.SeasonReportListScreen(session, ticket, runtime.farmSeasons,
+                        onOpen = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) }, onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.harvest != null ->
                     com.inofarm.jogja.feature.farmseason.FarmHarvestSummaryScreen(session, ticket, runtime.farmSeasons, farmSeasons?.list?.seasons.orEmpty(),
                         farmSeasonNav.harvest, onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
@@ -1236,7 +1240,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             harvestProgressOpen = true
                         },
                         onMeasurementTrend = { measurementFocus = gh; measurementFromList = false; measurementOpen = true },
-                        onSeasonReport = { reports.vm.show("") },
+                        onSeasonReport = { onFarmSeasonNav(farmSeasonNav.openReports()) },
                         opening = greenhouseOpening,
                         harvestPattern = { ghId -> HarvestPatternSection(ghId, context, harvest.records) },
                         farmSeasons = farmSeasons,
@@ -1372,7 +1376,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             // The real-cost ledger names itself in the bar; the arrow returns to the season overview.
                             rememberShellBar("Biaya nyata", "Rujukan, tidak dipakai angka musim", "Kembali ke ringkasan keuangan", onBack = onBack)
                             FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,reports,investments,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates,
-                                openExpense = ::openExpense, openAsset = ::openAsset, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) })
+                                openExpense = ::openExpense, openAsset = ::openAsset, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) },
+                                onSeasonReports = { onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openReports()); gh = null; tab = 0 })
                         }
                     }
                  }}

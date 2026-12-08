@@ -32,14 +32,14 @@ interface FinanceApi {
     suspend fun exportReport(base:String,token:String,id:String,format:String,snapshotHash:String):ReportFile = error("Ekspor laporan belum tersedia.")
     /** [target]: a farm season id, or "all" (Fase 4: season-export?farm_season_id=). */
     suspend fun exportSeason(base:String,token:String,target:String,parts:Set<String>):ExportFile = error("Unduhan Excel belum tersedia.")
-    suspend fun exportFarmArchive(base:String,token:String,archiveId:String):ExportFile = error("Unduhan Excel belum tersedia.")
+    suspend fun exportFarmArchive(base:String,token:String,archiveId:String,format:String="xlsx"):ExportFile = error("Unduhan belum tersedia.")
 }
 
 class FinanceHttpApi(private val allowHttp: Boolean, private val client: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(10,TimeUnit.SECONDS).readTimeout(20,TimeUnit.SECONDS).callTimeout(30,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()) : FinanceApi {
     override suspend fun exportReport(base:String,token:String,id:String,format:String,snapshotHash:String)=ReportExportTransport(client).fetch(validateBase(base),token,id,format,snapshotHash)
     override suspend fun exportSeason(base:String,token:String,target:String,parts:Set<String>)=SeasonExportTransport(client).fetch(validateBase(base),token,target,parts)
-    override suspend fun exportFarmArchive(base:String,token:String,archiveId:String)=SeasonExportTransport(client).fetchArchive(validateBase(base),token,archiveId)
+    override suspend fun exportFarmArchive(base:String,token:String,archiveId:String,format:String)=SeasonExportTransport(client).fetchArchive(validateBase(base),token,archiveId,format)
     override fun validateBase(base: String): String {
         val normalized=ApiBaseUrl.validate(base,allowHttp)
         require(normalized.toHttpUrl().encodedPath.endsWith("/v2/")) { "Alamat layanan harus berakhir dengan /v2/." }

@@ -141,7 +141,7 @@ internal fun HomeShortcuts(
         Shortcut("manager-review-inbox", "Cek catatan", FarmIcon.CheckList, reviewCount, FarmTone.Info, onReview),
         Shortcut("manager-add-greenhouse", "Tambah greenhouse", FarmIcon.GreenhouseAdd, null, FarmTone.Neutral, onAddGreenhouse),
         Shortcut("manager-home-harvest-progress", "Rekap panen", FarmIcon.BarChart, null, FarmTone.Good, onHarvestProgress),
-        Shortcut("manager-home-season-report", "Evaluasi musim", FarmIcon.Report, null, FarmTone.Neutral, onSeasonReport),
+        Shortcut("manager-home-season-report", "Laporan musim", FarmIcon.Report, null, FarmTone.Neutral, onSeasonReport),
     )
     val perRow = if (twoByTwo) 2 else 4
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {

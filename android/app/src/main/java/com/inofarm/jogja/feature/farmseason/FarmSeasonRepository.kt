@@ -159,9 +159,10 @@ class FarmSeasonRepository(
         api.request(session.scope.server, session.token, "farm-season-archives/${uuid(archiveId)}").getJSONObject("data")
     }
 
-    suspend fun exportArchive(session: FinanceSession, ticket: Long, archiveId: String): ExportFile = withContext(Dispatchers.IO) {
+    /** [format]: "xlsx" for the workbook, "pdf" for the Laporan musim. */
+    suspend fun exportArchive(session: FinanceSession, ticket: Long, archiveId: String, format: String = "xlsx"): ExportFile = withContext(Dispatchers.IO) {
         check(session, ticket)
-        api.exportFarmArchive(session.scope.server, session.token, uuid(archiveId))
+        api.exportFarmArchive(session.scope.server, session.token, uuid(archiveId), format)
     }
 
     /** The envelope of a write that has not succeeded yet, kept so a retry sends the very same operation. */

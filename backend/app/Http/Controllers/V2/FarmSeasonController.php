@@ -46,7 +46,20 @@ final class FarmSeasonController extends Controller
     {
         $file = app(ScopedRead::class)->run($request, fn (User $actor) => app(FarmSeasonArchive::class)->xlsx($actor, $id));
 
-        return response($file['bytes'], 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        return self::download($file, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
+    public function archivePdf(Request $request, string $id)
+    {
+        $file = app(ScopedRead::class)->run($request, fn (User $actor) => app(FarmSeasonArchive::class)->pdf($actor, $id));
+
+        return self::download($file, 'application/pdf');
+    }
+
+    /** @param array{bytes: string, name: string} $file */
+    private static function download(array $file, string $mime)
+    {
+        return response($file['bytes'], 200, ['Content-Type' => $mime,
             'Content-Length' => (string) strlen($file['bytes']), 'Content-Disposition' => 'attachment; filename="'.$file['name'].'"',
             'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache', 'X-Content-Type-Options' => 'nosniff',
             'X-Content-SHA256' => hash('sha256', $file['bytes'])]);

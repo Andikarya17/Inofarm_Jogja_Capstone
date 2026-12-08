@@ -17,6 +17,30 @@ class ReportDocumentRendererTest extends TestCase
         }
     }
 
+    private function document(string $kind): array
+    {
+        $f = json_decode(file_get_contents(dirname(__DIR__, 3).'/contracts/v2/fixtures/'.$kind.'-report-public.json'), true);
+
+        return [...$f['full'], 'snapshot_hash' => $f['receipt']['data']['snapshot_hash'], 'export_schema_version' => ReportDocumentRenderer::VERSION];
+    }
+
+    /** Owner ruling 8 Dec 2026 (KF-10): no profit or ratio in any season report download; CSV stays the full audit data. */
+    public function test_season_report_pdf_drops_ratio_rows(): void
+    {
+        $season = $this->document('season');
+        $this->assertArrayHasKey('RC', $season['metrics']);
+
+        $html = (new ReportDocumentRenderer)->html($season);
+
+        foreach (['R/C', 'B/C sederhana', 'BEP kuantitas', 'BEP harga', 'Surplus'] as $label) {
+            $this->assertStringNotContainsString($label, $html);
+        }
+        $this->assertStringContainsString('Biaya total (TC)', $html);
+        $this->assertStringContainsString('Nilai kini bersih', (new ReportDocumentRenderer)->html($this->document('investment')));
+        $this->assertStringContainsString('/metrics/RC', (new ReportDocumentRenderer)->csv($season));
+        $this->assertSame('finance-snapshot-export-v2', ReportDocumentRenderer::VERSION);
+    }
+
     public function test_html_user_content_is_text_and_metrics_are_never_recalculated(): void
     {
         $f = json_decode(file_get_contents(dirname(__DIR__, 3).'/contracts/v2/fixtures/investment-report-public.json'), true);

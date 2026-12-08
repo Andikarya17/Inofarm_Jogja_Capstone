@@ -378,6 +378,8 @@ final class FarmSeasonService
         $snapshot = $archive->snapshot($farm->id, $current, $closedAt, $op['payload']['notes']);
         // Depreciation is booked while the members are still open; it never enters the frozen copy's money.
         $depreciation = app(SeasonDepreciation::class)->onClose($current, $this->members($farm->id), $closedAt);
+        // Uang keluar nyata is read after that depreciation, so the report of this close holds it.
+        $snapshot['spending'] = $archive->spending($farm->id, $closedAt);
         $feed = $this->setMemberStatus($current, $op, $farm, 'closed');
         $after = $this->bumpFarm($farm, ['status' => 'closed', 'closed_at' => $closedAt, 'closed_by' => $current->id]);
         $archive->write($farm->id, $current, $after['version'], $closedAt, $snapshot);
@@ -534,6 +536,8 @@ final class FarmSeasonService
         DB::table('farm_seasons')->where('id', $farm->id)->update(['status' => $status, 'closed_at' => $closed ? $closedAt : null,
             'closed_by' => $closed ? $actor->id : null, 'version' => $farm->version + 1, 'updated_at' => now()]);
         if ($closed) {
+            // MasterService books the legacy close's depreciation before calling this, so spending holds it.
+            $snapshot['spending'] = app(FarmSeasonArchive::class)->spending($farm->id, $closedAt);
             app(FarmSeasonArchive::class)->write($farm->id, $actor, $farm->version + 1, $closedAt, $snapshot);
         }
     }
