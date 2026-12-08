@@ -158,6 +158,47 @@ internal fun RecordSheet(
     }
 }
 
+/**
+ * Catat → Uang keluar (Fase 2): a spend for this season, or an asset used over several seasons. Same tinted rows as the
+ * money group of the Catat sheet, so the two read as one step.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MoneyOutSheet(onSpend: () -> Unit, onAsset: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { WindowInsets.safeDrawing }
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large).testTag("money-out-sheet"),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FarmSheetHeading("Uang keluar", onDismiss)
+            MoneyOutRow("Belanja/biaya", "Bahan, upah, sewa dan biaya musim lain", FarmIcon.Wallet, "money-out-spend", onSpend)
+            MoneyOutRow("Beli aset", "Alat atau bangunan yang dipakai beberapa musim", FarmIcon.Asset, "money-out-asset", onAsset)
+        }
+    }
+}
+
+@Composable
+private fun MoneyOutRow(title: String, detail: String, icon: FarmIcon, tag: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val (container, ink) = farmToneColors(FarmTone.Neutral)
+    Row(Modifier.fillMaxWidth().farmPressable(interaction, 0.96f).clip(FarmShape.Card).background(container, FarmShape.Card)
+        .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick).testTag(tag)
+        .padding(horizontal = FarmSpace.Large, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(icon, null) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = ink)
+        }
+        CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+    }
+}
+
 /** The manager's Catat sheet when no farm season is running: recording needs one first. */
 @Composable
 private fun NoRunningSeason(onCreate: (() -> Unit)?) {

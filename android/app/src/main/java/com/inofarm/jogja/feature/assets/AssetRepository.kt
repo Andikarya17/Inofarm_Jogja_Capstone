@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 class AssetValidationFailure(val fields:Map<String,String>,val baseVersion:Long?):IllegalArgumentException(fields.values.joinToString("\n"))
 
@@ -44,4 +45,55 @@ class AssetRepository(val vault:FinanceSessionVault,private val store:LocalFinan
         }
         store.saveAndQueue(session.scope.key,effective.id,effective.greenhouseId,effective.copy(lockedParents=true).localJson().put("completeness","ready"),existing.revision,effective.baseVersion,effective.replaceValidationRejected,kind=draft.kind.wire,queuePayload=effective.payload())
     }}
+
+    suspend fun flushBuy(session: FinanceSession, ticket: Long, draft: AssetBuyDraft) = saveBuy(session, ticket, draft, queue = false, onlyIfChanged = true)
+
+    /** Catat aset (Fase 2): an asset record on the device and on the wire, saved with the purchase payload. */
+    suspend fun saveBuy(session: FinanceSession, ticket: Long, draft: AssetBuyDraft, queue: Boolean, onlyIfChanged: Boolean = false,
+                        replaceRejected: Boolean = false) = withContext(Dispatchers.IO) {
+        writes.withLock {
+            check(vault.matches(ticket, session.scope)) { "Sesi berubah." }
+            require(session.role == UserRole.MANAGER) { "Aset hanya untuk pengelola." }
+            val key = session.scope.key
+            val existing = store.record(key, draft.id)
+            require(existing == null || existing.kind == "asset") { "Identitas draf tidak sesuai jenis aset." }
+            val known = existing?.baseVersion ?: existing?.serverVersion
+            if (!queue && onlyIfChanged && existing != null) {
+                val saved = runCatching { AssetBuyDraft.from(existing.id, existing.greenhouseId, existing.body, known) }.getOrNull()
+                if (saved == draft.copy(baseVersion = draft.baseVersion ?: known)) return@withLock existing
+            }
+            if (queue) {
+                require(existing?.serverBody?.optString("record_state") != "cancelled") { "Aset ini sudah dibatalkan. Lihat riwayat sebelum mencatat lagi." }
+                val effective = draft.copy(baseVersion = draft.baseVersion ?: known)
+                val errors = effective.validation()
+                if (errors.isNotEmpty()) throw AssetValidationFailure(errors, effective.baseVersion)
+                store.saveAndQueue(key, draft.id, draft.greenhouseId, effective.localJson().put("completeness", "ready"), existing?.revision,
+                    effective.baseVersion, replaceRejected, kind = "asset", queuePayload = effective.payload())
+            } else store.saveDraft(key, draft.id, draft.greenhouseId, draft.localJson(), existing?.revision, draft.baseVersion, kind = "asset")
+        }
+    }
+
+    /** The payment row of a Catat aset asset (purchase date and note live there), from the device cache. */
+    suspend fun payment(session: FinanceSession, expenseId: String): JSONObject? = withContext(Dispatchers.IO) {
+        if (expenseId.isBlank()) null else store.cachedOne(session.scope.key, "expense", expenseId)
+    }
+
+    /** Active and cancelled depreciation of [assetId] from the device cache, newest period first. */
+    suspend fun depreciation(session: FinanceSession, greenhouseId: String, assetId: String): List<AssetSeasonDepreciation> = withContext(Dispatchers.IO) {
+        val seasons = store.cachedAll(session.scope.key, "seasons", greenhouseId).associate { it.optString("id") to it.optString("name") }
+        store.cachedAll(session.scope.key, "depreciation_allocation", greenhouseId).filter { it.optString("asset_id") == assetId }
+            .map { AssetSeasonDepreciation(seasons[it.optString("season_id")]?.ifBlank { null } ?: "Musim", it.optString("amount"),
+                it.optString("record_state") == "active", it.optString("period_start")) }
+            .sortedByDescending { it.periodStart }
+    }
+
+    companion object {
+        /** A record the Catat aset form opens: an asset bought through it, or a local draft of that form. */
+        fun isBuy(record: com.inofarm.jogja.core.database.LocalRecord): Boolean = record.kind == "asset" &&
+            (record.body.optJSONObject("_local_form")?.optString("form") == "asset_buy" || record.body.optString("origin") == "auto" ||
+                record.serverBody?.optString("origin") == "auto")
+    }
 }
+
+/** One season's depreciation of an asset, for its detail page. */
+data class AssetSeasonDepreciation(val seasonName: String, val amount: String, val active: Boolean, val periodStart: String)
