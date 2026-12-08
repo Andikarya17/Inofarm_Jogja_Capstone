@@ -1,6 +1,6 @@
 # Bukti Fase 2: beli aset satu form, penyusutan otomatis
 
-Tanggal: 8–9 Desember 2026. Branch `beli-aset-fase-2` (worktree `D:/Semester 7/Capstone 2/inofarm-keuangan`). Spec [beli aset Fase 2](../superpowers/specs/2026-12-08-beli-aset-fase-2-design.md), [rencana 12 task](../superpowers/plans/2026-12-08-beli-aset-fase-2.md). Migration 28 **belum** diterapkan ke `inofarm_finance_local` (butuh backup dan izin pengguna).
+Tanggal: 8–9 Desember 2026. Branch `beli-aset-fase-2` (worktree `D:/Semester 7/Capstone 2/inofarm-keuangan`). Spec [beli aset Fase 2](../superpowers/specs/2026-12-08-beli-aset-fase-2-design.md), [rencana 12 task](../superpowers/plans/2026-12-08-beli-aset-fase-2.md). Migration 28 **sudah** diterapkan ke `inofarm_finance_local` pada 9 Desember 2026 dengan backup (lihat bagian di bawah).
 
 ## Yang berubah
 
@@ -16,7 +16,7 @@ Tanggal: 8–9 Desember 2026. Branch `beli-aset-fase-2` (worktree `D:/Semester 7
 | `check-finance-contracts.py` | lulus, termasuk "Asset purchase envelope, split and whole_batch cancel" |
 | `build-android.ps1` (assembleDebug, testDebugUnitTest, lintDebug) | JVM 376 lulus, 0 gagal; lint 0 error, 19 warning |
 | `compileDebugAndroidTestKotlin` | lulus |
-| Instrumentasi diubah, emulator `Inofarm_Botanical_API30` dengan fixture | 12 dijalankan: `assetImmediateLogoutFlushesLatestIncompleteRawInput` lulus (Catat → Uang keluar → Beli aset, simpan saat logout); 11 lain gagal di langkah navigasi lama yang tidak disentuh branch ini (`finance-tab-2` → `expense-gh`/`expense-history-kind`, Biaya nyata pindah ke dalam Keuangan sejak 21 November). Disimpulkan baseline dari kode, **tidak** dijalankan ulang di commit dasar. |
+| Instrumentasi diubah, emulator `Inofarm_Botanical_API30` dengan fixture | Putaran pertama 1/12 lulus (11 gagal di navigasi lama `finance-tab-2` → `expense-gh`). Sesudah perbaikan tes 9 Desember: **10/12 lulus**. Helper `openFinanceLedger()` membuka "Buka riwayat biaya nyata" dulu; form pembayaran lama dibuka dengan jenis operasi lewat ViewModel (form baru terkunci ke Pembelian aset sejak Fase 1); alokasi dibuka langsung (alatnya tidak ada lagi di layar); alasan konflik pengelola opsional; logout saat form terbuka lewat `AuthViewModel` seperti shell; klik Riwayat perubahan lewat aksi semantik karena snackbar offline menutupinya. `rejectedAllocation…` diganti `allocationOverSourceStopsInFormAndCorrectedAmountIsAccepted`: sejak 28 November form menolak alokasi melebihi saldo sebelum dikirim. 2 yang masih gagal bukan Keuangan: `glassFrontend…` (kartu konteks pekerja `finance-context-open` tidak dipakai lagi sejak rombak pencatatan 18 November) dan `secondaryMenus…` (menunggu tombol "belum terkirim" tanpa antrean di fixture). |
 | `check-finance-context.py` | gagal sebelum dan sesudah branch ini pada tautan ke dokumen yang belum di-commit di folder utama |
 
 ## Emulator terhadap Laravel nyata dan `inofarm_test`
@@ -40,6 +40,18 @@ Emulator `Inofarm_Botanical_API30`, mode terang, APK debug branch ini. Laravel d
 ## Batas
 
 - Belum ponsel fisik, TalkBack, mode gelap, font 200 % untuk form Catat aset.
-- 11 tes instrumentasi Keuangan masih gagal di navigasi lama (utang sejak 21 November, di luar Fase 2).
-- Teks lama yang masih menyebut aset di Biaya nyata ("… aset dan penyusutan tetap bisa dicatat") dan catatan Alat keuangan ("… transaksi atau aset") belum diganti; detail aset masih menawarkan Batalkan walau sudah disusutkan (server menolak `asset_in_use`).
-- Migration 28 belum diterapkan ke `inofarm_finance_local`.
+- 2 tes `FinanceEntryUiTest` di luar Keuangan masih gagal (alur konteks pekerja lama, antrean belum terkirim); `FinanceAssetBackendDeviceTest`/`FinanceBackendDeviceTest` hanya dikompilasi ulang, belum dijalankan terhadap backend nyata sesudah perbaikan navigasi.
+- Perbaikan teks dan tombol Batalkan (9 Desember) lulus kompilasi, JVM dan lint, tetapi belum dilihat di layar.
+
+## Perbaikan sisa, 9 Desember 2026
+
+- Kartu Biaya nyata: "Catatan pembayaran, alokasi, aset dan penyusutan. Angka musim di atas memakai biaya standar, bukan catatan ini." Alat keuangan tanpa greenhouse: "… untuk mencatat penjualan."
+- Detail aset dengan penyusutan aktif: "Batalkan catatan" nonaktif dengan keterangan "Sudah disusutkan. Buka kembali musimnya dulu untuk membatalkan aset ini." (server tetap menolak `asset_in_use`).
+- `build-android.ps1` (assembleDebug, compileDebugAndroidTestKotlin, testDebugUnitTest, lintDebug) lulus.
+
+## Migration 28 ke `inofarm_finance_local`, 9 Desember 2026
+
+- Sebelum: hanya `2026_12_09_000028_asset_purchase` tertunda; 9 pengeluaran (0 berbentuk kosong, 2 pembelian aset lama), 2 aset, 2 penyusutan.
+- Backup `outputs/beli-aset-fase-2-20261209/inofarm_finance_local-20261209-000411.sql` (tidak di-commit): 1.161.603 byte, 62 `CREATE TABLE`, "Dump completed", SHA-256 `12164d055a4587bc78cf8aed18923e49ee7efd0e82d2a9923fcca470f5a3e4c4`.
+- `migrate --force`: migration 28 DONE 251 ms; `migrate:status --pending=1` tidak ada yang tertunda. 62 tabel, 33 migration; CHECK `expense_source_shape`, `asset_origin`, `depreciation_origin` ada.
+- Sesudah: kolom lama `expenses`, `assets`, `depreciation_allocations` identik baris per baris; kolom baru `asset_purchase` 0, `origin` manual, `entry_batch_id` null. `CHECKSUM TABLE` sales, sale_lines, season_cost_sheets, season_cost_lines, farm_seasons, seasons, harvests, activities sama dengan sebelum. `change_feed` 258 dan `audit_logs` 323 baris, tidak berubah.
