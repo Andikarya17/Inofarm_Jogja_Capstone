@@ -9,7 +9,10 @@ use Dompdf\Options;
 /** Formatting only: every financial value comes from the verified immutable document. */
 class ReportDocumentRenderer
 {
-    public const VERSION = 'finance-snapshot-export-v1';
+    public const VERSION = 'finance-snapshot-export-v2';
+
+    /** Owner ruling 8 Dec 2026 (KF-10): a season report download prints no profit or ratio; the CSV keeps every stored metric. */
+    private const SEASON_HIDDEN = ['L', 'RC', 'BC', 'BEP_Q', 'BEP_PRICE'];
 
     private const LABELS = ['FC' => 'Biaya tetap teralokasi', 'VC' => 'Biaya variabel teralokasi', 'TC' => 'Total biaya tercatat', 'TR' => 'Penerimaan lunas', 'Q' => 'Berat terjual', 'L' => 'Surplus / pendapatan usaha', 'RC' => 'R/C', 'BC' => 'B/C sederhana', 'P' => 'Harga rata-rata tertimbang', 'BEP_Q' => 'BEP kuantitas', 'BEP_PRICE' => 'BEP harga', 'NPV' => 'Nilai kini bersih', 'IRR' => 'Tingkat pengembalian internal', 'PP' => 'Waktu pengembalian', 'DPP' => 'Waktu pengembalian terdiskonto'];
 
@@ -154,6 +157,9 @@ class ReportDocumentRenderer
     public function html(array $document): string
     {
         $investment = $document['kind'] === 'investment_report';
+        if ($document['kind'] === 'season_report') {
+            $document['metrics'] = array_diff_key($document['metrics'], array_flip(self::SEASON_HIDDEN));
+        }
         $scope = $document['scope'];
         $title = $investment ? 'Evaluasi Investasi' : 'Evaluasi Musim';
         $html = '<!doctype html><html lang="id"><head><meta charset="utf-8"><style>@page{margin:38px 42px 48px}body{font-family:"DejaVu Sans",sans-serif;font-size:12px;line-height:1.45;color:#172a24}h1{font-size:23px;color:#14532d;margin:4px 0 14px}h2{font-size:14px;color:#14532d;page-break-after:avoid;margin:18px 0 7px}h3{font-size:11px;page-break-after:avoid;margin:12px 0 5px}p{margin:5px 0;word-wrap:break-word}.brand{font-size:10px;letter-spacing:2px;color:#527060}.value{font-size:17px;font-weight:bold}.detail{font-size:10px;white-space:normal}.source-compact{page-break-inside:avoid}.section{page-break-before:always}.rule{border-top:1px solid #c8d9ce;margin:12px 0}.muted{color:#527060}table.facts{border-collapse:collapse;width:100%;margin:6px 0}table.facts td{padding:5px 6px;border-bottom:1px solid #e1ebe4;vertical-align:top}table.facts td.label{color:#527060;width:42%}</style></head><body><p class="brand">INOFARM · LAPORAN</p><h1>'.$title.'</h1>';
