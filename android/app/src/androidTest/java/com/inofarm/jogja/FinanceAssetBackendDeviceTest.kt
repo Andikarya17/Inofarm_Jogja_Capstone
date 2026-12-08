@@ -77,21 +77,21 @@ class FinanceAssetBackendDeviceTest {
     }
     @Test fun queueAssetOffline() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="asset")
-        val f=fixture();login(f,"manager");rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",f.getString("greenhouse_id"));oldForm(f,com.inofarm.jogja.feature.assets.AssetKind.ASSET);choose("asset-expense",f.getString("expense_id"))
+        val f=fixture();login(f,"manager");rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",f.getString("greenhouse_id"));oldForm(f,com.inofarm.jogja.feature.assets.AssetKind.ASSET);choose("asset-expense",f.getString("expense_id"))
         fields(listOf("asset-name" to "Pompa perangkat sintetis","asset-cost" to "100,00","asset-residual" to "0","asset-life" to "3","asset-start" to "2026-01-01","asset-basis" to "Pemakaian sintetis eksplisit"))
         barrier(f,"asset");remember(JSONObject(),"asset")
     }
     @Test fun replayAssetThenQueueDepreciationOffline():Unit=runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="allocation")
         val f=fixture();val proof=JSONObject(file("finance-asset-proof.json").readText());val id=replay(proof,"asset","assets")
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",f.getString("greenhouse_id"));oldForm(f,com.inofarm.jogja.feature.assets.AssetKind.ALLOCATION);choose("asset-source",id);choose("asset-season",f.getString("season_id"))
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",f.getString("greenhouse_id"));oldForm(f,com.inofarm.jogja.feature.assets.AssetKind.ALLOCATION);choose("asset-source",id);choose("asset-season",f.getString("season_id"))
         fields(listOf("asset-usage-year" to "1","asset-period-start" to "2026-01-01","asset-period-end" to "2027-01-01","asset-amount" to "33,33","asset-basis" to "Satu pemakaian sintetis, pembagian manual"))
         rule.onNodeWithTag("asset-new-usage").performScrollTo().performClick();barrier(f,"allocation");remember(proof,"depreciation_allocation")
     }
     @Test fun replayDepreciationAuditCancelAndWorkerScope():Unit=runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="verify")
         val f=fixture();val proof=JSONObject(file("finance-asset-proof.json").readText());replay(proof,"depreciation_allocation","depreciation-allocations")
-        val model=runtime();val session=model.vault.current!!;rule.onNodeWithTag("finance-tab-2").performClick()
+        val model=runtime();val session=model.vault.current!!;rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger()
         for(kind in listOf("depreciation_allocation","asset")) {
             val id=proof.getJSONObject(kind).getString("id")
             choose("expense-history-kind",kind)

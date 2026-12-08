@@ -732,7 +732,14 @@ class FinanceEntryUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithText(text,substring=substring).fetchSemanticsNodes().size==1}
         return rule.onNodeWithText(text,substring=substring)
     }
+    /** Brings [text] into view in whichever scrollable holds it; lazy lists compose rows only near the viewport. */
+    private fun scrollToText(text:String):Boolean {
+        if(rule.onAllNodesWithText(text,substring=true).fetchSemanticsNodes().isNotEmpty()) return true
+        val lists=rule.onAllNodes(hasScrollAction())
+        return lists.fetchSemanticsNodes().indices.any {i -> runCatching {lists[i].performScrollToNode(hasText(text,substring=true))}.isSuccess}
+    }
     private fun awaitRecord(tag:String) {
+        if(rule.onAllNodesWithTag("finance-overview").fetchSemanticsNodes().isNotEmpty()) rule.openFinanceLedger()
         rule.waitUntil(10000) {
             runCatching {rule.onNodeWithTag("finance-history-list").performScrollToNode(hasTestTag(tag))}.isSuccess
         }
@@ -1498,7 +1505,7 @@ class FinanceEntryUiTest {
         historyList.assertIsDisplayed()
         captureSecondary("harvest-responsive")
         managerLogin()
-        rule.selectFinanceTab(2)
+        rule.selectFinanceTab(2);rule.openFinanceLedger()
         historyList.assertIsDisplayed()
         captureSecondary("finance-responsive")
         rule.openFinanceTools()
@@ -2296,7 +2303,8 @@ class FinanceEntryUiTest {
         rule.selectFinanceTab(2);choose("expense-gh",gh)
         // "Catat pembayaran" opens Belanja since Fase 1; the old category payment form has no screen entry any more, so it
         // is opened directly to keep the API shape that old payments still use covered.
-        if(allocation) rule.clickFinanceTool("allocation-new")
+        // Alokasi left Alat keuangan with Fase 1 too; its API stays, so its form is also opened directly.
+        if(allocation) rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java].new(com.inofarm.jogja.core.contracts.RecordKind.COST_ALLOCATION,gh)}
         else rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java].new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE,gh)}
     }
     /** Catat → Uang keluar → Beli aset (Fase 2), for greenhouse [gh]. */
@@ -2311,7 +2319,10 @@ class FinanceEntryUiTest {
         rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.assets.AssetEntryViewModel::class.java].new(gh,kind)}
     }
     private fun fillPayment() {
-        choose("expense-category",category);choose("expense-payment-kind","operating")
+        // A new payment opens fixed to "Pembelian aset" since Fase 1 (operating costs go through Belanja); the old
+        // operating shape is still accepted by the API, so the test sets it on the draft to keep that path covered.
+        rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java].edit {it.copy(paymentKind="operating")}}
+        choose("expense-category",category)
         rule.onNodeWithTag("expense-amount").performScrollTo().performTextReplacement("100,01")
         rule.onNodeWithTag("expense-notes").performScrollTo().performTextReplacement("Pembayaran UI sintetis — tidak otomatis menjadi biaya musim")
         hideKeyboard()
@@ -2336,35 +2347,43 @@ class FinanceEntryUiTest {
         assertEquals(original.hash,runtime().store.outbox(session.scope.key).single().hash)
         offline.set(false);Thread.sleep(1200);rule.sendQueuedNow()
         val source=acceptedFinancial("expense");assertEquals("100.01",runtime().store.record(session.scope.key,source)!!.body.getString("amount"))
-        rule.onNodeWithTag("finance-tab-2").performClick();awaitRecord("finance-record-$source")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();awaitRecord("finance-record-$source")
         captureSecondary("finance-records")
-        rule.onNodeWithTag("finance-record-$source").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick);readyNode("history-audit").performScrollTo().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithText("Audit biaya sintetis",substring=true).fetchSemanticsNodes().isNotEmpty()};Espresso.pressBack()
+        // The offline snackbar from the first save can still sit over the bottom rows, so the action is invoked, not tapped.
+        rule.onNodeWithTag("finance-record-$source").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        readyNode("history-audit").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        runCatching {rule.waitUntil(10000) {scrollToText("Audit biaya sintetis")}}.onFailure {
+            val texts=rule.onAllNodes(hasText("",substring=true),useUnmergedTree=true).fetchSemanticsNodes().mapNotNull {node -> node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) {null}?.joinToString()}
+            throw AssertionError("audit not shown; screen: $texts",it)}
+        Espresso.pressBack()
         financialForm(true);fillAllocation(source)
         captureSecondary("allocation-form")
         rule.onNodeWithTag("expense-review").scrollIfScrollable().performClick()
         captureSecondary("allocation-review")
         rule.onNodeWithTag("expense-queue").scrollIfScrollable().performClick()
         val allocationId=acceptedFinancial("cost_allocation")
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-history-kind","cost_allocation")
+        // The allocation opened from outside the ledger, so the page under it may hide the dock until it closes.
+        repeat(3) {rule.waitForIdle();if(rule.onAllNodesWithTag("finance-tab-2").fetchSemanticsNodes().isEmpty()) Espresso.pressBack()}
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-history-kind","cost_allocation")
         awaitRecord("finance-record-$allocationId");rule.onNodeWithTag("finance-record-$allocationId").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         readyNode("expense-remaining-fact").performScrollTo().assertTextContains("Rp40",substring=true)
         captureSecondary("allocation-detail")
         assertEquals(2,financePosts.get());assertEquals(original.id,runtime().store.outbox(session.scope.key).first {it.entityId==source}.id)
     }
-    @Test fun rejectedAllocationRequiresExplicitReviewAndKeepsOriginalEnvelope() {
+    /**
+     * Since 28 Nov 2026 the form mirrors the server rule, so an allocation over the payment's balance stops at Simpan
+     * instead of reaching the server; the corrected amount then goes through once.
+     */
+    @Test fun allocationOverSourceStopsInFormAndCorrectedAmountIsAccepted() {
         managerLogin();financialForm();fillPayment();queueFinancial();val source=acceptedFinancial("expense")
-        financialForm(true);fillAllocation(source,"101");queueFinancial()
+        financialForm(true);fillAllocation(source,"101")
+        rule.onNodeWithTag("expense-review").scrollIfScrollable().performClick();rule.waitForIdle()
+        rule.onNodeWithTag("expense-queue").assertDoesNotExist()
         val session=runtime().vault.current!!
-        rule.waitUntil(15000) {runtime().store.outbox(session.scope.key).any {it.error?.optString("code")=="allocation_exceeds_source"}}
-        val original=runtime().store.outbox(session.scope.key).single {it.error?.optString("code")=="allocation_exceeds_source"}
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-history-kind","cost_allocation")
-        awaitRecord("finance-record-${original.entityId}");rule.onNodeWithTag("finance-record-${original.entityId}").performScrollTo().performClick()
-        readyNode("history-fix-rejected").performScrollTo().performClick();rule.onNodeWithTag("expense-amount").performScrollTo().performTextReplacement("60,01");hideKeyboard()
+        assertTrue(runtime().store.outbox(session.scope.key).none {it.envelope.optString("entity_type")=="cost_allocation"})
+        rule.onNodeWithTag("expense-amount").performScrollTo().performTextReplacement("60,01");hideKeyboard()
         queueFinancial();acceptedFinancial("cost_allocation")
-        val operations=runtime().store.outbox(session.scope.key).filter {it.entityId==original.entityId}
-        assertEquals(2,operations.size);val old=operations.single {it.id==original.id};assertEquals("SUPERSEDED",old.state);assertEquals(original.hash,old.hash)
-        assertEquals(original.envelope.toString(),old.envelope.toString());assertEquals("ACCEPTED",operations.single {it.id!=original.id}.state)
+        assertEquals(1,runtime().store.outbox(session.scope.key).count {it.envelope.optString("entity_type")=="cost_allocation"})
     }
     @Test fun logoutFlushesLatestInvalidFinancialInputWithoutCreatingAnOperation() {
         managerLogin();val session=runtime().vault.current!!
@@ -2383,8 +2402,13 @@ class FinanceEntryUiTest {
     @Test fun unchangedAcceptedFinancialEditorLogoutDoesNotCreateCorrection() {
         managerLogin();financialForm();fillPayment();queueFinancial();val id=acceptedFinancial("expense");val session=runtime().vault.current!!
         val before=runtime().store.record(session.scope.key,id)!!
-        rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java].open(before)}
-        rule.logoutFromAccount();rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
+        val editor=ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java]
+        rule.runOnIdle {editor.open(before)}
+        // The open form hides the account button, so logout runs as the shell runs it: flush the open draft, then sign out.
+        rule.waitUntil(5000) {editor.state.value.draft!=null}
+        rule.runOnIdle {editor.pauseAutosave();val ticket=runtime().vault.generation;val draft=editor.state.value.draft
+            ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.auth.AuthViewModel::class.java].logout {draft?.let {runtime().financialEntry.flush(session,ticket,it)}}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
         login("manager@example.invalid");val after=runtime().store.record(session.scope.key,id)!!
         assertEquals(before.revision,after.revision);assertEquals(com.inofarm.jogja.core.contracts.SyncState.ACCEPTED,after.syncState);assertEquals(1,runtime().store.outbox(session.scope.key).size)
     }
@@ -2476,7 +2500,7 @@ class FinanceEntryUiTest {
         captureSecondary("asset-review")
         rule.onNodeWithTag("asset-buy-queue").scrollIfScrollable().performClick()
         rule.waitUntil(15000) {financeKinds.values.count {it=="asset"}==1};val id=financeKinds.entries.single {it.value=="asset"}.key
-        choose("expense-history-kind","asset")
+        rule.selectFinanceTab(2);choose("expense-history-kind","asset")
         awaitRecord("finance-record-$id");rule.onNodeWithTag("finance-record-$id").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         readyNode("asset-cost-fact").performScrollTo().assertExists()
         rule.onNode(hasAnyAncestor(hasTestTag("asset-cost-fact")) and hasText("Rp100", substring=true)).assertExists()
@@ -2521,7 +2545,7 @@ class FinanceEntryUiTest {
         rule.waitForIdle();rule.selectFinanceTab(2);choose("expense-gh",gh)
         rule.openFinanceTools()
         rule.onNodeWithTag("asset-new").assertDoesNotExist();rule.onNodeWithTag("depreciation-new").assertDoesNotExist()
-        rule.onNodeWithTag("finance-tools-close").performScrollTo().performClick()
+        rule.onNodeWithTag("finance-tools-close").scrollIfScrollable().performClick()
         openAssetBuy()
         rule.onNodeWithTag("asset-buy-name").performScrollTo().performTextReplacement("Isian 200 persen")
         rule.onNodeWithTag("asset-buy-notes").performScrollTo().performTextReplacement("Catatan tetap bisa dijangkau");hideKeyboard()
@@ -2531,7 +2555,7 @@ class FinanceEntryUiTest {
     @Test fun assetConflictReviewPreservesRawLocalNameAndOldOperation() {
         val id=assetSources(true);rule.logoutFromAccount();login("manager@example.invalid")
         val model=runtime();val session=model.vault.current!!
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-history-kind","asset")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-history-kind","asset")
         awaitRecord("finance-record-$id");rule.onNodeWithTag("finance-record-$id").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         readyNode("finance-edit").performScrollTo().performClick();rule.onNodeWithTag("asset-name").performScrollTo().performTextReplacement("Nama aset lokal diperiksa")
         rule.onNodeWithTag("asset-reason").performScrollTo().performTextReplacement("Koreksi nama aset");hideKeyboard();assetConflictNext.set(true)
@@ -2542,9 +2566,10 @@ class FinanceEntryUiTest {
         awaitRecord("finance-record-$id")
         rule.onNodeWithTag("finance-record-$id").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick);readyNode("history-compare").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Data terbaru · versi 2").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("conflict-keep-local").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("conflict-keep-local").performScrollTo().assertIsEnabled() // a manager's reason is optional (11 Nov 2026)
         readyNode("conflict-reason").performScrollTo().performTextReplacement("Nama lokal dipertahankan setelah peninjauan");hideKeyboard()
         rule.onNodeWithTag("conflict-policy").assertDoesNotExist();rule.onNodeWithTag("conflict-keep-local").performScrollTo().performClick()
+        rule.sendQueuedNow()
         rule.waitUntil(15000) {model.store.record(session.scope.key,id)?.serverVersion==3L}
         assertEquals("Nama aset lokal diperiksa",model.store.record(session.scope.key,id)!!.body.getString("name"))
         val operations=model.store.outbox(session.scope.key).filter {it.entityId==id};assertEquals(2,operations.size)
@@ -2570,7 +2595,7 @@ class FinanceEntryUiTest {
 
     @Test fun investmentWorkspaceRecreationAndLogoutKeepLatestIncompleteRawInput() {
         rule.logoutFromAccount();login("manager@example.invalid")
-        rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",gh);rule.clickFinanceTool("investment-open")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",gh);rule.clickFinanceTool("investment-open")
         rule.waitUntil(10000) {rule.onAllNodesWithTag("investment-list").fetchSemanticsNodes().isNotEmpty()}
         fun scroll(tag:String) {rule.onNodeWithTag("investment-list").performScrollToNode(hasTestTag(tag))}
         // The list can re-lay out after a scroll (IME inset or top bar change arriving outside Compose idling), so a field
@@ -2586,7 +2611,7 @@ class FinanceEntryUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
         val saved=model.store.record(session.scope.key,id)!!;assertEquals("1,",saved.body.getJSONObject("_local_form").getString("initial"));assertEquals("2",saved.body.getJSONObject("_local_form").getString("horizon"));assertNull(saved.serverVersion)
         assertTrue(model.store.outbox(session.scope.key).none {it.entityId==id})
-        login("manager@example.invalid");rule.onNodeWithTag("finance-tab-2").performClick();choose("expense-gh",gh);rule.clickFinanceTool("investment-open")
+        login("manager@example.invalid");rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",gh);rule.clickFinanceTool("investment-open")
         rule.waitUntil(10000) {rule.onAllNodesWithTag("investment-record-$id").fetchSemanticsNodes().isNotEmpty()};scroll("investment-record-$id");rule.onNodeWithTag("investment-record-$id").performClick()
         rule.waitUntil(10000) {runCatching {scroll("investment-initial")}.isSuccess}
         rule.onNodeWithTag("investment-initial").assertTextContains("1,")
