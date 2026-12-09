@@ -1,5 +1,6 @@
 package com.inofarm.jogja
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -127,7 +128,9 @@ internal fun FinanceTestRule.openFinanceLedger() {
     }
     if (onAllNodesWithTag("finance-overview").fetchSemanticsNodes().isEmpty()) return
     waitUntil(15_000) { runCatching { onNodeWithTag("finance-overview").performScrollToNode(hasTestTag("finance-open-ledger")) }.isSuccess }
-    onNodeWithTag("finance-open-ledger").performClick()
+    // Fase 5 put two cards above Biaya nyata: scrolled just into view, this button can sit under the manager dock, where a
+    // touch lands on the dock instead. The click action reaches the button itself.
+    onNodeWithTag("finance-open-ledger").performSemanticsAction(SemanticsActions.OnClick)
     waitUntil(10_000) { onAllNodesWithTag("finance-history-list").fetchSemanticsNodes().isNotEmpty() }
 }
 
@@ -145,7 +148,7 @@ internal fun FinanceTestRule.openFinanceShortcut(tag: String) {
     selectFinanceTab(2)
     waitUntil(15_000) { onAllNodesWithTag("finance-overview").fetchSemanticsNodes().isNotEmpty() }
     waitUntil(15_000) { runCatching { onNodeWithTag("finance-overview").performScrollToNode(hasTestTag(tag)) }.isSuccess }
-    onNodeWithTag(tag).performClick()
+    onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
 }
 
 /** Fase 5: Cadangan data moved from the Alat keuangan sheet to Kelola → Pemeliharaan. */
