@@ -389,6 +389,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     var financeKind by rememberSaveable { mutableStateOf(OperationalKind.EXPENSE.wire) }
     var financeLink by rememberSaveable { mutableIntStateOf(0) }
+    // Kelayakan kebun (Fase 4) covers the Keuangan tab; a link into Keuangan closes it so the list it asks for shows.
+    var feasibilityOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(gh) { if (gh != null) lastGreenhouse = gh }
     val homeRepository = remember(runtime) { ManagerHomeRepository(runtime.vault, runtime.store, runtime.api) }
     val customerRepository = remember(runtime) { com.inofarm.jogja.feature.customers.CustomerRepository(runtime.vault, runtime.api) }
@@ -480,6 +482,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         if (destinationTab == 4) {
             financeKind = destination.kind.wire
             financeLink++
+            feasibilityOpen = false
         }
         val shownTab = if (manager && destinationTab in 2..3) 5 else destinationTab
         if (shownTab == 5) historyChip = if (destinationTab == 2) "activity" else "harvest"
@@ -615,6 +618,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             harvestProgressOpen -> if (manager && harvestRecapList && harvestProgressGroup != null) harvestProgressGroup = null
                 else { harvestProgressOpen = false; harvestRecapList = false }
             correctionsOpen -> correctionsOpen = false
+            tab == 4 && feasibilityOpen -> feasibilityOpen = false
             berandaBack != null -> {
                 if (berandaBack.greenhouse == null && gh != null) { gh = null; periodReview = false }
                 onFarmSeasonNav(berandaBack.nav)
@@ -650,6 +654,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         tab == 0 && !harvestProgressOpen -> if (selectedGreenhouse != null) FinanceDestination.Page("greenhouse") else FinanceDestination.Tab(0)
         harvestProgressOpen -> FinanceDestination.Page("harvest-progress")
         tab == 1 && manager && reviewActivity != null -> FinanceDestination.Detail("verification")
+        tab == 4 && manager && feasibilityOpen -> FinanceDestination.Page("farm-feasibility")
         else -> FinanceDestination.Tab(tab)
     }
     // Predictive Back previews only screens that leave without losing input: the greenhouse page and record details.
@@ -659,7 +664,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val previewBack = !writing && !comparing && !ime && !queueOpening && destination != FinanceDestination.Detail("verification") &&
         (destination == FinanceDestination.Page("greenhouse") || destination is FinanceDestination.Detail ||
             destination == FinanceDestination.Page("farm-season") || destination == FinanceDestination.Page("farm-season-archive") ||
-            destination == FinanceDestination.Page("farm-harvest-summary") || destination == FinanceDestination.Page("season-report-list"))
+            destination == FinanceDestination.Page("farm-harvest-summary") || destination == FinanceDestination.Page("season-report-list") ||
+            destination == FinanceDestination.Page("farm-feasibility"))
     var backPreview by remember { mutableFloatStateOf(0f) }
     var backFromLeft by remember { mutableStateOf(true) }
     val backScope = rememberCoroutineScope()
@@ -697,7 +703,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val managerFormOpen = manager && (activity.draft != null || activity.entry != null || harvest.draft != null || sale.draft != null ||
         financial.draft != null || spend.draft != null || buy.draft != null || asset.entry.draft != null || reports.state.draft != null ||
         investments.state.scenarioDraft != null || investments.state.reportDraft != null)
-    val showNavigation = !financePageOpen && !seasonPageOpen && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && spend.draft==null && buy.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
+    val showNavigation = !financePageOpen && !seasonPageOpen && !(tab == 4 && feasibilityOpen) && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && spend.draft==null && buy.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
     val sessionExpired = session.expired()
     val detailOpen = history.selected != null || harvestHistory.selected != null
     val formOpen = activity.draft != null || activity.entry != null || harvest.draft != null
@@ -1350,6 +1356,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     ActivityVerificationScreen(session, ticket, context, verification, syncUpdates, reviewActivity,
                         { reviewActivity = it }, { showOutbox = true }, onSync, reviewKind, { reviewKind = it })
                 }
+                tab == 4 && manager && feasibilityOpen -> com.inofarm.jogja.feature.investments.FarmFeasibilityScreen(
+                    session, ticket, runtime.farmFeasibility, onBack = { feasibilityOpen = false })
                 tab==4 && manager -> tabState.SaveableStateProvider(4) {
                     FarmPullRefresh(context.loading, onSync) {
                     // Keuangan per musim kebun (Fase 4): standard cost and paid sales per farm season, no profit or ratios;
@@ -1377,7 +1385,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             rememberShellBar("Biaya nyata", "Rujukan, tidak dipakai angka musim", "Kembali ke ringkasan keuangan", onBack = onBack)
                             FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,reports,investments,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates,
                                 openExpense = ::openExpense, openAsset = ::openAsset, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) },
-                                onSeasonReports = { onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openReports()); gh = null; tab = 0 })
+                                onSeasonReports = { onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openReports()); gh = null; tab = 0 },
+                                onFarmFeasibility = { feasibilityOpen = true })
                         }
                     }
                  }}

@@ -19949,6 +19949,98 @@
         }
       }
     },
+    "/reports/farm-feasibility": {
+      "get": {
+        "operationId": "farm_feasibility",
+        "summary": "Kelayakan kebun (pengelola): modal awal, arus kas per tahun dan NPV/IRR/PP/DPP seluruh kebun, dihitung langsung dari aset, penjualan lunas dan lembar biaya musim kebun. Tidak ada yang disimpan.",
+        "parameters": [
+          {
+            "name": "base_date",
+            "in": "query",
+            "required": false,
+            "description": "Tanggal mulai tahun 1; bawaan start_date musim kebun paling awal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          },
+          {
+            "name": "horizon_years",
+            "in": "query",
+            "required": false,
+            "description": "Jumlah tahun.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "default": 5
+            }
+          },
+          {
+            "name": "rate_percent",
+            "in": "query",
+            "required": false,
+            "description": "Bunga per tahun dalam persen, paling besar 100. Tanpa nilai bawaan.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|100)(?:\\.[0-9]{1,4})?$"
+            }
+          },
+          {
+            "name": "projection",
+            "in": "query",
+            "required": false,
+            "description": "Perkiraan kas bersih setahun untuk tahun yang belum lewat. Tanpa nilai bawaan.",
+            "schema": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,2})?$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Berhasil; khusus pengelola.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FarmFeasibilityReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Kesalahan terstruktur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/reports/season-export": {
       "get": {
         "operationId": "season_export",
@@ -38223,6 +38315,252 @@
               },
               "deleted": {
                 "const": true
+              }
+            }
+          }
+        }
+      },
+      "FarmFeasibilityReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "has_data",
+              "base_date",
+              "horizon_years",
+              "rate_percent",
+              "projection",
+              "today",
+              "formula_version",
+              "initial",
+              "years",
+              "metrics"
+            ],
+            "properties": {
+              "has_data": {
+                "type": "boolean"
+              },
+              "base_date": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "horizon_years": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30
+              },
+              "rate_percent": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "projection": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "today": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              "formula_version": {
+                "const": "annual-relative-rational-bisection-v1"
+              },
+              "initial": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "assets"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                  },
+                  "assets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "name",
+                        "greenhouse_name",
+                        "in_service_date",
+                        "cost"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "greenhouse_name": {
+                          "type": "string"
+                        },
+                        "in_service_date": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        },
+                        "cost": {
+                          "type": "string",
+                          "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "years": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "year",
+                    "period_start",
+                    "period_end",
+                    "kind",
+                    "amount",
+                    "sales",
+                    "standard_cost",
+                    "asset_purchases",
+                    "farm_seasons",
+                    "reasons"
+                  ],
+                  "properties": {
+                    "year": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "period_start": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "period_end": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "kind": {
+                      "enum": [
+                        "actual",
+                        "projection"
+                      ]
+                    },
+                    "amount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sales": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                    },
+                    "standard_cost": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "asset_purchases": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$"
+                    },
+                    "farm_seasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "metrics": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "NPV",
+                      "IRR",
+                      "PP",
+                      "DPP"
+                    ],
+                    "properties": {
+                      "NPV": {
+                        "$ref": "#/components/schemas/InvestmentIndicator"
+                      },
+                      "IRR": {
+                        "$ref": "#/components/schemas/InvestmentIndicator"
+                      },
+                      "PP": {
+                        "$ref": "#/components/schemas/InvestmentIndicator"
+                      },
+                      "DPP": {
+                        "$ref": "#/components/schemas/InvestmentIndicator"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }

@@ -72,7 +72,9 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     /** "Catat pembayaran": the Belanja form, as Catat â†’ Uang keluar; [String] is the greenhouse picked here. */
     onNewPayment: (String) -> Unit,
     /** Laporan musim (Fase 3): the list of closed farm seasons on the Beranda tab. */
-    onSeasonReports: () -> Unit = { reports.vm.show("") }) {
+    onSeasonReports: () -> Unit = { reports.vm.show("") },
+    /** Kelayakan kebun (Fase 4): a page of its own on the Keuangan tab. */
+    onFarmFeasibility: () -> Unit = { investments.vm.show(LastFinanceGreenhouse.of(session.scope.key)) }) {
     // The greenhouse picked for real costs stays picked while the app runs (per account), instead of resetting to
     // "Belum dipilih" each time the tab is left (QA 28 Nov 2026).
     var gh by rememberSaveable {mutableStateOf(LastFinanceGreenhouse.of(session.scope.key))}
@@ -172,8 +174,8 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                         ResultCard("Laporan musim", "Biaya musim dan penjualan per greenhouse, dari salinan saat ditutup", FarmIcon.Report, "report-open", m) {
                             showTools = false; onSeasonReports()
                         }
-                        ResultCard("Analisis investasi", "Investasi awal dan arus kas tahunan", FarmIcon.Investment, "investment-open", m) {
-                            showTools = false; investments.vm.show(gh)
+                        ResultCard("Kelayakan kebun", "Modal, arus kas per tahun, NPV, IRR dan waktu balik modal", FarmIcon.Investment, "investment-open", m) {
+                            showTools = false; onFarmFeasibility()
                         }
                     }
                     if (stack) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.fillMaxWidth()) }

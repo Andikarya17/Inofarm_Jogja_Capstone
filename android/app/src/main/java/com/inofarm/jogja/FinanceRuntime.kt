@@ -48,6 +48,7 @@ class FinanceDependencies(application:Application) {
     val reportExports=com.inofarm.jogja.feature.exports.ReportExportRepository(application,vault,store,api)
     val seasonExports=com.inofarm.jogja.feature.financehome.SeasonExportRepository(application,vault,api)
     val investments=com.inofarm.jogja.feature.investments.InvestmentRepository(vault,store,api)
+    val farmFeasibility=com.inofarm.jogja.feature.investments.FarmFeasibilityRepository(vault,api)
     val reports=com.inofarm.jogja.feature.reports.SeasonReportRepository(vault,store,api)
     val assets=com.inofarm.jogja.feature.assets.AssetRepository(vault,store)
     val assetHistory=HistoryRepository(vault,store,api,OperationalKind.ASSET)
@@ -82,6 +83,7 @@ class FinanceRuntime(application:Application):AndroidViewModel(application) {
     val reportExports get()=dependencies.reportExports
     val seasonExports get()=dependencies.seasonExports
     val investments get()=dependencies.investments
+    val farmFeasibility get()=dependencies.farmFeasibility
     val reports get()=dependencies.reports
     val assets get()=dependencies.assets
     val assetHistory get()=dependencies.assetHistory

@@ -203,6 +203,27 @@ class OpenApiParityTest extends FinanceTestCase
         $this->assertShape($updated, $spec['components']['schemas']['CustomerReceipt'], $spec);
     }
 
+    public function test_farm_feasibility_response_matches_published_shape(): void
+    {
+        $spec = $this->specification();
+        $this->asUser($this->account());
+        $schema = fn () => $spec['paths']['/reports/farm-feasibility']['get']['responses']['200']['content']['application/json']['schema'];
+        $empty = $this->getJson('/api/v2/reports/farm-feasibility')->assertOk()->json();
+        $this->assertFalse($empty['data']['has_data']);
+        $this->assertShape($empty, $schema(), $spec);
+        $gh = $this->createMaster('greenhouses', ['name' => 'GH Kontrak']);
+        $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim Kontrak', 'start_date' => '2025-02-01', 'notes' => null, 'greenhouse_ids' => [$gh['id']]]))->assertCreated();
+        $this->postJson('/api/v2/assets', $this->operation('asset', ['greenhouse_id' => $gh['id'], 'name' => 'Pompa kontrak', 'cost' => '1000000',
+            'residual' => '0', 'life_years' => 5, 'paid_at' => '2025-03-01T08:00:00+07:00', 'notes' => '']))->assertCreated();
+        // One past year (incomplete cost sheet, so a reason) and one projected year.
+        $full = $this->getJson('/api/v2/reports/farm-feasibility?base_date=2025-01-01&horizon_years=2&rate_percent=6&projection=5000000')->assertOk()->json();
+        $this->assertNotEmpty($full['data']['initial']['assets']);
+        $this->assertNotEmpty($full['data']['years'][0]['farm_seasons']);
+        $this->assertNotEmpty($full['data']['years'][0]['reasons']);
+        $this->assertShape($full, $schema(), $spec);
+    }
+
     private function assertShape(mixed $value, array $schema, array $spec): void
     {
         if (isset($schema['$ref'])) {

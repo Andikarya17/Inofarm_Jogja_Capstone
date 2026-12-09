@@ -10,6 +10,20 @@ IRR is available only when I0>0, every future CF>=0 and at least one>0. Other se
 
 All indicators independently expose value/unit/status/reasons/formula/inputs/assumptions/display_scale/rounding/exact_fraction and optional calculation_detail. Exact_fraction represents the indicator unit (IDR or years), not cents. Output rounding is never fed into another formula. Unknown required inputs produce unavailable only for dependent indicators. Source provenance incomplete yields provisional numbers, not claims of audited business completeness. Positive NPV/IRR are not automatic feasibility recommendations.
 
+## Kelayakan kebun (Fase 4)
+
+`GET reports/farm-feasibility` (pengelola) menghitung kelayakan seluruh kebun saat dibaca; tidak ada yang disimpan. Query opsional: `base_date` (YYYY-MM-DD), `horizon_years` (1..30, bawaan 5), `rate_percent` (0..100, paling banyak 4 desimal) dan `projection` (rupiah, boleh negatif). Bunga dan proyeksi tanpa nilai bawaan. Tanggal memakai kalender WIB.
+
+1. Tanggal dasar bawaan = `start_date` musim kebun paling awal. Tanpa musim kebun dan tanpa `base_date`: `has_data:false`, `metrics:null`.
+2. Tahun ke-t = `[dasar + (t−1) tahun, dasar + t tahun)`, dihitung dari tanggal dasar (29 Februari tidak meluber). Tahun `actual` bila akhir rentang ≤ hari ini, selain itu `projection`.
+3. Modal awal I0 = biaya semua aset aktif dengan `in_service_date` sebelum akhir tahun 1, semua greenhouse.
+4. Tahun `actual`: penjualan aktif lunas menurut `paid_at` − biaya standar musim kebun yang `start_date`-nya di tahun itu (TC per greenhouse tanpa Biaya penyusutan × jumlah greenhouse yang dihitung Keuangan) − aset yang dibeli di tahun itu (tahun 1: nol, sudah di I0).
+5. Lembar biaya musim yang belum lengkap membuat `standard_cost` dan `amount` tahun itu null dengan alasan; indikator yang bergantung padanya tidak tersedia.
+6. Tahun `projection` memakai `projection`; bila kosong `amount` null. `sales`, `standard_cost` dan `asset_purchases` tetap dikirim sebagai informasi.
+7. NPV, IRR, PP (interpolasi) dan DPP memakai formula `annual-relative-rational-bisection-v1` di atas.
+
+Penjualan mengikuti Keuangan: musim kebun berjalan hanya menghitung greenhouse aktif (penjualan lintas greenhouse dihitung utuh bila salah satu barisnya dari greenhouse aktif anggota), musim selesai menghitung semua.
+
 ## Scenario/API persistence contract
 
 Kind investment_scenario supports immutable operation envelopes create/update/cancel. Base version required for update/cancel, nonblank reason for both. Manager+current assigned greenhouse before replay/read/mutation, parent greenhouse immutable. POST investment-scenarios, PATCH investment-scenarios/{id}, POST investment-scenarios/{id}/cancel; scoped list/detail/audit. Payload name/base_date/horizon_years establish scope; initial_outlay, discount_rate and payback_convention are present nullable, not defaulted. initial_source={kind:actual|projection|null,reference:string,basis:string}; cash_flows is a JSON list of exactly year1..n, each {year:integer,amount:string|null,source_kind:actual|projection|null,source_reference:string,basis:string}. Notes/ref/basis may be blank for incomplete scenarios; numeric availability and provenance are separate. Horizon1..100 and target anniversary dates must fit years1..9999. Strict decimal strings, JSON integer years/horizon, unknown fields rejected. Source provenance complete requires declared kinds and nonblank bases, not independent business audit.

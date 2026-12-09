@@ -1,5 +1,9 @@
 # Decision register target baru
 
+## Kelayakan kebun (KF-11), 9 Desember 2026
+
+Kelayakan kebun dihitung langsung, tidak disimpan; bunga dan proyeksi tanpa nilai bawaan ([spec](../../superpowers/specs/2026-12-09-kelayakan-kebun-fase-4-design.md), [bukti](../../context/KELAYAKAN_KEBUN_FASE_4_EVIDENCE_20261209.md)). Keputusan pengguna saat pelaksanaan: penjualan mengikuti Keuangan (musim berjalan hanya GH aktif, musim selesai semua); modal awal Rp0 menyembunyikan kalimat kesimpulan dan menggantinya "Kesimpulan muncul setelah ada aset tercatat."; waktu balik modal ditulis seperti format yang sudah ada ("3 tahun"); tahun data dengan lembar biaya belum lengkap menulis "biaya musim belum diketahui". Layar dan route skenario investasi lama belum dihapus, hanya tanpa pintu masuk (Fase 5).
+
 ## Laporan musim tanpa rasio (KF-10), 8–9 Desember 2026
 
 Keputusan pengguna 8 Desember 2026: laba (L), R/C, B/C, BEP kuantitas dan BEP harga tidak tampil di layar dan tidak dicetak di PDF. Acceptance KF-10 di PRD ("TC/TR/L/rasio/BEP sesuai fixture") diganti dengan: **FC, VC, TC dan penjualan per GH dan kebun sesuai sumber; laporan dari salinan yang tidak berubah**. Persetujuan dosen pembimbing diurus pengguna sendiri, di luar kode.
