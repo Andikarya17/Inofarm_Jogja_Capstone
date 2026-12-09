@@ -124,7 +124,9 @@ private fun HarvestProgressDetail(
             loading = false
         }
     }
-    if (loading) com.inofarm.jogja.core.design.FarmBusyReveal { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    if (loading && data == null) com.inofarm.jogja.core.design.FarmSkeleton("Memuat progres panen…", tag = "harvest-progress-loading") {
+        com.inofarm.jogja.core.design.SkeletonBlock(168.dp); com.inofarm.jogja.core.design.SkeletonRows(2, 88.dp)
+    } else if (loading) com.inofarm.jogja.core.design.FarmBusyReveal { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     error?.let {
         FarmAttention(if (data == null) it else "Menampilkan rekap tersimpan. $it")
         TextButton(onClick = { refreshing++ }) { Text("Coba lagi") }

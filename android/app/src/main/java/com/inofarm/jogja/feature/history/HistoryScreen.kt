@@ -135,7 +135,9 @@ import java.util.Locale
             val filtered = (if (chipType) state.filter.copy(type = null) else state.filter) != LocalHistoryFilter()
             when {
                 state.loading || !state.loaded && state.loadError == null -> item("history-loading") { Faded(fade) {
-                    FarmRecordCard { Text("Memuat riwayat…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    com.inofarm.jogja.core.design.FarmSkeleton("Memuat riwayat…", tag = "history-loading") {
+                        com.inofarm.jogja.core.design.SkeletonRows(5, 76.dp)
+                    }
                 }}
                 state.loadError != null -> item("history-error") { Faded(fade) {
                     FarmPanel(title="Riwayat belum bisa dimuat") {

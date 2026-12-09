@@ -362,7 +362,11 @@ fun GreenhouseWizardHost(
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-create-season")) {
                                                 Text("Buat musim baru", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                             }
-                                            if (running == null && !seasonsFailed) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                            // Holds the place of "Masukkan ke musim berjalan" until the season list answers.
+                                            if (running == null && !seasonsFailed) com.inofarm.jogja.core.design.FarmSkeleton("Memuat musim berjalan…",
+                                                tag = "wizard-seasons-loading") {
+                                                com.inofarm.jogja.core.design.SkeletonBlock(FarmSpace.Touch, shape = FarmShape.Control)
+                                            }
                                             if (seasonsFailed && running.orEmpty().isEmpty()) TextButton(onClick = { reloadSeasons++ },
                                                 modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Daftar musim belum terbaca. Coba lagi") }
                                         }

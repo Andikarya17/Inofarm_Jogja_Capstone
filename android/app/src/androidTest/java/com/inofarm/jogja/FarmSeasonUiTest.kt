@@ -1248,8 +1248,8 @@ class FarmSeasonUiTest {
         wizard(api, com.inofarm.jogja.feature.admin.PlantIn(ghIds[3], "GH4"), onCreateSeason = { create = it })
         rule.onNodeWithText("Greenhouse ini belum masuk musim").assertExists()
         rule.onNodeWithText("Masukkan ke musim berjalan atau buat musim baru.").assertExists()
-        // The season list has answered once its loading bar is gone; the emulator's first frames can take seconds.
-        rule.waitUntil(30_000) { rule.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty() }
+        // The season list has answered once its outline is gone; the emulator's first frames can take seconds.
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag("wizard-seasons-loading").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("Daftar musim belum terbaca. Coba lagi").assertDoesNotExist()
         rule.onNodeWithTag("wizard-join-season").assertExists()
         rule.onNodeWithTag("wizard-next").assertDoesNotExist()
@@ -1272,8 +1272,8 @@ class FarmSeasonUiTest {
     @Test fun plantInOutsideSeasonWithoutRunningSeasonOnlyOffersCreate() {
         wizard(WizardApi(emptyList()), com.inofarm.jogja.feature.admin.PlantIn(ghIds[3], "GH4"), onCreateSeason = {})
         rule.onNodeWithTag("wizard-create-season").assertExists()
-        // The list has answered once its loading bar is gone.
-        rule.waitUntil(15_000) { rule.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty() }
+        // The list has answered once its outline is gone.
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("wizard-seasons-loading").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithTag("wizard-join-season").assertDoesNotExist()
     }
 

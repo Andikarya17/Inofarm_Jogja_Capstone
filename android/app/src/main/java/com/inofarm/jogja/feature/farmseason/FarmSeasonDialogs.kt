@@ -78,7 +78,7 @@ private fun SheetButtons(cancelTag: String, confirmTag: String, confirm: String,
         }
         Button(onConfirm, Modifier.weight(1.4f).heightIn(min = 52.dp).testTag(confirmTag).semantics { if (busy) contentDescription = busyLabel },
             enabled = !busy && enabled, shape = RoundedCornerShape(16.dp)) {
-            Text(if (busy) busyLabel else confirm, fontWeight = FontWeight.Bold)
+            com.inofarm.jogja.core.design.FarmButtonLabel(confirm, busy, busyLabel)
         }
     }
 }

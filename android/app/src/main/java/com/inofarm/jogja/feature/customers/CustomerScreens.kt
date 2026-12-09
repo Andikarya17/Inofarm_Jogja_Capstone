@@ -80,7 +80,9 @@ import kotlinx.coroutines.withContext
         }
         error?.let { Notice("Daftar pembeli butuh koneksi. $it", true) }
         when (val list = rows) {
-            null -> Text("Memuat pembeli…")
+            null -> com.inofarm.jogja.core.design.FarmSkeleton("Memuat pembeli…", tag = "customers-loading") {
+                com.inofarm.jogja.core.design.SkeletonBlock(64.dp * 4)
+            }
             else -> if (list.isEmpty()) Text(if (query.isBlank()) "Belum ada pembeli. Impor dari Excel, atau catat penjualan dengan pembeli baru." else "Tidak ada pembeli yang cocok.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             else Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
@@ -162,7 +164,7 @@ import kotlinx.coroutines.withContext
                 tagPrefix = "customer-type-", equalWidth = true)
             Button(onClick = { save(customer.active) }, enabled = !busy && name.isNotBlank(), shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customer-save")) {
-                Text(if (busy) "Menyimpan…" else "Simpan", fontWeight = FontWeight.Bold)
+                com.inofarm.jogja.core.design.FarmButtonLabel("Simpan", busy)
             }
             OutlinedButton(onClick = { save(!customer.active) }, enabled = !busy, shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customer-toggle")) {

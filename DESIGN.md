@@ -304,7 +304,11 @@ Motion pengelola (16 November 2026, [audit](docs/context/MANAGER_MOTION_AUDIT_20
 - Chip jenis di Riwayat dan Keuangan: chip, filter dan hero tetap diam, dan hanya daftar di bawahnya yang memudar masuk dalam 200 ms. Pergantian chip memberi haptik `segmentTick`. Warna `FarmChoiceChips` dan chip Riwayat bertransisi 200 ms seperti tab.
 - Cek catatan: isian alasan membuka dengan expand dan fade 200 ms. Memilih "Perlu diperbaiki" menggulir isian alasan ke layar.
 - Rincian "Rumus dan asumsi", kartu sumber, kartu audit dan "Lihat isi yang belum terkirim" berubah tinggi selama 200 ms. Hero Keuangan membesar mengikuti kas bulan saat greenhouse dipilih.
-- Indikator memuat di Evaluasi musim, Investasi, Rekap panen dan Kelola memakai `FarmBusyReveal`: indikator hanya muncul bila proses lewat 300 ms, lalu memudar masuk.
+- Jenis loading (9 Desember 2026, `core/design/FarmSkeleton.kt`):
+  - **Kerangka diam** (`FarmSkeleton` dengan `SkeletonBlock`/`SkeletonRows`/`SkeletonChips`/`SkeletonTiles`) untuk layar atau bagian yang bentuk isinya sudah diketahui: Keuangan, Penjualan musim, Riwayat, Cek catatan (daftar dan detail), Kelola, Harga perorangan, Pembeli, Biaya standar, Progres panen, Lampiran, form Belanja (musim, lembar biaya), langkah musim di Tambah greenhouse, pemilih `FarmPicker`, serta Evaluasi musim dan Investasi saat memproses. Kerangka memudar masuk sesudah 150 ms, tanpa kilau, dengan keterangan kecil apa yang dimuat.
+  - **Tombol "Menyimpan…"** saat mengirim: `FarmFormBar` atau `FarmButtonLabel` (lingkaran kecil + kata, lingkaran disembunyikan di font di atas 1,3). Isian tetap terlihat.
+  - **Bar tipis** bila isi sudah tampil lalu diperbarui (halaman berikut Cek catatan, perbarui Rekap panen dan Progres panen) dan saat memproses berkas lampiran; `FarmBusyReveal` muncul sesudah 300 ms.
+  - **Dialog atau layar penuh** hanya untuk unduh laporan, recovery dan keluar akun.
 
 Pada pekerja, panel greenhouse baru muncul dalam 230 ms. Perpindahan dua tab memakai perubahan indikator tonal dan masuk singkat 180 ms. Posisi gulir tab disimpan. Bagian opsional dan sumber berubah tinggi dalam 180–200 ms. Nilai buah dan kg tampil langsung. Batang capaian beralih antar-snapshot dalam 240 ms. Umpan balik draf dan antrean mengikuti status penyimpanan yang sudah terjadi dan dapat diumumkan sebagai live region. [Bukti dan matriks gerak pekerja](docs/context/WORKER_ALIGNMENT_EVIDENCE_20261110.md)
 

@@ -49,10 +49,11 @@ internal fun FarmPicker(
     val rows: @Composable (Modifier) -> Unit = { modifier ->
         LazyColumn(modifier.fillMaxWidth().selectableGroup().testTag("farm-picker-options"), state = list) {
             if (options.isEmpty()) item {
-                Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    Text(if (loading) "Memuat pilihan…" else emptyMessage, color = colors.onSurfaceVariant)
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else emptyAction?.let { (label, action) ->
+                if (loading) FarmSkeleton("Memuat pilihan…", Modifier.padding(FarmSpace.Medium), tag = "farm-picker-loading") {
+                    SkeletonRows(3, 56.dp)
+                } else Column(Modifier.padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                    Text(emptyMessage, color = colors.onSurfaceVariant)
+                    emptyAction?.let { (label, action) ->
                         Button(onClick = action, shape = FarmShape.Control,
                             modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("farm-picker-empty-action")) { Text(label) }
                     }

@@ -82,14 +82,14 @@ private class SpendScope(seasons: List<FarmSeason>, greenhouses: List<JSONObject
                     action = (if (running) "Buka halaman musim" else "Buat musim") to onOpenSeasons, actionTag = "spend-open-seasons")
                 return@FarmFormFrame
             }
-            !correcting && scope == null && seasonsLoading -> Loading("Memuat musim…", "spend-seasons-loading")
+            !correcting && scope == null && seasonsLoading -> Loading("Memuat musim…", "spend-seasons-loading") { SkeletonChips(); SkeletonChips(2) }
             !correcting && scope == null -> Retry("Daftar musim belum bisa dimuat.", "spend-seasons-retry", onRetrySeasons)
             else -> GreenhouseSection(draft, state, vm, scope, greenhouses, seasons.orEmpty())
         }
 
         FarmFormSection("Untuk apa", sectionStatus(listOf("line", "other_name", "other_class"), state.errors, draft.other || draft.costLineId.isNotBlank()),
             FarmIcon.Wallet, FarmTone.Neutral, "Wajib") {
-            if (state.sheetLoading && sheet == null) Loading("Memuat lembar biaya…", "spend-sheet-loading")
+            if (state.sheetLoading && sheet == null) Loading("Memuat lembar biaya…", "spend-sheet-loading") { SkeletonRows(5, 52.dp) }
             state.sheetError?.takeIf { state.sheetFor == draft.farmSeasonId }?.let { error ->
                 Retry("Lembar biaya belum bisa dimuat. $error", "spend-sheet-retry") { vm.loadSheet(draft.farmSeasonId, force = true) }
             }
@@ -169,10 +169,8 @@ private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<co
     }
 }
 
-@Composable private fun Loading(text: String, tag: String) {
-    Row(Modifier.testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
+@Composable private fun Loading(text: String, tag: String, shape: @Composable ColumnScope.() -> Unit) {
+    FarmSkeleton(text, tag = tag, content = shape)
 }
 
 @Composable private fun Retry(text: String, tag: String, onRetry: () -> Unit) {
