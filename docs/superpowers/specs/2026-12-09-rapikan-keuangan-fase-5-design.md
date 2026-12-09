@@ -1,6 +1,6 @@
 # Fase 5: Rapikan tab Keuangan
 
-Status: draf, menunggu persetujuan pengguna (9 Desember 2026). Langkah berikutnya sesudah disetujui: superpowers:writing-plans.
+Status: disetujui pengguna 9 Desember 2026; langkah berikutnya superpowers:writing-plans.
 
 - Induk: [alur keuangan satu form](2026-12-08-alur-keuangan-satu-form-design.md), bagian "Arah Fase 2–5".
 - Dasar di `main` `1ea4956`: Fase 1 belanja, Fase 2 beli aset, Fase 3 laporan musim, Fase 4 kelayakan kebun (PR #108).
