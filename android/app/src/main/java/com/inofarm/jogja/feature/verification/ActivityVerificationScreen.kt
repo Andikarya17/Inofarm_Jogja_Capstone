@@ -208,7 +208,12 @@ internal fun ActivityVerificationScreen(
                     }
                 }
             }
-            if (loading) item { Text("Memuat ${kind.label}…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            // First load: outlines of the cards. A refresh or the next page keeps the cards and shows a thin bar instead.
+            if (loading && rows.isEmpty()) item("verification-loading") {
+                com.inofarm.jogja.core.design.FarmSkeleton("Memuat ${kind.label}…", tag = "verification-loading") {
+                    com.inofarm.jogja.core.design.SkeletonRows(4, 96.dp)
+                }
+            } else if (loading) item { Text("Memuat ${kind.label}…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
             failure?.let { error -> item {
                 FarmPanel(title = "Catatan belum bisa dimuat") {
                     Text(error)
@@ -340,7 +345,11 @@ private fun VerificationDetail(
         item {
             // The shell bar already carries "Kembali ke daftar" as its back arrow (UI audit 28 Nov 2026, U1); the header
             // below names the record, so the page title is not repeated (mockup CekDetail).
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            // Header tile and title, then the record's parts; once the record is on screen a refresh keeps it and shows a thin bar.
+            if (loading && detail == null) com.inofarm.jogja.core.design.FarmSkeleton("Memuat catatan…", tag = "verification-detail-loading") {
+                com.inofarm.jogja.core.design.SkeletonBlock(64.dp); com.inofarm.jogja.core.design.SkeletonBlock(140.dp)
+                com.inofarm.jogja.core.design.SkeletonBlock(120.dp)
+            } else if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let {
                 FarmAttention(if (detail != null) "Belum bisa memperbarui. Data yang tampil adalah data tersimpan. $it" else it)
                 TextButton(onClick = { refresh++ }) { Text("Coba lagi") }
@@ -575,7 +584,7 @@ private fun DecisionEditor(
             }
         },
         confirmButton = { Button(onClick = { save(true) }, enabled = !busy, shape = FarmShape.Control,
-            modifier = Modifier.testTag("verification-save")) { Text(if (busy) "Menyimpan…" else "Simpan") } },
+            modifier = Modifier.testTag("verification-save")) { com.inofarm.jogja.core.design.FarmButtonLabel("Simpan", busy, fontWeight = null) } },
         dismissButton = { TextButton(onClick = { confirmation = false }, enabled = !busy) { Text("Ubah") } })
 }
 

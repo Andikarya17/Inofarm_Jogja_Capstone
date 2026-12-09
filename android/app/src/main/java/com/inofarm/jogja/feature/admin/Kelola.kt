@@ -136,7 +136,11 @@ internal fun KelolaHome(
                 TextButton(onClick = { retry++ }, enabled = !loading, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manage-retry")) { Text("Coba lagi") }
             }
         } }
-        if (data == null && loading) item("loading") { FarmBusyReveal { Text("Memuat greenhouse dan akun…"); LinearProgressIndicator(Modifier.fillMaxWidth()) } }
+        if (data == null && loading) item("loading") {
+            com.inofarm.jogja.core.design.FarmSkeleton("Memuat greenhouse dan akun…", tag = "manage-loading") {
+                com.inofarm.jogja.core.design.SkeletonBlock(196.dp); com.inofarm.jogja.core.design.SkeletonBlock(132.dp)
+            }
+        }
         if (data != null) {
             val active = data.greenhouses.filter { it.active }
             val inactive = data.greenhouses.filterNot { it.active }
@@ -357,8 +361,14 @@ private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: 
         contentPadding = PaddingValues(horizontal = FarmSpace.Page, vertical = FarmSpace.Large), content = content)
 }
 
-@Composable private fun Loading(state: AdminState, label: String) {
-    if (state.busy) FarmBusyReveal { Text(label); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+/**
+ * Outlines while a page's data is still missing. On a list page [listOnly] limits them to the list load itself: busy also
+ * covers a save, and a save shows only on its button, with the rows left in place.
+ */
+@Composable private fun Loading(state: AdminState, label: String, listOnly: Boolean = false, rows: Int = 3) {
+    if (state.busy && !(listOnly && state.listChecked)) com.inofarm.jogja.core.design.FarmSkeleton(label) {
+        com.inofarm.jogja.core.design.SkeletonRows(rows, 64.dp)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -548,7 +558,7 @@ internal fun ColumnScope.MasterListPage(
     KelolaPageList("admin-list") {
         item("resume") { resume() }
         state.message?.let { item("message") { Notice(it) } }
-        item("loading") { Loading(state, "Memuat…") }
+        item("loading") { Loading(state, "Memuat…", listOnly = true, rows = 4) }
         if (resource != AdminResource.GREENHOUSE && greenhouse == null) item("no-gh") { Text("Pilih greenhouse untuk melihat dan menambah data.") }
         if (loaded && state.listChecked && rows.isEmpty()) item("empty") {
             Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
@@ -616,7 +626,7 @@ internal fun ColumnScope.PeoplePage(session: FinanceSession, state: AdminState, 
     KelolaPageList("people-list") {
         item("resume") { resume() }
         state.message?.let { item("message") { Notice(it) } }
-        item("loading") { Loading(state, "Memuat akun…") }
+        item("loading") { Loading(state, "Memuat akun…", listOnly = true, rows = 4) }
         if (state.resource == AdminResource.USER && state.greenhouse == null && state.listChecked) item("no-gh") {
             Text("Tambah greenhouse dulu sebelum membuat akun.")
         }
@@ -824,7 +834,7 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
             shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError, disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
             modifier = m.heightIn(min = 52.dp).testTag("admin-toggle-confirm")) {
-            Text(if (state.busy && sent) "Menyimpan…" else "Nonaktifkan", fontWeight = FontWeight.Bold)
+            com.inofarm.jogja.core.design.FarmButtonLabel("Nonaktifkan", state.busy && sent)
         }
     }
     KelolaBottomBar {
@@ -950,7 +960,7 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("admin-summary-back")) { Text("Ubah", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
                     Button(onClick = { vm.submit(password, onAccepted) }, enabled = !state.busy, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("admin-save")) {
-                        Text(if (state.busy) "Menyimpan…" else confirmation?.third ?: "Simpan", fontWeight = FontWeight.Bold)
+                        com.inofarm.jogja.core.design.FarmButtonLabel(confirmation?.third ?: "Simpan", state.busy)
                     }
                 }
             } else {
@@ -986,7 +996,7 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
                     Button(onClick = { if (state.pending) vm.submit(password, onAccepted) else summary = true },
                         enabled = !state.busy && !state.rejected && passwordOk, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("admin-submit")) {
-                        Text(if (state.busy) "Mengirim…" else if (state.pending) "Kirim ulang" else "Simpan", fontWeight = FontWeight.Bold)
+                        com.inofarm.jogja.core.design.FarmButtonLabel(if (state.pending) "Kirim ulang" else "Simpan", state.busy, "Mengirim…")
                     }
                 }
                 if (passwordStep && !passwordOk && password.isNotEmpty()) Text("Isi password minimal 12 karakter dan ulangi dengan isian yang sama.",

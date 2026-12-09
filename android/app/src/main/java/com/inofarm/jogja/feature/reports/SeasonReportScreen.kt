@@ -69,7 +69,7 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
         }
         state.message?.let {message -> item {Notice(message,true)}}
         if(state.accessDenied) {item {Notice("Akses akun berubah. Perbarui atau masuk ulang. Data di perangkat tidak dihapus.",true)}}
-        else if(state.busy) {item {com.inofarm.jogja.core.design.FarmBusyReveal {CircularProgressIndicator();Text("Sedang memproses…")}}}
+        else if(state.busy) {item {com.inofarm.jogja.core.design.FarmSkeleton("Memproses evaluasi musim…",tag="report-busy") {com.inofarm.jogja.core.design.SkeletonBlock(56.dp);com.inofarm.jogja.core.design.SkeletonRows(3,88.dp);com.inofarm.jogja.core.design.SkeletonBlock(48.dp,shape=FarmShape.Control)}}}
         else if(draft!=null) {
             item {Text(context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse tersimpan")}
             item {Choice("Musim laporan",draft.seasonId,context.seasons.filter {it.optString("greenhouse_id")==draft.greenhouseId},"report-season") {value->vm.edit {it.copy(seasonId=value)}}}

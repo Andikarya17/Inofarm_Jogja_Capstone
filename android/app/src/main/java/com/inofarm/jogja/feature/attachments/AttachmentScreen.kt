@@ -58,9 +58,12 @@ val LocalAttachmentConfigured=staticCompositionLocalOf<(suspend (LocalRecord)->B
             state.reviewing -> "Cek lampiran"
             else -> "Lampiran catatan"
         })
-        if(state.busy || state.loading) {
-            Text(if (state.busy) "Memproses berkas…" else "Memuat lampiran…")
+        // Reading the list has a known shape; working on a file does not, so it keeps the bar.
+        if(state.busy) {
+            Text("Memproses berkas…")
             LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if(state.loading) com.inofarm.jogja.core.design.FarmSkeleton("Memuat lampiran…", tag = "attachment-loading") {
+            com.inofarm.jogja.core.design.SkeletonRows(3, 64.dp)
         }
         state.message?.let {Notice(it,true)}
         val policy=state.policy

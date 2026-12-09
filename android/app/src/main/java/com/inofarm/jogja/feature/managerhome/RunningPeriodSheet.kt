@@ -183,7 +183,7 @@ internal fun RunningPeriodSheet(
             }
             Button(submit, Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("manager-period-confirm"), enabled = canSave,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
-                Text(if (busy) "Menyimpan…" else "Simpan", fontWeight = FontWeight.Bold)
+                com.inofarm.jogja.core.design.FarmButtonLabel("Simpan", busy)
             }
         }
         }

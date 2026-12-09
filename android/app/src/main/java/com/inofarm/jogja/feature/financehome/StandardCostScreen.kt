@@ -99,7 +99,9 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
             message?.let { (text, error) -> Notice(text, error) }
             val list = sheets
             val sheet = draft
-            if (list == null && message == null) Text("Memuat biaya standar…")
+            if (list == null && message == null) com.inofarm.jogja.core.design.FarmSkeleton("Memuat biaya standar…", tag = "standard-cost-loading") {
+                com.inofarm.jogja.core.design.SkeletonBlock(48.dp); com.inofarm.jogja.core.design.SkeletonRows(7, 56.dp)
+            }
             if (list != null && list.isEmpty()) Text("Belum ada musim. Buat musim dulu; lembar biaya standarnya dibuat otomatis.")
             if (list != null && sheet != null) {
                 if (list.size > 1 && !summary) FarmSegmentedTabs(list.map { it.id to it.title() }, sheet.id,

@@ -382,7 +382,6 @@ internal fun adminConfirmation(form: AdminForm, state: AdminState, password: Str
             enabled = !state.busy, busy = state.busy, mainEnabled = !state.busy && !state.rejected && passwordMatches, saveLabel = "Batal") }
     ) {
         state.message?.let {Notice(it)}
-        if(state.busy) { Text("Memuat…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if(state.pending) Notice("Belum terkirim. Kirim ulang dengan isi yang sama, atau Batal untuk membatalkan.")
         val dataFields = form.fields.filter { !(user && (it.key=="role" || it.key=="greenhouse_id")) }
         if(user) {

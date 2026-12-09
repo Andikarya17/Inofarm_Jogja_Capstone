@@ -58,9 +58,8 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
             }
         }
         if (detail == null) {
-            if (seasonLoading) Row(Modifier.padding(top = FarmSpace.Large).testTag("season-sales-loading"), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Memuat musim…")
+            if (seasonLoading) FarmSkeleton("Memuat musim…", Modifier.padding(top = FarmSpace.Medium), tag = "season-sales-loading") {
+                SkeletonBlock(56.dp); SkeletonBlock(48.dp); SkeletonRows(4)
             } else Column(Modifier.padding(top = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 Notice(seasonError?.let { "Musim belum bisa dimuat. $it" } ?: "Musim belum dimuat.", true)
                 OutlinedButton(onRetry, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("season-sales-retry")) { Text("Coba lagi") }
@@ -99,9 +98,7 @@ private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "re
                 Notice("Penjualan belum bisa dibaca. $error", true)
                 OutlinedButton({ attempt++ }, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Coba lagi") }
             }
-            all == null -> Row(Modifier.padding(top = FarmSpace.Large), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Membaca penjualan…")
-            }
+            all == null -> FarmSkeleton("Membaca penjualan…", Modifier.padding(top = FarmSpace.Small), tag = "season-sales-rows-loading") { SkeletonRows(4) }
             all.isEmpty() -> Text("Belum ada penjualan lunas di ${detail.name} yang tersimpan di perangkat. Tarik ke bawah di Beranda untuk memperbarui.",
                 Modifier.padding(top = FarmSpace.Large), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             shown.isNullOrEmpty() -> Text("Tidak ada penjualan yang cocok dengan pencarian dan filter ini.", Modifier.padding(top = FarmSpace.Large),

@@ -99,7 +99,11 @@ internal fun ConsumerPriceScreen(session: FinanceSession, ticket: Long, reposito
                     TextButton({ reload++ }, Modifier.heightIn(min = FarmSpace.Touch).testTag("consumer-price-retry")) { Text("Coba lagi") }
                 }
             } }
-            if (prices == null) item("loading") { FarmBusyReveal { Text("Memuat harga…"); LinearProgressIndicator(Modifier.fillMaxWidth()) } }
+            if (prices == null) item("loading") {
+                com.inofarm.jogja.core.design.FarmSkeleton("Memuat harga…", tag = "consumer-price-loading") {
+                    com.inofarm.jogja.core.design.SkeletonRows(4, 64.dp)
+                }
+            }
             val list = prices
             if (list != null && varieties.isEmpty() && error == null) item("none") {
                 Text("Belum ada varietas. Tambah varietas di pengaturan greenhouse, lalu atur harganya di sini.", style = MaterialTheme.typography.bodyMedium)
@@ -194,7 +198,7 @@ private fun ConsumerPriceSheet(session: FinanceSession, ticket: Long, repository
                                 busy = false
                             }
                         }, enabled = !busy, shape = FarmShape.Control, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("consumer-price-save")) {
-                            Text(if (busy) "Menyimpan…" else "Simpan", fontWeight = FontWeight.Bold)
+                            com.inofarm.jogja.core.design.FarmButtonLabel("Simpan", busy)
                         }
                     }
                 } else {

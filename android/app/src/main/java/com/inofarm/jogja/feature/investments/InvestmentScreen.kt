@@ -82,7 +82,7 @@ internal fun investmentConclusion(metrics:JSONObject,discount:String):String? {
         }
         state.message?.let {item {Notice(it,true)}}
         if(state.denied) item {Notice("Akses akun berubah. Perbarui atau masuk ulang. Draf tetap tersimpan.",true)}
-        else if(state.busy) item {com.inofarm.jogja.core.design.FarmBusyReveal {CircularProgressIndicator();Text("Sedang memproses…")}}
+        else if(state.busy) item {com.inofarm.jogja.core.design.FarmSkeleton("Memproses skenario investasi…",tag="investment-busy") {com.inofarm.jogja.core.design.SkeletonBlock(96.dp);com.inofarm.jogja.core.design.SkeletonRows(3,72.dp);com.inofarm.jogja.core.design.SkeletonBlock(48.dp,shape=FarmShape.Control)}}
         else if(state.scenarioDraft!=null && state.scenarioReview) scenarioSummary(state.scenarioDraft,context,vm)
         else if(state.scenarioDraft!=null) scenarioForm(state.scenarioDraft,state,vm,context,returnToQueue)
         else if(state.reportDraft!=null) {

@@ -181,9 +181,9 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             OutlinedButton(onRetry, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-retry")) { Text("Muat ulang") }
         }
         when {
-            overview == null && error == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Memuat keuangan musim…", style = MaterialTheme.typography.bodyMedium)
+            // Season chips, the TC card, cost rows and the sales section, in the order they arrive.
+            overview == null && error == null -> FarmSkeleton("Memuat keuangan musim…", tag = "finance-loading") {
+                SkeletonChips(); SkeletonBlock(140.dp); SkeletonBlock(120.dp); SkeletonBlock(160.dp)
             }
             overview != null && selected == null -> FinanceCard {
                 Text("Belum ada musim", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
