@@ -98,6 +98,7 @@ internal fun KelolaHome(
     }
     var showInactive by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val recovery = com.inofarm.jogja.feature.recovery.LocalRecoveryActions.current
     if (pricesOpen && consumerPrices != null) FarmFullScreenDialog(onDismissRequest = { pricesOpen = false }) {
         androidx.activity.compose.BackHandler { pricesOpen = false }
         val statusStrip = colors.background
@@ -178,6 +179,12 @@ internal fun KelolaHome(
                     KelolaRow("Harga perorangan", priceCount?.let { "$it harga" }, Modifier.testTag("kelola-consumer-prices"), enabled = enabled, icon = FarmIcon.TrendUp, tone = FarmTone.Sales) { pricesOpen = true }
                 }
             }
+        }
+        // Fase 5: Cadangan data moved here from the Alat keuangan sheet. Without recovery actions the button draws
+        // nothing, so its heading is skipped too.
+        if (recovery != null) {
+            item("maintenance-head") { KelolaSectionTitle("Pemeliharaan") }
+            item("maintenance") { KelolaCard { com.inofarm.jogja.feature.recovery.RecoveryBackupButton() } }
         }
         item("me-head") { KelolaSectionTitle("Akun saya") }
         item("me") {
