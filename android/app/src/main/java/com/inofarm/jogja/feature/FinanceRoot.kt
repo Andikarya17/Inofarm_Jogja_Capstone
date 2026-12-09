@@ -1379,14 +1379,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         },
                         onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot,
                         onLedgerKind = { kind -> financeKind = kind; financeLink++ },
-                        initialFarmSeason = financeFarmSeason, initialRequest = financeFarmSeasonRequest) { onBack ->
+                        initialFarmSeason = financeFarmSeason, initialRequest = financeFarmSeasonRequest,
+                        onSeasonReports = { onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openReports()); gh = null; tab = 0 },
+                        onFarmFeasibility = { feasibilityOpen = true }) { onBack ->
                         Column(Modifier.fillMaxSize()) {
                             // The real-cost ledger names itself in the bar; the arrow returns to the season overview.
                             rememberShellBar("Biaya nyata", "Rujukan, tidak dipakai angka musim", "Kembali ke ringkasan keuangan", onBack = onBack)
-                            FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,reports,investments,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates,
-                                openExpense = ::openExpense, openAsset = ::openAsset, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) },
-                                onSeasonReports = { onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openReports()); gh = null; tab = 0 },
-                                onFarmFeasibility = { feasibilityOpen = true })
+                            FinancialHub(session,context,financialVm,expenseHistory,expenseHistoryVm,allocationHistory,allocationHistoryVm,activity.queue,saleVm,saleHistory,saleHistoryVm,asset,onSync,financeKind,financeLink,homeRepository,ticket,syncUpdates,
+                                openExpense = ::openExpense, openAsset = ::openAsset, onNewPayment = { picked -> startSpend(picked.ifBlank { null }, null) })
                         }
                     }
                  }}

@@ -5,10 +5,7 @@ import com.inofarm.jogja.core.design.farmCardShadow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.animation.animateContentSize
@@ -16,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.contracts.RecordKind
@@ -26,7 +22,6 @@ import com.inofarm.jogja.core.design.FarmPageTitle
 import com.inofarm.jogja.core.design.FarmActionRow
 import com.inofarm.jogja.core.design.FarmIcon
 import com.inofarm.jogja.core.design.FarmRowDivider
-import com.inofarm.jogja.core.design.FarmSheetHeading
 import com.inofarm.jogja.core.design.FarmDraftStatus
 import com.inofarm.jogja.core.design.FarmFact
 import com.inofarm.jogja.core.design.FarmMenuHeader
@@ -41,18 +36,10 @@ import com.inofarm.jogja.feature.history.*
 import org.json.JSONObject
 import java.math.BigDecimal
 import com.inofarm.jogja.core.design.FarmChoiceChips
-import com.inofarm.jogja.core.design.FarmControlIcon
 import com.inofarm.jogja.core.design.FarmHeroCard
-import com.inofarm.jogja.core.design.FarmIconTile
 import com.inofarm.jogja.core.design.FarmTone
-import com.inofarm.jogja.core.design.ForestScheme
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import com.inofarm.jogja.core.design.farmRowFocus
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -63,18 +50,14 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun FinancialHub(session:FinanceSession,context:CultivationUiState,entry:FinancialEntryViewModel,
-    expense:HistoryUiState,expenseVm:HistoryViewModel,allocation:HistoryUiState,allocationVm:HistoryViewModel,queue:List<QueuedOperation>,sales:com.inofarm.jogja.feature.sales.SaleEntryViewModel,saleHistory:HistoryUiState,saleHistoryVm:HistoryViewModel,asset:com.inofarm.jogja.feature.assets.AssetWorkspace,reports:com.inofarm.jogja.feature.reports.SeasonReportWorkspace,investments:com.inofarm.jogja.feature.investments.InvestmentWorkspace,onSync:()->Unit,
+    expense:HistoryUiState,expenseVm:HistoryViewModel,allocation:HistoryUiState,allocationVm:HistoryViewModel,queue:List<QueuedOperation>,sales:com.inofarm.jogja.feature.sales.SaleEntryViewModel,saleHistory:HistoryUiState,saleHistoryVm:HistoryViewModel,asset:com.inofarm.jogja.feature.assets.AssetWorkspace,onSync:()->Unit,
     initialKind: String = RecordKind.EXPENSE.wire, linkRevision: Int = 0,
     homeRepository: com.inofarm.jogja.feature.managerhome.ManagerHomeRepository? = null, ticket: Long = 0L, syncUpdate: Long = 0L,
     /** Opens an expense for correction; spend records go to the Belanja form. */
     openExpense: (LocalRecord, Boolean) -> Unit = entry::open,
     openAsset: (LocalRecord, Boolean) -> Unit = asset.vm::open,
     /** "Catat pembayaran": the Belanja form, as Catat â†’ Uang keluar; [String] is the greenhouse picked here. */
-    onNewPayment: (String) -> Unit,
-    /** Laporan musim (Fase 3): the list of closed farm seasons on the Beranda tab. */
-    onSeasonReports: () -> Unit = { reports.vm.show("") },
-    /** Kelayakan kebun (Fase 4): a page of its own on the Keuangan tab. */
-    onFarmFeasibility: () -> Unit = { investments.vm.show(LastFinanceGreenhouse.of(session.scope.key)) }) {
+    onNewPayment: (String) -> Unit) {
     // The greenhouse picked for real costs stays picked while the app runs (per account), instead of resetting to
     // "Belum dipilih" each time the tab is left (QA 28 Nov 2026).
     var gh by rememberSaveable {mutableStateOf(LastFinanceGreenhouse.of(session.scope.key))}
@@ -89,7 +72,6 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
     val home = if (homeRepository != null && canRecord)
         com.inofarm.jogja.feature.managerhome.rememberManagerHome(homeRepository, session, ticket, gh, syncUpdate, null, 0L) else null
     val cashSnapshot = home?.snapshot?.takeIf { it.selection == gh }
-    var showTools by rememberSaveable { mutableStateOf(false) }
     // A kind chip keeps the hero and chips in place; only the list under them fades in.
     var kindChanged by remember { mutableStateOf(false) }
     val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
@@ -130,14 +112,10 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                         if (cashSnapshot == null) Text(if (canRecord) "Pembayaran bulan ini ada di Beranda." else "Pilih greenhouse untuk mencatat pembayaran.",
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            // Mockup `.btn.sm`: 14 px labels, so both fit on one line at normal font size.
+                            // Mockup `.btn.sm`: a 14 px label; the only action left here, so it takes the whole row.
                             val pad = PaddingValues(horizontal = 12.dp)
-                            OutlinedButton(onClick={showTools=true},shape=RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outline), contentPadding = pad,
-                                modifier=Modifier.weight(1f).heightIn(min=FarmSpace.Touch).testTag("finance-tools")) {
-                                Text("Alat keuangan", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-                            }
                             Button(onClick={onNewPayment(gh)},enabled=canRecord,shape=RoundedCornerShape(14.dp), contentPadding = pad,
-                                modifier=Modifier.weight(1.25f).heightIn(min=FarmSpace.Touch).testTag("expense-new")) {
+                                modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("expense-new")) {
                                 Text("Catat pembayaran", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -145,75 +123,6 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} Â
                 }
             }
         }
-    }
-    if (showTools) ModalBottomSheet(
-        onDismissRequest = { showTools = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets.safeDrawing }
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page)) {
-            FarmSheetHeading("Alat keuangan", { showTools = false }, closeTag = "finance-tools-close")
-            greenhouses.find { it.optString("id") == gh }?.optString("name")?.takeIf { it.isNotBlank() }?.let {
-                Text("Untuk $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
-                verticalArrangement = Arrangement.spacedBy(FarmSpace.Large)) {
-                if (!canRecord) Notice("Pilih greenhouse pencatatan di Keuangan untuk mencatat penjualan.")
-                // Fase 2: assets are bought through Catat â†’ Uang keluar â†’ Beli aset, and depreciation follows the season close.
-                FarmSection("Catat") {
-                    Column {
-                        FinanceTool("Catat penjualan lunas", "Pilih rincian panen, kg terjual, harga, dan waktu pelunasan", FarmIcon.Payment, "sale-new", canRecord) {
-                            showTools = false; sales.new(gh)
-                        }
-                    }
-                }
-                FarmSection("Hitung hasil") {
-                    val stack = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-                    val cards: @Composable (Modifier) -> Unit = { m ->
-                        ResultCard("Laporan musim", "Biaya musim dan penjualan per greenhouse, dari salinan saat ditutup", FarmIcon.Report, "report-open", m) {
-                            showTools = false; onSeasonReports()
-                        }
-                        ResultCard("Kelayakan kebun", "Modal, arus kas per tahun, NPV, IRR dan waktu balik modal", FarmIcon.Investment, "investment-open", m) {
-                            showTools = false; onFarmFeasibility()
-                        }
-                    }
-                    if (stack) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) { cards(Modifier.fillMaxWidth()) }
-                    else Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        cards(Modifier.weight(1f).fillMaxHeight())
-                    }
-                }
-                FarmSection("Pemeliharaan") {
-                    com.inofarm.jogja.feature.recovery.RecoveryBackupButton(onOpen = { showTools = false })
-                }
-                Spacer(Modifier.height(FarmSpace.Large))
-            }
-        }
-    }
-}
-
-@Composable private fun ResultCard(label: String, detail: String, icon: FarmIcon, tag: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.testTag(tag).clip(FarmShape.Card).background(ForestScheme.background, FarmShape.Card)
-        .border(1.dp, ForestScheme.outlineVariant, FarmShape.Card).farmRowFocus().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(FarmSpace.Medium),
-        verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        FarmIconTile(icon, tone = FarmTone.Forest)
-        Text(label, style = MaterialTheme.typography.titleMedium, color = ForestScheme.onBackground)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = ForestScheme.onSurfaceVariant)
-    }
-}
-
-@Composable private fun FinanceTool(label: String, detail: String, icon: FarmIcon, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(Modifier.testTag(tag).semantics { if (!enabled) stateDescription = "Pilih greenhouse pencatatan" }
-        .fillMaxWidth().heightIn(min = 64.dp).clip(FarmShape.Control)
-        .farmRowFocus().clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(vertical = FarmSpace.Small), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
-        verticalAlignment = Alignment.CenterVertically) {
-        FarmIconTile(icon, tone = FarmTone.Neutral, modifier = Modifier.then(if (enabled) Modifier else Modifier.alpha(0.5f)))
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (enabled) FarmControlIcon(FarmIcon.ChevronRight, null)
     }
 }
 
