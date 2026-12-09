@@ -74,13 +74,13 @@ data class FarmFeasibilityView(
                 FeasibilityMetric(
                     label,
                     value?.let { investmentValue(it, metric.getString("unit"), metric.getInt("display_scale")) } ?: "Belum bisa dihitung",
-                    if (value == null) metric.getJSONArray("reasons").strings().firstOrNull() else null
+                    if (value == null) metric.getJSONArray("reasons").strings().firstOrNull()?.let(::feasibilityReason) else null
                 )
             }
             // Without any asset the outlay is Rp0, and any positive cash would read as "layak": say why there is no verdict.
             val conclusion = if (metrics == null || metrics.getJSONObject("NPV").isNull("value")) null
                 else if (BigDecimal(initial.getString("amount")).signum() == 0) "Kesimpulan muncul setelah ada aset tercatat."
-                else investmentConclusion(metrics, data.getString("rate_percent").replace('.', ',') + "%")
+                else feasibilityConclusion(metrics, data.getString("rate_percent"))
             return FarmFeasibilityView(
                 hasData = data.getBoolean("has_data"),
                 baseDate = data.text("base_date"),
@@ -117,6 +117,44 @@ data class FarmFeasibilityView(
         private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
         private fun JSONArray.strings() = (0 until length()).map { getString(it) }
     }
+}
+
+private const val CASH_UNKNOWN = "Ada tahun yang kasnya belum diketahui. Lihat Arus kas per tahun."
+private const val NO_OUTLAY = "Belum ada modal awal. Catat aset lewat Catat → Uang keluar → Beli aset."
+
+/**
+ * The server's reasons are shared with the old published investment reports, so they stay as they are there; this
+ * page says them in the manager's words. Exact text only: a reworded server reason falls to the general sentence and
+ * shows up in the JVM test instead of leaking through.
+ */
+private val FEASIBILITY_REASONS = mapOf(
+    "Diskonto belum dipilih." to "Isi bunga per tahun dulu.",
+    "DPP memerlukan diskonto yang diketahui dan faktor1+r positif." to "Isi bunga per tahun dulu.",
+    "Ada arus kas tahunan yang belum diketahui." to CASH_UNKNOWN,
+    "IRR memerlukan seluruh arus kas tahunan diketahui." to CASH_UNKNOWN,
+    "Arus kas sebelum pemulihan belum diketahui; pemulihan pertama belum dapat ditentukan." to CASH_UNKNOWN,
+    "Arus kas setelah pemulihan pertama belum seluruhnya diketahui." to CASH_UNKNOWN,
+    "Investasi awal belum diketahui." to NO_OUTLAY,
+    "IRR memerlukan investasi awal positif yang diketahui." to NO_OUTLAY,
+    "Waktu pengembalian memerlukan investasi awal positif yang diketahui." to NO_OUTLAY,
+    "Solver awal hanya mendukung CF setelah investasi>=0 dengan setidaknya satu positif; seri ini di luar cakupan." to
+        "IRR hanya bisa dihitung bila kas setiap tahun tidak minus dan ada yang plus.",
+    "Solver tidak memperoleh akar dalam batas bracket/iterasi; indikator lain tetap independen." to
+        "IRR tidak ditemukan untuk arus kas ini. Indikator lain tetap berlaku.",
+    "Modal belum kembali dalam jumlah tahun skenario." to "Modal belum kembali dalam jumlah tahun ini. Coba tambah jumlah tahun.",
+)
+
+internal fun feasibilityReason(serverText: String): String =
+    FEASIBILITY_REASONS[serverText] ?: "Belum bisa dihitung dari data yang ada."
+
+/** The NPV verdict in the manager's words; [ratePercent] is `rate_percent` as the server sent it. */
+internal fun feasibilityConclusion(metrics: JSONObject, ratePercent: String): String? {
+    val npvMetric = metrics.optJSONObject("NPV") ?: return null
+    val npv = npvMetric.takeUnless { it.isNull("value") }?.getString("value")?.toBigDecimalOrNull() ?: return null
+    val rate = (ratePercent.toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString() ?: ratePercent).replace('.', ',')
+    val text = if (npv.signum() >= 0) "Dengan bunga $rate% per tahun, kas kebun menutup modal awal (NPV ${FarmFormat.money(npv)}). Layak dilihat dari NPV."
+        else "Dengan bunga $rate% per tahun, kas kebun belum menutup modal awal (NPV ${FarmFormat.money(npv)}). Belum layak dilihat dari NPV."
+    return if (npvMetric.optString("status") == "provisional") "$text Hasil sementara karena ada data yang belum lengkap." else text
 }
 
 /** Kelayakan is computed by the server on every read, so this needs a connection and keeps nothing on the device. */
