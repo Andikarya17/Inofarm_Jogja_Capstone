@@ -997,12 +997,9 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("finance-tab-3").assertExists()
         Espresso.pressBack()
         rule.selectFinanceTab(2);choose("expense-gh",gh);capture("manager-finance")
-        rule.openFinanceTools()
-        for (gone in listOf("expense-asset-new", "asset-new", "depreciation-new")) rule.onNodeWithTag(gone).assertDoesNotExist()
-        readyNode("sale-new").performScrollTo().assertIsEnabled().assertIsDisplayed()
-        captureWindow("manager-finance-tools")
-        rule.onNodeWithTag("finance-tools-close").performScrollTo().performClick()
-        readyNode("expense-new").performScrollTo().performClick()
+        // Fase 5: Biaya nyata has no Alat keuangan sheet; Catat pembayaran is its only action.
+        for (gone in listOf("finance-tools", "expense-asset-new", "asset-new", "depreciation-new")) rule.onNodeWithTag(gone).assertDoesNotExist()
+        readyNode("expense-new").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         readyNode("expense-amount").performTextReplacement("1234567890,50")
         hideKeyboard();capture("manager-payment")
         frontendEvidence("frame-timing.txt").writeText(gfxInfo("framestats"))
@@ -1505,15 +1502,14 @@ class FinanceEntryUiTest {
         historyList.assertIsDisplayed()
         captureSecondary("harvest-responsive")
         managerLogin()
-        rule.selectFinanceTab(2);rule.openFinanceLedger()
+        rule.selectFinanceTab(2)
+        // Fase 5: Kelayakan kebun is on the Keuangan page itself, above Biaya nyata.
+        rule.waitUntil(15_000) { runCatching { rule.onNodeWithTag("finance-overview").performScrollToNode(hasTestTag("investment-open")) }.isSuccess }
+        rule.onNodeWithTag("investment-open").assertIsDisplayed()
+        rule.openFinanceLedger()
         historyList.assertIsDisplayed()
         captureSecondary("finance-responsive")
-        rule.openFinanceTools()
-        for (gone in listOf("expense-asset-new", "asset-new", "depreciation-new")) rule.onNodeWithTag(gone).assertDoesNotExist()
-        captureSecondary("tools-responsive")
-        readyNode("investment-open").performScrollTo().assertIsDisplayed()
-        Espresso.pressBack()
-        historyList.assertIsDisplayed()
+        for (gone in listOf("finance-tools", "expense-asset-new", "asset-new", "depreciation-new")) rule.onNodeWithTag(gone).assertDoesNotExist()
     }
 
     /** F5: a greenhouse with two varieties harvests both in one form, one harvest per variety; the fruit count may stay empty. */
@@ -1809,23 +1805,21 @@ class FinanceEntryUiTest {
         Espresso.pressBack()
 
         rule.selectFinanceTab(2)
-        rule.openFinanceTools()
-        readyNode("allocation-new").assertIsNotEnabled()
-        captureWindow("manager-walk-tools-no-scope")
-        Espresso.pressBack()
         choose("expense-gh", gh)
+        // Fase 5: Laporan musim and Kelayakan kebun open from the Keuangan page, Cadangan data from Kelola.
         for ((tool, destination) in listOf(
             "report-open" to "season-report-list",
-            "investment-open" to "investment-list",
+            "investment-open" to "farm-feasibility",
             "recovery-open" to "recovery"
         )) {
-            rule.clickFinanceTool(tool)
+            if (tool == "recovery-open") rule.openRecoveryFromKelola() else rule.openFinanceShortcut(tool)
             if (destination == "recovery") readyText("Cadangan sistem").assertIsDisplayed()
             else readyNode(destination).assertIsDisplayed()
             captureWindow("manager-walk-$destination")
             Espresso.pressBack()
             // Laporan musim lives on the Beranda tab (Fase 3), so Back lands there.
-            if (destination == "season-report-list") rule.selectFinanceTab(2)
+            if (destination == "season-report-list") readyNode("finance-home-list").assertExists()
+            if (destination == "farm-feasibility") readyNode("finance-overview").assertExists()
         }
 
         readyNode("finance-tab-3").performClick()
@@ -2545,9 +2539,7 @@ class FinanceEntryUiTest {
             rule.activity.setContent {CompositionLocalProvider(LocalDensity provides Density(density,2f)) {InofarmTheme {Box(Modifier.width(320.dp).fillMaxHeight()) {FinanceRoot(model)}}}}
         }
         rule.waitForIdle();rule.selectFinanceTab(2);choose("expense-gh",gh)
-        rule.openFinanceTools()
-        rule.onNodeWithTag("asset-new").assertDoesNotExist();rule.onNodeWithTag("depreciation-new").assertDoesNotExist()
-        rule.onNodeWithTag("finance-tools-close").scrollIfScrollable().performClick()
+        rule.onNodeWithTag("finance-tools").assertDoesNotExist();rule.onNodeWithTag("asset-new").assertDoesNotExist();rule.onNodeWithTag("depreciation-new").assertDoesNotExist()
         openAssetBuy()
         rule.onNodeWithTag("asset-buy-name").performScrollTo().performTextReplacement("Isian 200 persen")
         rule.onNodeWithTag("asset-buy-notes").performScrollTo().performTextReplacement("Catatan tetap bisa dijangkau");hideKeyboard()
@@ -2597,7 +2589,9 @@ class FinanceEntryUiTest {
 
     @Test fun investmentWorkspaceRecreationAndLogoutKeepLatestIncompleteRawInput() {
         rule.logoutFromAccount();login("manager@example.invalid")
-        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",gh);rule.clickFinanceTool("investment-open")
+        rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",gh)
+        // Fase 5: the old investment workspace has no ordinary door any more; open it the way a queued record does.
+        rule.runOnUiThread {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.investments.InvestmentViewModel::class.java].show(gh)}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("investment-list").fetchSemanticsNodes().isNotEmpty()}
         fun scroll(tag:String) {rule.onNodeWithTag("investment-list").performScrollToNode(hasTestTag(tag))}
         // The list can re-lay out after a scroll (IME inset or top bar change arriving outside Compose idling), so a field
@@ -2613,7 +2607,9 @@ class FinanceEntryUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()}
         val saved=model.store.record(session.scope.key,id)!!;assertEquals("1,",saved.body.getJSONObject("_local_form").getString("initial"));assertEquals("2",saved.body.getJSONObject("_local_form").getString("horizon"));assertNull(saved.serverVersion)
         assertTrue(model.store.outbox(session.scope.key).none {it.entityId==id})
-        login("manager@example.invalid");rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",gh);rule.clickFinanceTool("investment-open")
+        login("manager@example.invalid");rule.onNodeWithTag("finance-tab-2").performClick();rule.openFinanceLedger();choose("expense-gh",gh)
+        // Fase 5: the old investment workspace has no ordinary door any more; open it the way a queued record does.
+        rule.runOnUiThread {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.investments.InvestmentViewModel::class.java].show(gh)}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("investment-record-$id").fetchSemanticsNodes().isNotEmpty()};scroll("investment-record-$id");rule.onNodeWithTag("investment-record-$id").performClick()
         rule.waitUntil(10000) {runCatching {scroll("investment-initial")}.isSuccess}
         rule.onNodeWithTag("investment-initial").assertTextContains("1,")
