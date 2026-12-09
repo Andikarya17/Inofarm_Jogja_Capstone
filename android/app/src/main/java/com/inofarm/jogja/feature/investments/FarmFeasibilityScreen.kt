@@ -36,7 +36,8 @@ private sealed interface FeasibilityState {
     data object Idle : FeasibilityState
     data object Loading : FeasibilityState
     data class Failed(val message: String) : FeasibilityState
-    data class Ready(val view: FarmFeasibilityView) : FeasibilityState
+    /** [input] is what was calculated: once the fields differ, these numbers no longer answer them. */
+    data class Ready(val view: FarmFeasibilityView, val input: FeasibilityInput) : FeasibilityState
 }
 
 /**
@@ -62,7 +63,7 @@ internal fun FarmFeasibilityScreen(session: FinanceSession, ticket: Long, reposi
         state = try {
             val view = FarmFeasibilityView.from(repository.load(session, ticket, asked))
             if (asked.baseDate.isBlank()) automaticBase = view.baseDate
-            FeasibilityState.Ready(view)
+            FeasibilityState.Ready(view, asked)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -113,7 +114,10 @@ internal fun FarmFeasibilityScreen(session: FinanceSession, ticket: Long, reposi
                     repeat(3) { Box(Modifier.fillMaxWidth().height(88.dp).background(colors.surfaceVariant, FarmShape.Card)) }
                 }
                 is FeasibilityState.Failed -> FailureBar(shown.message) { attempt++ }
-                is FeasibilityState.Ready -> if (!shown.view.hasData) {
+                is FeasibilityState.Ready -> if (shown.input != input) {
+                    Text("Isian berubah. Tekan Hitung untuk melihat hasilnya.", Modifier.testTag("farm-feasibility-stale"),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                } else if (!shown.view.hasData) {
                     FarmEmptyState(FarmIcon.Investment, "Belum ada musim kebun", "Kelayakan dihitung dari musim, penjualan dan aset yang sudah dicatat.")
                 } else {
                     Results(shown.view)

@@ -389,6 +389,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     var financeKind by rememberSaveable { mutableStateOf(OperationalKind.EXPENSE.wire) }
     var financeLink by rememberSaveable { mutableIntStateOf(0) }
+    // Kelayakan kebun (Fase 4) covers the Keuangan tab; a link into Keuangan closes it so the list it asks for shows.
+    var feasibilityOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(gh) { if (gh != null) lastGreenhouse = gh }
     val homeRepository = remember(runtime) { ManagerHomeRepository(runtime.vault, runtime.store, runtime.api) }
     val customerRepository = remember(runtime) { com.inofarm.jogja.feature.customers.CustomerRepository(runtime.vault, runtime.api) }
@@ -480,6 +482,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         if (destinationTab == 4) {
             financeKind = destination.kind.wire
             financeLink++
+            feasibilityOpen = false
         }
         val shownTab = if (manager && destinationTab in 2..3) 5 else destinationTab
         if (shownTab == 5) historyChip = if (destinationTab == 2) "activity" else "harvest"
@@ -516,7 +519,6 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var measurementFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var measurementFromList by rememberSaveable { mutableStateOf(false) }
     var correctionsOpen by rememberSaveable { mutableStateOf(false) }
-    var feasibilityOpen by rememberSaveable { mutableStateOf(false) }
     // Nutrition run: 0 off, 1 filling a greenhouse, 2 saving it, 3 reviewing all, 4 sending. Ids are kept as text so the run survives recreation.
     var runPhase by rememberSaveable { mutableIntStateOf(0) }
     var runIds by rememberSaveable { mutableStateOf("") }

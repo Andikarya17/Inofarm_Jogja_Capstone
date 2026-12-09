@@ -53,5 +53,10 @@ Sesudah uji, fixture dihapus (`cleanup`), server dihentikan dan emulator dimatik
 
 - Belum: ponsel fisik, TalkBack, mode gelap, instrumentasi. Tes lama `FinanceEntryUiTest` yang mengetuk `investment-open` lalu menunggu `investment-list` akan gagal, karena kartu itu kini membuka layar baru.
 - Alasan dari mesin hitung investasi ditampilkan apa adanya (sesuai spec) dan sebagian masih bahasa teknis, misalnya "Solver awal hanya mendukung CF setelah investasi>=0" dan "faktor1+r positif". Kalimat kesimpulan memakai kata "diskonto" dan "Skenario", sedangkan isiannya bernama Bunga.
-- Membuka catatan keuangan dari lembar "belum terkirim" saat halaman ini terbuka membiarkan halaman ini tetap di atas.
 - PHPUnit tidak menguji penjualan belum lunas: constraint `sale_paid_state` hanya mengizinkan `paid`.
+
+## Perbaikan sesudah review (9 Desember 2026)
+
+- Tautan ke daftar Keuangan (misalnya dari kartu Beranda) kini menutup Kelayakan kebun, sehingga daftar yang diminta terlihat. Membuka satu catatan dari lembar "belum terkirim" memang sudah tampil di atas halaman ini lewat detail riwayat.
+- Hasil tidak lagi tampil untuk isian yang sudah diubah: begitu isian berbeda dari yang dihitung, kartu hasil diganti "Isian berubah. Tekan Hitung untuk melihat hasilnya." Mengembalikan isian ke nilai semula menampilkan hasil itu lagi.
+- Build, 392 tes JVM dan lint (0 error) lulus. Belum dilihat di emulator.
