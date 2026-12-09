@@ -13,7 +13,15 @@ Semua data diketik manual di HP. Tidak ada sensor, IoT, ESP32 atau dosing otomat
 
 ## Cara kerjanya
 
-Satu kebun punya beberapa **greenhouse**. Setiap GH berjalan per **musim** (`<GH> Musim <n>`), dan dalam satu musim ada satu atau dua **kelompok tanam** (varietas melon). Musim dimulai dengan **Mulai semai**.
+Satu kebun punya beberapa **greenhouse**. **Musim** dibuat untuk seluruh kebun (nama bebas, tanggal mulai), lalu GH dimasukkan ke musim itu. Boleh ada dua musim berjalan, tetapi satu GH hanya ikut satu musim berjalan. Di setiap GH anggota ada satu atau dua **kelompok tanam** (varietas melon), dimulai dengan **Mulai semai**.
+
+Urutannya di aplikasi pengelola:
+
+1. **Tambah greenhouse** (wizard). GH baru bisa langsung masuk musim yang sedang berjalan, atau "Nanti saja".
+2. **Buat musim** di Beranda dan pilih GH yang ikut (minimal satu GH yang belum ikut musim berjalan).
+3. GH lain bisa ditambahkan dari **Halaman musim → Tambah greenhouse**.
+4. **Mulai semai** di tiap GH, lalu catat kegiatan, panen dan penjualan. Saat mencatat, pengelola memilih musim dulu, lalu GH.
+5. **Tutup musim** kapan saja. Hasilnya salinan yang tidak berubah lagi (Laporan musim). Bila dibuka kembali lalu ditutup lagi, terbentuk salinan baru dan yang lama tetap ada.
 
 Catatan bisa dibuat tanpa sinyal. Aplikasi menyimpannya di HP lalu mengirimnya ke server begitu ada koneksi; jumlah yang belum terkirim tampil di bagian atas layar.
 
@@ -49,16 +57,16 @@ Pengelola adalah super admin: bisa mengakses semua greenhouse dan semua akun. Ap
   - Tambah greenhouse (wizard)
   - halaman detail per GH: Ringkasan, Kegiatan, Panen, Keuangan, Pengaturan
 - **Cek catatan**: menilai setiap catatan pekerja sebagai Sesuai, atau Perlu diperbaiki dengan alasan.
-- **Catat**: kegiatan, panen, biaya dan penjualan. Setiap form berakhir di Ringkasan, dan Simpan menunggu jawaban server.
+- **Catat** (pilih musim, lalu GH): kegiatan, panen, penjualan, dan **Uang keluar** (Belanja/biaya atau Beli aset). Setiap form berakhir di Ringkasan, dan Simpan menunggu jawaban server.
 - **Riwayat**
-  - kegiatan, pengukuran dan panen dari semua GH
+  - kegiatan, pengukuran dan panen dari semua GH, dengan chip per musim
   - Tren pengukuran: grafik EC/PPM sebelum dan sesudah inject untuk 7 atau 14 hari
-- **Keuangan** per *Musim ke-n*:
-  - biaya standar FC/VC yang sama untuk setiap GH, dan TC
-  - grafik penjualan per tipe pembeli
-  - daftar penjualan dan unduh Excel
-  - biaya nyata, alokasi, aset dan penyusutan
-  - evaluasi musim, skenario investasi, dan laporan terbit (PDF/CSV)
+- **Keuangan** per musim kebun:
+  - biaya standar FC/VC yang sama untuk setiap GH, dan TC kebun (angka resmi)
+  - grafik penjualan per tipe pembeli, daftar penjualan dan unduh Excel
+  - **Biaya nyata**: belanja dan aset yang benar-benar dibayar. Hanya pembanding ("tercatat rata-rata per GH" di lembar biaya), tidak mengubah TC. Belanja untuk Semua GH dibagi rata; penyusutan aset dibuat otomatis saat musim ditutup
+  - **Laporan dan kelayakan**: Laporan musim (salinan saat ditutup, unduh PDF dan Excel) dan Kelayakan kebun (NPV, IRR, PP, DPP per tahun untuk seluruh kebun)
+  - tidak menampilkan laba, R/C, B/C atau BEP
 - **Penjualan**
   - satu transaksi bisa berisi beberapa varietas dengan baris Layak/Cacat
   - stok panen dikurangi otomatis dari panen paling lama
@@ -66,8 +74,9 @@ Pengelola adalah super admin: bisa mengakses semua greenhouse dan semua akun. Ap
 - **Kelola**
   - Greenhouse: pengaturan, tanam saat ini, tutup/buka musim, selesai panen, nonaktifkan, lalu **Hapus permanen** untuk GH nonaktif yang belum punya catatan
   - Orang: akun pekerja/pengelola dan reset password, **Hapus akun** yang belum pernah dipakai, daftar pembeli (bisa impor .xlsx/.csv; ubah, nonaktifkan, hapus), harga perorangan
-  - data master (varietas, bahan, satuan, kategori biaya), jadwal dan target; data yang belum dipakai bisa **dihapus**, bahan bisa dipilih beberapa sekaligus
+  - data master (varietas, bahan, satuan), jadwal dan target; data yang belum dipakai bisa **dihapus**, bahan bisa dipilih beberapa sekaligus
   - Halaman musim: **Hapus musim** untuk musim kebun yang belum dipakai
+  - Pemeliharaan: cadangan data
   - Akun saya: tema Terang/Gelap
 
 Server tetap menolak tindakan yang merusak riwayat: hanya data yang belum pernah dipakai yang boleh dihapus permanen (selain itu Nonaktifkan), catatan transaksi dan laporan terbit tidak pernah dihapus atau diubah, dan musim yang sudah ditutup harus dibuka dulu sebelum diubah. Data uji coba yang sudah berisi catatan hanya dibersihkan lewat `php artisan inofarm:purge-greenhouse` di laptop, dengan backup.
