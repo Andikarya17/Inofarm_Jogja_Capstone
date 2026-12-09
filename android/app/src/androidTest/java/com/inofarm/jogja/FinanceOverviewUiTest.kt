@@ -108,7 +108,7 @@ class FinanceOverviewUiTest {
     private var opened:String?=null
     private fun show() {
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,api),0,onRecordSale={},customers=CustomerRepository(vault,api),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,api),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,api),
                 loadSales={sales},onOpenSale={opened=it},exports=SeasonExportRepository(context,vault,api)) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -231,7 +231,7 @@ class FinanceOverviewUiTest {
                 androidx.activity.compose.BackHandler {detail=null}
                 androidx.compose.material3.Text("Detail penjualan $detail")
             } else holder.SaveableStateProvider(4) {
-                FinanceOverviewScreen(session,vault.generation,repository,0,onRecordSale={},customers=CustomerRepository(vault,flaky),
+                FinanceOverviewScreen(session,vault.generation,repository,0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,flaky),
                     loadSales={sales},onOpenSale={detail=it}) {androidx.compose.material3.Text("Buku biaya nyata")}
             }
         }}}}
@@ -285,7 +285,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,shares),0,onRecordSale={},customers=CustomerRepository(vault,shares),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,shares),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,shares),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -306,7 +306,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,flaky),0,onRecordSale={},customers=CustomerRepository(vault,flaky),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,flaky),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,flaky),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -342,7 +342,7 @@ class FinanceOverviewUiTest {
         }
         val recorded=mutableListOf<String>()
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,quiet),0,onRecordSale={recorded+=it},customers=CustomerRepository(vault,quiet),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,quiet),0,onRecordSale={recorded+=it},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,quiet),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -363,7 +363,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,slow),0,onRecordSale={},customers=CustomerRepository(vault,slow),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,slow),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,slow),
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
@@ -388,7 +388,7 @@ class FinanceOverviewUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,exporting),0,onRecordSale={},customers=CustomerRepository(vault,exporting),
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,exporting),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,exporting),
                 loadSales={sales},exports=SeasonExportRepository(context,vault,exporting)) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-excel").fetchSemanticsNodes().isNotEmpty()}

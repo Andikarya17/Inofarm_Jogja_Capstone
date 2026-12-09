@@ -85,6 +85,10 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     initialFarmSeason: String? = null,
     /** Grows with each request to open [initialFarmSeason], so asking again for the same season still switches to it. */
     initialRequest: Int = 0,
+    /** Laporan musim (Fase 3): the list of closed farm seasons on the Beranda tab. */
+    onSeasonReports: () -> Unit,
+    /** Kelayakan kebun (Fase 4): a page of its own on the Keuangan tab. */
+    onFarmFeasibility: () -> Unit,
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
@@ -146,7 +150,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         FinancePage.OVERVIEW -> Overview(session, overview, error, loading, onSeason = { if (it != farmSeason) unreadable = null; farmSeason = it }, onRetry = { reload++ },
             unreadable = unreadable, stale = stale,
             onRecordSale = onRecordSale, onExcel = onExcel, open = { ledgerReturn = FinancePage.OVERVIEW; page = it },
-            openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER })
+            openLedger = { kind -> onLedgerKind(kind); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER },
+            onSeasonReports = onSeasonReports, onFarmFeasibility = onFarmFeasibility)
     }
     if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.seasons.orEmpty(), overview?.selected?.farmSeasonId) { exportOpen = false }
 }
@@ -155,6 +160,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     session: FinanceSession, overview: SeasonOverview?, error: String?, loading: Boolean,
     onSeason: (String) -> Unit, onRetry: () -> Unit, onRecordSale: (String) -> Unit, onExcel: ((String?) -> Unit)?, open: (FinancePage) -> Unit,
     openLedger: (String) -> Unit = { open(FinancePage.LEDGER) }, unreadable: String? = null, stale: Boolean = false,
+    onSeasonReports: () -> Unit, onFarmFeasibility: () -> Unit,
 ) {
     val selected = overview?.selected
     // The shell already pads the page and shows "Keuangan" in its app bar.
@@ -203,6 +209,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                 if (overview.seasons.isNotEmpty()) CompareSection(overview.compareBars(), excel = onExcel != null)
             }
         }
+        ReportShortcuts(onSeasonReports, onFarmFeasibility)
         // Mockup Biaya nyata: a reference card with a dashed edge, a neutral tile and a "Rujukan" chip.
         Surface(Modifier.fillMaxWidth().dashedEdge(MaterialTheme.colorScheme.outline), shape = FarmShape.Card, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
