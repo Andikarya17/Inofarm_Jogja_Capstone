@@ -1012,7 +1012,8 @@ class FarmSeasonUiTest {
             }
         } }
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-season-archive-harvest").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Musim Pertengahan 2026 · 15 Okt 2026, 16.05 WIB").assertExists()
+        // The copy number comes before the date so the one-line shell bar keeps it; no copy_number in the archive reads as the first.
+        rule.onNodeWithText("Musim Pertengahan 2026 · Salinan ke-1 · 15 Okt 2026, 16.05 WIB").assertExists()
         rule.onNodeWithText("GH2 · Golden, Inthanon").assertExists()
         rule.onNodeWithText("20,3 kg").assertExists()
         rule.onNodeWithText("Total · Layak 35,8 · Cacat 2,0").assertExists()
