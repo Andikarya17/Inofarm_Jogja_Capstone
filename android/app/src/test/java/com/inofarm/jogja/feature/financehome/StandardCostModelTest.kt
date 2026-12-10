@@ -40,6 +40,18 @@ class StandardCostModelTest {
         assertNull(CostSheet.from(wire(inofarm)).copiedNote())
     }
 
+    @Test fun changed_only_when_an_amount_or_line_differs() {
+        // QA 10 Dec 2026 (P1-1): Kembali asks "Buang isian ini?" only after something was typed.
+        val sheet = CostSheet.from(wire(inofarm + ("Benih" to null)))
+        val shown = sheet.lines.associate { it.id to CostSheet.typed(it.amount) }
+        assertEquals("275000", shown.getValue(sheet.lines[1].id))
+        assertEquals("", shown.getValue(sheet.lines[6].id))
+        assertEquals(false, sheet.changedBy(sheet, shown))
+        assertEquals(true, sheet.changedBy(sheet, shown + (sheet.lines[1].id to "300000")))
+        assertEquals(true, sheet.changedBy(sheet, shown + (sheet.lines[6].id to "1")))
+        val extra = CostLine("20000000-0000-4000-8000-000000000001", "Listrik", "VC", null, required = false, sortOrder = 7)
+        assertEquals(true, sheet.changedBy(sheet.withLine(extra), shown))
+    }
 
     @Test fun locked_sheet_names_closed_greenhouses() {
         val open = CostSheet.from(wire(inofarm))

@@ -21,6 +21,10 @@ data class CostSheet(val id: String, val sequence: Int?, val version: Int, val l
     /** "Disalin dari Musim 1. Periksa angkanya sebelum dipakai.", or null when the sheet is the manager's own. */
     fun copiedNote(): String? = copiedFromName?.let { "Disalin dari $it. Periksa angkanya sebelum dipakai." }
 
+    /** True when [amounts] (typed text per line id) or the line list differ from this loaded sheet. */
+    fun changedBy(draft: CostSheet, amounts: Map<String, String>): Boolean =
+        draft.lines.map { it.id } != lines.map { it.id } || lines.any { (amounts[it.id] ?: "") != typed(it.amount) }
+
     /** A write response carries no `recorded`; keep what [previous] showed. */
     fun keepRecordedFrom(previous: CostSheet): CostSheet =
         if (recordedKnown) this else copy(recorded = previous.recorded, recordedOther = previous.recordedOther, recordedKnown = previous.recordedKnown)
@@ -89,5 +93,9 @@ data class CostSheet(val id: String, val sequence: Int?, val version: Int, val l
                 recorded, other, recordedBody != null,
                 body.optJSONObject("copied_from")?.optString("name")?.takeIf { it.isNotBlank() })
         }
+
+        /** The amount as the form shows it before any typing: no trailing zeros, decimal comma, blank when unfilled. */
+        fun typed(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let { if (it.scale() < 0) it.setScale(0) else it }
+            ?.toPlainString()?.replace('.', ',') ?: ""
     }
 }

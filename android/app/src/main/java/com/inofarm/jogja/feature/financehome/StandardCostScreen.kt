@@ -39,8 +39,7 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.util.UUID
 
-private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let { if (it.scale() < 0) it.setScale(0) else it }
-    ?.toPlainString()?.replace('.', ',') ?: ""
+private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
 
 /**
  * Biaya standar (Inofarm 20-21 Nov 2026): one sheet per season number, the same for every greenhouse. Required lines keep
@@ -81,13 +80,17 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
         return sheet to errors
     }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // QA 10 Dec 2026 (P1-1): Kembali, the chevron and Batal ask "Buang isian ini?" once something was typed, like every manager form.
+    val loaded = sheets?.firstOrNull { it.id == sheetId }
+    val leave = com.inofarm.jogja.feature.rememberEntryCancel(busy, { val base = draft; loaded != null && base != null && loaded.changedBy(base, amounts) }, onBack)
+    androidx.activity.compose.BackHandler(enabled = summary && !busy) { summary = false }
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Medium),
             verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             // Mockup Biaya standar: back chevron, title, the season on the second line.
             Row(Modifier.padding(top = FarmSpace.Small).offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("cost-close")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali") }
+                IconButton({ if (summary) summary = false else leave() }, Modifier.size(FarmSpace.Touch).testTag("cost-close")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali") }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(if (summary) "Ringkasan biaya standar" else "Biaya standar", style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, letterSpacing = (-0.2).sp),
                         fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
@@ -157,7 +160,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
                 }
             }
         }
-        if (draft != null) FarmFormBar(saveTag = if (summary) "cost-back" else "cost-cancel", onSave = { if (summary) summary = false else onBack() },
+        if (draft != null) FarmFormBar(saveTag = if (summary) "cost-back" else "cost-cancel", onSave = { if (summary) summary = false else leave() },
             mainTag = if (summary) "cost-save" else "cost-review", mainLabel = "Simpan", saveLabel = if (summary) "Ubah" else "Batal",
             mainIcon = summary, busy = busy, enabled = !busy && draft?.locked != true,
             onMain = {
