@@ -166,6 +166,19 @@ class FarmSeasonArchiveTest extends FinanceTestCase
         $this->assertStringContainsString('GH 1 · 20 kg buah belum terjual</p>', $html);
     }
 
+    public function test_greenhouse_page_keeps_harvest_of_closed_season(): void
+    {
+        // QA 10 Dec 2026 (P2-2): after the close the greenhouse page said "Belum ada panen" for a greenhouse that had harvested.
+        $this->fixture();
+        $this->harvest('gh1', '20');
+        $this->harvest('gh1', '3', 'defective');
+        $this->close();
+
+        $harvest = $this->getJson('/api/v2/manager-home?greenhouse_id='.$this->gh['gh1']['gh'])->assertOk()->json('detail.harvest');
+        $this->assertSame(['records' => 2, 'weight_kg' => '23.000000', 'fruit_count' => 20, 'season_name' => 'Musim Akhir 2026'], $harvest);
+        $this->assertNull($this->getJson('/api/v2/manager-home?greenhouse_id='.$this->gh['gh2']['gh'])->assertOk()->json('detail.harvest'));
+    }
+
     public function test_close_writes_one_archive_with_matching_hash(): void
     {
         $this->fixture();

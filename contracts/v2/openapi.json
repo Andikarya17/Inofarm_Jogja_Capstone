@@ -31134,6 +31134,10 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "season_name": {
+                            "type": "string",
+                            "description": "Hanya bila greenhouse tidak punya periode berjalan: panen dari musim terakhir greenhouse itu yang ada panennya, dengan nama musimnya (QA 10 Desember 2026). Tanpa periode dan tanpa panen, harvest bernilai null."
                           }
                         },
                         "required": [
