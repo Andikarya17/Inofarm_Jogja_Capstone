@@ -1,6 +1,6 @@
 # Perbaikan temuan QA alur penuh (10 Desember 2026)
 
-Perbaikan temuan dari [QA alur penuh 10 Desember](QA_ALUR_PENUH_20261210.md), mengikuti [master prompt perbaikan](MASTER_PROMPT_PERBAIKAN_QA_ALUR_PENUH_20261210.md). Branch `perbaikan-qa-alur-penuh` dari `github/main` `040c48b` (PR #112 sudah di-merge). Belum di-push, belum ada PR.
+Perbaikan temuan dari [QA alur penuh 10 Desember](QA_ALUR_PENUH_20261210.md), mengikuti [master prompt perbaikan](MASTER_PROMPT_PERBAIKAN_QA_ALUR_PENUH_20261210.md). Branch `perbaikan-qa-alur-penuh` dari `github/main` `040c48b` (PR #112 sudah di-merge). Di-push dan dibuat PR sesudah izin pemilik.
 
 Tanpa migration. Semua tes dan uji emulator hanya di MySQL `inofarm_test`; `inofarm_finance_local` tidak disentuh (uji ulang I5/I6 di database asli menunggu izin pemilik, bagian 6).
 
@@ -88,7 +88,7 @@ Fixture dibersihkan sesudahnya (`change_feed` sisa 0, manifest dihapus). Setelan
 
 ## 6. Uji ulang di database asli (bagian 5 master prompt)
 
-**Belum dijalankan.** Menunggu izin pemilik untuk menguji I5 dan I6 pada Musim Uji Alur Des 2026 di `inofarm_finance_local` (backup dengan `-RetentionDays 3650` dulu, SQL hanya SELECT, pemilik yang login).
+**Dilewati atas keputusan pemilik (10 Desember 2026).** I5 dan I6 pada Musim Uji Alur Des 2026 di `inofarm_finance_local` tidak dijalankan; `inofarm_finance_local` tidak disentuh sama sekali dalam pekerjaan ini. Alur yang sama terbukti di emulator terhadap `inofarm_test` (bagian 4). Musim uji itu tetap selesai dengan Salinan ke-1.
 
 ## 7. Belum dikerjakan
 
