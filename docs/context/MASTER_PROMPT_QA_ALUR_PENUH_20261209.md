@@ -39,9 +39,7 @@ Pengelola punya empat tab, **Beranda, Riwayat, Keuangan, Kelola**, dan tombol **
 3. `README.md` bagian "Peran dan fitur" dan "Setelah pull dari main" (larangan dan cara menjalankan).
 4. `docs/context/HANDOFF_MUSIM_KEBUN_FASE_1_4_20261202.md` (musim kebun).
 5. Spec keuangan di `docs/superpowers/specs/`: `2026-12-08-alur-keuangan-satu-form-design.md`, `2026-12-08-beli-aset-fase-2-design.md`, `2026-12-09-laporan-musim-fase-3-design.md`, `2026-12-09-kelayakan-kebun-fase-4-design.md`, `2026-12-09-rapikan-keuangan-fase-5-design.md`.
-6. `docs/context/MANAGER_QA_DEMO_REAL_DB_20261204.md`: QA serupa 4 Desember. Pakai sebagai contoh cara kerja dan format laporan. Data GH3/Musim 2 dari QA itu sudah dibersihkan pemilik.
-
-**Peringatan:** `docs/context/PRD.md` (baris "GH memiliki banyak musim" dan alur "Login → pilih GH/musim/kelompok") dan paragraf "Cara kerjanya" di `README.md` **belum diperbarui** untuk musim kebun. Untuk alur, yang berlaku adalah ringkasan di bawah ini dan `CLAUDE.md`. Ketidaksesuaian dokumen itu boleh kamu catat sebagai temuan dokumentasi.
+6. `docs/context/MANAGER_QA_DEMO_REAL_DB_20261204.md`: QA serupa 4 Desember. Pakai sebagai contoh cara kerja dan format laporan. Data GH3/Musim 2 dari QA itu ternyata masih ada di database pada 10 Desember 2026 (lihat [laporan QA 10 Desember](QA_ALUR_PENUH_20261210.md), bagian 2); perlakukan sebagai data asli.
 
 ### Alur yang berlaku sekarang (musim kebun, 30 November sampai 2 Desember 2026)
 
@@ -89,8 +87,9 @@ Sesudah membaca, tulis ke pemilik (maksimal satu layar):
    - `.tools/php/php.exe backend/artisan migrate:status --pending=1` harus "No pending migrations" (migration terakhir `2026_12_09_000028_asset_purchase`). **Bila ada yang tertunda, berhenti dan tanya pemilik. Jangan migrate.**
 4. Backup ke luar repo:
    ```powershell
-   ./scripts/backup-mysql.ps1 -OutDir D:/inofarm-backup -EnvFile backend/.env
+   ./scripts/backup-mysql.ps1 -OutDir D:/inofarm-backup -EnvFile backend/.env -RetentionDays 3650
    ```
+   `-RetentionDays 3650` menjaga backup lama: tanpa opsi itu skrip menghapus backup yang lebih tua dari 14 hari di folder tujuan.
    Catat nama berkas, ukuran, SHA-256, dan pastikan berakhir dengan "Dump completed".
 5. Potret kondisi awal (SELECT di transaksi read-only), simpan ke `outputs/qa-alur-penuh-20261209/`:
    - `counts-before.txt`: jumlah baris semua tabel;
