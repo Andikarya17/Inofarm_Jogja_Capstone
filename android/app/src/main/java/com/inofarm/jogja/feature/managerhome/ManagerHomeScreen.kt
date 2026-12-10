@@ -376,14 +376,7 @@ internal fun ManagerHomeScreen(
             if (section in setOf("summary", "harvest")) item("harvest") { HomeItem(trailing) {
                 val harvest = snapshot.detail?.optJSONObject("harvest")
                 val title = if (period == null) "Riwayat panen" else "Panen tanam saat ini"
-                val (headline, note) = when {
-                    harvest == null -> "Belum ada panen" to null
-                    harvest.getInt("records") == 0 -> "Belum ada panen" to null
-                    else -> {
-                        val weight = BigDecimal(harvest.getString("weight_kg")).stripTrailingZeros().toPlainString().replace('.', ',')
-                        listOfNotNull("$weight kg", harvest.fruitText()).joinToString(" · ") to "${harvest.getInt("records")} catatan panen"
-                    }
-                }
+                val (headline, note) = harvestHeadline(harvest)
                 // On the Panen tab the card is the way into the recap (mockup "Rekap panen · Target dan hasil kelompok tanam").
                 if (section == "harvest") HarvestRow("Rekap panen", headline, listOfNotNull(note, "target dan hasil kelompok tanam").joinToString(" · ")) {
                     onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId))
@@ -484,3 +477,15 @@ internal fun Caption(label: String) {
 
 internal fun dateLabel(date: String): String =
     LocalDate.parse(date).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("id-ID")))
+
+/**
+ * The harvest card's figure and note. Without a running period the server sends the latest season's harvest with its
+ * name, so a greenhouse whose season was closed shows what it harvested instead of "Belum ada panen" (QA 10 Dec 2026, P2-2).
+ */
+internal fun harvestHeadline(harvest: org.json.JSONObject?): Pair<String, String?> {
+    if (harvest == null || harvest.optInt("records") == 0) return "Belum ada panen" to null
+    val weight = BigDecimal(harvest.getString("weight_kg")).stripTrailingZeros().toPlainString().replace('.', ',')
+    val season = harvest.optString("season_name").takeIf { harvest.has("season_name") && !harvest.isNull("season_name") && it.isNotBlank() }
+    return listOfNotNull("$weight kg", harvest.fruitText()).joinToString(" · ") to
+        listOfNotNull("${harvest.getInt("records")} catatan panen", season).joinToString(" · ")
+}

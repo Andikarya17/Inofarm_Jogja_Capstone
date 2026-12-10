@@ -176,7 +176,7 @@ internal fun CloseFarmSeasonDialog(
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (check.unfinished.isNotEmpty()) WarningList("Panen belum ditandai selesai", check.unfinished.map { (gh, groups) -> "$gh · $groups kelompok" },
                 Modifier.testTag("farm-season-close-unfinished"))
-            if (check.unsold.isNotEmpty()) WarningList("Buah belum terjual", check.unsold.map { (gh, kg) -> "$gh · ${FarmFormat.kg(kg.toPlainString())}" },
+            if (check.unsold.isNotEmpty()) WarningList("Buah belum terjual", check.unsold.map { "${it.name} · ${it.text()}" },
                 Modifier.testTag("farm-season-close-unsold"))
             if (check.runningPeriods.isNotEmpty()) FarmInfoNote("Periode berjalan ${joinNames(check.runningPeriods)} akan diakhiri. Pekerja tidak bisa mencatat " +
                 "di greenhouse itu sampai ada musim baru atau musim ini dibuka kembali.")

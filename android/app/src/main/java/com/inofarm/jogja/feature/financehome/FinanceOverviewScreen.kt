@@ -332,6 +332,11 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             Text("Rincian biaya per GH", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             TextButton(onEdit, Modifier.heightIn(min = FarmSpace.Touch).testTag("finance-cost-edit")) { Text("Ubah", fontWeight = FontWeight.SemiBold) }
         }
+        // Warning ink on the card, not a nested surface: the numbers below are another season's until someone saves the sheet.
+        costs.copiedNote()?.let { note ->
+            Text(note, Modifier.testTag("finance-cost-copied-from"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                color = if (dark) ForestScheme.secondary else FarmColors.Warning)
+        }
         var index = 0
         listOf("FC" to "Biaya tetap", "VC" to "Biaya variabel").forEachIndexed { group, (costClass, title) ->
             if (group > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

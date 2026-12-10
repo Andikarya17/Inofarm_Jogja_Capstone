@@ -16,6 +16,8 @@ data class GreenhouseHarvest(
     val id: String, val name: String, val status: String, val sowingDates: List<LocalDate>,
     val saleable: BigDecimal, val defective: BigDecimal, val unsoldSaleable: BigDecimal, val varieties: List<VarietyHarvest>,
     val unknown: BigDecimal = BigDecimal.ZERO,
+    /** Cacat kg not sold yet (QA 10 Dec 2026, P2-3); null from a server that predates it. */
+    val unsoldDefective: BigDecimal? = null,
 ) {
     val total: BigDecimal get() = saleable + defective + unknown
     val harvested: Boolean get() = total.signum() > 0
@@ -25,6 +27,8 @@ data class GreenhouseHarvest(
 data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecimal, val unknown: BigDecimal, val greenhouses: List<GreenhouseHarvest>) {
     val total: BigDecimal get() = saleable + defective + unknown
     val unsoldSaleable: BigDecimal get() = greenhouses.fold(BigDecimal.ZERO) { sum, gh -> sum + gh.unsoldSaleable }
+    /** Null when the server sent no Cacat figure, so the old wording (Layak only) stays. */
+    val unsoldDefective: BigDecimal? get() = greenhouses.mapNotNull { it.unsoldDefective }.takeIf { it.isNotEmpty() }?.fold(BigDecimal.ZERO, BigDecimal::add)
     val harvestedGreenhouses: Int get() = greenhouses.count { it.harvested }
 
     /** Layak, Cacat and not-yet-graded width of each greenhouse's bar as a share of the greenhouse with the most kg. */
@@ -44,7 +48,7 @@ data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecima
                         gh.kg("saleable_kg"), gh.kg("defective_kg"), gh.kg("unsold_saleable_kg"),
                         gh.optJSONArray("varieties").objects().map { VarietyHarvest(it.optString("name"), it.kg("saleable_kg"), it.kg("defective_kg"),
                             if (it.isNull("fruit_count") || !it.has("fruit_count")) null else it.optInt("fruit_count"), it.kg("unknown_kg")) },
-                        gh.kg("unknown_kg"))
+                        gh.kg("unknown_kg"), if (gh.has("unsold_defective_kg") && !gh.isNull("unsold_defective_kg")) gh.kg("unsold_defective_kg") else null)
                 })
         }
 

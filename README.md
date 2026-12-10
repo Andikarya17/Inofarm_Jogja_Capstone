@@ -21,7 +21,7 @@ Urutannya di aplikasi pengelola:
 2. **Buat musim** di Beranda dan pilih GH yang ikut (minimal satu GH yang belum ikut musim berjalan).
 3. GH lain bisa ditambahkan dari **Halaman musim → Tambah greenhouse**.
 4. **Mulai semai** di tiap GH, lalu catat kegiatan, panen dan penjualan. Saat mencatat, pengelola memilih musim dulu, lalu GH.
-5. **Tutup musim** kapan saja. Hasilnya salinan yang tidak berubah lagi (Laporan musim). Bila dibuka kembali lalu ditutup lagi, terbentuk salinan baru dan yang lama tetap ada.
+5. **Tutup musim** kapan saja. Hasilnya salinan yang tidak berubah lagi (Laporan musim). Musim yang sudah selesai dibuka lagi dari **Laporan musim → salinan musim itu → Buka halaman musim → Buka kembali**. Bila ditutup lagi, terbentuk salinan baru dan yang lama tetap ada.
 
 Catatan bisa dibuat tanpa sinyal. Aplikasi menyimpannya di HP lalu mengirimnya ke server begitu ada koneksi; jumlah yang belum terkirim tampil di bagian atas layar.
 
@@ -124,8 +124,10 @@ php backend/artisan migrate:status --pending=1
 Kalau ada yang tertunda, **backup dulu** ke folder di luar repo, baru migrate:
 
 ```powershell
-./scripts/backup-mysql.ps1 -OutDir D:/inofarm-backup -EnvFile backend/.env
+./scripts/backup-mysql.ps1 -OutDir D:/inofarm-backup -EnvFile backend/.env -RetentionDays 3650
 ```
+
+`-RetentionDays 3650` menjaga backup lama: tanpa opsi itu skrip menghapus backup yang lebih tua dari 14 hari di folder tujuan.
 
 ```powershell
 php backend/artisan migrate

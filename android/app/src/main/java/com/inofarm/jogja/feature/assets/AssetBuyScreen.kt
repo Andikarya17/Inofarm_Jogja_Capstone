@@ -67,7 +67,7 @@ private fun option(id: String, name: String) = JSONObject().put("id", id).put("n
                 "asset-buy-gh", error = state.errors["greenhouse"], showLabel = false) { id ->
                 if (id == ALL) vm.edit { AssetBuyOptions.pickAll(it, eligible) } else vm.edit { AssetBuyOptions.pickGreenhouse(it, id) }
             }
-            if (draft.allGreenhouses && !correcting) Text("Harga dan nilai sisa dibagi rata ke ${draft.splitIds.size} greenhouse aktif.",
+            if (draft.allGreenhouses && !correcting) Text(AssetBuyOptions.splitNote(draft, eligible),
                 Modifier.testTag("asset-buy-split-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 

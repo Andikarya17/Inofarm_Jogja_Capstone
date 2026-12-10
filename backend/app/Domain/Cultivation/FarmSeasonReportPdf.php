@@ -81,7 +81,10 @@ final class FarmSeasonReportPdf
             $notes[] = $w['name'].' · panen '.$w['open_groups'].' kelompok belum selesai';
         }
         foreach ($s['warnings']['unsold'] ?? [] as $w) {
-            $notes[] = $w['name'].' · '.self::kg($w['saleable_kg']).' buah belum terjual';
+            // Copies from before 10 Dec 2026 have no Cacat figure and keep their old line.
+            $notes[] = isset($w['defective_kg'])
+                ? $w['name'].' · '.self::kg(bcadd($w['saleable_kg'], $w['defective_kg'], 6)).' buah belum terjual (Layak '.self::kg($w['saleable_kg']).', Cacat '.self::kg($w['defective_kg']).')'
+                : $w['name'].' · '.self::kg($w['saleable_kg']).' buah belum terjual';
         }
         if (($s['close_notes'] ?? '') !== '' && $s['close_notes'] !== null) {
             $notes[] = ($notes === [] ? '' : 'Catatan: ').$s['close_notes'];

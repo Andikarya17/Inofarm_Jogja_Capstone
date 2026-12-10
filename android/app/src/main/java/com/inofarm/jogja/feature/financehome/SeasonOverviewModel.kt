@@ -47,7 +47,11 @@ data class CostTriple(val fc: BigDecimal?, val vc: BigDecimal?, val tc: BigDecim
 
 data class OverviewCostLine(val name: String, val costClass: String, val amount: BigDecimal?, val required: Boolean)
 
-data class SeasonCosts(val sheetId: String, val version: Int, val lines: List<OverviewCostLine>, val perGreenhouse: CostTriple, val farm: CostTriple) {
+data class SeasonCosts(val sheetId: String, val version: Int, val lines: List<OverviewCostLine>, val perGreenhouse: CostTriple, val farm: CostTriple,
+    /** The farm season the sheet was copied from while nobody saved it (QA 10 Dec 2026, P1-2). */
+    val copiedFromName: String? = null) {
+    fun copiedNote(): String? = copiedFromName?.let { "Disalin dari $it. Periksa angkanya sebelum dipakai." }
+
     /**
      * Share of [line] in one greenhouse's TC, for the bar under each line. While TC is unknown the filled lines share
      * their own sum; a blank line has no bar.
@@ -141,7 +145,8 @@ data class SeasonOverview(val seasons: List<FarmSeasonTotals>, val selected: Sea
                 OverviewCostLine(line.getString("name"), line.getString("cost_class"), line.nullableMoney("amount"), line.optBoolean("is_required"))
             }
             val costs = SeasonCosts(sheet.optString("id"), sheet.optInt("version"), lines,
-                CostTriple.from(sheet.optJSONObject("per_greenhouse")), CostTriple.from(sheet.optJSONObject("farm")))
+                CostTriple.from(sheet.optJSONObject("per_greenhouse")), CostTriple.from(sheet.optJSONObject("farm")),
+                sheet.optJSONObject("copied_from")?.optString("name")?.takeIf { it.isNotBlank() })
             val sales = body.getJSONObject("sales")
             val ghRows = body.optJSONArray("by_greenhouse")
             val byGreenhouse = (0 until (ghRows?.length() ?: 0)).map { index ->

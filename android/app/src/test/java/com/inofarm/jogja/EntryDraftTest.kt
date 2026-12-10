@@ -178,4 +178,16 @@ class EntryDraftTest {
         assertTrue(material.isNull("unit_id"))
         assertEquals("2.5", material.getString("quantity"))
     }
+
+    @Test fun spray_date_follows_activity_date_until_picked() {
+        // QA 10 Dec 2026 (P2-8): the spray date started as today, not the activity date typed above it.
+        val draft = base()
+        assertEquals("2026-11-17", draft.sprayDate)
+        val moved = draft.withDate("2026-11-15")
+        assertEquals("2026-11-15", moved.date)
+        assertEquals("2026-11-15", moved.sprayDate)
+        val picked = moved.copy(sprayDate = "2026-11-14").withDate("2026-11-16")
+        assertEquals("2026-11-16", picked.date)
+        assertEquals("2026-11-14", picked.sprayDate)
+    }
 }

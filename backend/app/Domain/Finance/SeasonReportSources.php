@@ -140,7 +140,10 @@ final class SeasonReportSources
         // Transitional until Android reads by farm season: the report and Keuangan must resolve the same row, so a numbered
         // sheet is used (and created) as before unless the farm season has already claimed a sheet.
         $sheet = $season->farm_season_id !== null ? DB::table('season_cost_sheets')->where('farm_season_id', $season->farm_season_id)->first() : null;
-        if ($sheet === null && $season->sequence !== null) {
+        if ($sheet === null && $season->farm_season_id !== null && $this->sheets->madeInApp($season->farm_season_id)) {
+            // A farm season made in the app has its own sheet, never sheet n (QA 10 Dec 2026, P1-2).
+            $sheet = $this->sheets->ensureForFarmSeason($season->farm_season_id, $actor);
+        } elseif ($sheet === null && $season->sequence !== null) {
             $sheet = $this->sheets->ensureFor((int) $season->sequence, $actor);
         } elseif ($sheet === null && $season->farm_season_id !== null) {
             $sheet = $this->sheets->ensureForFarmSeason($season->farm_season_id, $actor);

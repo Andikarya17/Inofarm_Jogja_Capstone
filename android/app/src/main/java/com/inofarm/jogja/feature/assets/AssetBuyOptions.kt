@@ -48,6 +48,15 @@ object AssetBuyOptions {
         else draft.copy(allGreenhouses = false, splitIds = emptyMap(), entryBatchId = "", greenhouseId = eligible.singleOrNull()?.first ?: "")
     }
 
+    /**
+     * Names every greenhouse a Semua GH purchase goes to, by name, before Ringkasan: Semua GH is every active greenhouse of
+     * the farm, not only the season's (QA 10 Dec 2026).
+     */
+    fun splitNote(draft: AssetBuyDraft, eligible: List<Pair<String, String>>): String {
+        val names = eligible.filter { it.first in draft.splitIds }.map { it.second }
+        return "Dibagi rata ke ${names.size} GH aktif: ${names.joinToString(", ")}. Harga dan nilai sisa ikut dibagi."
+    }
+
     fun shares(total: BigDecimal, orderedIds: List<String>): Map<String, BigDecimal> = SpendOptions.shares(total, orderedIds)
 
     /** Ringkasan of Semua GH: price and residual per greenhouse, in the server's split order. */

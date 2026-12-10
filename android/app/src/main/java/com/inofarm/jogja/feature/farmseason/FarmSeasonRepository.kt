@@ -1,6 +1,7 @@
 package com.inofarm.jogja.feature.farmseason
 
 import com.inofarm.jogja.core.contracts.UserRole
+import com.inofarm.jogja.core.design.FarmFormat
 import com.inofarm.jogja.core.contracts.WireContract
 import com.inofarm.jogja.core.database.LocalFinanceStore
 import com.inofarm.jogja.core.network.ExportFile
@@ -25,9 +26,30 @@ data class FarmSeasonList(val seasons: List<FarmSeason>, val fromCache: Boolean,
 /** What closing would leave behind, as names plus numbers; the manager reads it before confirming. */
 data class CloseCheck(
     val unfinished: List<Pair<String, Int>>,
-    val unsold: List<Pair<String, BigDecimal>>,
+    val unsold: List<UnsoldStock>,
     val runningPeriods: List<String>,
 )
+
+/**
+ * Kg of one greenhouse not sold yet: Layak and Cacat, since Cacat is sold too (QA 10 Dec 2026, P2-3). [defective] is null
+ * for a frozen copy from before that, which only counted Layak.
+ */
+data class UnsoldStock(val name: String, val saleable: BigDecimal, val defective: BigDecimal?) {
+    val total: BigDecimal get() = saleable + (defective ?: BigDecimal.ZERO)
+
+    /** "63 kg (Layak 45 kg, Cacat 18 kg)", or "45 kg" for an old copy without Cacat. */
+    fun text(): String = unsoldText(saleable, defective)
+
+    companion object {
+        fun from(json: JSONObject) = UnsoldStock(json.optString("name"), BigDecimal(json.getString("saleable_kg")),
+            json.optString("defective_kg").takeIf { json.has("defective_kg") && !json.isNull("defective_kg") && it.isNotBlank() }?.let(::BigDecimal))
+    }
+}
+
+/** Unsold kg with its Layak/Cacat parts; only the Layak kg when [defective] is unknown. */
+internal fun unsoldText(saleable: BigDecimal, defective: BigDecimal?): String =
+    if (defective == null) FarmFormat.kg(saleable.toPlainString())
+    else "${FarmFormat.kg((saleable + defective).toPlainString())} (Layak ${FarmFormat.kg(saleable.toPlainString())}, Cacat ${FarmFormat.kg(defective.toPlainString())})"
 
 /** Layak, Cacat and unknown-quality kg of a farm season's active harvests (GET farm-seasons/{id}/harvest-summary totals). */
 data class HarvestSplit(val saleable: BigDecimal, val defective: BigDecimal, val unknown: BigDecimal) {
@@ -122,7 +144,7 @@ class FarmSeasonRepository(
         val data = api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}/close-check").getJSONObject("data")
         CloseCheck(
             unfinished = data.optJSONArray("unfinished_greenhouses").objects().map { it.optString("name") to it.optInt("open_groups") },
-            unsold = data.optJSONArray("unsold").objects().map { it.optString("name") to BigDecimal(it.getString("saleable_kg")) },
+            unsold = data.optJSONArray("unsold").objects().map(UnsoldStock::from),
             runningPeriods = data.optJSONArray("running_periods").objects().map { it.optString("name") },
         )
     }

@@ -148,7 +148,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
     FarmFormSection("Waktu", com.inofarm.jogja.feature.sectionStatus(listOf("occurred_at"), errors, entry.date.isNotBlank() && entry.time.isNotBlank()), FarmIcon.Schedule, FarmTone.Neutral, "Wajib") {
         val fields: @Composable ColumnScope.() -> Unit = {
             FarmFieldPair({
-                FinanceDateField("Tanggal", entry.date, { value -> vm.editEntry { it.copy(date = value) } }, "entry-date", errors["occurred_at"])
+                FinanceDateField("Tanggal", entry.date, { value -> vm.editEntry { it.withDate(value) } }, "entry-date", errors["occurred_at"])
             }, {
                 FinanceTimeField("Jam WIB", entry.time, { value -> vm.editEntry { it.copy(time = value) } }, "entry-time")
             }, minPairWidth = 340.dp)

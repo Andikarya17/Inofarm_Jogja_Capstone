@@ -1,6 +1,8 @@
 package com.inofarm.jogja
 
 import com.inofarm.jogja.feature.farmseason.FarmHarvestSummary
+import com.inofarm.jogja.feature.farmseason.UnsoldStock
+import com.inofarm.jogja.feature.farmseason.unsoldText
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -34,6 +36,24 @@ class FarmHarvestSummaryTest {
         assertEquals(listOf("Golden", "Inthanon"), gh2.varieties.map { it.name })
         assertEquals(0, BigDecimal("8.4").compareTo(summary.unsoldSaleable))
         assertEquals(2, summary.harvestedGreenhouses)
+    }
+
+    @Test fun unsoldCountsCacatWithItsParts() {
+        // QA 10 Dec 2026 (P2-3): Cacat is sold too, so its rest is unsold stock and is named apart from Layak.
+        val withCacat = JSONObject(body.toString())
+        withCacat.getJSONArray("greenhouses").getJSONObject(0).put("unsold_defective_kg", "1.400000")
+        val summary = FarmHarvestSummary.from(withCacat)
+        assertEquals(0, BigDecimal("1.4").compareTo(summary.unsoldDefective!!))
+        assertEquals("9,8 kg (Layak 8,4 kg, Cacat 1,4 kg)", unsoldText(summary.unsoldSaleable, summary.unsoldDefective))
+        // A server from before 10 Dec 2026 sends no Cacat figure: the old wording, Layak only.
+        assertEquals(null, FarmHarvestSummary.from(body).unsoldDefective)
+        assertEquals("8,4 kg", unsoldText(FarmHarvestSummary.from(body).unsoldSaleable, null))
+
+        val check = UnsoldStock.from(JSONObject().put("name", "GH2").put("saleable_kg", "45.000000").put("defective_kg", "18.000000"))
+        assertEquals("63 kg (Layak 45 kg, Cacat 18 kg)", check.text())
+        assertEquals(0, BigDecimal("63").compareTo(check.total))
+        // A frozen copy from before 10 Dec 2026 only knows Layak and keeps its old wording.
+        assertEquals("45 kg", UnsoldStock.from(JSONObject().put("name", "GH2").put("saleable_kg", "45.000000")).text())
     }
 
     @Test fun unclassifiedHarvestCountsOnItsGreenhouse() {

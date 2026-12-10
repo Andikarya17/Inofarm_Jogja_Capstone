@@ -231,6 +231,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     var adminEntry by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<AdminResource?>(null) }
     var adminPeriodRequest by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<String?>(null) }
+    // Kelola → Buka kembali on a season shared by several greenhouses opens that farm season's page (QA 10 Dec 2026, P0-1).
+    var seasonPageRequest by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<String?>(null) }
     var adminGreenhouse by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<String?>(null) }
     // null: closed; "": a new greenhouse; an id: start planting in that existing greenhouse.
     var wizardOpen by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<String?>(null) }
@@ -284,7 +286,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     farmSeasonNav = farmSeasonNav, onFarmSeasonNav = { farmSeasonNav = it },
                                     farmSeasonRevision = farmSeasonRevision, onFarmSeasonChanged = { farmSeasonRevision++ },
                                     spendWork = com.inofarm.jogja.feature.expenses.SpendWorkspace(spendState, spend),
-                                    buyWork = com.inofarm.jogja.feature.assets.AssetBuyWorkspace(buyState, buy))
+                                    buyWork = com.inofarm.jogja.feature.assets.AssetBuyWorkspace(buyState, buy),
+                                    seasonPageRequest = seasonPageRequest, onSeasonPageOpened = { seasonPageRequest = null })
                             }
                         }
                     }
@@ -302,6 +305,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             initialGreenhouse = adminGreenhouse, initialEdit = adminEdit,
             onAddGreenhouse = { adminEntry = null; adminGreenhouse = null; adminEdit = false; wizardOpen = "" },
             onStartPlanting = { id -> adminEntry = null; adminGreenhouse = null; adminEdit = false; wizardOpen = id },
+            onOpenFarmSeason = { id -> adminEntry = null; adminGreenhouse = null; adminEdit = false; seasonPageRequest = id },
+            sharedFarmSeason = { id -> contextState.seasons.count { it.optString("farm_season_id") == id } > 1 },
             unsentFor = { greenhouse ->
                 val waiting = activityState.queue.filter { it.state != "ACCEPTED" && it.state != "SUPERSEDED" }.map { it.entityId }.toSet()
                 activityState.records.count { it.id in waiting && it.greenhouseId == greenhouse }
@@ -334,7 +339,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     onFarmSeasonNav: (com.inofarm.jogja.feature.farmseason.FarmSeasonNav) -> Unit = {},
     farmSeasonRevision: Int = 0, onFarmSeasonChanged: () -> Unit = {},
     spendWork: com.inofarm.jogja.feature.expenses.SpendWorkspace,
-    buyWork: com.inofarm.jogja.feature.assets.AssetBuyWorkspace) {
+    buyWork: com.inofarm.jogja.feature.assets.AssetBuyWorkspace,
+    seasonPageRequest: String? = null, onSeasonPageOpened: () -> Unit = {}) {
     val spend = spendWork.state
     val spendVm = spendWork.vm
     val buy = buyWork.state
@@ -375,6 +381,15 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             tab = 0
             periodReview = true
             onAdminPeriodOpened()
+        }
+    }
+    LaunchedEffect(seasonPageRequest, manager) {
+        val id = seasonPageRequest
+        if (manager && id != null) {
+            gh = null
+            onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openSeason(id))
+            tab = 0
+            onSeasonPageOpened()
         }
     }
     LaunchedEffect(wizardTarget, manager) {
@@ -1193,7 +1208,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.archive != null ->
                     com.inofarm.jogja.feature.farmseason.FarmSeasonArchiveScreen(session, ticket, runtime.farmSeasons, farmSeasonNav.archive,
                         onBack = { onFarmSeasonNav(farmSeasonNav.back()) },
-                        backLabel = if (farmSeasonNav.reports && farmSeasonNav.open == null) "Kembali ke Laporan musim" else "Kembali ke halaman musim")
+                        backLabel = if (farmSeasonNav.reports && farmSeasonNav.open == null) "Kembali ke Laporan musim" else "Kembali ke halaman musim",
+                        // From a copy opened in Laporan musim; a copy opened from the season page goes back to that page instead.
+                        onOpenSeason = if (farmSeasonNav.open == null) ({ id -> onFarmSeasonNav(farmSeasonNav.openSeasonFromArchive(id)) }) else null)
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.reports && farmSeasonNav.open == null ->
                     com.inofarm.jogja.feature.farmseason.SeasonReportListScreen(session, ticket, runtime.farmSeasons,
                         onOpen = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) }, onBack = { onFarmSeasonNav(farmSeasonNav.back()) })
@@ -1210,7 +1227,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onStartPlanting = onStartPlanting,
                         onOpenGreenhouse = { id -> onFarmSeasonNav(farmSeasonNav.openGreenhouse()); gh = id; periodReview = false },
                         onOpenArchive = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) },
-                        onChanged = farmSeasonChanged, revision = farmSeasonRevision)
+                        onChanged = farmSeasonChanged, revision = farmSeasonRevision,
+                        backLabel = if (farmSeasonNav.fromArchive != null) "Kembali ke Laporan musim" else "Kembali ke Beranda")
                 // The home shortcut opens Rekap panen on this tab, so the progress screen below must win over the home list.
                 tab == 0 && manager && !harvestProgressOpen -> tabState.SaveableStateProvider("manager-home-${gh.orEmpty()}") {
                     ManagerHomeScreen(gh, managerHome, activity.queue, PaddingValues(

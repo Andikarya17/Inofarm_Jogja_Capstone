@@ -89,6 +89,8 @@ internal fun FarmSeasonPage(
     onChanged: () -> Unit = {},
     /** Raised by writes made elsewhere (Mulai semai in the wizard over this page), so the rows are read again. */
     revision: Int = 0,
+    /** "Kembali ke Laporan musim" when the page was opened from a frozen copy (QA 10 Dec 2026, P0-1). */
+    backLabel: String = "Kembali ke Beranda",
 ) {
     val scope = rememberCoroutineScope()
     var season by remember(seasonId) { mutableStateOf<FarmSeason?>(null) }
@@ -180,10 +182,10 @@ internal fun FarmSeasonPage(
     val subtitle = current?.let {
         if (it.open) "Berjalan · mulai ${FarmFormat.date(it.startDate.toString())}" else "Selesai · ${FarmFormat.date(it.closedAt)}"
     }
-    val inBar = rememberShellBar(current?.name ?: "Musim", subtitle, "Kembali ke Beranda", "farm-season-page-back", editAction, onBack)
+    val inBar = rememberShellBar(current?.name ?: "Musim", subtitle, backLabel, "farm-season-page-back", editAction, onBack)
 
     Column(Modifier.fillMaxWidth().testTag("farm-season-page")) {
-        if (!inBar) PageHeader(current?.name ?: "Musim", subtitle, editAction, onBack)
+        if (!inBar) PageHeader(current?.name ?: "Musim", subtitle, editAction, onBack, backLabel)
         // Inside the shell the content area already has the page gutter.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (inBar) 0.dp else FarmSpace.Page)
             .padding(top = FarmSpace.Tiny, bottom = FarmSpace.Section),
@@ -265,9 +267,9 @@ internal fun FarmSeasonPage(
 
 /** The page's own top row when no shell bar holds the title (mockup `.top`). */
 @Composable
-private fun PageHeader(title: String, subtitle: String?, action: BarAction?, onBack: () -> Unit) {
+private fun PageHeader(title: String, subtitle: String?, action: BarAction?, onBack: () -> Unit, backLabel: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).padding(horizontal = FarmSpace.Tiny), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack, Modifier.testTag("farm-season-page-back")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali ke Beranda") }
+        IconButton(onBack, Modifier.testTag("farm-season-page-back")) { FarmControlIcon(FarmIcon.ChevronLeft, backLabel) }
         Column(Modifier.weight(1f).padding(vertical = FarmSpace.Small)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -371,7 +373,7 @@ private fun SeasonBody(
 internal fun closeSummary(check: CloseCheck): String? {
     val parts = buildList {
         if (check.unfinished.isNotEmpty()) add("${check.unfinished.size} greenhouse panennya belum selesai")
-        val unsold = check.unsold.fold(BigDecimal.ZERO) { sum, (_, kg) -> sum + kg }
+        val unsold = check.unsold.fold(BigDecimal.ZERO) { sum, stock -> sum + stock.total }
         if (unsold.signum() > 0) add("${FarmFormat.kg(unsold.toPlainString())} belum terjual")
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ", prefix = "Saat ini: ")

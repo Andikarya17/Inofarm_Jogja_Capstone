@@ -117,7 +117,7 @@ private fun SummaryHero(name: String, summary: FarmHarvestSummary) {
             HeroSwatch(DefectiveAmber, "Cacat ${FarmFormat.kg(summary.defective.toPlainString())}")
             if (summary.unknown.signum() > 0) HeroSwatch(UngradedGrey, "Belum dinilai ${FarmFormat.kg(summary.unknown.toPlainString())}")
         }
-        Text("${summary.greenhouses.size} greenhouse · ${summary.harvestedGreenhouses} sudah panen · stok belum terjual ${FarmFormat.kg(summary.unsoldSaleable.toPlainString())}",
+        Text("${summary.greenhouses.size} greenhouse · ${summary.harvestedGreenhouses} sudah panen · stok belum terjual ${unsoldText(summary.unsoldSaleable, summary.unsoldDefective)}",
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
     }
 }

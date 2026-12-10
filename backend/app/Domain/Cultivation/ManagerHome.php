@@ -206,7 +206,8 @@ final class ManagerHome
         $seasons = DB::table('seasons')->where('greenhouse_id', $gh)->orderByDesc('start_date')->orderBy('id')
             ->get(['id', 'name', 'greenhouse_id', 'start_date', 'end_date', 'status', 'version']);
         if ($group === null) {
-            return ['periods' => $periods, 'seasons' => $seasons, 'measurement' => null, 'measurement_day_state' => $dayState, 'harvest' => null, 'schedules' => []];
+            return ['periods' => $periods, 'seasons' => $seasons, 'measurement' => null, 'measurement_day_state' => $dayState,
+                'harvest' => $this->lastSeasonHarvest($gh), 'schedules' => []];
         }
         $schedules = DB::table('schedules')->where('planting_group_id', $group)->where('active', true)
             ->where('planned_at', '>=', $this->sqlTime($at->startOfDay()))->orderBy('planned_at')->orderBy('id')
@@ -218,6 +219,24 @@ final class ManagerHome
             'harvest' => $harvest === null ? ['records' => 0, 'weight_kg' => '0', 'fruit_count' => 0]
                 : ['records' => $harvest->records, 'weight_kg' => $harvest->weight_kg, 'fruit_count' => $harvest->fruit_count],
             'schedules' => $schedules];
+    }
+
+    /**
+     * Without a running period the page shows the harvest of the greenhouse's latest season that has one, named, instead of
+     * "Belum ada panen" (QA 10 Dec 2026, P2-2); null when the greenhouse never harvested.
+     */
+    private function lastSeasonHarvest(string $gh): ?array
+    {
+        $row = DB::table('harvests as r')->join('planting_groups as g', 'g.id', '=', 'r.planting_group_id')
+            ->join('seasons as s', 's.id', '=', 'g.season_id')->leftJoin('farm_seasons as f', 'f.id', '=', 's.farm_season_id')
+            ->join('harvest_items as i', 'i.harvest_id', '=', 'r.id')
+            ->where('s.greenhouse_id', $gh)->where('r.record_state', 'active')->where('i.active', true)
+            ->groupBy('s.id', 's.start_date', 's.name', 'f.name')->orderByDesc('s.start_date')->orderByDesc('s.id')
+            ->selectRaw('COALESCE(f.name, s.name) AS season_name, COUNT(DISTINCT r.id) AS records, CAST(SUM(i.weight_kg) AS CHAR) AS weight_kg, CASE WHEN SUM(i.fruit_count IS NULL) > 0 THEN NULL ELSE SUM(i.fruit_count) END AS fruit_count')
+            ->first();
+
+        return $row === null ? null : ['records' => (int) $row->records, 'weight_kg' => $row->weight_kg,
+            'fruit_count' => $row->fruit_count === null ? null : (int) $row->fruit_count, 'season_name' => $row->season_name];
     }
 
     private function outOfRange(array $card, ?array $measurement, CarbonImmutable $at): ?array

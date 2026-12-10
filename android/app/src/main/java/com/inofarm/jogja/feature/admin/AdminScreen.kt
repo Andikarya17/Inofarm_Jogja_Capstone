@@ -64,6 +64,10 @@ import org.json.JSONObject
     onStartPlanting: ((String) -> Unit)? = null,
     /** Records of one greenhouse still waiting on this device; a greenhouse is only turned off once they are sent. */
     unsentFor: (String) -> Int = { 0 },
+    /** Opens a farm season's page; Buka kembali of a season shared by several greenhouses goes there (QA 10 Dec 2026, P0-1). */
+    onOpenFarmSeason: ((String) -> Unit)? = null,
+    /** True when the farm season has more than one greenhouse, so the old per-greenhouse reopen would be refused. */
+    sharedFarmSeason: (String) -> Boolean = { false },
 ) {
     if(session.role!=UserRole.MANAGER) {LaunchedEffect(Unit) {onClose()};return}
     val vm:AdminViewModel=viewModel(key="admin-${session.scope.key}-${repository.vault.generation}",factory=object:ViewModelProvider.Factory {
@@ -152,7 +156,8 @@ import org.json.JSONObject
                     }
                 }
                 if (state.editing && form != null && !fullScreen) AdminSheetEditor(state, vm, onAccepted,
-                    sheetKeys?.split(',')?.filter(String::isNotBlank)?.toSet(), sheetSummary, nameOf(form.values["greenhouse_id"] ?: state.greenhouse))
+                    sheetKeys?.split(',')?.filter(String::isNotBlank)?.toSet(), sheetSummary, nameOf(form.values["greenhouse_id"] ?: state.greenhouse),
+                    onOpenFarmSeason?.let { open -> { id: String -> if (sharedFarmSeason(id)) { vm.discard(); open(id); true } else false } })
             }
         }
         state.replace?.let { target ->

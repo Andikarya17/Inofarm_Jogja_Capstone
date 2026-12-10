@@ -201,6 +201,13 @@ final class SeasonOverview
         abort_if($farmSeasonId !== null && ! in_array($farmSeasonId, array_column($farmSeasons, 'id'), true), 404, 'Data tidak ditemukan.');
 
         $selected = $farmSeasonId === null ? null : $this->selectedFarm($actor, $farmSeasonId, $closing);
+        if ($selected !== null && ! $closing) {
+            // Keuangan only, and only while the sheet is a copy nobody saved: the closing copy keeps its old shape.
+            $copied = $this->sheets->copiedFrom(DB::table('season_cost_sheets')->where('id', $selected['cost_sheet']['id'])->first());
+            if ($copied !== null) {
+                $selected['cost_sheet']['copied_from'] = $copied;
+            }
+        }
         foreach ($farmSeasons as &$row) {
             if ($row['id'] === $farmSeasonId) {
                 // The list was read before the selected sheet was ensured.

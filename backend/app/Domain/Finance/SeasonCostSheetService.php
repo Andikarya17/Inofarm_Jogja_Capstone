@@ -51,25 +51,37 @@ final class SeasonCostSheetService
         try {
             return DB::transaction(function () use ($farmSeasonId, $actor) {
                 $farm = DB::table('farm_seasons')->where('id', $farmSeasonId)->first() ?? abort(404);
+                $sequence = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('created_at')->orderBy('id')->value('sequence');
+                // A farm season made in the app copies the farm season before it by start date, or gets the blank required
+                // lines (QA 10 Dec 2026, P1-2): its members' sequence says nothing about which costs apply. It still takes
+                // sheet 1 when that sheet is new and nothing comes before it, since the result is the same blank lines.
+                $madeInApp = $this->madeInApp($farm->id);
+                $previousByDate = $this->previousByDate($farm);
+                $mayLink = ! $madeInApp || ((int) $sequence === 1 && $previousByDate === null && ! DB::table('season_cost_sheets')->where('sequence', 1)->exists());
                 // Transitional: the numbered sheet of the earliest membership becomes this farm season's sheet, so Keuangan and reports share one row.
-                $linked = $this->linkNumberedSheet($farm, $actor);
+                $linked = $mayLink ? $this->linkNumberedSheet($farm, $actor) : null;
                 if ($linked) {
                     return $linked;
                 }
                 // Sheet n is held by another farm season: copy sheet n itself, so this season's totals stay what its reports used.
-                $sequence = DB::table('seasons')->where('farm_season_id', $farm->id)->orderBy('created_at')->orderBy('id')->value('sequence');
-                $previous = $sequence !== null
+                $previous = ! $madeInApp && $sequence !== null
                     ? DB::table('season_cost_sheets')->where('sequence', $sequence)->first()
-                    : DB::table('season_cost_sheets')->join('farm_seasons', 'farm_seasons.id', '=', 'season_cost_sheets.farm_season_id')
-                        ->where(fn ($q) => $q->where('farm_seasons.start_date', '<', $farm->start_date)
-                            ->orWhere(fn ($same) => $same->where('farm_seasons.start_date', $farm->start_date)->where('farm_seasons.name', '<', $farm->name)))
-                        ->orderByDesc('farm_seasons.start_date')->orderByDesc('farm_seasons.name')->first(['season_cost_sheets.*']);
+                    : $previousByDate;
 
-                return $this->createSheet(null, $actor, $farmSeasonId, $previous);
+                return $this->createSheet(null, $actor, $farmSeasonId, $previous, $madeInApp);
             });
         } catch (UniqueConstraintViolationException) {
             return DB::table('season_cost_sheets')->where('farm_season_id', $farmSeasonId)->lockForUpdate()->first() ?? throw new \RuntimeException('Lembar biaya standar tidak ditemukan.');
         }
+    }
+
+    /** The sheet of the latest farm season that starts before this one (ties broken by name), or null. */
+    private function previousByDate(object $farm): ?object
+    {
+        return DB::table('season_cost_sheets')->join('farm_seasons', 'farm_seasons.id', '=', 'season_cost_sheets.farm_season_id')
+            ->where(fn ($q) => $q->where('farm_seasons.start_date', '<', $farm->start_date)
+                ->orWhere(fn ($same) => $same->where('farm_seasons.start_date', $farm->start_date)->where('farm_seasons.name', '<', $farm->name)))
+            ->orderByDesc('farm_seasons.start_date')->orderByDesc('farm_seasons.name')->first(['season_cost_sheets.*']);
     }
 
     private function linkNumberedSheet(object $farm, User $actor): ?object
@@ -96,7 +108,35 @@ final class SeasonCostSheetService
         return $linked;
     }
 
-    private function createSheet(?int $sequence, User $actor, ?string $farmSeasonId = null, ?object $previous = null): object
+    /**
+     * True for a farm season created through POST farm-seasons, which audits its create; the backfill (migration 25) and the
+     * old seasons path (createForLegacySeason) write no farm season audit row.
+     */
+    public function madeInApp(string $farmSeasonId): bool
+    {
+        return DB::table('audit_logs')->where('entity_type', 'farm_season')->where('entity_id', $farmSeasonId)->where('action', 'create')->exists();
+    }
+
+    /**
+     * The farm season a sheet was copied from, while the manager has not saved it (version 1): read from the create audit row,
+     * so no column is needed. Null for blank, linked and numbered sheets.
+     */
+    public function copiedFrom(object $sheet): ?array
+    {
+        if ($sheet->farm_season_id === null || (int) $sheet->version !== 1) {
+            return null;
+        }
+        $changes = DB::table('audit_logs')->where('entity_type', 'season_cost_sheet')->where('entity_id', $sheet->id)->where('action', 'create')->value('changes');
+        $source = $changes === null ? null : (json_decode($changes, true, 512, JSON_THROW_ON_ERROR)['source'] ?? null);
+        if (! is_array($source)) {
+            return null;
+        }
+        $name = DB::table('farm_seasons')->where('id', $source['farm_season_id'])->value('name');
+
+        return $name === null ? null : ['farm_season_id' => $source['farm_season_id'], 'name' => $name];
+    }
+
+    private function createSheet(?int $sequence, User $actor, ?string $farmSeasonId = null, ?object $previous = null, bool $namesSource = false): object
     {
         $id = (string) Str::uuid();
         app(EntityIdentity::class)->claim('season_cost_sheet', $id);
@@ -116,9 +156,14 @@ final class SeasonCostSheetService
                 'amount' => $line['amount'], 'is_required' => $line['is_required'], 'sort_order' => $order, 'active' => true]);
         }
         $sheet = DB::table('season_cost_sheets')->where('id', $id)->first();
+        $changes = ['before' => null, 'after' => $this->publicSheet($sheet)];
+        // Only amounts need checking: a copy of blank lines has nothing to warn about.
+        if ($namesSource && $previous?->farm_season_id !== null && array_filter(array_column($source, 'amount'), fn ($amount) => $amount !== null) !== []) {
+            $changes['source'] = ['farm_season_id' => $previous->farm_season_id, 'sheet_id' => $previous->id, 'sheet_version' => (int) $previous->version];
+        }
         DB::table('audit_logs')->insert(['actor_id' => $actor->id, 'operation_id' => (string) Str::uuid(), 'entity_type' => 'season_cost_sheet',
             'entity_id' => $id, 'action' => 'create', 'version' => 1, 'reason' => null,
-            'changes' => json_encode(['before' => null, 'after' => $this->publicSheet($sheet)], JSON_THROW_ON_ERROR), 'server_at' => $now]);
+            'changes' => json_encode($changes, JSON_THROW_ON_ERROR), 'server_at' => $now]);
 
         return $sheet;
     }
