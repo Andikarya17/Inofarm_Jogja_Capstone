@@ -43,9 +43,11 @@ class FarmHarvestSummaryTest {
         val withCacat = JSONObject(body.toString())
         withCacat.getJSONArray("greenhouses").getJSONObject(0).put("unsold_defective_kg", "1.400000")
         val summary = FarmHarvestSummary.from(withCacat)
-        assertEquals(0, BigDecimal("1.4").compareTo(summary.unsoldDefective))
+        assertEquals(0, BigDecimal("1.4").compareTo(summary.unsoldDefective!!))
         assertEquals("9,8 kg (Layak 8,4 kg, Cacat 1,4 kg)", unsoldText(summary.unsoldSaleable, summary.unsoldDefective))
-        assertEquals(0, BigDecimal.ZERO.compareTo(FarmHarvestSummary.from(body).unsoldDefective))
+        // A server from before 10 Dec 2026 sends no Cacat figure: the old wording, Layak only.
+        assertEquals(null, FarmHarvestSummary.from(body).unsoldDefective)
+        assertEquals("8,4 kg", unsoldText(FarmHarvestSummary.from(body).unsoldSaleable, null))
 
         val check = UnsoldStock.from(JSONObject().put("name", "GH2").put("saleable_kg", "45.000000").put("defective_kg", "18.000000"))
         assertEquals("63 kg (Layak 45 kg, Cacat 18 kg)", check.text())
