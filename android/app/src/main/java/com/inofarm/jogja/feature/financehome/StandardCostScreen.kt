@@ -99,6 +99,7 @@ private fun raw(amount: BigDecimal?): String = amount?.stripTrailingZeros()?.let
             message?.let { (text, error) -> Notice(text, error) }
             val list = sheets
             val sheet = draft
+            sheet?.copiedNote()?.let { note -> Box(Modifier.testTag("cost-copied-from")) { Notice(note) } }
             if (list == null && message == null) com.inofarm.jogja.core.design.FarmSkeleton("Memuat biaya standar…", tag = "standard-cost-loading") {
                 com.inofarm.jogja.core.design.SkeletonBlock(48.dp); com.inofarm.jogja.core.design.SkeletonRows(7, 56.dp)
             }

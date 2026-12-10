@@ -32,6 +32,15 @@ class StandardCostModelTest {
         assertEquals(4, sheet.greenhouseCount)
     }
 
+    @Test fun copied_sheet_names_its_source_until_saved() {
+        // QA 10 Dec 2026 (P1-2): a new farm season's sheet says which season it was copied from.
+        val copied = CostSheet.from(wire(inofarm).put("copied_from", JSONObject().put("farm_season_id", "f0000000-0000-4000-8000-000000000001").put("name", "Musim 1")))
+        assertEquals("Disalin dari Musim 1. Periksa angkanya sebelum dipakai.", copied.copiedNote())
+        assertNull(CostSheet.from(wire(inofarm).put("copied_from", JSONObject.NULL)).copiedNote())
+        assertNull(CostSheet.from(wire(inofarm)).copiedNote())
+    }
+
+
     @Test fun locked_sheet_names_closed_greenhouses() {
         val open = CostSheet.from(wire(inofarm))
         assertEquals(false, open.locked)

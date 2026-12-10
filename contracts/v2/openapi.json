@@ -35294,6 +35294,24 @@
                 "description": "Rata-rata biaya Lainnya (cost_line_id null) per GH; null bila tidak ada."
               }
             }
+          },
+          "copied_from": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "farm_season_id",
+              "name"
+            ],
+            "properties": {
+              "farm_season_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "description": "Musim kebun asal salinan lembar ini, selama pengelola belum menyimpan lembar itu sendiri (versi 1). Hanya ada bila lembar musim kebun yang dibuat di aplikasi disalin dari musim kebun sebelumnya menurut tanggal mulai dan berisi angka (QA 10 Desember 2026). Tidak ada pada salinan beku."
           }
         }
       },
@@ -35894,6 +35912,24 @@
                                 ]
                               }
                             }
+                          },
+                          "copied_from": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "farm_season_id",
+                              "name"
+                            ],
+                            "properties": {
+                              "farm_season_id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "description": "Musim kebun asal salinan lembar ini, selama pengelola belum menyimpan lembar itu sendiri (versi 1). Hanya ada bila lembar musim kebun yang dibuat di aplikasi disalin dari musim kebun sebelumnya menurut tanggal mulai dan berisi angka (QA 10 Desember 2026). Tidak ada pada salinan beku."
                           }
                         }
                       },

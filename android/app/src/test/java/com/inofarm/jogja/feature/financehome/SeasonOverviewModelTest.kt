@@ -56,6 +56,13 @@ class SeasonOverviewModelTest {
         assertEquals("8 Sep 2026 sampai sekarang", selected.dateLabel())
     }
 
+    @Test fun copiedSheetNoteComesFromServer() {
+        val plain = body(listOf(line("Sewa tanah", "FC", "275000.00")), Triple("275000.00", "0.00", "275000.00"))
+        assertNull(SeasonOverview.from(plain).selected!!.costs.copiedNote())
+        plain.getJSONObject("selected").getJSONObject("cost_sheet").put("copied_from", JSONObject().put("farm_season_id", farmId(1)).put("name", "Musim 1"))
+        assertEquals("Disalin dari Musim 1. Periksa angkanya sebelum dipakai.", SeasonOverview.from(plain).selected!!.costs.copiedNote())
+    }
+
     @Test fun selectedMayBeMissing() {
         val overview = SeasonOverview.from(JSONObject().put("farm_seasons", JSONArray()).put("selected", JSONObject.NULL))
         assertNull(overview.selected)

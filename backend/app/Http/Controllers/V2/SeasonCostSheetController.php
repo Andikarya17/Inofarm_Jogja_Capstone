@@ -23,7 +23,7 @@ final class SeasonCostSheetController extends Controller
 
                 $sheet = $service->ensureForFarmSeason($input['farm_season_id'], $actor);
 
-                return ['data' => [[...$service->publicSheet($sheet), 'recorded' => $service->recorded($sheet)]]];
+                return ['data' => [[...$service->publicSheet($sheet), 'recorded' => $service->recorded($sheet)] + array_filter(['copied_from' => $service->copiedFrom($sheet)])]];
             }
             $sheets = $service->all($actor);
             if (isset($input['sequence'])) {
@@ -42,7 +42,7 @@ final class SeasonCostSheetController extends Controller
 
             $service = app(SeasonCostSheetService::class);
 
-            return ['data' => [...$service->publicSheet($sheet), 'recorded' => $service->recorded($sheet)]];
+            return ['data' => [...$service->publicSheet($sheet), 'recorded' => $service->recorded($sheet)] + array_filter(['copied_from' => $service->copiedFrom($sheet)])];
         });
     }
 

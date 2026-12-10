@@ -15,7 +15,12 @@ data class CostSheet(val id: String, val sequence: Int?, val version: Int, val l
     /** Fase 4: the sheet of a farm season; [sequence] is null for a farm season created after musim kebun. */
     val farmSeasonId: String? = null, val farmSeasonName: String? = null,
     /** Belanja tercatat rata-rata per GH, per id baris; [recordedOther] untuk biaya Lainnya. [recordedKnown] false bila server tidak mengirim `recorded` (respons tulis). */
-    val recorded: Map<String, BigDecimal> = emptyMap(), val recordedOther: BigDecimal? = null, val recordedKnown: Boolean = false) {
+    val recorded: Map<String, BigDecimal> = emptyMap(), val recordedOther: BigDecimal? = null, val recordedKnown: Boolean = false,
+    /** The farm season this sheet was copied from, until the manager saves it (QA 10 Dec 2026, P1-2); null otherwise. */
+    val copiedFromName: String? = null) {
+    /** "Disalin dari Musim 1. Periksa angkanya sebelum dipakai.", or null when the sheet is the manager's own. */
+    fun copiedNote(): String? = copiedFromName?.let { "Disalin dari $it. Periksa angkanya sebelum dipakai." }
+
     /** A write response carries no `recorded`; keep what [previous] showed. */
     fun keepRecordedFrom(previous: CostSheet): CostSheet =
         if (recordedKnown) this else copy(recorded = previous.recorded, recordedOther = previous.recordedOther, recordedKnown = previous.recordedKnown)
@@ -81,7 +86,8 @@ data class CostSheet(val id: String, val sequence: Int?, val version: Int, val l
             return CostSheet(body.getString("id"), if (body.isNull("sequence") || !body.has("sequence")) null else body.getInt("sequence"), body.getInt("version"),
                 lines, body.optInt("greenhouse_count", 0), body.optBoolean("locked", false),
                 closed?.let { names -> (0 until names.length()).map { names.getString(it) } }.orEmpty(), text("farm_season_id"), text("farm_season_name"),
-                recorded, other, recordedBody != null)
+                recorded, other, recordedBody != null,
+                body.optJSONObject("copied_from")?.optString("name")?.takeIf { it.isNotBlank() })
         }
     }
 }

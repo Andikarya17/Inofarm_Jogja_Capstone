@@ -369,6 +369,50 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame($filled['id'], $this->getJson('/api/v2/season-cost-sheets?sequence=1')->assertOk()->json('data.0.id'));
     }
 
+    public function test_new_farm_season_sheet_copies_the_previous_farm_season_by_start_date(): void
+    {
+        // QA 10 Dec 2026 (P1-2): a farm season made in the app copied "sheet 1" of another farm season without saying so.
+        $this->fixture(1);
+        $this->farmCosts('3000000.00', '5000000.00');
+        $first = $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$this->farmId)->assertOk()->json('data.0');
+        $make = function (string $name, string $start) {
+            $gh = $this->createMaster('greenhouses', ['name' => 'GH '.$name]);
+
+            return $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+                ['name' => $name, 'start_date' => $start, 'notes' => null, 'greenhouse_ids' => [$gh['id']]]))->assertCreated()->json('data');
+        };
+        $later = $make('Musim Awal 2027', '2027-01-05');
+        $earliest = $make('Musim Awal 2026', '2026-01-05');
+
+        $copy = $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$later['id'])->assertOk()->json('data.0');
+        $this->assertNotSame($first['id'], $copy['id']);
+        $amounts = fn (array $sheet) => array_map(fn ($line) => [$line['name'], $line['cost_class'], $line['amount']], $sheet['lines']);
+        $this->assertSame($amounts($first), $amounts($copy));
+        $this->assertSame(['farm_season_id' => $this->farmId, 'name' => 'Musim Akhir 2026'], $copy['copied_from']);
+        $overview = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$later['id'])->assertOk()->json('data.selected.cost_sheet');
+        $this->assertSame($copy['copied_from'], $overview['copied_from']);
+
+        // Nothing starts before it: the seven required lines, blank, not sheet 1 of the numbered list.
+        $blank = $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$earliest['id'])->assertOk()->json('data.0');
+        $this->assertNull($blank['sequence']);
+        $this->assertCount(7, $blank['lines']);
+        $this->assertSame([null], array_values(array_unique(array_column($blank['lines'], 'amount'))));
+        $this->assertArrayNotHasKey('copied_from', $blank);
+
+        // Saved by the manager, the sheet is theirs: the note goes away. The first farm season's own sheet never had one.
+        $this->patchJson('/api/v2/season-cost-sheets/'.$copy['id'], $this->operation('season_cost_sheet', ['lines' => array_map(
+            fn ($line) => array_intersect_key($line, array_flip(['id', 'name', 'cost_class', 'amount', 'is_required'])), $copy['lines'])],
+            'update', $copy['id'], $copy['version']))->assertOk();
+        $this->assertArrayNotHasKey('copied_from', $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$later['id'])->assertOk()->json('data.0'));
+        $this->assertArrayNotHasKey('copied_from', $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$later['id'])->assertOk()->json('data.selected.cost_sheet'));
+        $this->assertArrayNotHasKey('copied_from', $first);
+        // The old per-greenhouse report of the new season reads the same sheet as Keuangan, not sheet 1.
+        $preview = $this->postJson('/api/v2/season-reports/preview', ['season_id' => $later['members'][0]['season_id'],
+            'coverage' => ['costs' => 'complete', 'sales' => 'complete'], 'known_pending_count' => 0, 'requested_state' => 'provisional',
+            'review_note' => 'Tinjauan sintetis'])->assertOk()->json();
+        $this->assertSame($copy['id'], $preview['cost_sheet']['id']);
+    }
+
     public function test_farm_season_sheet_is_numbered_sheet_when_it_did_not_exist(): void
     {
         $this->fixture(1);
