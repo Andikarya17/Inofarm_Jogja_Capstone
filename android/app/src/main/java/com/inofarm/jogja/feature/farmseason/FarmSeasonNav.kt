@@ -30,6 +30,8 @@ internal data class FarmSeasonNav(
     val harvest: String? = null,
     /** Laporan musim: the list of closed farm seasons (Fase 3); a frozen copy opened from it returns here. */
     val reports: Boolean = false,
+    /** The frozen copy the season page was opened from (Buka halaman musim, QA 10 Dec 2026); Back returns to it. */
+    val fromArchive: String? = null,
 ) {
     /** The season page or a frozen copy; these replace the Beranda inside the shell. */
     val pageDestination: FinanceDestination?
@@ -48,6 +50,8 @@ internal data class FarmSeasonNav(
 
     fun openSeason(id: String) = FarmSeasonNav(open = id)
     fun openArchive(id: String) = copy(archive = id)
+    /** From a frozen copy to its farm season's page; Back from the page shows the copy again. */
+    fun openSeasonFromArchive(id: String) = copy(open = id, archive = null, harvest = null, fromArchive = archive)
     fun openHarvest(id: String) = copy(harvest = id)
     fun openReports() = FarmSeasonNav(reports = true)
     fun startCreate(greenhouseId: String? = null) = copy(create = true, createFor = greenhouseId)
@@ -63,13 +67,14 @@ internal data class FarmSeasonNav(
         create -> copy(create = false, createFor = null)
         archive != null -> copy(archive = null)
         harvest != null -> copy(harvest = null)
+        open != null && fromArchive != null -> copy(open = null, archive = fromArchive, fromArchive = null)
         else -> FarmSeasonNav()
     }
 
     companion object {
         val Saver = listSaver<FarmSeasonNav, String?>(
-            save = { listOf(it.open, it.archive, it.create.toString(), it.createFor, it.from, it.harvest, it.reports.toString()) },
-            restore = { FarmSeasonNav(it[0], it[1], it[2] == "true", it[3], it[4], it.getOrNull(5), it.getOrNull(6) == "true") },
+            save = { listOf(it.open, it.archive, it.create.toString(), it.createFor, it.from, it.harvest, it.reports.toString(), it.fromArchive) },
+            restore = { FarmSeasonNav(it[0], it[1], it[2] == "true", it[3], it[4], it.getOrNull(5), it.getOrNull(6) == "true", it.getOrNull(7)) },
         )
     }
 }

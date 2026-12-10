@@ -906,7 +906,9 @@ private fun switchText(resource: AdminResource): Pair<String, String> = when (re
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted: () -> Unit, keys: Set<String>?, summaryFirst: Boolean, greenhouseName: String) {
+internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted: () -> Unit, keys: Set<String>?, summaryFirst: Boolean, greenhouseName: String,
+    /** Buka kembali of a farm season shared by several greenhouses: opens its page and returns true, else false for the old path. */
+    reopenOnSeasonPage: ((String) -> Boolean)? = null) {
     val form = state.form ?: return
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
     var password by remember(form.id, state.pending) { mutableStateOf("") }
@@ -983,7 +985,14 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
                 }
                 if (form.resource == AdminResource.SEASON && form.version != null && form.action == "update" && !state.pending) {
                     val original = state.rows.find { it.optString("id") == form.id }
-                    if (original != null) TextButton(onClick = { vm.discard(); vm.open(original, if (original.optString("status") == "closed") "reopen" else "close") },
+                    val farmSeason = original?.optString("farm_season_id")?.takeIf { original.has("farm_season_id") && !original.isNull("farm_season_id") && it.isNotBlank() }
+                    if (original != null) TextButton(onClick = {
+                        val closed = original.optString("status") == "closed"
+                        // The server refuses the old reopen for a season shared by several greenhouses; its page has Buka kembali.
+                        if (!(closed && farmSeason != null && reopenOnSeasonPage?.invoke(farmSeason) == true)) {
+                            vm.discard(); vm.open(original, if (closed) "reopen" else "close")
+                        }
+                    },
                         enabled = !state.busy, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-season-status")) {
                         Text(if (original.optString("status") == "closed") "Buka kembali musim ini" else "Tutup musim ini")
                     }

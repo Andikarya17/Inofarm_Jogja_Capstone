@@ -1037,6 +1037,33 @@ class FarmSeasonUiTest {
         assertEquals(listOf("GET farm-season-archives/$archiveId"), api.calls.toList())
     }
 
+    @Test fun archiveOpensItsSeasonPageAndNamesUnsoldCacat() {
+        // QA 10 Dec 2026: P0-1, the closed season's page is reached from its copy; P2-3, a new copy names unsold Cacat.
+        val archive = archiveJson()
+        archive.getJSONObject("snapshot").getJSONObject("warnings").put("unsold", JSONArray().put(JSONObject().put("greenhouse_id", ghIds[1])
+            .put("name", "GH2").put("saleable_kg", "1.200000").put("defective_kg", "0.800000")))
+        val repository = repository(PageApi(pageSeason(false, emptyList()), archive = archive))
+        var opened: String? = null
+        rule.setContent { InofarmTheme {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                FarmSeasonArchiveScreen(session, vault.generation, repository, archiveId, {}, onOpenSeason = { opened = it })
+            }
+        } }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-season-archive-open-season").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Buka halaman musim").assertIsDisplayed()
+        screen("farm-season-archive-open-season.png")
+        rule.onNodeWithText("GH2 · 2 kg (Layak 1,2 kg, Cacat 0,8 kg) buah belum terjual").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Buka halaman musim").performScrollTo().performClick()
+        assertEquals(seasonA, opened)
+    }
+
+    @Test fun archiveWithoutSeasonCallbackHasNoSeasonRow() {
+        val repository = repository(PageApi(pageSeason(false, emptyList()), archive = archiveJson()))
+        rule.setContent { InofarmTheme { FarmSeasonArchiveScreen(session, vault.generation, repository, archiveId, {}) } }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("farm-season-archive-harvest").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithTag("farm-season-archive-open-season").assertCountEquals(0)
+    }
+
     // Fix round 1: write-flow risks, the shell bar at font 2,0 and the archive download.
     private fun seasonReads(api: PageApi) = api.calls.count { it == "GET farm-seasons/$seasonA" }
 

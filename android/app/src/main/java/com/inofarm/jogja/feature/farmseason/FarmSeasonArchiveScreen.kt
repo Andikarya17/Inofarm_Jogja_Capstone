@@ -51,6 +51,8 @@ internal data class ArchiveSpending(val lines: List<ArchiveLine>, val total: Arc
 /** What the frozen copy shows, read from the archive snapshot alone (never from live data). */
 internal data class ArchiveView(
     val seasonName: String,
+    /** The farm season this copy belongs to, for Buka halaman musim (QA 10 Dec 2026, P0-1); blank on a malformed copy. */
+    val farmSeasonId: String = "",
     val closedAt: String,
     val harvest: List<ArchiveLine>,
     val harvestTotal: ArchiveLine,
@@ -98,6 +100,7 @@ internal data class ArchiveView(
             val warnings = snapshot.optJSONObject("warnings")
             return ArchiveView(
                 seasonName = season.optString("name"),
+                farmSeasonId = season.optString("id"),
                 closedAt = closedAtLabel(season.optString("closed_at").ifBlank { archive.optString("closed_at") }),
                 // Kg without a known quality is only in the totals; its own line lets the rows add up to the total.
                 harvest = harvestRows + if (unknown.signum() > 0) listOf(ArchiveLine("Kualitas tidak tercatat", FarmFormat.kg(unknown.toPlainString()))) else emptyList(),
@@ -140,7 +143,9 @@ internal data class ArchiveView(
  */
 @Composable
 internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repository: FarmSeasonRepository, archiveId: String,
-                                     onBack: () -> Unit, backLabel: String = "Kembali ke halaman musim") {
+                                     onBack: () -> Unit, backLabel: String = "Kembali ke halaman musim",
+                                     /** Opens the farm season page, where a closed season is opened again (QA 10 Dec 2026, P0-1); null hides the row. */
+                                     onOpenSeason: ((String) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var view by remember(archiveId) { mutableStateOf<ArchiveView?>(null) }
@@ -216,6 +221,10 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
             when {
                 shown != null -> {
                     FarmInfoNote("Angka di halaman ini disimpan saat musim ditutup dan tidak berubah, walaupun musim dibuka kembali dan dikoreksi.")
+                    // The only way back to a closed season's page once it was left: Buka kembali lives there.
+                    if (onOpenSeason != null && shown.farmSeasonId.isNotBlank()) FarmRecordCard(Modifier.testTag("farm-season-archive-open-season")) {
+                        FarmActionRow("Buka halaman musim", "Lihat musim ini atau buka kembali untuk koreksi", FarmIcon.Calendar) { onOpenSeason(shown.farmSeasonId) }
+                    }
                     FrozenCard("Panen", shown.harvest, shown.harvestTotal, "farm-season-archive-harvest")
                     FrozenCard("Penjualan", shown.sales, shown.salesTotal, "farm-season-archive-sales")
                     FrozenCard("Biaya standar", shown.costs, shown.costTotal, "farm-season-archive-costs")

@@ -68,6 +68,22 @@ class ManagerNavigationTest {
         assertEquals(page, archive.back())
     }
 
+    @Test fun closedSeasonPageOpensFromItsCopyAndBackReturnsToTheCopy() {
+        // QA 10 Dec 2026 (P0-1): Laporan musim → salinan → Buka halaman musim → Kembali shows the copy, then the list.
+        val copy = FarmSeasonNav().openReports().openArchive("a1")
+        val page = copy.openSeasonFromArchive("s1")
+        assertEquals(FinanceDestination.Page("farm-season"), page.destination)
+        assertEquals("a1", page.fromArchive)
+        // A copy opened from this page (Salinan ke-2 after closing again) goes back to the page, then to the first copy.
+        val second = page.openArchive("a2")
+        assertEquals(page, second.back())
+        assertEquals(copy, page.back())
+        assertEquals(FarmSeasonNav().openReports(), copy.back())
+        val scope = androidx.compose.runtime.saveable.SaverScope { true }
+        val saved = with(FarmSeasonNav.Saver) { scope.save(page) }!!
+        assertEquals(page, FarmSeasonNav.Saver.restore(saved))
+    }
+
     @Test fun buatMusimOpensTheFormAndBackClosesOnlyTheForm() {
         val create = FarmSeasonNav().startCreate()
         assertEquals(FinanceDestination.Form("farm-season"), create.destination)
