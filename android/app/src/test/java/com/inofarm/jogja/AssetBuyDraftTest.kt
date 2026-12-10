@@ -77,6 +77,15 @@ class AssetBuyDraftTest {
         assertEquals(listOf("33333.33", "33333.33", "33333.34"), shares.map { it.residual.toPlainString() })
     }
 
+    @Test fun semua_gh_note_names_every_greenhouse_by_name() {
+        // QA 10 Dec 2026: Semua GH is every active greenhouse of the farm, so the form names them before Ringkasan.
+        val rows = listOf(JSONObject().put("id", "u").put("name", "UJI ALUR A").put("active", true), JSONObject().put("id", "g2").put("name", "GH2").put("active", true),
+            JSONObject().put("id", "g1").put("name", "GH1").put("active", true), JSONObject().put("id", "x").put("name", "GH9").put("active", false))
+        val eligible = AssetBuyOptions.eligible(rows)
+        val all = AssetBuyOptions.pickAll(draft(), eligible)
+        assertEquals("Dibagi rata ke 3 GH aktif: GH1, GH2, UJI ALUR A. Harga dan nilai sisa ikut dibagi.", AssetBuyOptions.splitNote(all, eligible))
+    }
+
     @Test fun from_reads_local_form_and_server_rows() {
         val local = draft().copy(allGreenhouses = true, entryBatchId = "b", splitIds = mapOf(gh2 to "e9"), reason = "r")
         val json = local.localJson()
