@@ -16,6 +16,8 @@ data class GreenhouseHarvest(
     val id: String, val name: String, val status: String, val sowingDates: List<LocalDate>,
     val saleable: BigDecimal, val defective: BigDecimal, val unsoldSaleable: BigDecimal, val varieties: List<VarietyHarvest>,
     val unknown: BigDecimal = BigDecimal.ZERO,
+    /** Cacat kg not sold yet (QA 10 Dec 2026, P2-3); zero from a server that predates it. */
+    val unsoldDefective: BigDecimal = BigDecimal.ZERO,
 ) {
     val total: BigDecimal get() = saleable + defective + unknown
     val harvested: Boolean get() = total.signum() > 0
@@ -25,6 +27,7 @@ data class GreenhouseHarvest(
 data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecimal, val unknown: BigDecimal, val greenhouses: List<GreenhouseHarvest>) {
     val total: BigDecimal get() = saleable + defective + unknown
     val unsoldSaleable: BigDecimal get() = greenhouses.fold(BigDecimal.ZERO) { sum, gh -> sum + gh.unsoldSaleable }
+    val unsoldDefective: BigDecimal get() = greenhouses.fold(BigDecimal.ZERO) { sum, gh -> sum + gh.unsoldDefective }
     val harvestedGreenhouses: Int get() = greenhouses.count { it.harvested }
 
     /** Layak, Cacat and not-yet-graded width of each greenhouse's bar as a share of the greenhouse with the most kg. */
@@ -44,7 +47,7 @@ data class FarmHarvestSummary(val saleable: BigDecimal, val defective: BigDecima
                         gh.kg("saleable_kg"), gh.kg("defective_kg"), gh.kg("unsold_saleable_kg"),
                         gh.optJSONArray("varieties").objects().map { VarietyHarvest(it.optString("name"), it.kg("saleable_kg"), it.kg("defective_kg"),
                             if (it.isNull("fruit_count") || !it.has("fruit_count")) null else it.optInt("fruit_count"), it.kg("unknown_kg")) },
-                        gh.kg("unknown_kg"))
+                        gh.kg("unknown_kg"), gh.kg("unsold_defective_kg"))
                 })
         }
 

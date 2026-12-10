@@ -504,12 +504,14 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame('17.000000', $gh1['saleable_kg']);
         $this->assertSame('1.400000', $gh1['defective_kg']);
         $this->assertSame('13.000000', $gh1['unsold_saleable_kg']);
+        $this->assertSame('1.400000', $gh1['unsold_defective_kg']);
         $this->assertSame([
             ['name' => 'Golden', 'saleable_kg' => '9.500000', 'defective_kg' => '0.700000', 'unknown_kg' => '0.000000', 'fruit_count' => 22],
             ['name' => 'Inthanon', 'saleable_kg' => '7.500000', 'defective_kg' => '0.700000', 'unknown_kg' => '0.000000', 'fruit_count' => null],
         ], $gh1['varieties']);
         $this->assertSame('3.000000', $gh2['saleable_kg']);
         $this->assertSame('2.000000', $gh2['unsold_saleable_kg']);
+        $this->assertSame('0.000000', $gh2['unsold_defective_kg']);
         $this->assertNull($gh2['varieties'][0]['fruit_count']);
 
         $this->getJson('/api/v2/farm-seasons/'.Str::uuid().'/harvest-summary')->assertNotFound();

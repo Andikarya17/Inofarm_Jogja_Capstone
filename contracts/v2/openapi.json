@@ -37700,6 +37700,11 @@
                       }
                     }
                   }
+                },
+                "unsold_defective_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "description": "Kg Cacat yang belum terjual di greenhouse ini. Tidak ada pada salinan beku sebelum 10 Desember 2026."
                 }
               }
             }
@@ -37773,6 +37778,11 @@
                 "saleable_kg": {
                   "type": "string",
                   "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "defective_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "description": "Kg Cacat yang belum terjual; saleable_kg tetap Layak. Greenhouse dengan sisa Cacat saja ikut tercantum. Tidak ada pada salinan beku sebelum 10 Desember 2026."
                 }
               }
             }

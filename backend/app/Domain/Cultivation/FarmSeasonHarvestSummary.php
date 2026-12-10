@@ -34,7 +34,9 @@ final class FarmSeasonHarvestSummary
         foreach ($members as $member) {
             $gh = ['greenhouse_id' => $member->greenhouse_id, 'name' => $member->name,
                 'sowing_dates' => ($groups[$member->id] ?? collect())->pluck('sowing_date')->filter()->unique()->sort()->values()->all(),
-                'status' => $member->status, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '0.000000', 'unsold_saleable_kg' => '0.000000'];
+                'status' => $member->status, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '0.000000', 'unsold_saleable_kg' => '0.000000',
+                // Cacat is sold too (Perorangan), so its rest is unsold stock as well (QA 10 Dec 2026, P2-3).
+                'unsold_defective_kg' => '0.000000'];
             $varieties = [];
             foreach (($groups[$member->id] ?? collect())->pluck('name')->unique()->sort() as $name) {
                 $varieties[$name] = ['name' => $name, 'saleable_kg' => '0.000000', 'defective_kg' => '0.000000', 'unknown_kg' => '0.000000', 'fruit_count' => null];
@@ -51,8 +53,8 @@ final class FarmSeasonHarvestSummary
                 // Rows from before quality was recorded stay on their greenhouse and variety as unknown kg (Fase 5, 2 Dec 2026).
                 $gh[$quality.'_kg'] = bcadd($gh[$quality.'_kg'], $kg, 6);
                 $varieties[$item->variety][$quality.'_kg'] = bcadd($varieties[$item->variety][$quality.'_kg'], $kg, 6);
-                if ($quality === 'saleable') {
-                    $gh['unsold_saleable_kg'] = bcadd($gh['unsold_saleable_kg'], bcsub($kg, (string) $item->sold_weight_kg, 6), 6);
+                if ($quality === 'saleable' || $quality === 'defective') {
+                    $gh['unsold_'.$quality.'_kg'] = bcadd($gh['unsold_'.$quality.'_kg'], bcsub($kg, (string) $item->sold_weight_kg, 6), 6);
                 }
             }
             ksort($varieties);

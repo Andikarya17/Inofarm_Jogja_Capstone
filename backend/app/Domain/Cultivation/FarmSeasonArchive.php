@@ -53,8 +53,9 @@ final class FarmSeasonArchive
         }
         $unsold = [];
         foreach ($harvest['greenhouses'] as $gh) {
-            if (bccomp($gh['unsold_saleable_kg'], '0', 6) > 0) {
-                $unsold[] = ['greenhouse_id' => $gh['greenhouse_id'], 'name' => $gh['name'], 'saleable_kg' => $gh['unsold_saleable_kg']];
+            if (bccomp($gh['unsold_saleable_kg'], '0', 6) > 0 || bccomp($gh['unsold_defective_kg'], '0', 6) > 0) {
+                $unsold[] = ['greenhouse_id' => $gh['greenhouse_id'], 'name' => $gh['name'], 'saleable_kg' => $gh['unsold_saleable_kg'],
+                    'defective_kg' => $gh['unsold_defective_kg']];
             }
         }
 

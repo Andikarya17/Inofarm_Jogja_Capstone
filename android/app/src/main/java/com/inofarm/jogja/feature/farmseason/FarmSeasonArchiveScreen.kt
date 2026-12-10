@@ -109,7 +109,7 @@ internal data class ArchiveView(
                 costTotal = ArchiveLine("TC musim · ${byGreenhouse.size} greenhouse", money(farm, "tc")),
                 activities = ordered.map { ArchiveLine(ACTIVITY_LABELS[it] ?: it, FarmFormat.number(BigDecimal(activityCounts.getValue(it)), 0)) },
                 warnings = warnings?.optJSONArray("unfinished_greenhouses").objects().map { "${it.optString("name")} · panen ${it.optInt("open_groups")} kelompok belum selesai" } +
-                    warnings?.optJSONArray("unsold").objects().map { "${it.optString("name")} · ${FarmFormat.kg(it.optString("saleable_kg"))} buah belum terjual" },
+                    warnings?.optJSONArray("unsold").objects().map { UnsoldStock.from(it).let { stock -> "${stock.name} · ${stock.text()} buah belum terjual" } },
                 closeNotes = if (snapshot.isNull("close_notes")) null else snapshot.optString("close_notes").takeIf { it.isNotBlank() },
                 copyNumber = archive.optInt("copy_number", 1),
                 spending = snapshot.optJSONObject("spending")?.let { spent ->

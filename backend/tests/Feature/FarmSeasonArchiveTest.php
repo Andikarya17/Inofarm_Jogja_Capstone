@@ -50,11 +50,11 @@ class FarmSeasonArchiveTest extends FinanceTestCase
         }
     }
 
-    private function harvest(string $key, string $kg): void
+    private function harvest(string $key, string $kg, string $quality = 'saleable'): void
     {
         $item = (string) Str::uuid();
         $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $this->groups[$key]['group'], 'occurred_at' => '2026-11-20T12:00:00+07:00',
-            'notes' => '', 'items' => [['id' => $item, 'quality' => 'saleable', 'fruit_count' => 10, 'weight_kg' => $kg]]]))->assertCreated();
+            'notes' => '', 'items' => [['id' => $item, 'quality' => $quality, 'fruit_count' => 10, 'weight_kg' => $kg]]]))->assertCreated();
         $this->groups[$key]['item'] = $item;
     }
 
@@ -133,10 +133,37 @@ class FarmSeasonArchiveTest extends FinanceTestCase
         $data = $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/close-check')->assertOk()->json('data');
 
         $this->assertSame([['greenhouse_id' => $this->gh['gh2']['gh'], 'name' => 'GH 2', 'open_groups' => 1]], $data['unfinished_greenhouses']);
-        $this->assertSame([['greenhouse_id' => $gh1, 'name' => 'GH 1', 'saleable_kg' => '15.000000']], $data['unsold']);
+        $this->assertSame([['greenhouse_id' => $gh1, 'name' => 'GH 1', 'saleable_kg' => '15.000000', 'defective_kg' => '0.000000']], $data['unsold']);
         $this->assertSame([['greenhouse_id' => $gh1, 'name' => 'GH 1']], $data['running_periods']);
         $this->assertSame($before, $counts());
         $this->getJson('/api/v2/farm-seasons/'.Str::uuid().'/close-check')->assertNotFound();
+    }
+
+    public function test_unsold_counts_cacat_in_close_check_archive_and_pdf(): void
+    {
+        // QA 10 Dec 2026 (P2-3): Cacat is sold too, so its rest is unsold stock; GH 2 has only Cacat left.
+        $this->fixture();
+        $this->harvest('gh1', '20');
+        $this->harvest('gh1', '3', 'defective');
+        $this->harvest('gh2', '6', 'defective');
+        $expected = [['greenhouse_id' => $this->gh['gh1']['gh'], 'name' => 'GH 1', 'saleable_kg' => '20.000000', 'defective_kg' => '3.000000'],
+            ['greenhouse_id' => $this->gh['gh2']['gh'], 'name' => 'GH 2', 'saleable_kg' => '0.000000', 'defective_kg' => '6.000000']];
+
+        $this->assertSame($expected, $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/close-check')->assertOk()->json('data.unsold'));
+        $summary = $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/harvest-summary')->assertOk()->json('data.greenhouses');
+        $this->assertSame(['3.000000', '6.000000'], array_column($summary, 'unsold_defective_kg'));
+
+        $this->close();
+        $archive = app(\App\Domain\Cultivation\FarmSeasonArchive::class)->show($this->account(), DB::table('farm_season_archives')->where('farm_season_id', $this->farmId)->value('id'));
+        $this->assertEquals($expected, $archive['snapshot']['warnings']['unsold']);
+        $html = (new \App\Domain\Cultivation\FarmSeasonReportPdf)->html($archive);
+        $this->assertStringContainsString('GH 1 · 23 kg buah belum terjual (Layak 20 kg, Cacat 3 kg)', $html);
+        $this->assertStringContainsString('GH 2 · 6 kg buah belum terjual (Layak 0 kg, Cacat 6 kg)', $html);
+
+        // A copy from before 10 Dec 2026 has no Cacat figure: its line stays as it was printed.
+        $archive['snapshot']['warnings']['unsold'] = [['greenhouse_id' => $this->gh['gh1']['gh'], 'name' => 'GH 1', 'saleable_kg' => '20.000000']];
+        $html = (new \App\Domain\Cultivation\FarmSeasonReportPdf)->html($archive);
+        $this->assertStringContainsString('GH 1 · 20 kg buah belum terjual</p>', $html);
     }
 
     public function test_close_writes_one_archive_with_matching_hash(): void

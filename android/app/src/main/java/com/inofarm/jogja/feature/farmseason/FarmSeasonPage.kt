@@ -371,7 +371,7 @@ private fun SeasonBody(
 internal fun closeSummary(check: CloseCheck): String? {
     val parts = buildList {
         if (check.unfinished.isNotEmpty()) add("${check.unfinished.size} greenhouse panennya belum selesai")
-        val unsold = check.unsold.fold(BigDecimal.ZERO) { sum, (_, kg) -> sum + kg }
+        val unsold = check.unsold.fold(BigDecimal.ZERO) { sum, stock -> sum + stock.total }
         if (unsold.signum() > 0) add("${FarmFormat.kg(unsold.toPlainString())} belum terjual")
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ", prefix = "Saat ini: ")
