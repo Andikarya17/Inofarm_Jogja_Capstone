@@ -102,7 +102,8 @@ Identitas pencatat berasal dari sesi server. `performed_by`/petugas bila berbeda
 
 ## 4. Aturan operasional
 
-- GH memiliki banyak musim; musim memiliki beberapa kelompok; kelompok mempunyai varietas, populasi, tanggal semai/pindah. Label musim boleh berubah tanpa mengubah identitas.
+- **Musim kebun** (30 November–2 Desember 2026, menggantikan "musim per GH"): musim adalah wadah tingkat kebun dengan nama bebas dan tanggal mulai. GH masuk sebagai anggota; baris musim per GH menjadi keanggotaan satu GH di satu musim kebun. Boleh dua musim kebun berjalan, tetapi satu GH hanya ikut satu musim berjalan. Urutan: GH dibuat dulu (wizard, "Nanti saja" atau masuk musim berjalan) → Buat musim dengan minimal satu GH bebas → Tambah greenhouse dari Halaman musim → Mulai semai per GH. Musim ditutup kapan saja menjadi salinan beku; buka kembali lalu tutup lagi membuat salinan baru. Keuangan musim berjalan hanya menghitung GH aktif, musim selesai menghitung semua anggota.
+- Keanggotaan GH di musim memiliki satu atau dua kelompok tanam; kelompok mempunyai varietas, populasi, tanggal semai/pindah. Nama musim boleh berubah tanpa mengubah identitas.
 - HSS = selisih tanggal kegiatan dan semai +1; HST = selisih tanggal kegiatan dan pindah +1; tanggal kalender Asia/Jakarta. Sebelum pindah, HST `null`/belum berlaku. Pindah tidak boleh sebelum semai. Kebijakan kegiatan sebelum semai dikonfirmasi, tidak membuat umur positif palsu.
 - Stadia dipilih dari kondisi aktual, tidak ditetapkan otomatis oleh umur. Jadwal opsional pada aktivitas spontan. Satu jadwal dapat memiliki beberapa realisasi; aturan completion belum diputuskan.
 - PPM/jumlah bahan tidak negatif; pH 0–14; numerik berhingga; kosong berbeda dari nol; kolom wajib mengikuti jenis kegiatan. Rentang agronomis tidak di-hardcode.
@@ -112,6 +113,8 @@ Identitas pencatat berasal dari sesi server. `performed_by`/petugas bila berbeda
 
 ## 5. Aturan keuangan
 
+**Alur yang berlaku sejak 8–9 Desember 2026** (keputusan pengguna; rincian di `CLAUDE.md` dan spec Fase 1–5 di `docs/superpowers/specs/`): angka resmi adalah lembar biaya standar FC/VC per musim kebun, berlaku utuh untuk setiap GH (TC kebun = TC per GH × GH yang dihitung), ditambah penjualan. Laba, R/C, B/C, BEP dan TR tidak tampil di layar maupun PDF laporan musim. Uang nyata hanya pembanding dan tidak mengubah TC: Catat → Uang keluar → **Belanja/biaya** (satu GH atau Semua GH dibagi rata, alokasi otomatis ke baris lembar) atau **Beli aset** (penyusutan otomatis saat musim ditutup, anggaran tahun ÷ 4). **Laporan musim** = salinan saat ditutup + PDF; **Kelayakan kebun** menghitung NPV/IRR/PP/DPP per tahun untuk seluruh kebun tanpa disimpan. Paragraf di bawah adalah aturan dasar yang tetap berlaku untuk catatan lama dan jalur manual.
+
 Pengeluaran adalah pembayaran aktual; alokasi memiliki dasar dan tujuan musim. Pembelian aset tidak masuk biaya operasi penuh sekaligus penyusutan. FC mencakup biaya tetap teralokasi dan penyusutan, VC biaya variabel teralokasi. Semua total server-authoritative dan memakai desimal tetap.
 
 Panen bukan penjualan. Detail penjualan merujuk detail panen satu musim; hanya penjualan lunas dalam model awal. Transaksi bersamaan dan koreksi harus menjaga saldo panen serta plafon alokasi. Retur/kerusakan dan kebijakan penjualan lunas tetap keputusan mitra terbuka.
@@ -120,8 +123,8 @@ Rumus, tipe dan syarat di [DATA_CONTRACTS](DATA_CONTRACTS.md). Musim berjalan di
 
 ## 6. UX dan layar
 
-Pekerja: Login → pilih GH/musim/kelompok → beranda jadwal + antrean → formulir jenis kegiatan/panen → review → simpan draf atau antrekan → detail status → riwayat/koreksi/konflik.
-Pengelola: kemampuan operasional + master/penugasan + pengeluaran/alokasi + aset + penjualan + evaluasi musim + investasi + ekspor + administrasi/backup.
+Pekerja: Login → pilih greenhouse (musim dan kelompok otomatis) → Catat kegiatan/panen → Periksa → simpan draf atau Kirim → detail status → riwayat/koreksi.
+Pengelola: Buat musim dan masukkan GH → Mulai semai → Catat (pilih musim, lalu GH): kegiatan, panen, penjualan lintas GH, Uang keluar (Belanja/biaya, Beli aset) → Keuangan per musim kebun (biaya standar, penjualan, Biaya nyata, Excel) → Tutup musim → Laporan musim (PDF/Excel) dan Kelayakan kebun; ditambah Cek catatan, Kelola (GH, orang, pembeli, harga perorangan, master, pemeliharaan).
 
 Layar wajib: login, beranda, konteks, jadwal/target, form kegiatan, panen grade, riwayat/detail/audit, konflik versi, antrean, pengeluaran/alokasi/bukti, penjualan/saldo, aset/penyusutan, evaluasi, investasi, master/admin. Layout boleh bertahap, semua KF tetap target.
 
