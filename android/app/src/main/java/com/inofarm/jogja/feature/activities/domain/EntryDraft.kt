@@ -31,7 +31,7 @@ data class EntryDraft(
     val abMixQuantity: String = "", val abMixUnit: String = "",
     /** Extra nutrients mixed into the AB Mix, typed by hand; rows from before 20 Nov 2026 may name a master material. */
     val nutrition: List<MaterialDraft> = emptyList(),
-    val sprayOpen: Boolean = false, val sprayDate: String = LocalDate.now(ActivityDraft.WIB).toString(), val sprayPeriod: String = "",
+    val sprayOpen: Boolean = false, val sprayDate: String = date, val sprayPeriod: String = "",
     val sprayGroups: Set<String> = emptySet(), val spray: List<MaterialDraft> = emptyList(),
     val stage: String = "", val notes: String = "", val runningPeriodVersion: Long? = null,
     val sectionIds: Map<String, String> = emptyMap(),
@@ -50,6 +50,12 @@ data class EntryDraft(
             byMoment[moment] ?: if (index == 0 && plain != null) plain.copy(moment = moment) else MeasurementDraft(moment)
         })
     }
+    /**
+     * A new activity date; the spray date follows it while it still equals the old activity date, so a spray date the
+     * user picked is kept (QA 10 Dec 2026, P2-8).
+     */
+    fun withDate(value: String): EntryDraft = copy(date = value, sprayDate = if (sprayDate == date) value else sprayDate)
+
     val hasSpray: Boolean get() = sprayOpen && (spray.isNotEmpty() || sprayGroups.isNotEmpty())
     private val hasAbMix: Boolean get() = abMixQuantity.isNotBlank() || abMixUnit.isNotBlank()
 
