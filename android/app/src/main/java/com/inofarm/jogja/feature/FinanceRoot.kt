@@ -1448,27 +1448,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     // Read once by the new screen; cleared after this composition so a dock tap back here does not fade again.
                     val chipFade = historyChipFade
                     if (chipFade) SideEffect { historyChipFade = false }
-                    HistoryScreen(session,context,if (isActivity) history else harvestHistory,
-                        if (isActivity) historyVm else harvestHistoryVm,activity.queue,
-                        onEdit={record,replace ->
-                            if (isActivity) { vm.open(record,replace);historyVm.close() }
-                            else { harvestVm.open(record,replace);harvestHistoryVm.close() }
-                        },
-                        kind=if (isActivity) OperationalKind.ACTIVITY else OperationalKind.HARVEST,
-                        onEditEntry=if (manager && isActivity) {batch -> vm.reopenEntry(batch,{id -> context.materials.find {it.optString("id")==id}?.optString("name")},{id -> context.units.find {it.optString("id")==id}?.optString("name")})} else null,
-                        recordScope=if (manager && canRecordFromHome) listOfNotNull(homeSnapshot?.selected?.text("name"),homeSnapshot?.period?.text("season_name")).joinToString(" · ")
-                        else null,
-                        onSync=onSync, canopy = true, contentFade = chipFade,
-                        historyKindPicker = if (tab == 5) ({
+                    val kindPicker: @Composable () -> Unit = {
                             val choose: (String) -> Unit = { id ->
-                                if (id in setOf("activity", "measurement", "harvest") && id != historyChip) { historyChipFade = true; chipHaptics.segmentTick() }
+                                if (id in setOf("activity", "measurement", "harvest", "vc") && id != historyChip) { historyChipFade = true; chipHaptics.segmentTick() }
                                 when (id) {
                                     "mine" -> { historyVm.mine(!history.mine); harvestHistoryVm.mine(!history.mine) }
                                     "activity", "measurement" -> {
                                         historyChip = id
                                         historyVm.filter(history.filter.copy(type = if (id == "measurement") ActivityType.MEASUREMENT.wire else null), history.filterSeason)
                                     }
-                                    "harvest" -> historyChip = id
+                                    "harvest", "vc" -> historyChip = id
                                     else -> {
                                         financeKind = when (id) { "expense" -> OperationalKind.EXPENSE.wire; "sale" -> OperationalKind.SALE.wire; else -> OperationalKind.ASSET.wire }
                                         financeLink++
@@ -1478,14 +1467,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             }
                             if (manager) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                                 val seasonList = farmSeasons?.list?.seasons.orEmpty()
+                                // Revisi 11 Des 2026: Riwayat lists running seasons only (null until the season list has loaded).
+                                val running = farmSeasons?.list?.let { list -> list.seasons.filter { it.open }.map { it.id }.toSet() }
                                 // A planting group synced after the chip was tapped joins its season's list without another tap.
-                                LaunchedEffect(context.seasons, context.groups) {
-                                    historyVm.refreshSeason(context.seasons, context.groups)
-                                    harvestHistoryVm.refreshSeason(context.seasons, context.groups)
+                                LaunchedEffect(context.seasons, context.groups, running) {
+                                    historyVm.refreshSeason(running, context.seasons, context.groups)
+                                    harvestHistoryVm.refreshSeason(running, context.seasons, context.groups)
                                 }
-                                if (seasonList.isNotEmpty()) com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
-                                    historyVm.applySeason(picked, context.seasons, context.groups)
-                                    harvestHistoryVm.applySeason(picked, context.seasons, context.groups)
+                                com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
+                                    historyVm.applySeason(picked, running, context.seasons, context.groups)
+                                    harvestHistoryVm.applySeason(picked, running, context.seasons, context.groups)
                                 }
                                 com.inofarm.jogja.feature.history.CanopyTypeChips(historyChip, choose)
                             }
@@ -1496,7 +1487,28 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     harvestHistoryVm.filter(harvestHistory.filter.copy(greenhouseId = picked), harvestHistory.filterSeason)
                                 }
                             }
-                        }) else null,
+                        }
+                    // Revisi 11 Des 2026: "Biaya GH" lists the VC payments of running seasons per greenhouse.
+                    if (manager && historyChip == "vc") {
+                        val openSeasons = farmSeasons?.list?.seasons?.filter { it.open }
+                        com.inofarm.jogja.feature.history.VcHistoryList(session, runtime.expenseHistory,
+                            listOf(expenseHistory.changed, vc.changed, context.lastSyncedAt, expenseHistory.selected == null),
+                            openSeasons?.map { it.id }?.toSet(),
+                            openSeasons.orEmpty().flatMap { season -> season.members.filter { it.open && it.greenhouseActive }.map { it.greenhouseId to season.id } }.toMap(),
+                            { id -> context.greenhouses.find { it.optString("id") == id }?.optString("name") ?: "Greenhouse" },
+                            onOpen = { id -> expenseHistoryVm.select(id) }, onAdd = { gh, season -> vcVm.new(gh, season) }, header = kindPicker)
+                    } else HistoryScreen(session,context,if (isActivity) history else harvestHistory,
+                        if (isActivity) historyVm else harvestHistoryVm,activity.queue,
+                        onEdit={record,replace ->
+                            if (isActivity) { vm.open(record,replace);historyVm.close() }
+                            else { harvestVm.open(record,replace);harvestHistoryVm.close() }
+                        },
+                        kind=if (isActivity) OperationalKind.ACTIVITY else OperationalKind.HARVEST,
+                        onEditEntry=if (manager && isActivity) {batch -> vm.reopenEntry(batch,{id -> context.materials.find {it.optString("id")==id}?.optString("name")},{id -> context.units.find {it.optString("id")==id}?.optString("name")})} else null,
+                        recordScope=if (manager && canRecordFromHome) listOfNotNull(homeSnapshot?.selected?.text("name"),homeSnapshot?.period?.text("season_name")).joinToString(" · ")
+                        else null,
+                        onSync=onSync, canopy = true, contentFade = chipFade,
+                        historyKindPicker = kindPicker,
                         header = {
                             if (manager && historyChip == "measurement") item("measurement-trend-link") {
                                 com.inofarm.jogja.feature.managerhome.HarvestRow("Tren pengukuran", "EC sebelum dan sesudah inject per greenhouse", null,
