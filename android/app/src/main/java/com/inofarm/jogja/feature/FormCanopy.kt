@@ -635,7 +635,7 @@ internal fun FarmRoleCards(selected: String, roles: Map<String, String>, tag: St
 internal data class SummaryPart(val icon: FarmIcon, val tone: FarmTone, val title: String, val lines: List<String>, val tag: String)
 
 /** Mockup RingkasanForm: every part of the entry as one row in a single card, each with its own "Ubah". */
-@Composable internal fun FarmSummaryCard(parts: List<SummaryPart>, onEdit: () -> Unit) {
+@Composable internal fun FarmSummaryCard(parts: List<SummaryPart>, onEdit: () -> Unit, editable: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
         Column {
@@ -650,7 +650,7 @@ internal data class SummaryPart(val icon: FarmIcon, val tone: FarmTone, val titl
                             Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
                         }
                     }
-                    TextButton(onEdit, Modifier.heightIn(min = FarmSpace.Touch).semantics { contentDescription = "Ubah ${part.title}" }) {
+                    if (editable) TextButton(onEdit, Modifier.heightIn(min = FarmSpace.Touch).semantics { contentDescription = "Ubah ${part.title}" }) {
                         Text("Ubah", style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp), fontWeight = FontWeight.SemiBold, color = colors.primary)
                     }
                 }

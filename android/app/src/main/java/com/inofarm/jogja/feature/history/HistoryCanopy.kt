@@ -303,7 +303,9 @@ internal fun WorkerGreenhouseChips(context: CultivationUiState, selected: String
 @Composable
 internal fun CanopyEntryGroup(
     records: List<LocalRecord>, context: CultivationUiState, ownAccount: String?, checks: Map<String, String>,
-    first: Boolean, last: Boolean, canCancel: Boolean, busy: Boolean, onOpen: (LocalRecord) -> Unit, onCancelAll: (String) -> Unit,
+    first: Boolean, last: Boolean, canCancel: Boolean, busy: Boolean, onOpen: (LocalRecord) -> Unit,
+    /** Manager (revisi pengguna 11 Des 2026): the row opens the whole entry as one page instead of listing its parts. */
+    onOpenEntry: (() -> Unit)? = null, onCancelAll: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var open by androidx.compose.runtime.saveable.rememberSaveable(records.first().body.optString("entry_batch_id")) { androidx.compose.runtime.mutableStateOf(false) }
@@ -326,25 +328,25 @@ internal fun CanopyEntryGroup(
         ?: context.greenhouses.find { it.optString("id") == records.first().greenhouseId }?.optString("name")
     val recorder = head.optString("recorded_by_name").takeUnless { head.isNull("recorded_by_name") || it.isBlank() }
     Column(Modifier.fillMaxWidth().testTag("finance-entry-${head.optString("entry_batch_id")}")) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.heightIn(min = 64.dp)
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { if (onOpenEntry != null) onOpenEntry() else open = !open }.heightIn(min = 64.dp)
             .padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Medium)
             .semantics(mergeDescendants = true) { contentDescription = "Isian kegiatan, ${records.size} bagian: $parts, ${status.first}" },
             horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
             FarmIconTile(FarmIcon.Schedule, tone = FarmTone.Info, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Isian kegiatan · ${records.size} bagian", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (onOpenEntry != null) "Isian kegiatan" else "Isian kegiatan · ${records.size} bagian", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(parts.replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.bodyMedium)
                 listOfNotNull(greenhouse, recorder).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Text(if (open) "Tutup rincian" else "Lihat ${records.size} bagian", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                if (onOpenEntry == null) Text(if (open) "Tutup rincian" else "Lihat ${records.size} bagian", style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 clock?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
                 FarmStatusChip(status.first, tone = status.second)
             }
         }
-        if (open) {
+        if (open && onOpenEntry == null) {
             Column(Modifier.padding(start = FarmSpace.Large)) {
                 records.forEachIndexed { i, r ->
                     CanopyRecordRow(r, OperationalKind.ACTIVITY, context, ownAccount, checks, i == 0, i == records.lastIndex) { onOpen(r) }

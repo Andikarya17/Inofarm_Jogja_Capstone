@@ -115,7 +115,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
         header = {
             if (cancel == null) FarmFormHeader(if (run != null) "Cek nutrisi semua greenhouse" else "Catat kegiatan", state.saved, "finance-draft-status",
                 "finance-close", vm::saveEntryAndClose, !state.busy)
-            else FarmFormHeader("Catat kegiatan", state.saved, "finance-draft-status", "finance-close", cancel, !state.busy,
+            else FarmFormHeader(if (entry.editing) "Ubah isian" else "Catat kegiatan", state.saved, "finance-draft-status", "finance-close", cancel, !state.busy,
                 showDraftStatus = false, closeLabel = "Batal", step = 1)
         },
         bar = {
@@ -330,20 +330,22 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
     state.message?.let { Notice(it, true) }
 }
 
-/** Manager Ringkasan and worker Periksa: every section the entry will send, before it is saved. */
-@Composable
-internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm: ActivityViewModel, worker: Boolean) {
-    val entry = state.entry ?: return
-    val greenhouse = context.greenhouses.find { it.optString("id") == entry.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
+/** One line per material: master or typed name, then the dose and unit when given. */
+internal fun entryMaterialText(context: CultivationUiState, row: MaterialDraft): String {
+    val name = context.materials.firstOrNull { it.optString("id") == row.materialId }?.optString("name") ?: row.name.trim().ifBlank { "Bahan" }
+    val unit = context.units.firstOrNull { it.optString("id") == row.unitId }?.optString("name") ?: row.unitName.ifBlank { null }
+    return if (row.quantity.isBlank()) name else "$name ${row.quantity}${unit?.let { " $it" }.orEmpty()}"
+}
+
+/**
+ * The manager summary rows of an entry (mockup RingkasanForm), shared by Ringkasan before saving and by the entry page
+ * in Riwayat. The age row names the greenhouse instead of "seluruh greenhouse" (revisi pengguna 11 Des 2026).
+ */
+internal fun entrySummaryParts(entry: EntryDraft, context: CultivationUiState, greenhouse: String): List<SummaryPart> {
     val names = context.entryVarieties(entry).associate { it.getString("id") to it.getString("name") }
-    fun material(row: MaterialDraft): String {
-        val name = context.materials.firstOrNull { it.optString("id") == row.materialId }?.optString("name") ?: row.name.trim().ifBlank { "Bahan" }
-        val unit = context.units.firstOrNull { it.optString("id") == row.unitId }?.optString("name") ?: row.unitName.ifBlank { null }
-        return if (row.quantity.isBlank()) name else "$name ${row.quantity}${unit?.let { " $it" }.orEmpty()}"
-    }
-    // Manager summary (mockup RingkasanForm): one card, one row per part with "Ubah"; the worker keeps the sections.
-    val parts: List<SummaryPart> = if (worker) emptyList() else buildList {
-        add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Umur tanaman", listOf("${entry.ageBasis.uppercase()} ${entry.ageDay} · seluruh greenhouse"), "summary-age"))
+    fun material(row: MaterialDraft) = entryMaterialText(context, row)
+    return buildList {
+        add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Umur tanaman", listOf("${entry.ageBasis.uppercase()} ${entry.ageDay} · $greenhouse"), "summary-age"))
         if (entry.hasMeasurement) add(SummaryPart(FarmIcon.Droplet, FarmTone.Info, "Pengukuran", entry.measurements.filter { it.filled }.map { block ->
             listOfNotNull(MeasureMoments[block.moment]?.let { "$it:" }, "EC ${measureText(block.ec)}", block.ppm.takeIf { it.isNotBlank() }?.let { "· PPM ${measureText(it)}" },
                 block.ph.takeIf { it.isNotBlank() }?.let { "· pH ${measureText(it)}" }, block.waterTemperature.takeIf { it.isNotBlank() }?.let { "· suhu air $it °C" }).joinToString(" ")
@@ -355,6 +357,17 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         if (entry.stage.isNotBlank()) add(SummaryPart(FarmIcon.Leaf, FarmTone.Good, "Stadia/Fase", listOf(entry.stage), "summary-stage"))
         if (entry.notes.isNotBlank()) add(SummaryPart(FarmIcon.Edit, FarmTone.Neutral, "Catatan", listOf(entry.notes), "summary-notes"))
     }
+}
+
+/** Manager Ringkasan and worker Periksa: every section the entry will send, before it is saved. */
+@Composable
+internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm: ActivityViewModel, worker: Boolean) {
+    val entry = state.entry ?: return
+    val greenhouse = context.greenhouses.find { it.optString("id") == entry.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
+    val names = context.entryVarieties(entry).associate { it.getString("id") to it.getString("name") }
+    fun material(row: MaterialDraft) = entryMaterialText(context, row)
+    // Manager summary (mockup RingkasanForm): one card, one row per part with "Ubah"; the worker keeps the sections.
+    val parts: List<SummaryPart> = if (worker) emptyList() else entrySummaryParts(entry, context, greenhouse)
     FarmReviewFrame("kegiatan", "$greenhouse · ${whenLabel(entry.date, entry.time)}", FarmIcon.CheckList, state.busy, "finance-queue", "finance-back",
         vm::backToForm, vm::queueEntry, mainLabel = if (worker) "Kirim" else "Simpan", summary = !worker,
         hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.",
@@ -366,7 +379,7 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         }
         FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {
             FarmFact("Umur tanaman", "${entry.ageBasis.uppercase()} ${entry.ageDay}")
-            FarmFact("Berlaku untuk", "Seluruh greenhouse")
+            FarmFact("Greenhouse", greenhouse)
             if (entry.notes.isNotBlank()) FarmFact("Catatan", entry.notes)
         }
         if (entry.hasMeasurement) FarmFormSection("Pengukuran", icon = FarmIcon.Droplet, tone = FarmTone.Info) {

@@ -496,6 +496,47 @@ class LocalFinanceStore(private val helper: FinanceDatabase, private val cipher:
         afterRecordWrite()
         queued
     }
+    /**
+     * "Ubah" on an entry saved earlier (revisi pengguna 11 Des 2026): changed sections are updated, new sections are
+     * created with the same entry_batch_id and sections taken out are cancelled, all queued in one local transaction.
+     * [updates] and [cancels] carry the server version each operation is based on. The entry's local draft goes away.
+     */
+    fun queueEntryEdit(scope:String,entryId:String,gh:String,expectedEntryRevision:Long?,updates:List<Pair<QueuedSection,Long>>,
+                       creates:List<QueuedSection>,cancels:List<Pair<QueuedSection,Long>>,kind:String="activity"):List<LocalRecord> = transaction {
+        requireMutationKind(scope,kind)
+        require(updates.isNotEmpty() || creates.isNotEmpty() || cancels.isNotEmpty()) {"Belum ada yang diubah."}
+        val entry=record(scope,entryId)
+        if(entry!=null) require(entry.kind==kind && entry.syncState==SyncState.LOCAL && entry.revision==expectedEntryRevision && entry.latestOperationId==null) {"Draf berubah. Perbarui sebelum mengirim."}
+        else require(expectedEntryRevision==null) {"Draf berubah. Perbarui sebelum mengirim."}
+        fun current(id:String,version:Long):LocalRecord {
+            val old=record(scope,id) ?: error("Bagian isian ini belum ada di HP. Tarik layar ke bawah, lalu coba lagi.")
+            require(old.kind==kind && old.syncState==SyncState.ACCEPTED && pending(scope,id).isEmpty() && old.serverVersion==version) {"Isian ini berubah sejak dibuka. Tutup, perbarui, lalu ubah lagi."}
+            return old
+        }
+        val queued=mutableListOf<LocalRecord>()
+        updates.forEach { (section,version) ->
+            val old=current(section.id,version)
+            val saved=persistDraft(scope,section.id,gh,section.body,old.revision,version,kind)
+            queued+=putQueued(scope,saved,"update",section.payload)
+        }
+        creates.forEach { section ->
+            require(record(scope,section.id)==null) {"Isian ini sudah tersimpan untuk dikirim."}
+            val saved=persistDraft(scope,section.id,gh,section.body,null,null,kind)
+            queued+=putQueued(scope,saved,"create",section.payload)
+        }
+        cancels.forEach { (section,version) ->
+            val old=current(section.id,version)
+            archive(scope,old,"cancel")
+            val saved=persistDraft(scope,section.id,gh,old.body,old.revision,version,kind)
+            queued+=putQueued(scope,saved,"cancel",section.payload)
+        }
+        if(entry!=null) {
+            db.delete("local_record_revisions","scope=? AND entity_id=?",arrayOf(scope,entryId))
+            db.delete("local_records","scope=? AND entity_id=?",arrayOf(scope,entryId))
+        }
+        afterRecordWrite()
+        queued
+    }
     private fun putQueued(scope:String,saved:LocalRecord,action:String,payload:JSONObject,blobId:String?=null):LocalRecord {
         requireMutationKind(scope,saved.kind)
         require(canAccess(scope,saved.greenhouseId) && saved.syncState !in setOf(SyncState.SCOPE_REVOKED,SyncState.EPOCH_REVIEW)) {"Draf tersimpan di perangkat. Akses atau data pemulihan perlu dicek sebelum dikirim."}

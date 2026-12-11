@@ -99,6 +99,11 @@ class HistoryRepository(val vault:FinanceSessionVault,private val store:LocalFin
         store.cachedAll(session.scope.key,"depreciation_allocation",greenhouseId).filter {it.optString("asset_id")==assetId}.sortedByDescending {it.optString("period_start")}
     }
     /** A record on the device by id, for a payment that belongs to an asset bought through Catat aset. */
+    /** Every record of one Catat kegiatan entry (same entry_batch_id), its local "Ubah" draft left out. */
+    suspend fun entryOf(session:FinanceSession,batchId:String):List<LocalRecord> = withContext(Dispatchers.IO) {
+        store.records(session.scope.key,100,filter=com.inofarm.jogja.core.database.LocalHistoryFilter(entryBatchId=batchId))
+            .filter { it.id!=batchId && !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(it.body) }
+    }
     suspend fun recordOf(session:FinanceSession,id:String):LocalRecord? = withContext(Dispatchers.IO) { if(id.isBlank()) null else store.record(session.scope.key,id) }
     suspend fun season(session:FinanceSession,ticket:Long,reviewed:JSONObject,reason:String)=withContext(Dispatchers.IO) {
         check(session,ticket);require(session.role==UserRole.MANAGER) {"Tindakan ini memerlukan pengelola."}

@@ -92,6 +92,27 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
             errors=emptyMap(),saved=false,reviewing=false,message=null)
         entryOrigin.start(null,state.value.entry)
     }
+    /** Master names for a reopened entry: the AB Mix row and its unit go back to their own fields. */
+    private var entryNames:Pair<(String)->String?,(String)->String?> = Pair({ _ -> null },{ _ -> null })
+    /**
+     * "Ubah" on an entry saved earlier (revisi pengguna 11 Des 2026): opens the same form filled with that entry, or the
+     * draft of an earlier "Ubah" still on this phone.
+     */
+    fun reopenEntry(batchId:String,materialName:(String)->String?,unitName:(String)->String?) {
+        val session=vault.current ?: return;val ticket=vault.generation
+        entryNames=materialName to unitName
+        viewModelScope.launch {
+            try {
+                val opened=repository.openEntryEdit(session,batchId,materialName,unitName)
+                if(!vault.matches(ticket,session.scope)) return@launch
+                if(opened==null) { mutable.value=state.value.copy(message="Isian ini tidak punya bagian yang masih aktif.");return@launch }
+                saveJob?.cancel()
+                mutable.value=state.value.copy(draft=null,entry=opened.first,saved=true,errors=emptyMap(),reviewing=false,message=null)
+                entryOrigin.start(opened.second,opened.first)
+            } catch(cancelled:CancellationException) { throw cancelled }
+            catch(error:Exception) { if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(message=userMessage(error)) }
+        }
+    }
     private fun openEntry(record:LocalRecord) {
         saveJob?.cancel()
         mutable.value=state.value.copy(draft=null,entry=EntryDraft.from(record.body),saved=true,errors=emptyMap(),reviewing=false,message=null)
@@ -124,11 +145,17 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
         val session=vault.current ?: return;val ticket=vault.generation
         if(queue || close) mutable.value=state.value.copy(busy=true)
         try {
-            val saved=repository.saveEntry(session,ticket,entry,queue)
+            val edit=queue && entry.editing
+            val saved=if(edit) entry else repository.saveEntry(session,ticket,entry,queue)
+            val ids=if(edit) repository.saveEntryEdit(session,ticket,entry,entryNames.first,entryNames.second) else saved.sections().map { it.id }
             // Pengelola waits for the server. When one section is refused the others are already saved, so the entry
             // closes: kept open, a second Simpan sent every section again as new records (QA 4 Dec 2026). The refused
             // section waits in "Belum terkirim" with its reason.
-            val delivery=if(queue) com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,saved.sections().map { it.id }) else null
+            val delivery=when {
+                edit -> com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,ids,"Perubahan isian tersimpan.")
+                queue -> com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,ids)
+                else -> null
+            }
             if(delivery is com.inofarm.jogja.core.sync.ManagerDelivery.Result.Rejected && vault.matches(ticket,session.scope) && state.value.entry?.id==entry.id) {
                 val reason=delivery.message.removePrefix("Belum tersimpan: ")
                 mutable.value=state.value.copy(entry=null,reviewing=false,errors=emptyMap(),

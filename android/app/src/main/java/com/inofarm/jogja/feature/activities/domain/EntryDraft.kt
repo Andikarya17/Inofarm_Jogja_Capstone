@@ -37,7 +37,13 @@ data class EntryDraft(
     val sectionIds: Map<String, String> = emptyMap(),
     /** The schedule this entry carries out, its activity type and planting group; the matching section links to it. */
     val scheduleId: String = "", val scheduleType: String = "", val scheduleGroup: String = "",
+    /**
+     * Server version of every record this entry already has (revisi pengguna 11 Des 2026): not empty when an entry
+     * saved earlier is opened again with "Ubah", so saving updates those records and adds the new sections.
+     */
+    val sectionVersions: Map<String, Long> = emptyMap(),
 ) {
+    val editing: Boolean get() = sectionVersions.isNotEmpty()
     val hasMeasurement: Boolean get() = measurements.any { it.filled }
 
     /** The blocks for the chosen moments, before injection first; values stay with their moment. */
@@ -88,7 +94,7 @@ data class EntryDraft(
         val fixed = withSectionIds()
         if (isEmpty()) fixed.sections().forEach { section ->
             val ids = fixed.sectionIds
-            val block = measurements.indices.firstOrNull { index -> measurementKey(index).let { ids[it] } == section.id && measurements[index].filled }
+            val block = measurements.indices.firstOrNull { index -> measurementKey(measurements[index]).let { ids[it] } == section.id && measurements[index].filled }
             section.validation(false).forEach { (key, message) ->
                 val field = when {
                     section.type == ActivityType.MEASUREMENT && block != null -> "measurements.$block.$key"
@@ -107,13 +113,17 @@ data class EntryDraft(
     /** The section key of a record; spray keys carry the planting group (variety) they were sprayed on. */
     private fun sectionKey(type: ActivityType, group: String? = null) = if (group == null) type.wire else "${type.wire}:$group"
 
-    /** The first reading block keeps the old "measurement" key so earlier drafts keep their ids; the second has its own. */
-    private fun measurementKey(index: Int) = if (index == 0) sectionKey(ActivityType.MEASUREMENT) else sectionKey(ActivityType.MEASUREMENT, "after_injection")
+    /**
+     * The key follows the reading's moment, not its place in the list: an entry reopened with only "sesudah inject"
+     * keeps that record's id when "sebelum inject" is added in front of it (revisi pengguna 11 Des 2026).
+     */
+    private fun measurementKey(block: MeasurementDraft) =
+        if (block.moment == "after_injection") sectionKey(ActivityType.MEASUREMENT, "after_injection") else sectionKey(ActivityType.MEASUREMENT)
 
     /** Stable ids for every section this entry would send now, keeping ids it already had. */
     fun withSectionIds(): EntryDraft {
         val keys = buildList {
-            measurements.forEachIndexed { index, block -> if (block.filled) add(measurementKey(index)) }
+            measurements.forEach { block -> if (block.filled) add(measurementKey(block)) }
             if (nutritionMaterials.isNotEmpty()) add(sectionKey(ActivityType.NUTRITION))
             if (hasSpray) sprayGroups.sorted().forEach { add(sectionKey(ActivityType.SPRAY, it)) }
             if (stage.isNotBlank()) add(sectionKey(ActivityType.STAGE))
@@ -133,8 +143,8 @@ data class EntryDraft(
             date = date, time = time, notes = notes, seasonId = seasonId, entryBatchId = id, ageBasis = ageBasis, ageDay = ageDay,
             runningPeriodVersion = runningPeriodVersion)
         return buildList {
-            measurements.forEachIndexed { index, block ->
-                if (block.filled) add(base(ActivityType.MEASUREMENT, key = measurementKey(index)).copy(ec = block.ec, ppm = block.ppm, ph = block.ph,
+            measurements.forEach { block ->
+                if (block.filled) add(base(ActivityType.MEASUREMENT, key = measurementKey(block)).copy(ec = block.ec, ppm = block.ppm, ph = block.ph,
                     observations = buildMap {
                         if (block.waterTemperature.isNotBlank()) put(ObservationField.WATER_TEMPERATURE, block.waterTemperature)
                     }, measurementMoment = block.moment))
@@ -164,7 +174,8 @@ data class EntryDraft(
             .put("spray_period", sprayPeriod).put("spray_groups", JSONArray(sprayGroups.sorted())).put("spray", materialsJson(spray))
             .put("stage", stage).put("notes", notes).put("running_period_version", runningPeriodVersion ?: JSONObject.NULL)
             .put("section_ids", JSONObject(sectionIds as Map<*, *>))
-            .put("schedule_id", scheduleId).put("schedule_type", scheduleType).put("schedule_group", scheduleGroup))
+            .put("schedule_id", scheduleId).put("schedule_type", scheduleType).put("schedule_group", scheduleGroup)
+            .put("section_versions", JSONObject(sectionVersions as Map<*, *>)))
 
     companion object {
         const val TYPE = "entry"
@@ -209,6 +220,46 @@ data class EntryDraft(
                 sectionIds = ids?.keys()?.asSequence()?.associateWith { ids.getString(it) } ?: emptyMap(),
                 scheduleId = form.optString("schedule_id"), scheduleType = form.optString("schedule_type"),
                 scheduleGroup = form.optString("schedule_group"),
+                sectionVersions = form.optJSONObject("section_versions")?.let { v -> v.keys().asSequence().associateWith { v.getLong(it) } } ?: emptyMap(),
+            )
+        }
+
+        /**
+         * An entry saved earlier, rebuilt from its active records for "Ubah" (revisi pengguna 11 Des 2026). [records]
+         * are the accepted, not cancelled records of one entry_batch_id; [materialName] and [unitName] read the master
+         * lists, so the AB Mix row goes back to its own field.
+         */
+        fun fromRecords(batchId: String, records: List<Pair<ActivityDraft, Long>>, materialName: (String) -> String?, unitName: (String) -> String?): EntryDraft {
+            require(records.isNotEmpty()) { "Isian ini tidak punya bagian yang aktif." }
+            val first = records.first().first
+            val ids = mutableMapOf<String, String>()
+            fun key(type: ActivityType, group: String? = null) = if (group == null) type.wire else "${type.wire}:$group"
+            val readings = records.map { it.first }.filter { it.type == ActivityType.MEASUREMENT }
+                .sortedBy { MomentOrder.indexOf(it.measurementMoment).let { i -> if (i < 0) -1 else i } }
+            readings.forEach { ids[if (it.measurementMoment == "after_injection") key(ActivityType.MEASUREMENT, "after_injection") else key(ActivityType.MEASUREMENT)] = it.id }
+            val nutrition = records.map { it.first }.firstOrNull { it.type == ActivityType.NUTRITION }?.also { ids[key(ActivityType.NUTRITION)] = it.id }
+            val sprays = records.map { it.first }.filter { it.type == ActivityType.SPRAY && it.groupId.isNotBlank() }
+            sprays.forEach { ids[key(ActivityType.SPRAY, it.groupId)] = it.id }
+            val stage = records.map { it.first }.firstOrNull { it.type == ActivityType.STAGE }?.also { ids[key(ActivityType.STAGE)] = it.id }
+            records.map { it.first }.firstOrNull { it.type == ActivityType.GENERAL }?.let { ids[key(ActivityType.GENERAL)] = it.id }
+            // AB Mix is the master material of that name; its unit goes back to the chips when it is one of them.
+            val abMix = nutrition?.materials?.firstOrNull { row ->
+                val name = materialName(row.materialId) ?: row.name
+                name.trim().equals(AB_MIX, ignoreCase = true) && (row.unitId.isBlank() || unitName(row.unitId) in NutritionUnits)
+            }
+            val scheduled = records.map { it.first }.firstOrNull { !it.scheduleId.isNullOrBlank() }
+            return EntryDraft(
+                id = batchId, greenhouseId = records.first().first.greenhouseId, seasonId = records.map { it.first }.firstNotNullOfOrNull { it.seasonId }.orEmpty(),
+                date = first.date, time = first.time.take(5), ageBasis = first.ageBasis, ageDay = first.ageDay,
+                measurements = readings.map { MeasurementDraft(it.measurementMoment, it.ec, it.ppm, it.ph, it.observations[ObservationField.WATER_TEMPERATURE].orEmpty()) }
+                    .ifEmpty { listOf(MeasurementDraft()) },
+                abMixQuantity = abMix?.quantity.orEmpty(), abMixUnit = abMix?.let { row -> row.unitName.ifBlank { unitName(row.unitId).orEmpty() } }.orEmpty(),
+                nutrition = nutrition?.materials.orEmpty().filter { it !== abMix },
+                sprayOpen = sprays.isNotEmpty(), sprayDate = sprays.firstOrNull()?.sprayDate ?: first.date, sprayPeriod = sprays.firstOrNull()?.sprayPeriod.orEmpty(),
+                sprayGroups = sprays.map { it.groupId }.toSet(), spray = sprays.firstOrNull()?.materials.orEmpty(),
+                stage = stage?.stage.orEmpty(), notes = first.notes, sectionIds = ids,
+                scheduleId = scheduled?.scheduleId.orEmpty(), scheduleType = scheduled?.type?.wire.orEmpty(), scheduleGroup = scheduled?.groupId.orEmpty(),
+                sectionVersions = records.associate { it.first.id to it.second },
             )
         }
     }

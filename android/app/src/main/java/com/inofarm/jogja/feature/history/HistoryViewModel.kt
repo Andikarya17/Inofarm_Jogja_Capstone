@@ -21,7 +21,9 @@ data class HistoryUiState(val records:List<LocalRecord> = emptyList(),val filter
     val loaded:Boolean=false,val loadError:String?=null,val filterSeason:String?=null,
     /** The farm season chip picked on the manager's Riwayat (Fase 4); null = Semua musim. */
     val farmSeason:String?=null,
-    val mine:Boolean=false,val checks:Map<String,String> = emptyMap())
+    val mine:Boolean=false,val checks:Map<String,String> = emptyMap(),
+    /** The Catat kegiatan entry opened as one page (revisi pengguna 11 Des 2026); [selected] is one of its records. */
+    val entryBatch:String?=null)
 
 class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
     private val vault get()=repository.vault
@@ -110,7 +112,10 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
             }
         }
     }
-    fun close() {selectionVersion++;selectJob?.cancel();auditJob?.cancel();mutable.value=state.value.copy(selected=null,comparison=null,audit=null,archives=emptyList(),pending=emptyList())}
+    fun close() {selectionVersion++;selectJob?.cancel();auditJob?.cancel();mutable.value=state.value.copy(selected=null,comparison=null,audit=null,archives=emptyList(),pending=emptyList(),entryBatch=null)}
+    /** Opens a whole entry: its day's sections as one page with "Ubah" (revisi pengguna 11 Des 2026). */
+    fun selectEntry(batchId:String,firstId:String) {mutable.value=state.value.copy(entryBatch=batchId);select(firstId)}
+    suspend fun entryOf(batchId:String):List<LocalRecord> = vault.current?.let {repository.entryOf(it,batchId)}.orEmpty()
     fun compare() {mutable.value=state.value.copy(comparison=state.value.selected,message=null)}
     fun closeComparison() {mutable.value=state.value.copy(comparison=null)}
     fun audit(more:Boolean=false) {

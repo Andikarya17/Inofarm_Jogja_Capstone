@@ -1199,7 +1199,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     else com.inofarm.jogja.feature.assets.AssetBuyForm(buy,buyVm,context.greenhouses)
                 session.role==UserRole.MANAGER && expenseHistory.selected!=null -> HistoryScreen(session,context,expenseHistory,expenseHistoryVm,activity.queue,onEdit={record,replace -> openExpense(record,replace);expenseHistoryVm.close()},kind=OperationalKind.EXPENSE,returnToQueue=tab==1)
                 session.role==UserRole.MANAGER && allocationHistory.selected!=null -> HistoryScreen(session,context,allocationHistory,allocationHistoryVm,activity.queue,onEdit={record,replace -> financialVm.open(record,replace);allocationHistoryVm.close()},kind=OperationalKind.COST_ALLOCATION,returnToQueue=tab==1)
-                history.selected!=null -> HistoryScreen(session,context,history,historyVm,activity.queue,onEdit={record,replace -> vm.open(record,replace);historyVm.close()},returnToQueue=tab==1 || detailFromOutbox)
+                history.selected!=null -> HistoryScreen(session,context,history,historyVm,activity.queue,onEdit={record,replace -> vm.open(record,replace);historyVm.close()},returnToQueue=tab==1 || detailFromOutbox,
+                    onEditEntry=if (manager) {batch -> vm.reopenEntry(batch,{id -> context.materials.find {it.optString("id")==id}?.optString("name")},{id -> context.units.find {it.optString("id")==id}?.optString("name")})} else null)
                 harvestHistory.selected!=null -> HistoryScreen(session,context,harvestHistory,harvestHistoryVm,activity.queue,onEdit={record,replace -> harvestVm.open(record,replace);harvestHistoryVm.close()},kind=OperationalKind.HARVEST,returnToQueue=tab==1 || detailFromOutbox)
                 manager && measurementOpen -> com.inofarm.jogja.feature.activities.MeasurementTrendScreen(session, ticket, runtime.measurementTrend,
                     com.inofarm.jogja.feature.activities.trendCards(context), context.targets, syncUpdates, measurementFocus,
@@ -1428,6 +1429,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             else { harvestVm.open(record,replace);harvestHistoryVm.close() }
                         },
                         kind=if (isActivity) OperationalKind.ACTIVITY else OperationalKind.HARVEST,
+                        onEditEntry=if (manager && isActivity) {batch -> vm.reopenEntry(batch,{id -> context.materials.find {it.optString("id")==id}?.optString("name")},{id -> context.units.find {it.optString("id")==id}?.optString("name")})} else null,
                         recordScope=if (manager && canRecordFromHome) listOfNotNull(homeSnapshot?.selected?.text("name"),homeSnapshot?.period?.text("season_name")).joinToString(" · ")
                         else null,
                         onSync=onSync, canopy = true, contentFade = chipFade,
@@ -1847,7 +1849,7 @@ internal fun ExpiredSessionNotice() {
 
 @Composable private fun ColumnScope.ActivityReviewFacts(draft:ActivityDraft,context:CultivationUiState,readable:Boolean=false) {
             if (draft.runningPeriodVersion != null) ManagerDraftParents(context, draft.greenhouseId, draft.groupId)
-            FarmFact(if (draft.greenhouseLevel) "Berlaku untuk" else "Varietas", if (draft.greenhouseLevel) "Seluruh greenhouse"
+            FarmFact(if (draft.greenhouseLevel) "Greenhouse" else "Varietas", if (draft.greenhouseLevel) (context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse")
                 else com.inofarm.jogja.feature.harvest.varietyName(context, context.groups.find {it.optString("id")==draft.groupId})
                     ?: context.groups.find {it.optString("id")==draft.groupId}?.optString("name") ?: "Nama belum tersedia")
             FarmFact("Waktu kejadian", if (readable) whenLabel(draft.date, draft.time) else "${draft.date} ${draft.time} WIB")
@@ -2026,7 +2028,7 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         val shown=runCatching {ActivityDraft.from(record.id,record.greenhouseId,record.body,record.baseVersion)}.getOrNull()
         shown?.let { draft ->
             // Greenhouse-level records cover every variety; only a spray names one (17 Nov 2026).
-            Text(if(draft.greenhouseLevel) "Seluruh greenhouse" else com.inofarm.jogja.feature.harvest.varietyName(context, context.groups.find {it.optString("id")==draft.groupId})
+            Text(if(draft.greenhouseLevel) (context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse") else com.inofarm.jogja.feature.harvest.varietyName(context, context.groups.find {it.optString("id")==draft.groupId})
                 ?: context.groups.find {it.optString("id")==draft.groupId}?.optString("name") ?: "Varietas")
             Text("${draft.type.label} · ${whenLabel(draft.date, draft.time)}")
             if(draft.ageBasis.isNotBlank()) Text("Umur tanaman: ${draft.ageBasis.uppercase()} ${draft.ageDay}")
