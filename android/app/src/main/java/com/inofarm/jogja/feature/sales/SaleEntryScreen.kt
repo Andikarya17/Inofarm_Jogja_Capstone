@@ -52,6 +52,8 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
 @Composable fun SaleForm(
     state: SaleEntryState, context: CultivationUiState, vm: SaleEntryViewModel,
     buyerSearch: (suspend (String, String) -> List<com.inofarm.jogja.feature.customers.Customer>)? = null,
+    /** Saves a new buyer before the sale: type, id, name, WhatsApp; returns the buyer's id (revisi 11 Des 2026). */
+    buyerSave: (suspend (String, String, String, String?) -> String)? = null,
     consumerPrices: (suspend () -> List<JSONObject>)? = null,
     pastSales: (suspend () -> List<JSONObject>)? = null,
 ) {
@@ -113,7 +115,7 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
                 if (type != draft.buyerType) { if (SaleFormModel.switchLoss(draft, type) != null) pendingType = type else vm.edit { SaleFormModel.switchType(it, type, stock, prices, scope) } }
             }
             state.errors["buyer_type"]?.let { Text(it, Modifier.padding(start = FarmSpace.Medium), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            com.inofarm.jogja.feature.customers.BuyerSection(draft, state.errors["customer"], state.errors["buyer_whatsapp"], buyerSearch) { change -> vm.edit(change) }
+            com.inofarm.jogja.feature.customers.BuyerSection(draft, state.errors["customer"], state.errors["buyer_whatsapp"], buyerSearch, buyerSave) { change -> vm.edit(change) }
         }
 
         FruitSection(draft, context, stock, prices, sales, state.errors, vm, scope,
@@ -340,15 +342,21 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
             // Mockup: soft full-width rows, the stock left on the right.
             Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 more.forEach { option ->
+                    // Revisi 11 Des 2026: Layak reads green and Cacat amber, so the two never look alike.
+                    val (toneBg, toneInk) = when (option.quality) {
+                        "saleable" -> farmToneColors(FarmTone.Good)
+                        "defective" -> farmToneColors(FarmTone.Amber)
+                        else -> colors.surfaceVariant to colors.onSurface
+                    }
                     Button({ vm.edit { SaleFormModel.addLine(it, option, if (it.buyerType == "consumer") SaleFormModel.consumerPrice(prices, option) else null) } },
                         enabled = draft.items.size < 30, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant, contentColor = colors.onSurface),
+                        colors = ButtonDefaults.buttonColors(containerColor = toneBg, contentColor = toneInk),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sale-add-${option.groupId}-${option.gradeId}")) {
                         CompositionLocalProvider(LocalContentColor provides colors.primary) { Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.Add, null) } }
                         Spacer(Modifier.width(6.dp))
                         Text(SaleFormModel.optionName(option, scope), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(6.dp))
-                        Text("sisa ${SaleFormModel.kg(option.availableKg)} kg", color = colors.onSurfaceVariant, fontWeight = FontWeight.Normal)
+                        Text("sisa ${SaleFormModel.kg(option.availableKg)} kg", color = toneInk.copy(alpha = 0.8f), fontWeight = FontWeight.Normal)
                     }
                 }
             }

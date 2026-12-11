@@ -165,7 +165,7 @@ internal fun RecordSheet(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MoneyOutSheet(onSpend: () -> Unit, onVariable: () -> Unit, onAsset: () -> Unit, onDismiss: () -> Unit) {
+internal fun MoneyOutSheet(onVariable: () -> Unit, onAsset: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -177,7 +177,7 @@ internal fun MoneyOutSheet(onSpend: () -> Unit, onVariable: () -> Unit, onAsset:
             FarmSheetHeading("Uang keluar", onDismiss)
             // Revisi pengguna 11 Des 2026: VC is entered per greenhouse, several rows at once.
             MoneyOutRow("Biaya variabel per GH", "Benih, media tanam, nutrisi, pestisida sekaligus", FarmIcon.Wallet, "money-out-variable", onVariable)
-            MoneyOutRow("Belanja/biaya", "Sewa, upah dan biaya musim lain", FarmIcon.Wallet, "money-out-spend", onSpend)
+            // Revisi 11 Des 2026: Belanja/biaya is gone from Catat; FC comes from Biaya standar.
             MoneyOutRow("Beli aset", "Alat atau bangunan yang dipakai beberapa musim", FarmIcon.Asset, "money-out-asset", onAsset)
         }
     }

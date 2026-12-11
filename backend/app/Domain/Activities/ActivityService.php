@@ -75,6 +75,9 @@ final class ActivityService
             if ($op['action'] === 'create' && isset($p['running_period_version'])) {
                 app(\App\Domain\Cultivation\RunningPeriod::class)->assertHomeParent($ctx, $p['running_period_version']);
             }
+            if ($op['action'] === 'create') {
+                $this->assertOneEntryPerDay($p, $ctx);
+            }
             if ($op['action'] === 'cancel') {
                 $data = ['record_state' => 'cancelled'];
                 $snapshot = $before['reference_snapshot'];
@@ -256,6 +259,30 @@ final class ActivityService
 
             return ['material_id' => $item['material_id'], 'unit_id' => $item['unit_id'] ?? null, 'quantity' => $item['quantity'] ?? null];
         }, $p['materials']);
+    }
+
+    /**
+     * Revisi 11 Des 2026: one greenhouse has one activity entry per WIB day. A new entry form (entry_batch_id) on a day
+     * that already has an active entry with another batch is refused; sections added to that day's entry (same batch,
+     * the "Ubah isian" form) and older single-type records pass. The season row is locked so two entries cannot race.
+     */
+    private function assertOneEntryPerDay(array $p, array $ctx): void
+    {
+        $batch = $p['entry_batch_id'] ?? null;
+        if ($batch === null || ($p['season_id'] ?? null) === null) {
+            return;
+        }
+        DB::table('seasons')->where('id', $p['season_id'])->lockForUpdate()->first();
+        $day = CarbonImmutable::parse($p['occurred_at'])->setTimezone('Asia/Jakarta')->startOfDay();
+        $taken = DB::table('activities')->where('season_id', $p['season_id'])->where('record_state', 'active')
+            ->whereNotNull('entry_batch_id')->where('entry_batch_id', '!=', $batch)
+            ->where('occurred_at', '>=', $day->utc()->format('Y-m-d H:i:s.u'))
+            ->where('occurred_at', '<', $day->addDay()->utc()->format('Y-m-d H:i:s.u'))
+            ->exists();
+        if ($taken) {
+            throw new DomainFailure('entry_exists_today', $ctx['greenhouse']->name.' sudah punya isian kegiatan pada '
+                .$day->locale('id')->translatedFormat('j F Y').'. Ubah isian itu lewat Riwayat.', 422);
+        }
     }
 
     /** Rules of the greenhouse entry form (entry_batch_id present); legacy single-type payloads skip the new requirements. */

@@ -52,6 +52,17 @@ class ActivityRepository(val vault:FinanceSessionVault,private val store:LocalFi
             .map { ActivityDraft.from(it.id,it.greenhouseId,it.body,it.serverVersion) to it.serverVersion!! }
 
     /**
+     * Revisi 11 Des 2026, one entry per greenhouse per day: the batch of the season's active entry on [date] (WIB) held on
+     * this phone, synced or still queued; null when that day has none.
+     */
+    suspend fun dayEntryBatch(session:FinanceSession,seasonId:String,date:String):String? = withContext(Dispatchers.IO) {
+        store.records(session.scope.key,300,filter=com.inofarm.jogja.core.database.LocalHistoryFilter(from=date,until=date))
+            .firstOrNull { !EntryDraft.isEntry(it.body) && it.body.optString("season_id")==seasonId && it.body.optString("record_state")!="cancelled"
+                && it.body.optString("entry_batch_id").let { batch -> batch.isNotBlank() && batch!="null" } }
+            ?.body?.optString("entry_batch_id")
+    }
+
+    /**
      * "Ubah" on a saved entry (revisi pengguna 11 Des 2026): the draft kept on this phone when one is open, otherwise
      * the entry rebuilt from its records. Null when the entry has no active record left.
      */

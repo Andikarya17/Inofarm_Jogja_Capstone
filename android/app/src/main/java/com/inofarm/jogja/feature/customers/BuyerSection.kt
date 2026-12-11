@@ -19,6 +19,7 @@ import com.inofarm.jogja.feature.FinanceField
 import com.inofarm.jogja.feature.auth.userMessage
 import com.inofarm.jogja.feature.sales.SaleDraft
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
@@ -26,7 +27,8 @@ import java.util.UUID
  * searches the buyer list of that type (imported from Excel or added before) and picks one, or fills a new buyer that
  * joins the list when the sale is saved. A Perorangan buyer may stay unnamed.
  */
-@Composable internal fun BuyerSection(draft: SaleDraft, error: String?, whatsappError: String? = null, search: (suspend (String, String) -> List<Customer>)?, edit: ((SaleDraft) -> SaleDraft) -> Unit) {
+@Composable internal fun BuyerSection(draft: SaleDraft, error: String?, whatsappError: String? = null, search: (suspend (String, String) -> List<Customer>)?,
+                                     save: (suspend (String, String, String, String?) -> String)? = null, edit: ((SaleDraft) -> SaleDraft) -> Unit) {
     if (!draft.hasBuyer()) {
         // A sale saved before buyer types existed keeps its typed name; it stays editable until a type is chosen.
         // Inside the sale form's "Pembeli" card (mockup 29 Nov 2026), so no card of its own.
@@ -53,28 +55,48 @@ import java.util.UUID
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        BuyerPicker(draft, error, whatsappError, search, edit)
+        BuyerPicker(draft, error, whatsappError, search, save, edit)
     }
 }
 
 /** "Pembeli retail", "Mitra (tengkulak)": the line above the buyer's name. */
 internal fun buyerRole(type: String) = when (type) { "partner" -> "Mitra (tengkulak)"; "retail" -> "Pembeli retail"; else -> "Pembeli perorangan" }
 
-@Composable private fun BuyerPicker(draft: SaleDraft, error: String?, whatsappError: String?, search: (suspend (String, String) -> List<Customer>)?, edit: ((SaleDraft) -> SaleDraft) -> Unit) {
+@Composable private fun BuyerPicker(draft: SaleDraft, error: String?, whatsappError: String?, search: (suspend (String, String) -> List<Customer>)?,
+                                    save: (suspend (String, String, String, String?) -> String)?, edit: ((SaleDraft) -> SaleDraft) -> Unit) {
+    // The buyer saved last, shown first in the list with "Baru" until another type is chosen (revisi 11 Des 2026).
+    var justSaved by remember(draft.buyerType) { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
     if (draft.buyerId.isNotBlank()) {
-        FinanceField("Nama pembeli baru", draft.customer, { value -> edit { it.copy(customer = value) } }, "sale-customer", error)
-        FinanceField("Nomor WhatsApp (opsional)", draft.buyerWhatsapp, { value -> edit { it.copy(buyerWhatsapp = value) } }, "sale-buyer-whatsapp", whatsappError, KeyboardType.Phone,
-            hint = "Hanya terlihat oleh pengelola. Pembeli ini masuk daftar setelah penjualan disimpan.")
+        val scope = rememberCoroutineScope()
+        var saving by remember { mutableStateOf(false) }
+        var saveError by remember { mutableStateOf<String?>(null) }
+        FinanceField("Nama pembeli baru", draft.customer, { value -> saveError = null; edit { it.copy(customer = value) } }, "sale-customer", error)
+        FinanceField("Nomor WhatsApp (opsional)", draft.buyerWhatsapp, { value -> saveError = null; edit { it.copy(buyerWhatsapp = value) } }, "sale-buyer-whatsapp", whatsappError, KeyboardType.Phone,
+            hint = if (save == null) "Hanya terlihat oleh pengelola. Pembeli ini masuk daftar setelah penjualan disimpan." else "Hanya terlihat oleh pengelola.")
+        saveError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (save != null) Button({
+            saving = true; saveError = null
+            scope.launch {
+                runCatching { save(draft.buyerType, draft.buyerId, draft.customer, draft.buyerWhatsapp.ifBlank { null }) }
+                    .onSuccess { id -> justSaved = id; refresh++; edit { it.copy(buyerId = "", customer = "", buyerWhatsapp = "") } }
+                    .onFailure { saveError = userMessage(it) }
+                saving = false
+            }
+        }, enabled = !saving && draft.customer.any(Char::isLetter), shape = FarmShape.Control,
+            modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("sale-buyer-save")) {
+            Text(if (saving) "Menyimpan…" else "Simpan pembeli")
+        }
         TextButton({ edit { it.copy(buyerId = "", customer = "", buyerWhatsapp = "") } }, Modifier.heightIn(min = FarmSpace.Touch)) { Text("Cari di pembeli terdaftar") }
         return
     }
     var query by remember(draft.buyerType) { mutableStateOf("") }
     var hits by remember(draft.buyerType) { mutableStateOf<List<Customer>?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(draft.buyerType, query) {
+    LaunchedEffect(draft.buyerType, query, refresh) {
         if (search == null) return@LaunchedEffect
         delay(250)
-        runCatching { search(draft.buyerType, query) }.onSuccess { hits = it; failure = null }.onFailure { hits = emptyList(); failure = userMessage(it) }
+        runCatching { search(draft.buyerType, query) }.onSuccess { list -> hits = list.sortedByDescending { it.id == justSaved }; failure = null }.onFailure { hits = emptyList(); failure = userMessage(it) }
     }
     FinanceField("Cari pembeli terdaftar", query, { query = it }, "sale-buyer-search", null, hint = "Nama atau nomor WhatsApp")
     when {
@@ -94,7 +116,10 @@ internal fun buyerRole(type: String) = when (type) { "partner" -> "Mitra (tengku
                         Text(hit.name.take(1).uppercase(), Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(18.dp))
                             .wrapContentSize(), fontWeight = FontWeight.Bold)
                         Column(Modifier.weight(1f)) {
-                            Text(hit.name, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                                Text(hit.name, fontWeight = FontWeight.Bold)
+                                if (hit.id == justSaved) FarmStatusChip("Baru", tone = FarmTone.Good)
+                            }
                             Text("${hit.whatsappDisplay ?: "Tanpa WhatsApp"} · ${hit.purchases} kali beli", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

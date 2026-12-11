@@ -79,6 +79,8 @@ internal fun ManagerHomeScreen(
     onSeasonReport: () -> Unit = {},
     /** Dasbor pengukuran of the selected greenhouse (29 Nov 2026). */
     onMeasurementTrend: () -> Unit = {},
+    /** Opens the Catat sheet for one greenhouse (revisi 11 Des 2026: "Belum ada pengukuran" rows). */
+    onRecordFor: (String) -> Unit = {},
     opening: GreenhouseOpening? = null,
     /** The harvest pattern of the selected greenhouse's open season (Inofarm, 20 Nov 2026). */
     harvestPattern: @Composable (String) -> Unit = {},
@@ -131,16 +133,7 @@ internal fun ManagerHomeScreen(
             AttentionRow("Belum terkirim", queued.error?.text("message") ?: "Ada catatan yang perlu dicek.", FarmIcon.AlertTriangle, FarmTone.Amber,
                 onClick = { onQueue(queued) })
         }}
-        // Several greenhouses without today's reading read as one row naming them (real data showed one row per GH).
-        val missing = findings.filter { it.text("type") != "period_review" && it.text("type") != "measurement_outside_range" }
-        if (missing.size > 1) item("attention-missing") { HomeItem(trailing) {
-            AttentionRow("${missing.size} greenhouse belum diukur hari ini", missing.joinToString(", ") { it.getString("greenhouse_name") },
-                FarmIcon.Droplet, FarmTone.Info, Modifier.testTag("manager-attention-missing"), onClick = {
-                    onOpen(HomeDestination(OperationalKind.ACTIVITY, LocalHistoryFilter(type = ActivityType.MEASUREMENT.wire,
-                        from = today.toString(), until = today.toString(), recordState = "active")))
-                })
-        }}
-        items(findings.filter { missing.size <= 1 || it !in missing }, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
+        items(findings, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
             val periodFinding = finding.text("type") == "period_review"
             val outside = finding.text("type") == "measurement_outside_range"
             val gh = finding.getString("greenhouse_id")
@@ -155,7 +148,8 @@ internal fun ManagerHomeScreen(
                 else -> "Belum ada pengukuran tercatat hari ini"
             }
             val open = {
-                if (periodFinding) {
+                if (!periodFinding && !outside) onRecordFor(gh)
+                else if (periodFinding) {
                     if (selection != gh) onSelect(gh)
                     onPeriodReview(true)
                 } else {
@@ -166,24 +160,10 @@ internal fun ManagerHomeScreen(
                 }
             }
             AttentionRow(finding.getString("greenhouse_name"), detail,
-                if (periodFinding) FarmIcon.Greenhouse else FarmIcon.Droplet, if (periodFinding || outside) FarmTone.Amber else FarmTone.Info,
+                if (periodFinding) FarmIcon.Greenhouse else FarmIcon.Droplet, // Revisi 11 Des 2026: a greenhouse not measured today reads red and opens Catat for it.
+                when { periodFinding || outside -> FarmTone.Amber; else -> FarmTone.Error },
                 action = if (periodFinding) "Tetapkan" else null, onClick = open)
         } }
-    }
-    // Catatan terbaru of the whole farm (revisi pengguna 11 Des 2026: right under the running seasons).
-    fun androidx.compose.foundation.lazy.LazyListScope.homeRecent() {
-        val snap = snapshot ?: return
-        item("recent") { HomeItem(trailing) {
-            RecentRecords(snap.json.rows("recent"), snap.json.isNull("recent"), names, true, onOpen = { record ->
-                val kind = if (record.text("kind") == "harvest") OperationalKind.HARVEST else OperationalKind.ACTIVITY
-                val date = Instant.parse(record.getString("occurred_at")).atZone(ActivityDraft.WIB).toLocalDate().toString()
-                onOpen(HomeDestination(kind, LocalHistoryFilter(greenhouseId = record.getString("greenhouse_id"),
-                    groupId = record.text("group_id"), type = record.text("activity_type"), from = date, until = date, recordState = "active"),
-                    record.getString("id"), record.text("season_id")))
-            }, onAllActivities = { onOpen(HomeDestination(OperationalKind.ACTIVITY, activities, seasonLabelId = periodId)) },
-                onAllHarvests = { onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId)) },
-                title = "Catatan terbaru")
-        }}
     }
     PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
     LazyColumn(
@@ -246,7 +226,6 @@ internal fun ManagerHomeScreen(
                 FarmSeasonHomeSection(sections, today, seasons.savedAt.takeIf { seasons.fromCache }, onOpenFarmSeason,
                     onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, openGreenhouse, showOutside = false)
             }}
-            homeRecent()
             val shown = sections.running.flatMap { s -> s.members.map { it.greenhouseId } }.toSet() + sections.outside.map { it.optString("id") }
             val rest = cards.filter { it.getString("id") !in shown }
             if (rest.isNotEmpty()) item("greenhouse-title") { HomeItem(trailing) {
@@ -423,8 +402,7 @@ internal fun ManagerHomeScreen(
         }
         if (selection != null && section == "summary") attention()
         if (snapshot != null) {
-            if (selection == null) { if (farmSeasons?.list == null) homeRecent() }
-            else if (section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
+            if (selection != null && section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
                 val recent = snapshot.json.rows("recent").filter {
                     selection == null || (section == "harvest") == (it.text("kind") == "harvest")
                 }

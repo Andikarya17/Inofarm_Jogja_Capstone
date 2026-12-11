@@ -985,7 +985,6 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     moneyOut?.let { (target, season) ->
         MoneyOutSheet(
-            onSpend = { moneyOut = null; startSpend(target.ifBlank { null }, season.ifBlank { null }) },
             onVariable = { moneyOut = null; vcVm.new(target, season) },
             onAsset = { moneyOut = null; startBuy(target.ifBlank { null }) },
             onDismiss = { moneyOut = null })
@@ -1018,6 +1017,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     addToSeason?.let { id ->
         if (manager) com.inofarm.jogja.feature.farmseason.AddToSeasonFlow(session, ticket, runtime.farmSeasons, id,
             farmSeasons?.list?.seasons.orEmpty(), context.greenhouses, onDismiss = { addToSeason = null }, onChanged = farmSeasonChanged)
+    }
+    // Master names for an entry reopened from Catat when the day already has one (revisi 11 Des 2026).
+    SideEffect {
+        vm.entryNames = Pair({ id: String -> context.materials.find { it.optString("id") == id }?.optString("name") },
+            { id: String -> context.units.find { it.optString("id") == id }?.optString("name") })
     }
     if (recordSheet) RecordSheet(::startRecord,
         { recordSheet = false }, if (manager) managerRecordChoices() else WorkerRecordChoices,
@@ -1134,6 +1138,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     queueFocus = null
                     val target = internalTabs[index]
                     if (target != tab) { showOutbox = false; reviewActivity = null }
+                    // Revisi 11 Des 2026: Riwayat from the dock always starts unfiltered; a filter left by another
+                    // page (Perlu perhatian, Lihat semua) no longer sticks. The season choice stays.
+                    if (manager && target == 5) {
+                        fun plain(f: com.inofarm.jogja.core.database.LocalHistoryFilter) =
+                            com.inofarm.jogja.core.database.LocalHistoryFilter(memberSeasons = f.memberSeasons, memberGroups = f.memberGroups)
+                        if (history.filter != plain(history.filter)) historyVm.filter(plain(history.filter), null)
+                        if (harvestHistory.filter != plain(harvestHistory.filter)) harvestHistoryVm.filter(plain(harvestHistory.filter), null)
+                    }
                     // Tapping the tab you are on returns it to its first page (UI audit 28 Nov 2026, U1).
                     else if (manager) when (target) {
                         0 -> { gh = null; periodReview = false; onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav()) }
@@ -1198,6 +1210,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     typedAge = com.inofarm.jogja.feature.activities.lastTypedAge(activity.records, harvest.draft.greenhouseId))
                 session.role==UserRole.MANAGER && sale.draft!=null -> if(sale.reviewing) FarmReviewEntrance { SaleReview(sale.draft,context,sale.busy,saleVm::backToForm,saleVm::queue,sale.credit) } else SaleForm(sale,context,saleVm,
                     buyerSearch = { type, q -> customerRepository.search(session, ticket, type, q) },
+                    buyerSave = { type, id, name, whatsapp -> customerRepository.addOne(session, ticket, type, id, name, whatsapp) },
                     consumerPrices = { consumerPriceRepository.list(session, ticket).map { org.json.JSONObject().put("variety_name", it.varietyName).put("quality", it.quality).put("price_per_kg", it.pricePerKg) } },
                     pastSales = { runtime.sales.pastSales(session, ticket) })
                 session.role==UserRole.MANAGER && saleHistory.selected!=null -> HistoryScreen(session,context,saleHistory,saleHistoryVm,activity.queue,onEdit={record,replace -> saleVm.open(record,replace,saleStock(context));saleHistoryVm.close()},kind=OperationalKind.SALE,returnToQueue=tab==1)
@@ -1277,6 +1290,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             harvestProgressOpen = true
                         },
                         onMeasurementTrend = { measurementFocus = gh; measurementFromList = false; measurementOpen = true },
+                        onRecordFor = { id -> lastGreenhouse = id; recordSheet = true },
                         onSeasonReport = { onFarmSeasonNav(farmSeasonNav.openReports()) },
                         opening = greenhouseOpening,
                         harvestPattern = { ghId -> HarvestPatternSection(ghId, context, harvest.records) },

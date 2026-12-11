@@ -96,6 +96,35 @@ class RecordPerGreenhouseTest extends FinanceTestCase
     }
 
     /** Found on the emulator against the real API, 18 Nov 2026: the review inbox answered 500 for a greenhouse-level row. */
+    /** Revisi 11 Des 2026: one entry per greenhouse per WIB day; later sections join that day's entry. */
+    public function test_a_greenhouse_has_one_entry_per_day(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->twoVarieties($manager);
+        $first = (string) Str::uuid();
+        $post = fn (array $payload) => $this->postJson('/api/v2/activities', $this->operation('activity', $payload));
+        $morning = $post($this->entry($ctx, $first))->assertCreated()->json('data');
+        // The evening spray joins the morning entry (the "Ubah isian" form keeps the batch).
+        $post($this->spray($ctx, $first, $ctx['group']['id'], [['material_name' => 'Bion M', 'unit_id' => null, 'quantity' => null]], ['occurred_at' => '2026-11-17T17:00:00+07:00', 'spray_period' => 'afternoon']))->assertCreated();
+
+        $second = (string) Str::uuid();
+        $post($this->entry($ctx, $second, ['occurred_at' => '2026-11-17T23:30:00+07:00']))->assertStatus(422)
+            ->assertJsonPath('code', 'entry_exists_today')
+            ->assertJsonPath('message', $ctx['gh']['name'].' sudah punya isian kegiatan pada 17 November 2026. Ubah isian itu lewat Riwayat.');
+        $this->assertSame(0, DB::table('activities')->where('entry_batch_id', $second)->count());
+        // The next WIB day starts at 17:00 UTC.
+        $post($this->entry($ctx, $second, ['occurred_at' => '2026-11-18T00:10:00+07:00']))->assertCreated();
+
+        // Once the day's entry is cancelled, the day is free again.
+        $third = (string) Str::uuid();
+        $post($this->entry($ctx, $third))->assertStatus(422);
+        foreach (DB::table('activities')->where('entry_batch_id', $first)->get() as $row) {
+            $this->postJson('/api/v2/activities/'.$row->id.'/cancel', $this->operation('activity', [], 'cancel', $row->id, (int) $row->version))->assertOk();
+        }
+        $post($this->entry($ctx, $third))->assertCreated();
+        $this->assertNotNull($morning);
+    }
+
     public function test_manager_reviews_greenhouse_level_rows_and_running_period_drafts_accept_them(): void
     {
         $manager = $this->account();
@@ -125,9 +154,9 @@ class RecordPerGreenhouseTest extends FinanceTestCase
         $this->postJson('/api/v2/greenhouses/'.$ctx['gh']['id'].'/running-period', $this->operation('greenhouses',
             ['planting_group_id' => $ctx['group']['id']], 'designate_period', $ctx['gh']['id'], $version))->assertOk();
         $current = (int) DB::table('greenhouses')->where('id', $ctx['gh']['id'])->value('version');
-        $this->postJson('/api/v2/activities', $this->operation('activity', $this->entry($ctx, (string) Str::uuid(),
+        $this->postJson('/api/v2/activities', $this->operation('activity', $this->entry($ctx, $batch,
             ['running_period_version' => $current])))->assertCreated();
-        $this->postJson('/api/v2/activities', $this->operation('activity', $this->entry($ctx, (string) Str::uuid(),
+        $this->postJson('/api/v2/activities', $this->operation('activity', $this->entry($ctx, $batch,
             ['running_period_version' => $current - 1])))->assertUnprocessable()->assertJsonPath('code', 'running_period_changed');
     }
 
@@ -180,7 +209,9 @@ class RecordPerGreenhouseTest extends FinanceTestCase
         $manager = $this->account();
         $ctx = $this->twoVarieties($manager);
         $other = $this->context($manager);
-        $nutrition = fn (array $materials) => $this->operation('activity', $this->entry($ctx, (string) Str::uuid(), ['activity_type' => 'nutrition',
+        // One day's entry per greenhouse (revisi 11 Des 2026): every nutrition row here joins the same entry.
+        $day = (string) Str::uuid();
+        $nutrition = fn (array $materials) => $this->operation('activity', $this->entry($ctx, $day, ['activity_type' => 'nutrition',
             'manual_ec' => null, 'manual_ppm' => null, 'manual_ph' => null, 'observations' => null, 'materials' => $materials]));
         $this->asUser($this->account('worker'));
         $this->postJson('/api/v2/activities', $nutrition([['material_name' => 'AB Mix', 'unit_name' => 'mL', 'quantity' => '500'],
@@ -304,9 +335,10 @@ class RecordPerGreenhouseTest extends FinanceTestCase
     public function test_spray_dose_accepts_typed_unit(): void
     {
         $ctx = $this->twoVarieties($this->account());
-        $first = $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $ctx['group']['id'],
+        $day = (string) Str::uuid();
+        $first = $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, $day, $ctx['group']['id'],
             [['material_name' => 'Dithane', 'unit_id' => null, 'unit_name' => 'mL', 'quantity' => '2']])))->assertCreated()->json('data');
-        $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $ctx['group2']['id'],
+        $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, $day, $ctx['group2']['id'],
             [['material_name' => 'Dithane', 'unit_id' => null, 'unit_name' => 'mL', 'quantity' => '3']])))->assertCreated();
 
         // The greenhouse already has an "ml" master; the typed unit reuses it instead of adding a second one.
@@ -314,7 +346,7 @@ class RecordPerGreenhouseTest extends FinanceTestCase
         $this->assertSame($ctx['ml']['id'], $unit);
         $this->assertSame(1, DB::table('units')->where('greenhouse_id', $ctx['gh']['id'])->whereRaw('LOWER(name) = ?', ['ml'])->count());
         $this->assertSame([$unit], DB::table('activity_materials')->where('quantity', '3')->pluck('unit_id')->all());
-        $litre = $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, (string) Str::uuid(), $ctx['group']['id'],
+        $litre = $this->postJson('/api/v2/activities', $this->operation('activity', $this->spray($ctx, $day, $ctx['group']['id'],
             [['material_name' => 'Dithane', 'unit_id' => null, 'unit_name' => 'L', 'quantity' => '1']])))->assertCreated()->json('data');
         $this->assertSame('L', DB::table('units')->where('id', DB::table('activity_materials')->where('activity_id', $litre['id'])->value('unit_id'))->value('name'));
     }

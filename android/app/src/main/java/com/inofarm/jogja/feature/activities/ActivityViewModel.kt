@@ -91,9 +91,35 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
             sprayOpen=type=="spray",sprayGroups=if(type=="spray") setOfNotNull(schedule?.optString("planting_group_id")?.takeIf(String::isNotBlank)) else emptySet()),
             errors=emptyMap(),saved=false,reviewing=false,message=null)
         entryOrigin.start(null,state.value.entry)
+        joinDayEntry(state.value.entry!!.id,season)
+    }
+    /**
+     * Revisi 11 Des 2026: a greenhouse has one entry per day. When today already has one, the manager gets that entry to
+     * change ("Ubah isian"); a worker, or a manager whose entry is not synced yet, gets an empty form that adds its
+     * sections to the same entry instead of starting a second one, which the server refuses.
+     */
+    private fun joinDayEntry(freshId:String,season:String) {
+        val session=vault.current ?: return;val ticket=vault.generation
+        val today=java.time.LocalDate.now(ActivityDraft.WIB).toString()
+        viewModelScope.launch {
+            val batch=try { repository.dayEntryBatch(session,season,today) } catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null } ?: return@launch
+            fun stillFresh()=vault.matches(ticket,session.scope) && state.value.entry?.id==freshId && !entryOrigin.touched
+            if(!stillFresh()) return@launch
+            val opened=if(reasonRequired) null else try { repository.openEntryEdit(session,batch,entryNames.first,entryNames.second) }
+                catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null }
+            if(!stillFresh()) return@launch
+            if(opened!=null) {
+                saveJob?.cancel()
+                mutable.value=state.value.copy(draft=null,entry=opened.first,saved=true,errors=emptyMap(),reviewing=false,message=null)
+                entryOrigin.start(opened.second,opened.first)
+            } else {
+                mutable.value=state.value.copy(entry=state.value.entry!!.copy(id=batch))
+                entryOrigin.start(null,state.value.entry)
+            }
+        }
     }
     /** Master names for a reopened entry: the AB Mix row and its unit go back to their own fields. */
-    private var entryNames:Pair<(String)->String?,(String)->String?> = Pair({ _ -> null },{ _ -> null })
+    internal var entryNames:Pair<(String)->String?,(String)->String?> = Pair({ _ -> null },{ _ -> null })
     /**
      * "Ubah" on an entry saved earlier (revisi pengguna 11 Des 2026): opens the same form filled with that entry, or the
      * draft of an earlier "Ubah" still on this phone.
