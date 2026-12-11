@@ -192,9 +192,9 @@ internal fun CreateFarmSeasonScreen(
                     if (shown == 1) {
                         FarmFormSection("Nama dan tanggal", sectionStatus(listOf("name", "start"), fieldErrors, false)) {
                             FinanceField("Nama musim", name, { name = it; fieldErrors = fieldErrors - "name" }, "farm-season-name", fieldErrors["name"],
-                                hint = "Bebas diketik dan bisa diubah nanti. Nama tidak boleh sama dengan musim lain.", enabled = !busy)
+                                placeholder = "Contoh: Musim 1 Desember 2026", enabled = !busy)
                             FinanceDateField("Tanggal mulai", start, { start = it; fieldErrors = fieldErrors - "start" }, "farm-season-start", fieldErrors["start"],
-                                hint = "Musim diurutkan menurut tanggal ini di Keuangan, grafik dan Excel.", enabled = !busy)
+                                enabled = !busy, showDayLabel = false)
                         }
                         FarmFormSection("Catatan", idleLabel = "Opsional") {
                             FinanceField("Catatan musim", notes, { notes = it }, "farm-season-notes", singleLine = false, enabled = !busy,

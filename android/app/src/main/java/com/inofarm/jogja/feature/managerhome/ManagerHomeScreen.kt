@@ -170,6 +170,21 @@ internal fun ManagerHomeScreen(
                 action = if (periodFinding) "Tetapkan" else null, onClick = open)
         } }
     }
+    // Catatan terbaru of the whole farm (revisi pengguna 11 Des 2026: right under the running seasons).
+    fun androidx.compose.foundation.lazy.LazyListScope.homeRecent() {
+        val snap = snapshot ?: return
+        item("recent") { HomeItem(trailing) {
+            RecentRecords(snap.json.rows("recent"), snap.json.isNull("recent"), names, true, onOpen = { record ->
+                val kind = if (record.text("kind") == "harvest") OperationalKind.HARVEST else OperationalKind.ACTIVITY
+                val date = Instant.parse(record.getString("occurred_at")).atZone(ActivityDraft.WIB).toLocalDate().toString()
+                onOpen(HomeDestination(kind, LocalHistoryFilter(greenhouseId = record.getString("greenhouse_id"),
+                    groupId = record.text("group_id"), type = record.text("activity_type"), from = date, until = date, recordState = "active"),
+                    record.getString("id"), record.text("season_id")))
+            }, onAllActivities = { onOpen(HomeDestination(OperationalKind.ACTIVITY, activities, seasonLabelId = periodId)) },
+                onAllHarvests = { onOpen(HomeDestination(OperationalKind.HARVEST, activities, seasonLabelId = periodId)) },
+                title = "Catatan terbaru")
+        }}
+    }
     PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize().graphicsLayer { alpha = appearance.value }.testTag("finance-home-list"),
@@ -201,13 +216,13 @@ internal fun ManagerHomeScreen(
         }
         if (selection == null) {
             attention()
+            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
             if (snapshot != null) item("cash-hero") { HomeItem(trailing) {
                 CashHero(snapshot, when {
                     state.cached -> "Data tersimpan · ${timeLabel(snapshot.asOf.toString())}"
                     else -> "Diperbarui ${snapshot.asOf.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}"
-                }, state.loading, onOpen, compact = hasAttention)
+                }, state.loading, onOpen, compact = true)
             }}
-            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
         }
         if (snapshot == null) {
             // Quiet outlines of what is coming, never a sentence on an empty page (UI audit 28 Nov 2026, U4).
@@ -223,13 +238,15 @@ internal fun ManagerHomeScreen(
                 JSONObject().put("id", card.getString("id")).put("name", card.getString("name"))
                     .put("active", card.getJSONObject("period").text("state") != "inactive")
             })
+            val openGreenhouse: (String, androidx.compose.ui.geometry.Rect?) -> Unit = { id, bounds ->
+                cards.firstOrNull { it.getString("id") == id }?.let { opening?.start(id, bounds, it) }
+                onSelect(id)
+            }
             item("farm-seasons") { HomeItem(trailing) {
                 FarmSeasonHomeSection(sections, today, seasons.savedAt.takeIf { seasons.fromCache }, onOpenFarmSeason,
-                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason) { id, bounds ->
-                    cards.firstOrNull { it.getString("id") == id }?.let { opening?.start(id, bounds, it) }
-                    onSelect(id)
-                }
+                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, openGreenhouse, showOutside = false)
             }}
+            homeRecent()
             val shown = sections.running.flatMap { s -> s.members.map { it.greenhouseId } }.toSet() + sections.outside.map { it.optString("id") }
             val rest = cards.filter { it.getString("id") !in shown }
             if (rest.isNotEmpty()) item("greenhouse-title") { HomeItem(trailing) {
@@ -247,6 +264,10 @@ internal fun ManagerHomeScreen(
                     }
                 }
             }
+            if (sections.outside.isNotEmpty()) item("farm-seasons-outside") { HomeItem(trailing) {
+                FarmSeasonHomeSection(sections, today, null, onOpenFarmSeason,
+                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, openGreenhouse, showRunning = false)
+            }}
         } else if (selection == null) {
             item("greenhouse-title") { HomeItem(trailing) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -402,7 +423,8 @@ internal fun ManagerHomeScreen(
         }
         if (selection != null && section == "summary") attention()
         if (snapshot != null) {
-            if (selection == null || section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
+            if (selection == null) { if (farmSeasons?.list == null) homeRecent() }
+            else if (section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
                 val recent = snapshot.json.rows("recent").filter {
                     selection == null || (section == "harvest") == (it.text("kind") == "harvest")
                 }

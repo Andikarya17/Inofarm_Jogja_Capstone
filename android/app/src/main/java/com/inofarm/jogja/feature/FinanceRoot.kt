@@ -1592,6 +1592,11 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
             // The icon turns only while a sync is really running.
             Box(if (syncing) Modifier.farmSpinning() else Modifier) { FarmControlIcon(FarmIcon.Sync, if (syncing) "Memperbarui" else "Perbarui") }
         }
+        // Revisi pengguna 11 Des 2026: one button next to the account switches light and dark; the icon shows what a tap gives.
+        val theme = LocalFarmTheme.current
+        IconButton(onClick = { theme.select(if (theme.dark) ThemeMode.LIGHT else ThemeMode.DARK) }, modifier = Modifier.testTag("theme-toggle")) {
+            FarmControlIcon(if (theme.dark) FarmIcon.Sun else FarmIcon.Moon, if (theme.dark) "Ganti ke tampilan terang" else "Ganti ke tampilan gelap")
+        }
         Box {
             Box(Modifier.size(FarmSpace.Touch).clickable(role = androidx.compose.ui.semantics.Role.Button) { accountOpen = true }
                 .semantics { contentDescription = if (sessionExpired) "Menu akun. Sesi berakhir." else "Menu akun" }
@@ -1609,11 +1614,6 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Page))
-                // The manager chooses light or dark under Kelola, Akun saya; the worker has no Kelola tab, so it stays here.
-                if (!manager) {
-                    ThemeMenuItems()
-                    HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Page))
-                }
                 DropdownMenuItem(
                     text = { Text("Keluar") },
                     leadingIcon = { FarmControlIcon(FarmIcon.Logout, null) },
@@ -2120,7 +2120,7 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
 }
 /** Field corner in Canopy forms (mockup `.in`, 13 px). */
 internal val CanopyFieldShape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
-@Composable internal fun FinanceField(label:String,value:String,onChange:(String)->Unit,tag:String,error:String?=null,keyboard:KeyboardType=KeyboardType.Text,hint:String?=null,singleLine:Boolean=true,enabled:Boolean=true,suffix:String?=null,prominent:Boolean=false,visual:androidx.compose.ui.text.input.VisualTransformation=androidx.compose.ui.text.input.VisualTransformation.None,leadingIcon:(@Composable ()->Unit)?=null,trailingAction:(@Composable ()->Unit)?=null) {
+@Composable internal fun FinanceField(label:String,value:String,onChange:(String)->Unit,tag:String,error:String?=null,keyboard:KeyboardType=KeyboardType.Text,hint:String?=null,singleLine:Boolean=true,enabled:Boolean=true,suffix:String?=null,prominent:Boolean=false,visual:androidx.compose.ui.text.input.VisualTransformation=androidx.compose.ui.text.input.VisualTransformation.None,placeholder:String?=null,leadingIcon:(@Composable ()->Unit)?=null,trailingAction:(@Composable ()->Unit)?=null) {
     val canopy = LocalCanopyForm.current
     val labelAbove = LocalDensity.current.fontScale > 1.5f || canopy
     // Grouped amounts show dots as thousands separators, so a typed dot becomes the decimal comma: what is shown is what is saved.
@@ -2152,6 +2152,7 @@ internal val CanopyFieldShape = androidx.compose.foundation.shape.RoundedCornerS
                 focusedContainerColor = MaterialTheme.colorScheme.surface
             ),
             label = if (labelAbove) null else ({ Text(label) }),
+            placeholder = placeholder?.let { example -> { Text(example) } },
             isError = error != null,
             supportingText = support?.let { message -> { Text(message) } }, trailingIcon = trailingAction, leadingIcon = leadingIcon, visualTransformation = visual,
             singleLine = singleLine, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = keyboard),
@@ -2296,25 +2297,6 @@ internal fun FarmPullRefresh(syncing: Boolean, onSync: () -> Unit, content: @Com
     LaunchedEffect(pulled) { if (pulled) { kotlinx.coroutines.delay(FarmMotion.BusyReveal); if (!syncing) pulled = false } }
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = pulled && syncing,
         onRefresh = { pulled = true; onSync() }, modifier = Modifier.fillMaxSize()) { content() }
-}
-
-/** Light or dark, chosen in the app for both roles. The menu stays open so the switch is visible at once. */
-@Composable private fun ThemeMenuItems() {
-    val theme = LocalFarmTheme.current
-    Text("Tampilan", Modifier.padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small).semantics { heading() },
-        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    listOf(ThemeMode.LIGHT to "Terang", ThemeMode.DARK to "Gelap").forEach { (mode, label) ->
-        val chosen = theme.mode == mode
-        DropdownMenuItem(
-            text = { Text(label) },
-            trailingIcon = { if (chosen) FarmControlIcon(FarmIcon.Check, null) },
-            onClick = { theme.select(mode) },
-            modifier = Modifier.testTag(if (mode == ThemeMode.DARK) "theme-dark" else "theme-light").semantics {
-                role = androidx.compose.ui.semantics.Role.RadioButton
-                selected = chosen
-            }
-        )
-    }
 }
 
 /** One chart per variety of the greenhouse's open season, from the harvests on this device (Inofarm, 20 Nov 2026). */

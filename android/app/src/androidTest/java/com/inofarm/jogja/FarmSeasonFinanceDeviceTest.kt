@@ -40,7 +40,9 @@ class FarmSeasonFinanceDeviceTest {
             step("2-catat-penjualan-dua-gh") {
                 readyNode("finance-record-fab").performClick()
                 readyNode("record-season-option-$farm")
-                readyNode("record-greenhouse-option-${gh[0]}").performScrollTo().performClick()
+                // More than one greenhouse: the picker is a dropdown (revisi pengguna 11 Des 2026).
+                if (!exists("record-greenhouse-option-${gh[0]}")) readyNode("record-greenhouse").performScrollTo().performClick()
+                readyNode("record-greenhouse-option-${gh[0]}").performClick()
                 capture("ff-real-catat-sheet")
                 readyNode("record-sale").performScrollTo().performClick()
                 rule.waitUntil(30_000) { exists("sale-review") }

@@ -106,9 +106,9 @@ internal fun EditFarmSeasonSheet(
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = FarmSpace.Small, bottom = FarmSpace.Small),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FinanceField("Nama musim", name, { name = it; problems = problems - "name" }, "farm-season-edit-name", problems["name"],
-                hint = "Nama tidak boleh sama dengan musim lain.", enabled = !busy)
+                placeholder = "Contoh: Musim 1 Desember 2026", enabled = !busy)
             FinanceDateField("Tanggal mulai", start, { start = it; problems = problems - "start" }, "farm-season-edit-start", problems["start"],
-                hint = "Musim diurutkan menurut tanggal ini di Keuangan, grafik dan Excel.", enabled = !busy)
+                enabled = !busy, showDayLabel = false)
             FinanceField("Catatan musim (opsional)", notes, { notes = it }, "farm-season-edit-notes", singleLine = false, enabled = !busy)
             error?.let { Notice(it, true) }
         }

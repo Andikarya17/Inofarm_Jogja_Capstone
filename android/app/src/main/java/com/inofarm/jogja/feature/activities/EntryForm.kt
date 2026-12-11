@@ -157,8 +157,6 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         if (worker) fields() else com.inofarm.jogja.feature.FarmWhenCard(entry.date, entry.time, "entry-when-edit", errors["occurred_at"] != null, fields)
     }
     FarmFormSection("Umur tanaman", com.inofarm.jogja.feature.sectionStatus(listOf("age"), errors, entry.ageBasis in setOf("hss", "hst") && entry.ageDay.isNotBlank()), FarmIcon.Leaf, FarmTone.Good, "Wajib") {
-        Text("Diisi sesuai fase dari Inofarm, bukan dihitung aplikasi.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
         lastTypedAge(state.records, entry.greenhouseId)?.let {
             Text("Terakhir: $it", Modifier.testTag("entry-age-last"), style = MaterialTheme.typography.bodyMedium)
         }
@@ -215,7 +213,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
         // Inofarm 20 Nov 2026: AB Mix is the primary nutrient; extras mixed into it are typed by hand.
         val unitChoices = NutritionUnits.map { option(it, it) }
         FarmFieldPair({
-            FinanceField("Jumlah AB Mix", entry.abMixQuantity, { value -> vm.editEntry { it.copy(abMixQuantity = value) } }, "entry-ab-mix-quantity",
+            FinanceField("Jumlah AB Mix (per Liter)", entry.abMixQuantity, { value -> vm.editEntry { it.copy(abMixQuantity = value) } }, "entry-ab-mix-quantity",
                 errors["nutrition.ab_mix"], KeyboardType.Decimal)
         }, {
             FarmChoiceChips("Satuan", entry.abMixUnit.ifBlank { null }, unitChoices, "entry-ab-mix-unit") { value ->
@@ -299,7 +297,7 @@ private fun ColumnScope.EntryFields(state: ActivityUiState, context: Cultivation
                     if (typed) FinanceField("Nama bahan", row.name.trimStart(), { change(row.copy(materialId = "", name = it.ifEmpty { " " })) },
                         "entry-spray-name-$index", hint = "Tersimpan sebagai bahan baru untuk semua greenhouse")
                     FarmFieldPair({
-                        FinanceField("Dosis (opsional)", row.quantity, { change(row.copy(quantity = it)) }, "entry-spray-quantity-$index",
+                        FinanceField("Dosis per Liter (opsional)", row.quantity, { change(row.copy(quantity = it)) }, "entry-spray-quantity-$index",
                             errors["spray.$index"], KeyboardType.Decimal)
                     }, {
                         // mL / L / gram like nutrition (2 Dec 2026). An older record keeps its master unit, shown as text, until a chip is picked.
@@ -364,7 +362,6 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
         state.message?.let { Notice(it, true) }
         if (!worker) {
             FarmSummaryCard(parts, vm::backToForm)
-            FarmInfoNote("Bila sinyal putus, catatan menunggu di \"Belum terkirim\" dan dikirim lagi otomatis.", tone = FarmTone.Info)
             return@FarmReviewFrame
         }
         FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {

@@ -128,7 +128,7 @@ internal fun RecordSheet(
                     Modifier.testTag("record-season-no-greenhouse"), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (worker != null && greenhouses.isNotEmpty()) {
-                    FarmChoiceChips("Greenhouse", chosen, greenhouses, "record-greenhouse", scroll = true) { chosen = it }
+                    GreenhousePicker(chosen, greenhouses, "record-greenhouse") { chosen = it }
                     worker.caption(chosen)?.let {
                         Text(it, Modifier.testTag("record-greenhouse-caption"), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -149,7 +149,8 @@ internal fun RecordSheet(
                 if (field.isNotEmpty()) RecordGroup("Budidaya", field, 2, 0, pick,
                     if (worker?.workerDetails == true) WorkerRecordDetails else emptyMap())
                 worker?.onNutritionRun?.let { NutritionRunRow(it) }
-                if (money.isNotEmpty()) RecordGroup("Uang", money, 1, field.size, pick)
+                // Revisi pengguna 11 Des 2026: Uang uses the same two-column boxes as Budidaya.
+                if (money.isNotEmpty()) RecordGroup("Uang", money, 2, field.size, pick)
                 if (money.isNotEmpty() && worker == null) Text(
                     "Greenhouse lain? Pilih dulu di Beranda, atau biaya dan penjualan akan menanyakan greenhouse-nya.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -62,7 +62,7 @@ private fun option(id: String, name: String) = JSONObject().put("id", id).put("n
                 Text("Greenhouse tidak bisa diganti. Untuk greenhouse lain, batalkan aset ini lalu catat ulang.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.errors["greenhouse"]?.let { FieldError(it) }
-            } else FarmChoiceChips("Greenhouse", if (draft.allGreenhouses) ALL else draft.greenhouseId.ifBlank { null },
+            } else GreenhousePicker(if (draft.allGreenhouses) ALL else draft.greenhouseId.ifBlank { null },
                 eligible.map { (id, name) -> option(id, name) } + (if (AssetBuyOptions.canPickAll(eligible)) listOf(option(ALL, "Semua GH")) else emptyList()),
                 "asset-buy-gh", error = state.errors["greenhouse"], showLabel = false) { id ->
                 if (id == ALL) vm.edit { AssetBuyOptions.pickAll(it, eligible) } else vm.edit { AssetBuyOptions.pickGreenhouse(it, id) }

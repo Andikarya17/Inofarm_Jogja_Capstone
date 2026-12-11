@@ -62,9 +62,6 @@ private class SpendScope(seasons: List<FarmSeason>, greenhouses: List<JSONObject
         Column {
             FarmFormHeader(if (draft.baseVersion == null) "Catat belanja" else "Koreksi belanja", state.saved, "spend-draft-status", "spend-close", cancel,
                 !state.busy, showDraftStatus = false, closeLabel = "Batal")
-            // One sentence under the title replaces the old "sebagai rujukan" payment kind (spec, Fase 1).
-            Text("Tercatat sebagai bukti dan pembanding. Tidak mengubah biaya musim.", Modifier.padding(start = 56.dp, end = FarmSpace.Small).testTag("spend-about"),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!empty) Spacer(Modifier.height(FarmSpace.Medium))
             if (!empty) FarmEntrySteps(1)
         }
@@ -146,7 +143,7 @@ private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<co
             if (scope.running.size > 1) FarmChoiceChips("Musim", draft.farmSeasonId.ifBlank { null }, scope.running.map { option(it.id, it.name) }, "spend-season") { id ->
                 vm.edit { SpendOptions.pickSeason(it, scope.eligible, id) }
             }
-            FarmChoiceChips("Greenhouse", if (draft.allGreenhouses) ALL else draft.greenhouseId.ifBlank { null },
+            GreenhousePicker(if (draft.allGreenhouses) ALL else draft.greenhouseId.ifBlank { null },
                 scope.members.map { option(it.id, it.name) } + (if (scope.canPickAll) listOf(option(ALL, "Semua GH")) else emptyList()),
                 "spend-gh", error = state.errors["greenhouse"], showLabel = scope.running.size > 1) { id ->
                 if (id == ALL) vm.edit { SpendOptions.pickAll(it, scope.eligible) }
