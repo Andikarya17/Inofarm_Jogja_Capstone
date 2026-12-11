@@ -218,7 +218,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                     Text("Biaya nyata", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
                     FarmStatusChip("Rujukan")
                 }
-                Text("Catatan pembayaran, alokasi, aset dan penyusutan. Angka musim di atas memakai biaya standar, bukan catatan ini.",
+                Text("Catatan pembayaran, alokasi, aset dan penyusutan. Biaya tetap musim memakai biaya standar. Pembayaran biaya variabel di sini ikut masuk ke TC GH-nya.",
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Mockup Biaya nyata: the four kinds as soft buttons, two per row; each opens the ledger on that kind.
                 val kinds = listOf(
