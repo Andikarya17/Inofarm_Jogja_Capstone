@@ -111,13 +111,15 @@ private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
                 if (list.size > 1 && !summary) FarmSegmentedTabs(list.map { it.id to it.title() }, sheet.id,
                     { id -> list.single { it.id == id }.let(::pick) }, tagPrefix = "cost-season-", separate = true)
                 val preview = applied().first ?: sheet
+                // Revisi pengguna 11 Des 2026: a farm season's sheet is FC only; VC is entered per greenhouse.
+                val fcOnly = sheet.farmSeasonId != null
                 FarmHeroCard(motif = false) {
                     val muted = MaterialTheme.colorScheme.onSurfaceVariant
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Biaya total satu GH", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
-                        Text(preview.tc()?.let(::rupiah) ?: "Belum lengkap", style = FarmType.HeroNumber.copy(fontFeatureSettings = "tnum"), modifier = Modifier.testTag("cost-tc"))
+                        Text(if (fcOnly) "Biaya tetap satu GH" else "Biaya total satu GH", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = muted)
+                        Text((if (fcOnly) preview.total("FC") else preview.tc())?.let(::rupiah) ?: "Belum lengkap", style = FarmType.HeroNumber.copy(fontFeatureSettings = "tnum"), modifier = Modifier.testTag("cost-tc"))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!fcOnly) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").forEach { (costClass, label) ->
                             Column(Modifier.weight(1f)) {
                                 Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = muted)
@@ -127,12 +129,13 @@ private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
                         }
                     }
                     HorizontalDivider(color = FarmColors.ForestPill)
-                    Text((if (sheet.farmSeasonId != null) "${sheet.greenhouseCount} GH ikut musim ini" else "${sheet.greenhouseCount} GH") + (preview.farmTotal()?.let { " · ${rupiah(it)} per musim" } ?: ""),
+                    Text(if (fcOnly) "${sheet.greenhouseCount} GH ikut musim ini" + (preview.total("FC")?.let { " · ${rupiah(it.multiply(java.math.BigDecimal(sheet.greenhouseCount)))} per musim" } ?: "")
+                        else "${sheet.greenhouseCount} GH" + (preview.farmTotal()?.let { " · ${rupiah(it)} per musim" } ?: ""),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"), color = muted)
                 }
                 if (sheet.locked) Notice(if (sheet.farmSeasonId != null) "${sheet.title()} sudah ditutup. Buka kembali musim itu dulu untuk mengubah biaya standar."
                     else "Musim ${sheet.sequence} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah biaya standar.", true)
-                listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").forEach { (costClass, title) ->
+                listOf("FC" to "Biaya tetap (FC)", "VC" to "Biaya variabel (VC)").filter { !fcOnly || it.first == "FC" }.forEach { (costClass, title) ->
                     CostCard(title, costClass, preview.total(costClass)) {
                         val lines = (if (summary) preview else sheet).lines.filter { it.costClass == costClass }
                         lines.forEachIndexed { index, line ->
@@ -148,14 +151,16 @@ private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
                     }
                 }
                 if (summary) {
-                    if (preview.tc() == null) Notice("Masih ada baris yang kosong. Biaya total (TC) tampil sebagai Belum diisi sampai semua baris terisi.")
+                    if (fcOnly) { if (preview.total("FC") == null) Notice("Masih ada baris yang kosong. Biaya tetap tampil sebagai Belum lengkap sampai semua baris terisi.") }
+                    else if (preview.tc() == null) Notice("Masih ada baris yang kosong. Biaya total (TC) tampil sebagai Belum diisi sampai semua baris terisi.")
                 } else {
                     // Mockup: one secondary "Tambah baris biaya" under both cards; the sheet asks FC or VC.
                     FilledTonalButton({ adding = "FC" }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("cost-add"), shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
                         FarmControlIcon(FarmIcon.Add, null); Spacer(Modifier.width(8.dp)); Text("Tambah baris biaya", fontWeight = FontWeight.SemiBold)
                     }
-                    Text("Baris wajib dari Inofarm tidak bisa dihapus atau diganti namanya. Perubahan berlaku untuk semua GH yang ikut ${sheet.title()}; laporan yang sudah terbit tidak berubah.",
+                    Text(if (fcOnly) "Biaya variabel (benih, media tanam, nutrisi, pestisida) dicatat per GH lewat Catat → Uang keluar → Biaya variabel per GH."
+                        else "Baris wajib dari Inofarm tidak bisa dihapus atau diganti namanya. Perubahan berlaku untuk semua GH yang ikut ${sheet.title()}; laporan yang sudah terbit tidak berubah.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -180,7 +185,7 @@ private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
                 }
             })
     }
-    adding?.let { first -> AddCostSheet(first, { adding = null }) { costClass, name, amount ->
+    adding?.let { first -> AddCostSheet(first, draft?.farmSeasonId == null, { adding = null }) { costClass, name, amount ->
         val base = draft ?: return@AddCostSheet "Lembar belum dimuat."
         if (base.lines.any { it.name.trim().equals(name.trim(), ignoreCase = true) }) return@AddCostSheet "Nama biaya sudah ada di lembar ini."
         val value = runCatching { FinanceHomeRepository.amount(amount) }.getOrElse { return@AddCostSheet "Isi nominal rupiah, tidak negatif. Kosong berarti belum diisi." }
@@ -191,7 +196,7 @@ private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AddCostSheet(initialClass: String, onDismiss: () -> Unit, onAdd: (String, String, String) -> String?) {
+@Composable private fun AddCostSheet(initialClass: String, chooseClass: Boolean, onDismiss: () -> Unit, onAdd: (String, String, String) -> String?) {
     var costClass by rememberSaveable { mutableStateOf(initialClass) }
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
@@ -199,7 +204,7 @@ private fun raw(amount: BigDecimal?): String = CostSheet.typed(amount)
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Section), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
             FarmSheetHeading("Tambah baris biaya", onDismiss)
-            FarmChoiceChips("Jenis biaya", costClass, listOf(JSONObject().put("id", "FC").put("name", "Biaya tetap (FC)"),
+            if (chooseClass) FarmChoiceChips("Jenis biaya", costClass, listOf(JSONObject().put("id", "FC").put("name", "Biaya tetap (FC)"),
                 JSONObject().put("id", "VC").put("name", "Biaya variabel (VC)")), "cost-new-class") { costClass = it }
             FinanceField("Nama pengeluaran", name, { name = it; error = null }, "cost-new-name", error?.takeIf { name.isBlank() || it.contains("Nama") }, hint = "Contoh: listrik pompa")
             FinanceField("Jumlah per GH per musim", amount, { amount = it }, "cost-new-amount", null, KeyboardType.Decimal, visual = IdrGrouping, suffix = "IDR",

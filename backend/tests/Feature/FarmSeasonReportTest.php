@@ -188,8 +188,8 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame('0.00', $selected['sales']['by_type']['consumer']['amount']);
         $this->assertSame(['GH 1', 'GH 2'], array_column($selected['by_greenhouse'], 'name'));
         $this->assertSame(['200000.00', '375000.00'], array_column($selected['by_greenhouse'], 'amount'));
-        $this->assertSame('16000000.00', $selected['cost_sheet']['farm']['tc']);
-        $this->assertSame([2, '16000000.00', '625000.00'], [$data['farm_seasons'][0]['greenhouse_count'], $data['farm_seasons'][0]['tc'], $data['farm_seasons'][0]['sales_amount']]);
+        $this->assertSame('6000000.00', $selected['cost_sheet']['farm']['tc']);
+        $this->assertSame([2, '6000000.00', '625000.00'], [$data['farm_seasons'][0]['greenhouse_count'], $data['farm_seasons'][0]['tc'], $data['farm_seasons'][0]['sales_amount']]);
         $this->assertSame('625000.00', $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data.sales_amount'));
 
         DB::table('greenhouses')->where('id', $this->gh['gh2']['gh'])->update(['active' => false]);
@@ -197,7 +197,7 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertSame(['450000.00', 1], [$selected['sales']['amount'], $selected['sales']['count']]);
         $this->assertSame(['GH 1'], array_column($selected['by_greenhouse'], 'name'));
         $this->assertSame('200000.00', $selected['by_greenhouse'][0]['amount']);
-        $this->assertSame('8000000.00', $selected['cost_sheet']['farm']['tc']);
+        $this->assertSame('3000000.00', $selected['cost_sheet']['farm']['tc']);
         $this->assertSame(1, $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$this->farmId)->assertOk()->json('data.0.greenhouse_count'));
         $page = $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data');
         $this->assertSame(['GH 1', 'GH 2', 'GH 3'], array_column($page['members'], 'greenhouse_name'));
@@ -237,7 +237,7 @@ class FarmSeasonReportTest extends FinanceTestCase
             $this->assertSame('30000.00', $finance['sales']['by_type']['consumer']['amount']);
             $this->assertSame(['GH 1', 'GH 2', 'GH 3'], array_column($finance['by_greenhouse'], 'name'));
             $this->assertSame(['200000.00', '375000.00', '80000.00'], array_column($finance['by_greenhouse'], 'amount'));
-            $this->assertSame('24000000.00', $finance['cost_sheet']['farm']['tc']);
+            $this->assertSame('9000000.00', $finance['cost_sheet']['farm']['tc']);
         };
         $snapshot = json_decode(DB::table('farm_season_archives')->where('farm_season_id', $this->farmId)->value('snapshot'), true);
         $whole($snapshot['finance']);
@@ -251,7 +251,7 @@ class FarmSeasonReportTest extends FinanceTestCase
         $whole($data['selected']);
         // `active` is the greenhouse's state today; it labels the row and no longer decides whether a closed season counts it.
         $this->assertSame([true, false, false], array_column($data['selected']['by_greenhouse'], 'active'));
-        $this->assertSame([3, '24000000.00', '655000.00'], [$data['farm_seasons'][0]['greenhouse_count'], $data['farm_seasons'][0]['tc'], $data['farm_seasons'][0]['sales_amount']]);
+        $this->assertSame([3, '9000000.00', '655000.00'], [$data['farm_seasons'][0]['greenhouse_count'], $data['farm_seasons'][0]['tc'], $data['farm_seasons'][0]['sales_amount']]);
         $this->assertSame('655000.00', $this->getJson('/api/v2/farm-seasons/'.$this->farmId)->assertOk()->json('data.sales_amount'));
         $this->assertSame(3, $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$this->farmId)->assertOk()->json('data.0.greenhouse_count'));
         $entries = $this->unzip($this->get('/api/v2/reports/season-export?farm_season_id='.$this->farmId.'&parts=summary,sales')->assertOk()->getContent());
@@ -264,7 +264,7 @@ class FarmSeasonReportTest extends FinanceTestCase
         $selected = $overview()['selected'];
         $this->assertSame(['450000.00', 1], [$selected['sales']['amount'], $selected['sales']['count']]);
         $this->assertSame(['GH 1'], array_column($selected['by_greenhouse'], 'name'));
-        $this->assertSame('8000000.00', $selected['cost_sheet']['farm']['tc']);
+        $this->assertSame('3000000.00', $selected['cost_sheet']['farm']['tc']);
     }
 
     public function test_view_farm_prefers_latest_running_then_latest_closed(): void
@@ -288,18 +288,36 @@ class FarmSeasonReportTest extends FinanceTestCase
         $this->assertFalse($closed['date_range']['running']);
     }
 
-    public function test_tc_multiplies_by_member_count(): void
+    /**
+     * Revisi pengguna 11 Des 2026: the sheet gives FC per greenhouse (times the members); VC is each greenhouse's own VC
+     * spend, so TC differs per greenhouse. Sheet VC lines and FC spend do not count.
+     */
+    public function test_tc_is_sheet_fc_times_members_plus_each_greenhouse_vc_spend(): void
     {
         $this->fixture(3);
-        $this->farmCosts('3000000.00', '5000000.00');
+        $sheet = $this->farmCosts('3000000.00', '5000000.00');
+        $line = fn (string $name) => collect($sheet['lines'])->firstWhere('name', $name)['id'];
+        $paid = CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'T10:00:00+07:00';
+        $spend = fn (array $payload) => $this->postJson('/api/v2/expenses', $this->operation('expense',
+            ['paid_at' => $paid, 'notes' => '', ...$payload]))->assertCreated();
+        $spend(['greenhouse_id' => $this->gh['gh1']['gh'], 'cost_line_id' => $line('Benih'), 'amount' => '400000']);
+        $spend(['greenhouse_id' => $this->gh['gh1']['gh'], 'cost_line_id' => $line('Nutrisi AB Mix'), 'amount' => '150000']);
+        $spend(['greenhouse_id' => $this->gh['gh2']['gh'], 'cost_line_name' => 'Polybag', 'cost_class' => 'VC', 'amount' => '100000']);
+        $spend(['greenhouse_id' => $this->gh['gh3']['gh'], 'cost_line_id' => $line('Tenaga kerja'), 'amount' => '50000']);
 
         $data = $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$this->farmId)->assertOk()->json('data');
+        $costs = $data['selected']['cost_sheet'];
 
-        $this->assertSame(['fc' => '3000000.00', 'vc' => '5000000.00', 'tc' => '8000000.00'], $data['selected']['cost_sheet']['per_greenhouse']);
-        $this->assertSame(['fc' => '9000000.00', 'vc' => '15000000.00', 'tc' => '24000000.00'], $data['selected']['cost_sheet']['farm']);
-        $this->assertSame('24000000.00', $data['farm_seasons'][0]['tc']);
+        $this->assertSame(['fc' => '3000000.00', 'vc' => null, 'tc' => null], $costs['per_greenhouse']);
+        $this->assertSame(['FC'], array_values(array_unique(array_column($costs['lines'], 'cost_class'))));
+        $this->assertSame([['GH 1', '550000.00', '3550000.00'], ['GH 2', '100000.00', '3100000.00'], ['GH 3', '0.00', '3000000.00']],
+            array_map(fn ($g) => [$g['name'], $g['vc'], $g['tc']], $costs['greenhouses']));
+        $this->assertSame(['fc' => '9000000.00', 'vc' => '650000.00', 'tc' => '9650000.00'], $costs['farm']);
+        $this->assertSame('9650000.00', $data['farm_seasons'][0]['tc']);
         $this->assertSame(3, $data['farm_seasons'][0]['greenhouse_count']);
-        $this->assertSame(['id', 'version', 'lines', 'per_greenhouse', 'farm'], array_keys($data['selected']['cost_sheet']));
+        $this->assertSame(['id', 'version', 'vc_basis', 'lines', 'per_greenhouse', 'greenhouses', 'farm'], array_keys($costs));
+        // The sheet itself keeps its own totals, so report source hashes and audit rows do not move.
+        $this->assertSame('8000000.00', $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$this->farmId)->assertOk()->json('data.0.totals.TC'));
     }
 
     public function test_old_sequence_overview_unchanged(): void
@@ -342,7 +360,8 @@ class FarmSeasonReportTest extends FinanceTestCase
         $overview = $this->getJson('/api/v2/reports/season-overview?view=farm')->assertOk()->json('data');
         $this->assertSame($farms['Musim sintetis'], $overview['selected']['farm_season_id']);
         $this->assertSame($filled['id'], $overview['selected']['cost_sheet']['id']);
-        $this->assertSame('11011100.00', $overview['farm_seasons'][0]['tc']);
+        // Revisi 11 Des 2026: farm-season Keuangan takes FC from the sheet and VC from spend (none here).
+        $this->assertSame('7581100.00', $overview['farm_seasons'][0]['tc']);
         $this->assertNull($overview['farm_seasons'][1]['tc']);
         $this->assertSame(1, DB::table('season_cost_sheets')->count());
         $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farms['Musim sintetis'])->assertOk();

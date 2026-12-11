@@ -45,11 +45,18 @@ data class CostTriple(val fc: BigDecimal?, val vc: BigDecimal?, val tc: BigDecim
     }
 }
 
+/** FC, VC and TC of one greenhouse when VC comes from its own spend (revisi pengguna 11 Des 2026). */
+data class GreenhouseCost(val greenhouseId: String, val name: String, val cost: CostTriple)
+
 data class OverviewCostLine(val name: String, val costClass: String, val amount: BigDecimal?, val required: Boolean)
 
 data class SeasonCosts(val sheetId: String, val version: Int, val lines: List<OverviewCostLine>, val perGreenhouse: CostTriple, val farm: CostTriple,
     /** The farm season the sheet was copied from while nobody saved it (QA 10 Dec 2026, P1-2). */
-    val copiedFromName: String? = null) {
+    val copiedFromName: String? = null,
+    /** Set when VC is each greenhouse's VC spend: the sheet holds FC only and TC differs per greenhouse. */
+    val greenhouses: List<GreenhouseCost>? = null) {
+    val vcPerGreenhouse get() = greenhouses != null
+
     fun copiedNote(): String? = copiedFromName?.let { "Disalin dari $it. Periksa angkanya sebelum dipakai." }
 
     /**
@@ -58,7 +65,7 @@ data class SeasonCosts(val sheetId: String, val version: Int, val lines: List<Ov
      */
     fun costShare(line: OverviewCostLine): Float {
         val amount = line.amount ?: return 0f
-        val base = perGreenhouse.tc ?: lines.mapNotNull { it.amount }.fold(BigDecimal.ZERO, BigDecimal::add)
+        val base = (if (vcPerGreenhouse) perGreenhouse.fc else perGreenhouse.tc) ?: lines.mapNotNull { it.amount }.fold(BigDecimal.ZERO, BigDecimal::add)
         if (base.signum() <= 0) return 0f
         return amount.divide(base, 6, RoundingMode.HALF_UP).toFloat()
     }
@@ -146,7 +153,11 @@ data class SeasonOverview(val seasons: List<FarmSeasonTotals>, val selected: Sea
             }
             val costs = SeasonCosts(sheet.optString("id"), sheet.optInt("version"), lines,
                 CostTriple.from(sheet.optJSONObject("per_greenhouse")), CostTriple.from(sheet.optJSONObject("farm")),
-                sheet.optJSONObject("copied_from")?.optString("name")?.takeIf { it.isNotBlank() })
+                sheet.optJSONObject("copied_from")?.optString("name")?.takeIf { it.isNotBlank() },
+                sheet.optJSONArray("greenhouses")?.let { rows -> (0 until rows.length()).map { index ->
+                    val row = rows.getJSONObject(index)
+                    GreenhouseCost(row.getString("greenhouse_id"), row.optString("name"), CostTriple.from(row))
+                } })
             val sales = body.getJSONObject("sales")
             val ghRows = body.optJSONArray("by_greenhouse")
             val byGreenhouse = (0 until (ghRows?.length() ?: 0)).map { index ->

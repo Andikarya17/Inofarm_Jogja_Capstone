@@ -165,7 +165,7 @@ internal fun RecordSheet(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MoneyOutSheet(onSpend: () -> Unit, onAsset: () -> Unit, onDismiss: () -> Unit) {
+internal fun MoneyOutSheet(onSpend: () -> Unit, onVariable: () -> Unit, onAsset: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -175,7 +175,9 @@ internal fun MoneyOutSheet(onSpend: () -> Unit, onAsset: () -> Unit, onDismiss: 
         Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large).testTag("money-out-sheet"),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FarmSheetHeading("Uang keluar", onDismiss)
-            MoneyOutRow("Belanja/biaya", "Bahan, upah, sewa dan biaya musim lain", FarmIcon.Wallet, "money-out-spend", onSpend)
+            // Revisi pengguna 11 Des 2026: VC is entered per greenhouse, several rows at once.
+            MoneyOutRow("Biaya variabel per GH", "Benih, media tanam, nutrisi, pestisida sekaligus", FarmIcon.Wallet, "money-out-variable", onVariable)
+            MoneyOutRow("Belanja/biaya", "Sewa, upah dan biaya musim lain", FarmIcon.Wallet, "money-out-spend", onSpend)
             MoneyOutRow("Beli aset", "Alat atau bangunan yang dipakai beberapa musim", FarmIcon.Asset, "money-out-asset", onAsset)
         }
     }

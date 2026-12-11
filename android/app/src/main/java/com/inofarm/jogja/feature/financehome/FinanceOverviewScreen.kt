@@ -307,7 +307,14 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
             TcPart("Biaya variabel (VC)", vc, FinanceChart.VcOnDark, Modifier.weight(1f))
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val perGh = detail.costs.greenhouses
+        if (perGh != null) perGh.forEach { gh ->
+            // Revisi pengguna 11 Des 2026: VC is each greenhouse's own spend, so each greenhouse has its own TC.
+            Row(Modifier.testTag("finance-tc-gh-${gh.greenhouseId}"), verticalAlignment = Alignment.CenterVertically) {
+                Text("TC ${gh.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(moneyOrBlank(gh.cost.tc), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Per GH, sama untuk $greenhouses GH", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted)
             Text(moneyOrBlank(detail.costs.perGreenhouse.tc), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
         }
@@ -338,7 +345,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                 color = if (dark) ForestScheme.secondary else FarmColors.Warning)
         }
         var index = 0
-        listOf("FC" to "Biaya tetap", "VC" to "Biaya variabel").forEachIndexed { group, (costClass, title) ->
+        // Revisi pengguna 11 Des 2026: VC is no longer a sheet line, so only Biaya tetap is listed here.
+        listOf("FC" to "Biaya tetap", "VC" to "Biaya variabel").filter { !costs.vcPerGreenhouse || it.first == "FC" }.forEachIndexed { group, (costClass, title) ->
             if (group > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val subtotal = if (costClass == "FC") costs.perGreenhouse.fc else costs.perGreenhouse.vc
             Row {
@@ -359,7 +367,10 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                 }
             }
         }
-        Text(if (costs.perGreenhouse.tc != null) "Panjang garis = bagian dari biaya total satu GH (${rupiah(costs.perGreenhouse.tc)})."
+        if (costs.vcPerGreenhouse) Text(costs.perGreenhouse.fc?.let { "Panjang garis = bagian dari biaya tetap satu GH (${rupiah(it)})." }
+            ?: "Panjang garis = bagian dari baris yang sudah diisi. Biaya tetap menunggu semua baris terisi.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Text(if (costs.perGreenhouse.tc != null) "Panjang garis = bagian dari biaya total satu GH (${rupiah(costs.perGreenhouse.tc)})."
             else "Panjang garis = bagian dari baris yang sudah diisi. Biaya total menunggu semua baris terisi.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

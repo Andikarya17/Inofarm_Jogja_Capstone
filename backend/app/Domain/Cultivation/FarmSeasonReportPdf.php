@@ -39,10 +39,18 @@ final class FarmSeasonReportPdf
         $html .= '<h2>Biaya musim (biaya standar)</h2>';
         $rows = array_map(fn ($l) => [$l['name'], $l['cost_class'], self::money($l['amount'])], $sheet['lines']);
         $per = $sheet['per_greenhouse'];
-        $html .= self::table(['Nama', 'Jenis', 'Rp per GH'], $rows, [
-            ['FC per GH', '', self::money($per['fc'])], ['VC per GH', '', self::money($per['vc'])], ['TC per GH', '', self::money($per['tc'])],
-            ['TC kebun = TC per GH × '.$count.' GH', '', self::money($sheet['farm']['tc'])],
-        ], [2]);
+        if (isset($sheet['greenhouses'])) {
+            // Revisi 11 Des 2026: the sheet is FC only; VC is each greenhouse's VC spend, so TC is listed per greenhouse.
+            $html .= self::table(['Nama', 'Jenis', 'Rp per GH'], $rows, [['FC per GH', '', self::money($per['fc'])]], [2]);
+            $html .= self::table(['Greenhouse', 'FC', 'VC (belanja)', 'TC'],
+                array_map(fn ($g) => [$g['name'], self::money($g['fc']), self::money($g['vc']), self::money($g['tc'])], $sheet['greenhouses']),
+                [['TC kebun ('.$count.' GH)', self::money($sheet['farm']['fc']), self::money($sheet['farm']['vc']), self::money($sheet['farm']['tc'])]], [1, 2, 3]);
+        } else {
+            $html .= self::table(['Nama', 'Jenis', 'Rp per GH'], $rows, [
+                ['FC per GH', '', self::money($per['fc'])], ['VC per GH', '', self::money($per['vc'])], ['TC per GH', '', self::money($per['tc'])],
+                ['TC kebun = TC per GH × '.$count.' GH', '', self::money($sheet['farm']['tc'])],
+            ], [2]);
+        }
 
         $html .= '<h2>Penjualan</h2>';
         $sales = $finance['sales'];

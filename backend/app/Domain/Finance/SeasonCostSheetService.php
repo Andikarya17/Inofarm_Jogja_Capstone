@@ -205,6 +205,39 @@ final class SeasonCostSheetService
             'updated_at' => CarbonImmutable::parse($sheet->updated_at, 'UTC')->toISOString()];
     }
 
+    /** Greenhouses whose costs count on this sheet, as Keuangan counts them (see countedMembers). */
+    public function countedGreenhouseIds(object $sheet): array
+    {
+        $farm = $sheet->farm_season_id ? DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first() : null;
+
+        return $this->countedMembers($sheet, $farm)->distinct()->pluck('seasons.greenhouse_id')->all();
+    }
+
+    /**
+     * VC of each greenhouse in a farm season (revisi pengguna 11 Des 2026): active automatic allocations of active spend payments
+     * marked VC, on a sheet line or "Lainnya". A greenhouse with no VC spend is Rp0, not blank: spend is what was paid.
+     *
+     * @param  list<string>  $greenhouseIds
+     * @return array<string,string> greenhouse id => VC (2 decimals)
+     */
+    public static function variableByGreenhouse(string $farmSeasonId, array $greenhouseIds): array
+    {
+        $out = array_fill_keys($greenhouseIds, '0.00');
+        if ($greenhouseIds === []) {
+            return $out;
+        }
+        $sums = DB::table('cost_allocations')->join('expenses', 'expenses.id', '=', 'cost_allocations.expense_id')
+            ->where('cost_allocations.origin', 'auto')->where('cost_allocations.record_state', 'active')
+            ->where('expenses.record_state', 'active')->where('expenses.cost_class', 'VC')
+            ->where('expenses.farm_season_id', $farmSeasonId)->whereIn('expenses.greenhouse_id', $greenhouseIds)
+            ->groupBy('expenses.greenhouse_id')->selectRaw('expenses.greenhouse_id as gh, SUM(cost_allocations.amount) as total')->pluck('total', 'gh');
+        foreach ($sums as $gh => $total) {
+            $out[$gh] = bcadd((string) $total, '0', 2);
+        }
+
+        return $out;
+    }
+
     /** Member seasons whose greenhouses count on this sheet: active only, except a closed farm season counts every member. */
     private function countedMembers(object $sheet, ?object $farm): \Illuminate\Database\Query\Builder
     {
@@ -291,6 +324,12 @@ final class SeasonCostSheetService
         // Added only for farm-season sheets so reports built on a numbered sheet keep their source hash.
         return $public['farm_season_id'] === null ? $source : [...$source, 'farm_season_id' => $public['farm_season_id']];
     }
+
+    /**
+     * Farm-season Keuangan reads VC from each greenhouse's VC spend, not from the sheet (revisi pengguna 11 Des 2026). The
+     * sheet's own totals stay as they were, so sheet audit rows and report source hashes do not move.
+     */
+    public const VC_FROM_SPEND = 'spend_per_greenhouse';
 
     /** FC and VC per greenhouse; a class is null while one of its lines has no amount (blank is not zero). */
     public static function totals(array $lines): array

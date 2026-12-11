@@ -61,6 +61,20 @@ final class SeasonOverview
         return ['fc' => $times($totals['FC']), 'vc' => $times($totals['VC']), 'tc' => $times($totals['TC'])];
     }
 
+    /**
+     * Farm-season costs (revisi pengguna 11 Des 2026): FC per greenhouse from the sheet times the counted greenhouses, VC the
+     * VC spend of those greenhouses, TC both; TC is null while an FC line is blank.
+     *
+     * @param  array<string,string>  $vc  greenhouse id => VC
+     */
+    private static function farmFromSpend(?string $fc, array $vc, int $count): array
+    {
+        $fcFarm = $fc === null ? null : bcmul($fc, (string) $count, 2);
+        $vcFarm = array_reduce($vc, fn (string $sum, string $value) => bcadd($sum, $value, 2), '0.00');
+
+        return ['fc' => $fcFarm, 'vc' => $vcFarm, 'tc' => $fcFarm === null ? null : bcadd($fcFarm, $vcFarm, 2)];
+    }
+
     /** Paid, active sales grouped by season id. */
     private function sales(array $seasonIds): array
     {
@@ -177,9 +191,12 @@ final class SeasonOverview
         foreach ($farms as $farm) {
             $count = (int) ($members[$farm->id] ?? 0);
             $sheet = DB::table('season_cost_sheets')->where('farm_season_id', $farm->id)->first();
-            $totals = $sheet ? $this->sheets->publicSheet($sheet)['totals'] : ['FC' => null, 'VC' => null, 'TC' => null];
+            $costs = $sheet
+                ? self::farmFromSpend($this->sheets->publicSheet($sheet)['totals']['FC'],
+                    SeasonCostSheetService::variableByGreenhouse($farm->id, $this->sheets->countedGreenhouseIds($sheet)), $count)
+                : ['fc' => null, 'vc' => null, 'tc' => null];
             $out[] = ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'status' => $farm->status === 'open' ? 'running' : 'closed',
-                'greenhouse_count' => $count, ...self::farm($totals, $count),
+                'greenhouse_count' => $count, ...$costs,
                 'sales_amount' => (string) ($sold[$farm->id]->amount ?? '0.00'), 'sales_kg' => (string) ($sold[$farm->id]->kg ?? '0.000000')];
         }
 
@@ -268,11 +285,31 @@ final class SeasonOverview
             'farm_season_id' => $farm->id,
             'name' => $farm->name,
             'date_range' => ['from' => $farm->start_date, 'until' => $until->format('Y-m-d'), 'running' => $running],
-            'cost_sheet' => self::costSheet($sheet, count($counted)),
+            'cost_sheet' => self::farmCostSheet($sheet, $counted, SeasonCostSheetService::variableByGreenhouse($farm->id, array_column($counted, 'greenhouse_id'))),
             'sales' => [...$all, 'by_type' => $byType],
             'by_greenhouse' => $byGreenhouse,
             'weekly' => self::weekly($weeks, $until),
         ];
+    }
+
+    /**
+     * The farm-season cost block (revisi pengguna 11 Des 2026): the sheet's FC lines, FC per greenhouse, each counted greenhouse's
+     * FC, VC and TC, and the farm totals. per_greenhouse keeps its keys for screens built before; its VC and TC are null.
+     *
+     * @param  list<object>  $counted  member rows with greenhouse_id and name
+     * @param  array<string,string>  $vc  greenhouse id => VC
+     */
+    private static function farmCostSheet(array $sheet, array $counted, array $vc): array
+    {
+        $fc = $sheet['totals']['FC'];
+        $fcLines = array_values(array_filter($sheet['lines'], fn ($line) => $line['cost_class'] === 'FC'));
+
+        return ['id' => $sheet['id'], 'version' => $sheet['version'], 'vc_basis' => SeasonCostSheetService::VC_FROM_SPEND,
+            'lines' => array_map(fn ($line) => ['name' => $line['name'], 'cost_class' => $line['cost_class'], 'amount' => $line['amount'], 'is_required' => $line['is_required']], $fcLines),
+            'per_greenhouse' => ['fc' => $fc, 'vc' => null, 'tc' => null],
+            'greenhouses' => array_map(fn ($m) => ['greenhouse_id' => $m->greenhouse_id, 'name' => $m->name, 'fc' => $fc,
+                'vc' => $vc[$m->greenhouse_id] ?? '0.00', 'tc' => $fc === null ? null : bcadd($fc, $vc[$m->greenhouse_id] ?? '0.00', 2)], $counted),
+            'farm' => self::farmFromSpend($fc, $vc, count($counted))];
     }
 
     private static function costSheet(array $sheet, int $count): array

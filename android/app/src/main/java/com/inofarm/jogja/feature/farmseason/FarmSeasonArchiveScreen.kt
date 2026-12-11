@@ -108,7 +108,12 @@ internal data class ArchiveView(
                     FarmFormat.kg(total.toPlainString())),
                 sales = byGreenhouse.map { ArchiveLine(it.optString("name"), FarmFormat.money(it.optString("amount"))) },
                 salesTotal = ArchiveLine("Total · ${FarmFormat.kg(sales.optString("kg"))} · ${sales.optInt("count")} transaksi", FarmFormat.money(sales.optString("amount"))),
-                costs = listOf(ArchiveLine("FC per greenhouse", money(perGh, "fc")), ArchiveLine("VC per greenhouse", money(perGh, "vc"))),
+                // Revisi pengguna 11 Des 2026: a newer copy has VC per greenhouse (its own spend), so it lists each greenhouse's TC.
+                costs = sheet.optJSONArray("greenhouses")?.let { rows ->
+                    listOf(ArchiveLine("FC per greenhouse", money(perGh, "fc"))) + rows.objects().map { gh ->
+                        ArchiveLine("${gh.optString("name")} · VC ${money(gh, "vc")}", money(gh, "tc"))
+                    }
+                } ?: listOf(ArchiveLine("FC per greenhouse", money(perGh, "fc")), ArchiveLine("VC per greenhouse", money(perGh, "vc"))),
                 costTotal = ArchiveLine("TC musim · ${byGreenhouse.size} greenhouse", money(farm, "tc")),
                 activities = ordered.map { ArchiveLine(ACTIVITY_LABELS[it] ?: it, FarmFormat.number(BigDecimal(activityCounts.getValue(it)), 0)) },
                 warnings = warnings?.optJSONArray("unfinished_greenhouses").objects().map { "${it.optString("name")} · panen ${it.optInt("open_groups")} kelompok belum selesai" } +
