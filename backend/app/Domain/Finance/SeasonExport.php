@@ -97,8 +97,11 @@ final class SeasonExport
         $bold = [];
         foreach ($details as $d) {
             $per = $d['cost_sheet']['per_greenhouse'];
+            // Revisi 11 Des 2026: VC and TC differ per greenhouse when VC comes from spend.
+            $costs = array_column($d['cost_sheet']['greenhouses'] ?? [], null, 'greenhouse_id');
             foreach ($d['by_greenhouse'] as $line) {
-                $rows[] = [self::season($d), $line['name'], $m($per['fc']), $m($per['vc']), $m($per['tc']), $m($line['amount']), XlsxNumber::of($line['kg']), XlsxNumber::of($line['count'])];
+                $own = $costs[$line['greenhouse_id'] ?? ''] ?? $per;
+                $rows[] = [self::season($d), $line['name'], $m($own['fc']), $m($own['vc']), $m($own['tc']), $m($line['amount']), XlsxNumber::of($line['kg']), XlsxNumber::of($line['count'])];
             }
             $farm = $d['cost_sheet']['farm'];
             $bold[] = count($rows);
@@ -118,6 +121,9 @@ final class SeasonExport
             foreach ($d['cost_sheet']['lines'] as $line) {
                 $amount = $line['amount'];
                 $rows[] = [self::season($d), $line['cost_class'], $line['name'], $line['is_required'] ? 'Ya' : 'Tidak', $m($amount), XlsxNumber::of($count), $m($amount === null ? null : bcmul($amount, (string) $count, 2))];
+            }
+            if (isset($d['cost_sheet']['greenhouses'])) {
+                $rows[] = [self::season($d), 'VC', 'Belanja biaya variabel semua GH', null, null, XlsxNumber::of($count), $m($d['cost_sheet']['farm']['vc'])];
             }
             $bold[] = count($rows);
             $rows[] = [self::season($d), null, 'TC', null, $m($d['cost_sheet']['per_greenhouse']['tc']), XlsxNumber::of($count), $m($d['cost_sheet']['farm']['tc'])];

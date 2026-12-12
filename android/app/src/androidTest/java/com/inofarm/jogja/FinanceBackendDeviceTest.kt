@@ -293,8 +293,12 @@ class FinanceBackendDeviceTest {
         // a reading alone becomes one greenhouse-level measurement record.
         waitFor("finance-record-fab")
         rule.onNodeWithTag("finance-record-fab").performClick()
+        waitFor("record-greenhouse")
+        // More than one greenhouse: the picker is a dropdown (revisi pengguna 11 Des 2026).
+        if (rule.onAllNodesWithTag("record-greenhouse-option-${first.getString("greenhouse_id")}").fetchSemanticsNodes().isEmpty())
+            rule.onNodeWithTag("record-greenhouse").performScrollTo().performClick()
         waitFor("record-greenhouse-option-${first.getString("greenhouse_id")}")
-        rule.onNodeWithTag("record-greenhouse-option-${first.getString("greenhouse_id")}").performScrollTo().performClick()
+        rule.onNodeWithTag("record-greenhouse-option-${first.getString("greenhouse_id")}").performClick()
         waitFor("record-activity")
         rule.onNodeWithTag("record-activity").performClick()
         waitFor("entry-age-basis-option-hst")

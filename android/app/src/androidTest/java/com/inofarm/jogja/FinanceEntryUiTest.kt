@@ -920,29 +920,22 @@ class FinanceEntryUiTest {
         }
     }
 
-    /** F0: light is the default whatever the system theme; the avatar menu switches both roles and the choice survives logout. */
+    /** F0: light is the default whatever the system theme; the sun/moon button by the avatar switches both roles and the choice survives logout. */
     @Test fun themeMenuSwitchesLightAndDarkForBothRoles() {
         val theme = (rule.activity.application as InofarmApplication).theme
         rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
         try {
             captureInternal("theme-worker-light")
-            rule.onNodeWithTag("finance-account").performClick()
-            readyNode("theme-light").assertIsSelected()
-            rule.onNodeWithTag("theme-dark").assertIsNotSelected()
-            captureInternal("theme-worker-menu")
-            rule.onNodeWithTag("theme-dark").performClick()
-            rule.onNodeWithTag("theme-dark").assertIsSelected()
-            assertEquals(com.inofarm.jogja.core.design.ThemeMode.DARK, theme.mode.value)
-            Espresso.pressBack()
+            readyNode("theme-toggle").assert(hasContentDescription("Ganti ke tampilan gelap", substring = true))
+            rule.onNodeWithTag("theme-toggle").performClick()
+            rule.runOnIdle { assertEquals(com.inofarm.jogja.core.design.ThemeMode.DARK, theme.mode.value) }
             captureInternal("theme-worker-dark")
             managerLogin()
             assertEquals(com.inofarm.jogja.core.design.ThemeMode.DARK, theme.mode.value)
             captureInternal("theme-manager-dark")
-            rule.onNodeWithTag("finance-account").performClick()
-            readyNode("theme-dark").assertIsSelected()
-            rule.onNodeWithTag("theme-light").performClick()
-            rule.onNodeWithTag("theme-light").assertIsSelected()
-            Espresso.pressBack()
+            readyNode("theme-toggle").assert(hasContentDescription("Ganti ke tampilan terang", substring = true))
+            rule.onNodeWithTag("theme-toggle").performClick()
+            rule.runOnIdle { assertEquals(com.inofarm.jogja.core.design.ThemeMode.LIGHT, theme.mode.value) }
             captureInternal("theme-manager-light")
         } finally {
             rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }

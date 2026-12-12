@@ -708,7 +708,9 @@ class FarmSeasonUiTest {
         // Switching to season A drops GH4 and offers GH1 to GH3.
         rule.onNodeWithTag("record-season-option-$seasonA").performScrollTo().performClick()
         rule.onNodeWithTag("record-greenhouse-option-${ghIds[3]}").assertDoesNotExist()
-        rule.onNodeWithTag("record-greenhouse-option-${ghIds[1]}").performScrollTo().performClick()
+        // Three greenhouses: the picker is a dropdown (revisi pengguna 11 Des 2026).
+        rule.onNodeWithTag("record-greenhouse").performScrollTo().performClick()
+        rule.onNodeWithTag("record-greenhouse-option-${ghIds[1]}").performClick()
         rule.onNodeWithTag("record-sale").performScrollTo().performClick()
         assertEquals("SALE" to ghIds[1], picked.last())
         assertEquals(seasonA, lastSeason)

@@ -129,27 +129,56 @@ private fun HeroTotal(label: String, note: String, total: JSONObject, modifier: 
     }
 }
 
-private class Shortcut(val tag: String, val label: String, val icon: FarmIcon, val badge: Int?, val tone: FarmTone, val onClick: () -> Unit)
+private class Shortcut(val tag: String, val label: String, val detail: String, val icon: FarmIcon, val badge: Int?, val tone: FarmTone, val onClick: () -> Unit)
 
-/** Four shortcuts to places that already exist; wraps 2 by 2 on narrow screens or large fonts. */
+/**
+ * Four shortcuts to places that already exist. Revisi pengguna 11 Des 2026: they were easy to miss as small icons,
+ * so they are tinted cards two by two (the same cards as the Catat sheet), above the cash summary.
+ */
 @Composable
 internal fun HomeShortcuts(
     reviewCount: Int?, onReview: () -> Unit, onAddGreenhouse: () -> Unit, onHarvestProgress: () -> Unit, onSeasonReport: () -> Unit
 ) {
-    val twoByTwo = LocalConfiguration.current.screenWidthDp < 380 || LocalDensity.current.fontScale > 1.15f
     val items = listOf(
-        Shortcut("manager-review-inbox", "Cek catatan", FarmIcon.CheckList, reviewCount, FarmTone.Info, onReview),
-        Shortcut("manager-add-greenhouse", "Tambah greenhouse", FarmIcon.GreenhouseAdd, null, FarmTone.Neutral, onAddGreenhouse),
-        Shortcut("manager-home-harvest-progress", "Rekap panen", FarmIcon.BarChart, null, FarmTone.Good, onHarvestProgress),
-        Shortcut("manager-home-season-report", "Laporan musim", FarmIcon.Report, null, FarmTone.Neutral, onSeasonReport),
+        Shortcut("manager-review-inbox", "Cek catatan", "Catatan dari pekerja", FarmIcon.CheckList, reviewCount, FarmTone.Info, onReview),
+        Shortcut("manager-add-greenhouse", "Tambah greenhouse", "Greenhouse baru", FarmIcon.GreenhouseAdd, null, FarmTone.Neutral, onAddGreenhouse),
+        Shortcut("manager-home-harvest-progress", "Rekap panen", "Hasil per greenhouse", FarmIcon.BarChart, null, FarmTone.Good, onHarvestProgress),
+        Shortcut("manager-home-season-report", "Laporan musim", "PDF dan Excel", FarmIcon.Report, null, FarmTone.Sales, onSeasonReport),
     )
-    val perRow = if (twoByTwo) 2 else 4
-    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+    val perRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(perRow).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                row.forEach { FarmQuickAction(it.icon, it.label, it.onClick, Modifier.weight(1f).testTag(it.tag), badge = it.badge, badgeNote = if (it.badge != null) "perlu dicek" else "", tone = it.tone) }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { ShortcutTile(it, Modifier.weight(1f).fillMaxHeight()) }
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutTile(item: Shortcut, modifier: Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val (container, ink) = farmToneColors(item.tone)
+    val badge = item.badge?.takeIf { it > 0 }
+    val described = if (badge != null) "${item.label}, $badge perlu dicek" else item.label
+    Column(modifier.farmPressable(interaction, 0.96f).clip(FarmShape.Card).background(container, FarmShape.Card)
+        .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = item.onClick)
+        .semantics(mergeDescendants = true) { contentDescription = described }.testTag(item.tag)
+        .heightIn(min = 112.dp).padding(FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(item.icon, null) }
+            }
+            Spacer(Modifier.weight(1f))
+            badge?.let {
+                Text(if (it > 99) "99+" else "$it", Modifier.background(FarmColors.Warning, FarmShape.Chip).padding(horizontal = 8.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(item.detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = ink)
         }
     }
 }

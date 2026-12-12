@@ -28,7 +28,7 @@ class FarmMembershipTest {
         // The original rows are not changed.
         assertEquals(false, rows[0].has("farm_season_id"))
         assertEquals(mapOf("g1" to "s1"), SaleScope.of("f1", enriched, greenhouses).members)
-        assertEquals(setOf("s1") to emptySet<String>(), HistorySeason.members("f1", enriched, emptyList()))
+        assertEquals(setOf("s1") to emptySet<String>(), HistorySeason.members(setOf("f1"), enriched, emptyList()))
         val old = JSONObject().put("id", "sale").put("season_id", "s1")
         assertEquals(listOf("sale"), salesOfFarmSeason(listOf(old), "f1", enriched).map { it.getString("id") })
     }

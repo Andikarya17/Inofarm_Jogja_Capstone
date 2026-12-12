@@ -50,6 +50,21 @@ class CustomerRepository(private val vault: FinanceSessionVault, private val api
         (0 until data.length()).map { Customer.from(data.getJSONObject(it)) }
     }
 
+    /**
+     * Saves one new buyer before the sale (revisi 11 Des 2026), through the idempotent import with the form's id. Returns
+     * the buyer's id: the new one, or the buyer that already has this WhatsApp number. Throws the server's reason when
+     * the name or number is refused. Online only.
+     */
+    suspend fun addOne(session: FinanceSession, ticket: Long, type: String, id: String, name: String, whatsapp: String?): String =
+        withContext(Dispatchers.IO) {
+            check(session, ticket)
+            val result = api.request(session.scope.server, session.token, "customers/import", "POST",
+                importBody(type, listOf(ImportRow(1, name.trim(), whatsapp?.trim()?.takeIf { it.isNotEmpty() }, id)), dryRun = false))
+            val row = result.getJSONArray("rows").getJSONObject(0)
+            require(row.getString("status") != "invalid") { row.optString("reason").ifBlank { "Pembeli tidak dapat disimpan." } }
+            row.getString("customer_id")
+        }
+
     /** Renames, retypes or (with [active] false) deactivates a buyer; a deactivated buyer stays on old sales. Online only. */
     suspend fun update(session: FinanceSession, ticket: Long, customer: Customer, name: String, whatsapp: String?, type: String, active: Boolean): Customer =
         withContext(Dispatchers.IO) {

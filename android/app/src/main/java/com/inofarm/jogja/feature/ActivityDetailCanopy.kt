@@ -83,7 +83,7 @@ internal fun ManagerActivityFacts(record: LocalRecord, session: FinanceSession, 
         // Everything else as rows with a tile: label small above, value bold (mockup `.rt` with span then b).
         val rows = buildList<DetailRow> {
             if (draft.ageBasis.isNotBlank()) add(DetailRow(FarmIcon.Leaf, FarmTone.Good, "Umur tanaman", "${draft.ageBasis.uppercase()} ${draft.ageDay}"))
-            add(DetailRow(FarmIcon.Greenhouse, FarmTone.Neutral, "Berlaku untuk", if (draft.greenhouseLevel) "Seluruh greenhouse" else com.inofarm.jogja.feature.harvest.varietyName(context,
+            add(DetailRow(FarmIcon.Greenhouse, FarmTone.Neutral, if (draft.greenhouseLevel) "Greenhouse" else "Varietas", if (draft.greenhouseLevel) (context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse") else com.inofarm.jogja.feature.harvest.varietyName(context,
                 context.groups.find { it.optString("id") == draft.groupId }) ?: "Satu varietas"))
             if (readings.isEmpty() && moment != null) add(DetailRow(FarmIcon.Droplet, FarmTone.Info, "Momen ukur", moment))
             if (draft.skipped) add(DetailRow(FarmIcon.AlertTriangle, FarmTone.Amber, "Dilewati", draft.skippedReason.ifBlank { "Tanpa alasan tercatat" }))

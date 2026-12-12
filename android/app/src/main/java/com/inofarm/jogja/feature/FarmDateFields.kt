@@ -26,12 +26,14 @@ private fun pickerTheme(dark: Boolean): Int =
 @Composable
 internal fun FinanceDateField(
     label: String, value: String, onChange: (String) -> Unit, tag: String,
-    error: String? = null, hint: String? = null, enabled: Boolean = true
+    error: String? = null, hint: String? = null, enabled: Boolean = true,
+    /** False drops the weekday line under the field, so the field stays clean (revisi pengguna 11 Des 2026). */
+    showDayLabel: Boolean = true
 ) {
     val context = LocalContext.current
     val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
     val day = runCatching { LocalDate.parse(value.trim()) }.getOrNull()
-    val shownHint = day?.let { readable -> if (hint != null && "YYYY" !in hint) "${dateLabel(readable)} · $hint" else dateLabel(readable) } ?: hint
+    val shownHint = if (!showDayLabel) hint else day?.let { readable -> if (hint != null && "YYYY" !in hint) "${dateLabel(readable)} · $hint" else dateLabel(readable) } ?: hint
     FinanceField(label, value, onChange, tag, error = error, hint = shownHint,
         keyboard = KeyboardType.Text, enabled = enabled) {
         IconButton(onClick = {

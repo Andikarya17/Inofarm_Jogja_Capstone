@@ -215,7 +215,9 @@ class FarmSeasonFinanceBackfillTest extends FinanceTestCase
         $n = $new['selected'];
 
         $this->assertSame('8500000.00', $o['cost_sheet']['farm']['tc']);
-        $this->assertSame($o['cost_sheet']['farm'], $n['cost_sheet']['farm']);
+        // Revisi 11 Des 2026: the farm season takes VC from spend (none here), the number view keeps the sheet's VC; FC agrees.
+        $this->assertSame(['fc' => '3000000.00', 'vc' => '0.00', 'tc' => '3000000.00'], $n['cost_sheet']['farm']);
+        $this->assertSame($o['cost_sheet']['farm']['fc'], $n['cost_sheet']['farm']['fc']);
         $this->assertSame('200000.00', $o['sales']['amount']);
         foreach (['amount', 'kg', 'count', 'by_type'] as $key) {
             $this->assertSame($o['sales'][$key], $n['sales'][$key], "sales.$key");
@@ -226,7 +228,7 @@ class FarmSeasonFinanceBackfillTest extends FinanceTestCase
         $this->assertSame(array_column($o['by_greenhouse'], 'amount'), array_column($n['by_greenhouse'], 'amount'));
         $sequence = collect($old['sequences'])->firstWhere('sequence', 1);
         $farm = collect($new['farm_seasons'])->firstWhere('id', $farmId);
-        foreach (['greenhouse_count', 'fc', 'vc', 'tc', 'sales_amount', 'sales_kg'] as $key) {
+        foreach (['greenhouse_count', 'fc', 'sales_amount', 'sales_kg'] as $key) {
             $this->assertSame($sequence[$key], $farm[$key], "list.$key");
         }
         $this->assertSame(2, $farm['greenhouse_count']);

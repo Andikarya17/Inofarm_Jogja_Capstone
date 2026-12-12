@@ -60,14 +60,15 @@ internal fun CanopyTypeChips(selected: String, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         Row(Modifier.fillMaxWidth().farmCardShadow(RoundedCornerShape(16.dp)).background(colors.surface, RoundedCornerShape(16.dp)).padding(4.dp)
             .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Revisi 11 Des 2026: "Biaya GH" is the VC history per greenhouse; widths follow the label length.
             listOf(Triple("activity", "Kegiatan", FarmTone.Info), Triple("measurement", "Pengukuran", FarmTone.Info),
-                Triple("harvest", "Panen", FarmTone.Good)).forEach { (id, label, tone) ->
+                Triple("harvest", "Panen", FarmTone.Good), Triple("vc", "Biaya GH", FarmTone.Amber)).forEach { (id, label, tone) ->
                 val on = selected == id
                 val container by androidx.compose.animation.animateColorAsState(if (on) colors.primary else androidx.compose.ui.graphics.Color.Transparent,
                     androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Chip riwayat")
                 val content by androidx.compose.animation.animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
                     androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State), label = "Teks chip riwayat")
-                Row(Modifier.weight(1f).heightIn(min = FarmSpace.Touch).clip(RoundedCornerShape(12.dp)).background(container)
+                Row(Modifier.weight(label.length + 4f).heightIn(min = FarmSpace.Touch).clip(RoundedCornerShape(12.dp)).background(container)
                     .selectable(on, role = Role.Tab) { onSelect(id) }.testTag("history-chip-$id").padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Box(Modifier.size(8.dp).background(if (on) com.inofarm.jogja.core.design.FarmColors.Sage else farmToneColors(tone).second, RoundedCornerShape(4.dp)))
@@ -303,7 +304,9 @@ internal fun WorkerGreenhouseChips(context: CultivationUiState, selected: String
 @Composable
 internal fun CanopyEntryGroup(
     records: List<LocalRecord>, context: CultivationUiState, ownAccount: String?, checks: Map<String, String>,
-    first: Boolean, last: Boolean, canCancel: Boolean, busy: Boolean, onOpen: (LocalRecord) -> Unit, onCancelAll: (String) -> Unit,
+    first: Boolean, last: Boolean, canCancel: Boolean, busy: Boolean, onOpen: (LocalRecord) -> Unit,
+    /** Manager (revisi pengguna 11 Des 2026): the row opens the whole entry as one page instead of listing its parts. */
+    onOpenEntry: (() -> Unit)? = null, onCancelAll: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var open by androidx.compose.runtime.saveable.rememberSaveable(records.first().body.optString("entry_batch_id")) { androidx.compose.runtime.mutableStateOf(false) }
@@ -326,25 +329,25 @@ internal fun CanopyEntryGroup(
         ?: context.greenhouses.find { it.optString("id") == records.first().greenhouseId }?.optString("name")
     val recorder = head.optString("recorded_by_name").takeUnless { head.isNull("recorded_by_name") || it.isBlank() }
     Column(Modifier.fillMaxWidth().testTag("finance-entry-${head.optString("entry_batch_id")}")) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.heightIn(min = 64.dp)
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { if (onOpenEntry != null) onOpenEntry() else open = !open }.heightIn(min = 64.dp)
             .padding(horizontal = FarmSpace.Medium, vertical = FarmSpace.Medium)
             .semantics(mergeDescendants = true) { contentDescription = "Isian kegiatan, ${records.size} bagian: $parts, ${status.first}" },
             horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
             FarmIconTile(FarmIcon.Schedule, tone = FarmTone.Info, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Isian kegiatan · ${records.size} bagian", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (onOpenEntry != null) "Isian kegiatan" else "Isian kegiatan · ${records.size} bagian", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(parts.replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.bodyMedium)
                 listOfNotNull(greenhouse, recorder).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Text(if (open) "Tutup rincian" else "Lihat ${records.size} bagian", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                if (onOpenEntry == null) Text(if (open) "Tutup rincian" else "Lihat ${records.size} bagian", style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 clock?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
                 FarmStatusChip(status.first, tone = status.second)
             }
         }
-        if (open) {
+        if (open && onOpenEntry == null) {
             Column(Modifier.padding(start = FarmSpace.Large)) {
                 records.forEachIndexed { i, r ->
                     CanopyRecordRow(r, OperationalKind.ACTIVITY, context, ownAccount, checks, i == 0, i == records.lastIndex) { onOpen(r) }
@@ -391,9 +394,11 @@ internal fun groupEntries(rows: List<LocalRecord>, kind: OperationalKind): List<
 @Composable
 internal fun HistorySeasonChips(seasons: List<com.inofarm.jogja.feature.farmseason.FarmSeason>, selected: String?, onSelect: (String?) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val ordered = seasons.sortedWith(compareByDescending<com.inofarm.jogja.feature.farmseason.FarmSeason> { it.startDate }.thenBy { it.name })
+    // Revisi 11 Des 2026: Riwayat shows running seasons only; closed seasons stay in the database and in Laporan musim.
+    val ordered = seasons.filter { it.open }.sortedWith(compareByDescending<com.inofarm.jogja.feature.farmseason.FarmSeason> { it.startDate }.thenBy { it.name })
+    if (ordered.size < 2) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        (listOf<Pair<String?, String>>(null to "Semua musim") + ordered.map { it.id to if (it.open) it.name else "${it.name} · selesai" }).forEach { (id, label) ->
+        (listOf<Pair<String?, String>>(null to "Semua musim berjalan") + ordered.map { it.id to it.name }).forEach { (id, label) ->
             val on = id == selected
             Surface({ if (!on) onSelect(id) }, Modifier.widthIn(max = 240.dp).then(if (on) Modifier else Modifier.farmCardShadow(RoundedCornerShape(16.dp)))
                 .heightIn(min = FarmSpace.Touch).semantics { this.selected = on }.testTag("history-season-${id ?: "all"}"),

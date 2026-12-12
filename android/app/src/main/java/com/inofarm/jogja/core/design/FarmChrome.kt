@@ -67,6 +67,8 @@ internal enum class FarmIcon {
     Leaf, Flask, Spray, Upload,
     /** Three dots: a row's own small menu. */
     More,
+    /** Theme switch next to the account (revisi pengguna 11 Des 2026): sun for light, moon for dark. */
+    Sun, Moon,
 }
 
 @Composable internal fun FarmControlIcon(icon: FarmIcon, description: String?) {
@@ -286,6 +288,11 @@ internal enum class FarmIcon {
             FarmIcon.Flask -> path.addPath(svgPath("M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3", u))
             FarmIcon.Spray -> path.addPath(svgPath("M4 10h8v10H4zM8 10V6h4M15 6h3M18 4v4", u))
             FarmIcon.Upload -> path.addPath(svgPath("M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9M12 12v7M9 15l3-3 3 3", u))
+            FarmIcon.Sun -> {
+                drawCircle(color, 4 * u, Offset(12 * u, 12 * u), style = stroke)
+                path.addPath(svgPath("M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4", u))
+            }
+            FarmIcon.Moon -> path.addPath(svgPath("M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z", u))
         }
         drawPath(path, color, style = stroke)
     }

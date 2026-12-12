@@ -281,7 +281,7 @@ class FarmSeasonClosingReportTest extends FinanceTestCase
 
         $html = (new FarmSeasonReportPdf)->html($archive);
 
-        foreach (['Laporan musim Musim Aset', 'Biaya musim', 'TC kebun', 'Rp 1.400.000', 'Penjualan', 'Panen', 'Uang keluar nyata',
+        foreach (['Laporan musim Musim Aset', 'Biaya musim', 'TC kebun', 'Rp 1.050.000', 'VC (belanja)', 'Penjualan', 'Panen', 'Uang keluar nyata',
             'Pembanding saja. Angka resmi musim memakai biaya standar di atas.', 'Rp 450.000', 'Panen selesai', 'Salinan ke-1',
             'hash '.substr($archive['snapshot_hash'], 0, 8)] as $text) {
             $this->assertStringContainsString($text, $html);

@@ -14,7 +14,10 @@ use Tests\FinanceTestCase;
 /** Fase 4 (KF-11): kelayakan kebun is computed from recorded assets, paid sales and farm season cost sheets. */
 class FarmFeasibilityTest extends FinanceTestCase
 {
-    /** TC per greenhouse 4.000.000, of which Biaya penyusutan 500.000. */
+    /**
+     * TC per greenhouse 4.000.000, of which Biaya penyusutan 500.000. Since revisi 11 Des 2026 the VC lines of the sheet do not
+     * count; season() records the same VC (1.000.000 per greenhouse) as spend, so the hand calculation stays.
+     */
     private const SHEET = ['Biaya penyusutan' => '500000.00', 'Sewa tanah' => '1000000.00', 'Tenaga kerja' => '1500000.00',
         'Cocopeat/rockwool' => '300000.00', 'Nutrisi AB Mix' => '400000.00', 'Nutrisi tambahan dan pestisida' => '100000.00', 'Benih' => '200000.00'];
 
@@ -60,6 +63,13 @@ class FarmFeasibilityTest extends FinanceTestCase
         $farm = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
             ['name' => $name, 'start_date' => $start, 'notes' => null, 'greenhouse_ids' => array_values($this->gh)]))->assertCreated()->json('data');
         $this->fillSheet($farm['id'], self::SHEET);
+        $vc = bcadd('0', (string) array_sum(array_map('floatval', array_intersect_key(self::SHEET, array_flip(['Cocopeat/rockwool', 'Nutrisi AB Mix',
+            'Nutrisi tambahan dan pestisida', 'Benih'])))), 2);
+        $benih = collect($this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farm['id'])->assertOk()->json('data.0.lines'))->firstWhere('name', 'Benih')['id'];
+        foreach ($this->gh as $id) {
+            $this->postJson('/api/v2/expenses', $this->operation('expense', ['greenhouse_id' => $id, 'cost_line_id' => $benih,
+                'paid_at' => $start.'T08:00:00+07:00', 'amount' => $vc, 'notes' => '']))->assertCreated();
+        }
         $seasons = array_column($farm['members'], 'season_id', 'greenhouse_id');
         $stock = [];
         foreach ($this->gh as $gh => $id) {
@@ -193,7 +203,7 @@ class FarmFeasibilityTest extends FinanceTestCase
 
     public function test_incomplete_cost_sheet_makes_that_year_unknown(): void
     {
-        $this->example(inTwo: fn ($two) => $this->fillSheet($two['id'], ['Benih' => null]));
+        $this->example(inTwo: fn ($two) => $this->fillSheet($two['id'], ['Sewa tanah' => null]));
 
         $report = $this->build();
 

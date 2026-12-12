@@ -91,6 +91,53 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
             sprayOpen=type=="spray",sprayGroups=if(type=="spray") setOfNotNull(schedule?.optString("planting_group_id")?.takeIf(String::isNotBlank)) else emptySet()),
             errors=emptyMap(),saved=false,reviewing=false,message=null)
         entryOrigin.start(null,state.value.entry)
+        joinDayEntry(state.value.entry!!.id,season)
+    }
+    /**
+     * Revisi 11 Des 2026: a greenhouse has one entry per day. When today already has one, the manager gets that entry to
+     * change ("Ubah isian"); a worker, or a manager whose entry is not synced yet, gets an empty form that adds its
+     * sections to the same entry instead of starting a second one, which the server refuses.
+     */
+    private fun joinDayEntry(freshId:String,season:String) {
+        val session=vault.current ?: return;val ticket=vault.generation
+        val today=java.time.LocalDate.now(ActivityDraft.WIB).toString()
+        viewModelScope.launch {
+            val batch=try { repository.dayEntryBatch(session,season,today) } catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null } ?: return@launch
+            fun stillFresh()=vault.matches(ticket,session.scope) && state.value.entry?.id==freshId && !entryOrigin.touched
+            if(!stillFresh()) return@launch
+            val opened=if(reasonRequired) null else try { repository.openEntryEdit(session,batch,entryNames.first,entryNames.second) }
+                catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null }
+            if(!stillFresh()) return@launch
+            if(opened!=null) {
+                saveJob?.cancel()
+                mutable.value=state.value.copy(draft=null,entry=opened.first,saved=true,errors=emptyMap(),reviewing=false,message=null)
+                entryOrigin.start(opened.second,opened.first)
+            } else {
+                mutable.value=state.value.copy(entry=state.value.entry!!.copy(id=batch))
+                entryOrigin.start(null,state.value.entry)
+            }
+        }
+    }
+    /** Master names for a reopened entry: the AB Mix row and its unit go back to their own fields. */
+    internal var entryNames:Pair<(String)->String?,(String)->String?> = Pair({ _ -> null },{ _ -> null })
+    /**
+     * "Ubah" on an entry saved earlier (revisi pengguna 11 Des 2026): opens the same form filled with that entry, or the
+     * draft of an earlier "Ubah" still on this phone.
+     */
+    fun reopenEntry(batchId:String,materialName:(String)->String?,unitName:(String)->String?) {
+        val session=vault.current ?: return;val ticket=vault.generation
+        entryNames=materialName to unitName
+        viewModelScope.launch {
+            try {
+                val opened=repository.openEntryEdit(session,batchId,materialName,unitName)
+                if(!vault.matches(ticket,session.scope)) return@launch
+                if(opened==null) { mutable.value=state.value.copy(message="Isian ini tidak punya bagian yang masih aktif.");return@launch }
+                saveJob?.cancel()
+                mutable.value=state.value.copy(draft=null,entry=opened.first,saved=true,errors=emptyMap(),reviewing=false,message=null)
+                entryOrigin.start(opened.second,opened.first)
+            } catch(cancelled:CancellationException) { throw cancelled }
+            catch(error:Exception) { if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(message=userMessage(error)) }
+        }
     }
     private fun openEntry(record:LocalRecord) {
         saveJob?.cancel()
@@ -124,11 +171,17 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
         val session=vault.current ?: return;val ticket=vault.generation
         if(queue || close) mutable.value=state.value.copy(busy=true)
         try {
-            val saved=repository.saveEntry(session,ticket,entry,queue)
+            val edit=queue && entry.editing
+            val saved=if(edit) entry else repository.saveEntry(session,ticket,entry,queue)
+            val ids=if(edit) repository.saveEntryEdit(session,ticket,entry,entryNames.first,entryNames.second) else saved.sections().map { it.id }
             // Pengelola waits for the server. When one section is refused the others are already saved, so the entry
             // closes: kept open, a second Simpan sent every section again as new records (QA 4 Dec 2026). The refused
             // section waits in "Belum terkirim" with its reason.
-            val delivery=if(queue) com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,saved.sections().map { it.id }) else null
+            val delivery=when {
+                edit -> com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,ids,"Perubahan isian tersimpan.")
+                queue -> com.inofarm.jogja.core.sync.ManagerDelivery.deliver(session,ids)
+                else -> null
+            }
             if(delivery is com.inofarm.jogja.core.sync.ManagerDelivery.Result.Rejected && vault.matches(ticket,session.scope) && state.value.entry?.id==entry.id) {
                 val reason=delivery.message.removePrefix("Belum tersimpan: ")
                 mutable.value=state.value.copy(entry=null,reviewing=false,errors=emptyMap(),

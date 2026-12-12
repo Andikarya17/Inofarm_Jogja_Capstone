@@ -247,7 +247,8 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame(1, DB::table('audit_logs')->where('entity_type', 'cost_allocation')->count());
     }
 
-    public function test_spend_does_not_change_standard_cost_or_farm_finance(): void
+    /** Revisi 11 Des 2026: spend leaves the sheet alone; VC spend (not FC spend) is the greenhouse's VC in farm finance. */
+    public function test_spend_keeps_the_sheet_and_only_vc_spend_moves_farm_finance(): void
     {
         $f = $this->spendFarm();
         $lines = array_map(fn ($line) => ['id' => $line['id'], 'name' => $line['name'], 'cost_class' => $line['cost_class'],
@@ -264,7 +265,11 @@ class FinanceSpendTest extends FinanceTestCase
         $sheetAfter = $this->sheet($f['farm']);
         $this->assertSame($sheetBefore['totals'], $sheetAfter['totals']);
         $this->assertSame($sheetBefore['lines'], $sheetAfter['lines']);
-        $this->assertSame($overviewBefore, $overview());
+        $after = $overview();
+        $this->assertSame($overviewBefore['selected']['sales'], $after['selected']['sales']);
+        $this->assertSame(['fc' => '600000.00', 'vc' => '250000.00', 'tc' => '850000.00'], $after['selected']['cost_sheet']['farm']);
+        $this->assertSame([['GH Belanja A', '250000.00', '550000.00'], ['GH Belanja B', '0.00', '300000.00']],
+            array_map(fn ($g) => [$g['name'], $g['vc'], $g['tc']], $after['selected']['cost_sheet']['greenhouses']));
     }
 
     /** Records a spend in GH A on the Benih line and returns its operation. */
@@ -586,15 +591,17 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertEqualsCanonicalizing($expenseIds, $kinds->get('expense', collect())->pluck('id')->all());
     }
 
-    public function test_farm_season_close_and_archive_ignore_spend_amounts(): void
+    /** Revisi 11 Des 2026: the frozen copy keeps Keuangan as it stood at closing, VC spend included. */
+    public function test_farm_season_archive_matches_keuangan_with_vc_spend(): void
     {
         $f = $this->spendFarm();
         $this->fillSheet($f);
         $this->seedSale($f);
         $view = fn () => $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$f['farm'])->assertOk()->json('data.selected');
+        $this->recordSpendInBothGreenhouses($f);
         $before = $view();
         $this->assertSame('200000.00', $before['sales']['amount']);
-        $this->recordSpendInBothGreenhouses($f);
+        $this->assertSame(['125000.00', '375000.00'], array_column($before['cost_sheet']['greenhouses'], 'vc'));
 
         $closed = $this->postJson('/api/v2/farm-seasons/'.$f['farm'].'/close', $this->operation('farm_season', ['notes' => 'Selesai'], 'close', $f['farm'],
             (int) DB::table('farm_seasons')->where('id', $f['farm'])->value('version')))->assertOk()->json('data');

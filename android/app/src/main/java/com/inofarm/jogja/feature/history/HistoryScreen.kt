@@ -68,6 +68,8 @@ import java.util.Locale
 @Composable fun HistoryScreen(session:FinanceSession,context:CultivationUiState,state:HistoryUiState,vm:HistoryViewModel,queue:List<QueuedOperation>,onEdit:(LocalRecord,Boolean)->Unit,kind:OperationalKind=OperationalKind.ACTIVITY,
     returnToQueue:Boolean=false, recordScope:String?=null, onSync:(()->Unit)?=null,
     historyKindPicker:(@Composable ()->Unit)?=null, canopy:Boolean=false, contentFade:Boolean=false,
+    /** Manager "Ubah isian" on a whole Catat kegiatan entry (revisi pengguna 11 Des 2026); null keeps the per-part detail. */
+    onEditEntry:((String)->Unit)?=null,
     header:LazyListScope.()->Unit={}) {
     // After a kind chip changes, the chips and filters stay put and only the list under them fades in.
     val fadeIn = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (contentFade) 0f else 1f) }
@@ -75,6 +77,8 @@ import java.util.Locale
     val fade = { fadeIn.value }
     when {
         state.comparison!=null -> ConflictReview(state.comparison,session,context,state.busy,state.message,vm::resolve,vm::closeComparison,kind)
+        state.selected!=null && state.entryBatch!=null && onEditEntry!=null -> com.inofarm.jogja.feature.activities.EntryDetailPage(
+            state.entryBatch,context,state.changed,state.busy,state.message,vm::entryOf,vm::close,{onEditEntry(state.entryBatch)}) {records,reason -> vm.cancelBatch(records,reason)}
         state.selected!=null -> HistoryDetail(state.selected,session,context,state,vm,queue,onEdit,kind,returnToQueue)
         else -> FarmMenuList(Modifier.testTag("finance-history-list")) {
             // A worker picks "Pengukuran" with a chip but other kinds in the filter sheet, so only the chip's type is left out of "filtered".
@@ -169,10 +173,15 @@ import java.util.Locale
                         Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.surface)) {
                             val grouped = groupEntries(rows, kind)
-                            grouped.forEachIndexed { i, group ->
-                                if (group.size == 1) CanopyRecordRow(group.single(), kind, context, session.scope.accountId, state.checks, i == 0, i == grouped.lastIndex) { vm.select(group.single().id) }
+                            grouped.forEachIndexed { i, all ->
+                                // A reopened entry's own draft (revisi 11 Des 2026) is not one of its parts.
+                                val group = all.filterNot { com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(it.body) }.ifEmpty { all }
+                                val batch = group.first().body.optString("entry_batch_id").takeUnless { group.first().body.isNull("entry_batch_id") || it.isBlank() || group.first().id == it }
+                                val asEntry = kind == OperationalKind.ACTIVITY && batch != null && onEditEntry != null && session.role == UserRole.MANAGER
+                                if (group.size == 1 && !asEntry) CanopyRecordRow(group.single(), kind, context, session.scope.accountId, state.checks, i == 0, i == grouped.lastIndex) { vm.select(group.single().id) }
                                 else CanopyEntryGroup(group, context, session.scope.accountId, state.checks, i == 0, i == grouped.lastIndex,
-                                    canCancel = session.role == UserRole.MANAGER, busy = state.busy, onOpen = { vm.select(it.id) }) { reason -> vm.cancelBatch(group, reason) }
+                                    canCancel = session.role == UserRole.MANAGER, busy = state.busy, onOpen = { vm.select(it.id) },
+                                    onOpenEntry = if (asEntry) ({ vm.selectEntry(batch!!, group.first().id) }) else null) { reason -> vm.cancelBatch(group, reason) }
                             }
                         }
                     }}

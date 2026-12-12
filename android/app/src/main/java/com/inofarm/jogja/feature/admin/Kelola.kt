@@ -48,7 +48,6 @@ import com.inofarm.jogja.core.design.FarmStatusChip
 import com.inofarm.jogja.core.design.FarmTone
 import com.inofarm.jogja.core.design.LocalFarmListBottomInset
 import com.inofarm.jogja.core.design.LocalFarmTheme
-import com.inofarm.jogja.core.design.ThemeMode
 import com.inofarm.jogja.core.design.farmRowFocus
 import com.inofarm.jogja.core.design.farmToneColors
 import com.inofarm.jogja.core.design.initialsOf
@@ -204,10 +203,6 @@ internal fun KelolaHome(
                             Text("Pengelola · semua greenhouse dan akun", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
                         }
                     }
-                    val theme = LocalFarmTheme.current
-                    Text("Tampilan", Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                    FarmSegmentedTabs(listOf("light" to "Terang", "dark" to "Gelap"), if (theme.dark) "dark" else "light",
-                        { theme.select(if (it == "dark") ThemeMode.DARK else ThemeMode.LIGHT) }, tagPrefix = "theme-", equalWidth = true)
                     // Red stays for errors (mockup 29 Nov 2026): Keluar is a neutral outline.
                     OutlinedButton(onClick = onLogout, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline),

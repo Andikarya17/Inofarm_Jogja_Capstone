@@ -91,10 +91,14 @@ internal fun FarmSeasonHomeSection(
     onStartPlanting: (greenhouseId: String) -> Unit,
     onAddToSeason: (greenhouseId: String) -> Unit,
     onOpenGreenhouse: (greenhouseId: String, bounds: Rect?) -> Unit = { _, _ -> },
+    /** Revisi pengguna 11 Des 2026: the Beranda shows the running seasons, then Catatan terbaru, then "Belum ikut musim" last. */
+    showRunning: Boolean = true,
+    showOutside: Boolean = true,
 ) {
     val running = sections.running
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        if (running.isNotEmpty()) {
+        if (!showRunning) Unit
+        else if (running.isNotEmpty()) {
             val create: @Composable () -> Unit = {
                 TextButton(onCreate, Modifier.heightIn(min = FarmSpace.Touch).testTag("farm-season-create"),
                     contentPadding = PaddingValues(horizontal = FarmSpace.Small)) {
@@ -122,7 +126,7 @@ internal fun FarmSeasonHomeSection(
             }
             cachedAt?.let { Updated(it, today) }
         }
-        if (sections.outside.isNotEmpty()) {
+        if (showOutside && sections.outside.isNotEmpty()) {
             val waiting = running.isNotEmpty()
             if (waiting) Heading("Belum ikut musim", Modifier.padding(top = FarmSpace.Small, start = FarmSpace.Tiny), size = 15)
             else Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically) {

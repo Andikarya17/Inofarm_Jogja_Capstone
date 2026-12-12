@@ -21,7 +21,9 @@ data class HistoryUiState(val records:List<LocalRecord> = emptyList(),val filter
     val loaded:Boolean=false,val loadError:String?=null,val filterSeason:String?=null,
     /** The farm season chip picked on the manager's Riwayat (Fase 4); null = Semua musim. */
     val farmSeason:String?=null,
-    val mine:Boolean=false,val checks:Map<String,String> = emptyMap())
+    val mine:Boolean=false,val checks:Map<String,String> = emptyMap(),
+    /** The Catat kegiatan entry opened as one page (revisi pengguna 11 Des 2026); [selected] is one of its records. */
+    val entryBatch:String?=null)
 
 class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
     private val vault get()=repository.vault
@@ -41,16 +43,19 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
      * Riwayat per musim (Fase 4, manager): [farmSeasonId] null shows every season; otherwise only records of its memberships
      * (greenhouse-level rows such as measurements) or of its planting groups (spray, harvest).
      */
-    fun applySeason(farmSeasonId:String?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>) {
-        val members=HistorySeason.members(farmSeasonId,seasons,groups)
+    fun applySeason(farmSeasonId:String?,running:Set<String>?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>) {
+        val members=HistorySeason.members(farmSeasonId?.let {setOf(it)} ?: running,seasons,groups)
         filter(state.value.filter.copy(memberSeasons=members?.first,memberGroups=members?.second),state.value.filterSeason)
         mutable.value=state.value.copy(farmSeason=farmSeasonId)
     }
     /** Keeps the picked season's filter in step with synced seasons and groups, so new groups show without another tap. */
-    fun refreshSeason(seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>) {
+    fun refreshSeason(running:Set<String>?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>) {
         val current=state.value
-        val next=HistorySeason.refreshed(current.farmSeason,current.filter.memberSeasons,current.filter.memberGroups,seasons,groups) ?: return
-        filter(current.filter.copy(memberSeasons=next.first,memberGroups=next.second),current.filterSeason)
+        // Revisi 11 Des 2026: a picked season that has since closed falls back to every running season.
+        val picked=current.farmSeason?.takeIf {running==null || it in running}
+        if(picked!=current.farmSeason) mutable.value=current.copy(farmSeason=picked)
+        val next=HistorySeason.refreshed(picked?.let {setOf(it)} ?: running,current.filter.memberSeasons,current.filter.memberGroups,seasons,groups) ?: return
+        filter(state.value.filter.copy(memberSeasons=next.first,memberGroups=next.second),state.value.filterSeason)
     }
     fun mine(on:Boolean) {
         count=50
@@ -110,7 +115,10 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
             }
         }
     }
-    fun close() {selectionVersion++;selectJob?.cancel();auditJob?.cancel();mutable.value=state.value.copy(selected=null,comparison=null,audit=null,archives=emptyList(),pending=emptyList())}
+    fun close() {selectionVersion++;selectJob?.cancel();auditJob?.cancel();mutable.value=state.value.copy(selected=null,comparison=null,audit=null,archives=emptyList(),pending=emptyList(),entryBatch=null)}
+    /** Opens a whole entry: its day's sections as one page with "Ubah" (revisi pengguna 11 Des 2026). */
+    fun selectEntry(batchId:String,firstId:String) {mutable.value=state.value.copy(entryBatch=batchId);select(firstId)}
+    suspend fun entryOf(batchId:String):List<LocalRecord> = vault.current?.let {repository.entryOf(it,batchId)}.orEmpty()
     fun compare() {mutable.value=state.value.copy(comparison=state.value.selected,message=null)}
     fun closeComparison() {mutable.value=state.value.copy(comparison=null)}
     fun audit(more:Boolean=false) {
@@ -170,14 +178,15 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
 
 /** Which cached seasons and planting groups belong to a farm season, for the Riwayat season chip. */
 object HistorySeason {
-    fun members(farmSeasonId:String?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>):Pair<Set<String>,Set<String>>? {
-        if(farmSeasonId==null) return null
-        val own=seasons.filter {!it.isNull("farm_season_id") && it.optString("farm_season_id")==farmSeasonId}.map {it.optString("id")}.toSet()
+    /** [farmSeasonIds] null means no season filter; an empty set matches nothing (no season is running). */
+    fun members(farmSeasonIds:Set<String>?,seasons:List<org.json.JSONObject>,groups:List<org.json.JSONObject>):Pair<Set<String>,Set<String>>? {
+        if(farmSeasonIds==null) return null
+        val own=seasons.filter {!it.isNull("farm_season_id") && it.optString("farm_season_id") in farmSeasonIds}.map {it.optString("id")}.toSet()
         return own to groups.filter {it.optString("season_id") in own}.map {it.optString("id")}.toSet()
     }
     /** New members of the picked season when synced seasons or groups changed them; null when the filter is still right. */
-    fun refreshed(farmSeasonId:String?,seasons:Set<String>?,groups:Set<String>?,allSeasons:List<org.json.JSONObject>,allGroups:List<org.json.JSONObject>):Pair<Set<String>,Set<String>>? {
-        val now=members(farmSeasonId,allSeasons,allGroups) ?: return null
+    fun refreshed(farmSeasonIds:Set<String>?,seasons:Set<String>?,groups:Set<String>?,allSeasons:List<org.json.JSONObject>,allGroups:List<org.json.JSONObject>):Pair<Set<String>,Set<String>>? {
+        val now=members(farmSeasonIds,allSeasons,allGroups) ?: return null
         return now.takeIf {it.first!=seasons || it.second!=groups}
     }
 }

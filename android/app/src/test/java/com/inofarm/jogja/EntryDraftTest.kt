@@ -190,4 +190,45 @@ class EntryDraftTest {
         assertEquals("2026-11-16", picked.date)
         assertEquals("2026-11-14", picked.sprayDate)
     }
+
+    /** What the server keeps of a section, read back the way Riwayat reads an accepted record. */
+    private fun stored(section: ActivityDraft): ActivityDraft = ActivityDraft.from(section.id, gh, section.payload(), 3)
+
+    @Test fun aReopenedEntryKeepsItsRecordIdsWhenBeforeInjectionIsAddedInFront() {
+        val first = base().withMoments(setOf("after_injection")).let {
+            it.copy(measurements = listOf(it.measurements[0].copy(ec = "2,1")), abMixQuantity = "5", abMixUnit = "mL")
+        }
+        val sent = first.sections()
+        val reopened = EntryDraft.fromRecords(first.id, sent.map { stored(it) to 3L }, { null }, { null })
+        assertTrue(reopened.editing)
+        assertEquals("5", reopened.abMixQuantity)
+        assertEquals("mL", reopened.abMixUnit)
+        assertEquals(listOf("after_injection"), reopened.measurements.map { it.moment })
+        // Nothing changed: every section reads the same, so saving would send nothing.
+        assertEquals(sent.map { it.id }.toSet(), reopened.sections().map { it.id }.toSet())
+
+        val added = reopened.withMoments(setOf("before_injection", "after_injection")).let {
+            it.copy(measurements = listOf(it.measurements[0].copy(ec = "1,6"), it.measurements[1]))
+        }
+        val after = added.sections()
+        val afterId = sent.single { it.measurementMoment == "after_injection" }.id
+        assertEquals("2,1", after.single { it.id == afterId }.ec)
+        assertEquals("after_injection", after.single { it.id == afterId }.measurementMoment)
+        val newReading = after.single { it.measurementMoment == "before_injection" }
+        assertFalse(newReading.id in sent.map { it.id })
+        assertEquals(first.id, newReading.entryBatchId)
+    }
+
+    @Test fun anAfternoonSprayAddedLaterIsANewRecordOfTheSameEntry() {
+        val morning = base().copy(stage = "Vegetatif")
+        val sent = morning.sections()
+        val reopened = EntryDraft.fromRecords(morning.id, sent.map { stored(it) to 2L }, { null }, { null })
+        val later = reopened.copy(sprayOpen = true, sprayGroups = setOf(groupA), sprayDate = "2026-11-17", sprayPeriod = "afternoon",
+            spray = listOf(MaterialDraft(name = "Bion", quantity = "2", unitName = "mL")))
+        val sections = later.sections()
+        assertEquals(sent.single().id, sections.single { it.type == ActivityType.STAGE }.id)
+        assertEquals(reopened.sections().single(), sections.single { it.type == ActivityType.STAGE })
+        assertEquals(morning.id, sections.single { it.type == ActivityType.SPRAY }.entryBatchId)
+        assertEquals(mapOf(sent.single().id to 2L), EntryDraft.from(later.localJson()).sectionVersions)
+    }
 }

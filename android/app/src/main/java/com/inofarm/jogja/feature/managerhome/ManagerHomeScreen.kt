@@ -79,6 +79,8 @@ internal fun ManagerHomeScreen(
     onSeasonReport: () -> Unit = {},
     /** Dasbor pengukuran of the selected greenhouse (29 Nov 2026). */
     onMeasurementTrend: () -> Unit = {},
+    /** Opens the Catat sheet for one greenhouse (revisi 11 Des 2026: "Belum ada pengukuran" rows). */
+    onRecordFor: (String) -> Unit = {},
     opening: GreenhouseOpening? = null,
     /** The harvest pattern of the selected greenhouse's open season (Inofarm, 20 Nov 2026). */
     harvestPattern: @Composable (String) -> Unit = {},
@@ -131,16 +133,7 @@ internal fun ManagerHomeScreen(
             AttentionRow("Belum terkirim", queued.error?.text("message") ?: "Ada catatan yang perlu dicek.", FarmIcon.AlertTriangle, FarmTone.Amber,
                 onClick = { onQueue(queued) })
         }}
-        // Several greenhouses without today's reading read as one row naming them (real data showed one row per GH).
-        val missing = findings.filter { it.text("type") != "period_review" && it.text("type") != "measurement_outside_range" }
-        if (missing.size > 1) item("attention-missing") { HomeItem(trailing) {
-            AttentionRow("${missing.size} greenhouse belum diukur hari ini", missing.joinToString(", ") { it.getString("greenhouse_name") },
-                FarmIcon.Droplet, FarmTone.Info, Modifier.testTag("manager-attention-missing"), onClick = {
-                    onOpen(HomeDestination(OperationalKind.ACTIVITY, LocalHistoryFilter(type = ActivityType.MEASUREMENT.wire,
-                        from = today.toString(), until = today.toString(), recordState = "active")))
-                })
-        }}
-        items(findings.filter { missing.size <= 1 || it !in missing }, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
+        items(findings, key = { it.getString("id") }) { finding -> HomeItem(trailing) {
             val periodFinding = finding.text("type") == "period_review"
             val outside = finding.text("type") == "measurement_outside_range"
             val gh = finding.getString("greenhouse_id")
@@ -155,7 +148,8 @@ internal fun ManagerHomeScreen(
                 else -> "Belum ada pengukuran tercatat hari ini"
             }
             val open = {
-                if (periodFinding) {
+                if (!periodFinding && !outside) onRecordFor(gh)
+                else if (periodFinding) {
                     if (selection != gh) onSelect(gh)
                     onPeriodReview(true)
                 } else {
@@ -166,7 +160,8 @@ internal fun ManagerHomeScreen(
                 }
             }
             AttentionRow(finding.getString("greenhouse_name"), detail,
-                if (periodFinding) FarmIcon.Greenhouse else FarmIcon.Droplet, if (periodFinding || outside) FarmTone.Amber else FarmTone.Info,
+                if (periodFinding) FarmIcon.Greenhouse else FarmIcon.Droplet, // Revisi 11 Des 2026: a greenhouse not measured today reads red and opens Catat for it.
+                when { periodFinding || outside -> FarmTone.Amber; else -> FarmTone.Error },
                 action = if (periodFinding) "Tetapkan" else null, onClick = open)
         } }
     }
@@ -201,13 +196,13 @@ internal fun ManagerHomeScreen(
         }
         if (selection == null) {
             attention()
+            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
             if (snapshot != null) item("cash-hero") { HomeItem(trailing) {
                 CashHero(snapshot, when {
                     state.cached -> "Data tersimpan · ${timeLabel(snapshot.asOf.toString())}"
                     else -> "Diperbarui ${snapshot.asOf.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}"
-                }, state.loading, onOpen, compact = hasAttention)
+                }, state.loading, onOpen, compact = true)
             }}
-            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
         }
         if (snapshot == null) {
             // Quiet outlines of what is coming, never a sentence on an empty page (UI audit 28 Nov 2026, U4).
@@ -223,12 +218,13 @@ internal fun ManagerHomeScreen(
                 JSONObject().put("id", card.getString("id")).put("name", card.getString("name"))
                     .put("active", card.getJSONObject("period").text("state") != "inactive")
             })
+            val openGreenhouse: (String, androidx.compose.ui.geometry.Rect?) -> Unit = { id, bounds ->
+                cards.firstOrNull { it.getString("id") == id }?.let { opening?.start(id, bounds, it) }
+                onSelect(id)
+            }
             item("farm-seasons") { HomeItem(trailing) {
                 FarmSeasonHomeSection(sections, today, seasons.savedAt.takeIf { seasons.fromCache }, onOpenFarmSeason,
-                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason) { id, bounds ->
-                    cards.firstOrNull { it.getString("id") == id }?.let { opening?.start(id, bounds, it) }
-                    onSelect(id)
-                }
+                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, openGreenhouse, showOutside = false)
             }}
             val shown = sections.running.flatMap { s -> s.members.map { it.greenhouseId } }.toSet() + sections.outside.map { it.optString("id") }
             val rest = cards.filter { it.getString("id") !in shown }
@@ -247,6 +243,10 @@ internal fun ManagerHomeScreen(
                     }
                 }
             }
+            if (sections.outside.isNotEmpty()) item("farm-seasons-outside") { HomeItem(trailing) {
+                FarmSeasonHomeSection(sections, today, null, onOpenFarmSeason,
+                    onCreateFarmSeason, onStartPlanting, onAddToFarmSeason, openGreenhouse, showRunning = false)
+            }}
         } else if (selection == null) {
             item("greenhouse-title") { HomeItem(trailing) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -402,7 +402,7 @@ internal fun ManagerHomeScreen(
         }
         if (selection != null && section == "summary") attention()
         if (snapshot != null) {
-            if (selection == null || section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
+            if (selection != null && section in setOf("activity", "harvest")) item("recent") { HomeItem(trailing) {
                 val recent = snapshot.json.rows("recent").filter {
                     selection == null || (section == "harvest") == (it.text("kind") == "harvest")
                 }

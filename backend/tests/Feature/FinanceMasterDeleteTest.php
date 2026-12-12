@@ -279,11 +279,12 @@ class FinanceMasterDeleteTest extends FinanceTestCase
         $this->closeFarm($farm['id']);
         $this->deactivate($b);
         $tc = fn () => $this->getJson('/api/v2/reports/season-overview?farm_season_id='.$farm['id'])->assertOk()->json('data.selected.cost_sheet.farm.tc');
-        $this->assertSame('6000000.00', $tc());
+        // Revisi 11 Des 2026: FC 1.000.000 per GH from the sheet, no VC spend, both members of the closed season.
+        $this->assertSame('2000000.00', $tc());
 
         $this->deleteGreenhouse($b)->assertConflict()->assertJsonPath('code', 'in_use')
             ->assertJsonPath('reasons', [['kind' => 'member_of_closed_farm_season', 'count' => 1]]);
-        $this->assertSame('6000000.00', $tc());
+        $this->assertSame('2000000.00', $tc());
 
         $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/reopen', $this->operation('farm_season', [], 'reopen', $farm['id'],
             (int) DB::table('farm_seasons')->where('id', $farm['id'])->value('version')))->assertOk();

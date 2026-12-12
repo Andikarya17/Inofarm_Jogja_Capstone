@@ -35791,6 +35791,12 @@
                           "version": {
                             "type": "integer"
                           },
+                          "vc_basis": {
+                            "enum": [
+                              "spend_per_greenhouse"
+                            ],
+                            "description": "Present when VC is each greenhouse's VC spend; the lines are then FC only."
+                          },
                           "lines": {
                             "type": "array",
                             "items": {
@@ -35870,6 +35876,62 @@
                                     "type": "null"
                                   }
                                 ]
+                              }
+                            }
+                          },
+                          "greenhouses": {
+                            "type": "array",
+                            "description": "Revisi 11 Des 2026: per greenhouse, FC from the sheet and VC from its own VC spend.",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "greenhouse_id",
+                                "name",
+                                "fc",
+                                "vc",
+                                "tc"
+                              ],
+                              "properties": {
+                                "greenhouse_id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "fc": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "vc": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "tc": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
                               }
                             }
                           },
@@ -36995,6 +37057,12 @@
           "version": {
             "type": "integer"
           },
+          "vc_basis": {
+            "enum": [
+              "spend_per_greenhouse"
+            ],
+            "description": "Present when VC is each greenhouse's VC spend; the lines are then FC only."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -37074,6 +37142,62 @@
                     "type": "null"
                   }
                 ]
+              }
+            }
+          },
+          "greenhouses": {
+            "type": "array",
+            "description": "Revisi 11 Des 2026: per greenhouse, FC from the sheet and VC from its own VC spend.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "fc",
+                "vc",
+                "tc"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "fc": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "vc": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tc": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
               }
             }
           },
