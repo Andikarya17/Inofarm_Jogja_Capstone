@@ -12,3 +12,7 @@ Migration 30 menambah sales.down_payment nullable sesudah migration 29. API memp
 - Android 418 tes JVM lulus. Dua uji Compose di paket emulator terpisah dengan server simulasi lulus. Formulir menghitung Rp50.000 dikurangi Rp20.000 menjadi Rp30.000. Dari Riwayat, pengelola mengubah DP Rp400.000 lewat QRIS menjadi Lunas lewat Transfer dan mengirim revisi. Belum diuji pada ponsel fisik atau Android terhubung langsung ke Laravel.
 - [Formulir DP](evidence/riwayat-dp-20261213/revisi-penjualan.png) dan [Riwayat](evidence/riwayat-dp-20261213/riwayat-penjualan.png) menggunakan data sintetis.
 - Build APK debug dan lintDebug lulus.
+
+## Penerapan lokal setelah permintaan pengguna
+
+Sesudah pengujian di atas, database lokal inofarm_finance_local dicadangkan dengan checksum dan migration 30 diterapkan, status Ran batch 12. Build debug yang sudah ada dipasang sebagai pembaruan tanpa menghapus data pada Inofarm_Botanical_API30. MainActivity paket utama terverifikasi aktif. Tidak ada transaksi uji yang dibuat di database pengguna.
