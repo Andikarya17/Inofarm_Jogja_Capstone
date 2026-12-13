@@ -105,6 +105,7 @@ class FinanceEntryUiTest {
             .put("greenhouse_active",true).put("status","open").put("groups",JSONArray()).put("harvested_kg","0.000000")}))
     /** An earlier sale of Golden to the retail buyer, for the last-price hint. */
     private val pastRetailSale=AtomicBoolean(false)
+    private val retailDeposit=AtomicBoolean(false)
     private val goldenGroup=UUID.randomUUID().toString();private val inthanonGroup=UUID.randomUUID().toString()
     private val varGolden=UUID.randomUUID().toString();private val varInthanon=UUID.randomUUID().toString()
     private val gradeLayak=UUID.randomUUID().toString();private val gradeCacat=UUID.randomUUID().toString()
@@ -340,6 +341,7 @@ class FinanceEntryUiTest {
                     .put("weight_kg",it.getString("weight_kg")).put("sold_weight_kg","0.000000").put("available_weight_kg",it.getString("weight_kg")))}
             }
             if(managerAccess && pastRetailSale.get()) row("sale",UUID.randomUUID().toString(),JSONObject().put("season_id",season).put("paid_at","2026-11-12T10:00:00+07:00").put("payment_status","paid")
+                .apply { if (retailDeposit.get()) put("payment_status","unpaid").put("down_payment","400000.00").put("payment_method","qris") }
                 .put("customer_name","Toko Buah Segar").put("customer_id",custRetail).put("customer_type","retail").put("notes","").put("record_state","active")
                 .put("total_amount","1680000.00").put("total_weight_kg","60.000000").put("items",JSONArray())
                 .put("lines",JSONArray().put(JSONObject().put("id",UUID.randomUUID().toString()).put("planting_group_id",goldenGroup).put("grade_id",gradeLayak)
@@ -2176,7 +2178,34 @@ class FinanceEntryUiTest {
         captureSecondary("sale-summary-retail")
     }
     /** The real entry point: Catat → Penjualan for the greenhouse, then Simpan opens the Ringkasan. */
-    @Test fun unpaidSaleReachesSummaryWithoutPaymentMethod() {
+    @Test fun managerOpensSaleFromHistoryAndEditsPayment() {
+        saleStockFixture.set(true)
+        pastRetailSale.set(true)
+        retailDeposit.set(true)
+        managerLogin()
+        readyNode("finance-tab-1").performClick()
+        readyNode("history-chip-sale").performClick()
+        rule.waitUntil(10000) { rule.onAllNodesWithText("Toko Buah Segar").fetchSemanticsNodes().isNotEmpty() }
+        captureInternal("riwayat-penjualan")
+        rule.onNodeWithText("Toko Buah Segar").performClick()
+        readyNode("finance-edit").performScrollTo().performClick()
+        readyNode("sale-down-payment").performScrollTo().assertExists()
+        rule.onNodeWithText("Rp1.280.000").performScrollTo().assertExists()
+        readyNode("sale-paid").performScrollTo().performClick()
+        rule.onNodeWithTag("sale-down-payment").assertDoesNotExist()
+        rule.onNodeWithText("Transfer").performScrollTo().performClick()
+        readyNode("sale-reason").performScrollTo().performTextReplacement("Pelunasan")
+        hideKeyboard()
+        readyNode("sale-review").performClick()
+        readyNode("sale-queue").performClick()
+        rule.waitUntil(20000) { financeReceipts.values.any { financeKinds[it.getString("entity_id")] == "sale" } }
+        val data = financeReceipts.values.single { financeKinds[it.getString("entity_id")] == "sale" }.getJSONObject("data")
+        assertEquals("paid", data.getString("payment_status"))
+        assertEquals("transfer", data.getString("payment_method"))
+        assertFalse(data.has("down_payment"))
+    }
+
+    @Test fun depositSaleShowsBalanceAndMethod() {
         saleStockFixture.set(true)
         managerLogin()
         rule.openRecordIn("sale", gh)
@@ -2185,11 +2214,16 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("sale-type-consumer").performScrollTo().performClick()
         addSaleLine(inthanonGroup, gradeCacat, "5", null, "10000")
         rule.onNodeWithTag("sale-notes").performScrollTo()
-        rule.onNodeWithText("Cara bayar").assertDoesNotExist()
+        rule.onNodeWithTag("sale-dp").performScrollTo().performClick()
+        rule.onNodeWithTag("sale-down-payment").performScrollTo().performTextReplacement("20000")
+        hideKeyboard()
+        rule.onNodeWithText("QRIS").performScrollTo().performClick()
+        rule.onNodeWithText("Rp30.000").performScrollTo().assertExists()
         captureInternal("revisi-penjualan")
         rule.onNodeWithTag("sale-review").performClick()
         readyNode("sale-queue")
-        rule.onNodeWithText("Belum lunas").assertExists()
+        rule.onNodeWithText("Sisa pembayaran").assertExists()
+        rule.onNodeWithText("QRIS").assertExists()
     }
 
     @Test fun saleFromCatatSheetReachesRingkasan() {

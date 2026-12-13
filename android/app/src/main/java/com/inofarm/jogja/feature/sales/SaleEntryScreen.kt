@@ -134,23 +134,42 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
             }
         }
 
-        FarmFormSection("Pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("paid_at", "paid", "payment_method"), state.errors, draft.date.isNotBlank()),
+        val saleTotal = runCatching { draft.preview().total }.getOrNull()
+        FarmFormSection("Pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("paid_at", "down_payment", "payment_method"), state.errors,
+            draft.date.isNotBlank() && (draft.paid || (saleTotal?.let(draft::balance) != null && draft.paymentMethod.isNotBlank()))),
             FarmIcon.Wallet, FarmTone.Sales, "Wajib") {
-            FarmCheckbox("Pembayaran sudah lunas", draft.paid, { value -> vm.edit { it.copy(paid = value) } }, Modifier.testTag("sale-paid"))
-            if (!draft.paid) FarmInfoNote("Belum lunas. Stok berkurang saat penjualan disimpan. Ubah penjualan ini setelah pembeli melunasi.")
+            Text("Tipe pembayaran", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(true to "Lunas", false to "DP").forEach { (paid, label) ->
+                    androidx.compose.material3.FilterChip(selected = draft.paid == paid,
+                        onClick = { vm.edit { it.copy(paid = paid) } },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
+                        leadingIcon = if (draft.paid == paid) ({ FarmControlIcon(FarmIcon.Check, null) }) else null,
+                        label = { Text(label) }, modifier = Modifier.testTag(if (paid) "sale-paid" else "sale-dp"))
+                }
+            }
+            if (!draft.paid) {
+                FinanceField("Jumlah DP", draft.downPayment, { value -> vm.edit { it.copy(downPayment = value) } },
+                    "sale-down-payment", state.errors["down_payment"], KeyboardType.Decimal, visual = IdrGrouping, leadingIcon = { Text("Rp") })
+                FarmFact("Total penjualan", saleTotal?.let(SaleFormModel::money) ?: "Belum dihitung")
+                FarmFact("Sisa pembayaran", saleTotal?.let(draft::balance)?.let(SaleFormModel::money) ?: "Belum dihitung",
+                    Modifier.testTag("sale-balance"), prominent = true)
+            }
             FarmFieldPair({ FinanceDateField(if (draft.paid) "Tanggal lunas" else "Tanggal jual", draft.date, { value -> vm.edit { it.copy(date = value) } }, "sale-date", state.errors["paid_at"]) },
                 { FinanceTimeField("Jam (WIB)", draft.time, { value -> vm.edit { it.copy(time = value) } }, "sale-time") }, minPairWidth = 320.dp)
-            if (draft.paid) FarmChoiceChips("Cara bayar", draft.paymentMethod.ifBlank { null },
-                listOf("cash" to "Tunai", "transfer" to "Transfer", "qris" to "QRIS").map { (id, name) -> JSONObject().put("id", id).put("name", name) }, "sale-payment") { id ->
-                vm.edit { it.copy(paymentMethod = if (it.paymentMethod == id) "" else id) }
+            FarmChoiceChips("Metode pembayaran", draft.paymentMethod.ifBlank { null },
+                listOf("qris" to "QRIS", "transfer" to "Transfer", "cash" to "Tunai").map { (id, name) -> JSONObject().put("id", id).put("name", name) }, "sale-payment") { id ->
+                vm.edit { it.copy(paymentMethod = id) }
             }
-            state.errors["paid"]?.let { FieldError(it) }
+            state.errors["payment_method"]?.let { FieldError(it) }
             FinanceField("Keterangan (opsional)", draft.notes, { value -> vm.edit { it.copy(notes = value) } }, "sale-notes", state.errors["notes"], singleLine = false)
             if (draft.baseVersion != null) FinanceField(vm.reasonLabel, draft.reason, { value -> vm.edit { it.copy(reason = value) } }, "sale-reason", state.errors["reason"], singleLine = false)
         }
 
         val lineErrors = state.errors.keys.any { it.startsWith("items.") }
-        val shown = setOf("season", "buyer_type", "customer", "paid_at", "paid", "notes", "reason")
+        val shown = setOf("season", "buyer_type", "customer", "paid_at", "down_payment", "payment_method", "notes", "reason")
         val rest = state.errors.filterKeys { it !in shown && !it.startsWith("items.") }.values.distinct()
         if (lineErrors) Notice("Periksa baris buah yang ditandai merah.", true)
         rest.forEach { Notice(it, true) }
@@ -195,7 +214,7 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
 }
 
 /** Error keys in the order the form shows them, so "Belum bisa disimpan" names the topmost problem (UI audit 28 Nov 2026). */
-private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer", "buyer_whatsapp", "items", "total", "paid_at", "payment_method", "paid", "notes")
+private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer", "buyer_whatsapp", "items", "total", "paid_at", "payment_method", "down_payment", "notes")
 
 /**
  * Who bought (mockup Form penjualan): a "Pembeli" card in the sales amber with three type cards — the chosen one amber
@@ -422,8 +441,10 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
                     if (farm) add(Triple("Musim", scope.name.ifBlank { "Musim" }, draft.items.map { it.greenhouseId }.filter { it.isNotBlank() }.distinct()
                         .map(scope::greenhouseName).joinToString(", ").ifBlank { null }))
                     else add(Triple("Greenhouse", listOfNotNull(greenhouseName(context, draft.greenhouseId), seasonName(context, draft.seasonId)).joinToString(" · "), null))
-                    add(Triple(if (draft.paid) "Lunas" else "Belum lunas", whenLabel(draft.date, draft.time).substringAfter(", ").replace(" · ", ", "), null))
-                    if (draft.paid && draft.paymentMethod.isNotBlank()) add(Triple("Cara bayar", when (draft.paymentMethod) { "cash" -> "Tunai"; "qris" -> "QRIS"; else -> "Transfer" }, null))
+                    add(Triple(draft.paymentLabel, whenLabel(draft.date, draft.time).substringAfter(", ").replace(" · ", ", "), null))
+                    draft.methodLabel?.let { add(Triple("Metode pembayaran", it, null)) }
+                    draft.deposit()?.let { add(Triple("Jumlah DP", SaleFormModel.money(it), null)) }
+                    totals.total?.let(draft::balance)?.let { add(Triple("Sisa pembayaran", SaleFormModel.money(it), null)) }
                     if (draft.notes.isNotBlank()) add(Triple("Keterangan", draft.notes, null))
                     if (draft.reason.isNotBlank()) add(Triple("Alasan koreksi", draft.reason, null))
                 }
@@ -523,7 +544,12 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
     val farm = SaleFormModel.farm(draft)
     val scope = SaleScope.of(draft.farmSeasonId, context.seasons, context.greenhouses)
     FarmFact("Musim", (if (farm) scope.name.ifBlank { null } else seasonName(context, draft.seasonId)) ?: "Nama belum tersedia")
-    FarmFact("Pembayaran", "${whenLabel(draft.date, draft.time)} · ${if (draft.paid) "Lunas" else "Belum lunas"}")
+    FarmFact("Pembayaran", "${whenLabel(draft.date, draft.time)} · ${draft.paymentLabel}")
+    draft.methodLabel?.let { FarmFact("Metode pembayaran", it) }
+    draft.deposit()?.let { FarmFact("Jumlah DP", SaleFormModel.money(it)) }
+    (acceptedTotal?.toBigDecimalOrNull() ?: preview?.total)?.let(draft::balance)?.let {
+        FarmFact("Sisa pembayaran", SaleFormModel.money(it), prominent = true)
+    }
     if (draft.customer.isNotBlank()) FarmFact("Pembeli", draft.customer)
     if (draft.hasBuyer()) FarmFact("Tipe pembeli", BuyerTypes.label(draft.buyerType))
     val names = (if (farm) context.seasons.filter { it.optString("farm_season_id") == draft.farmSeasonId }.map { it.optString("id") } else listOf(draft.seasonId))

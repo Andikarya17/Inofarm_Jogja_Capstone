@@ -1456,23 +1456,23 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     // Read once by the new screen; cleared after this composition so a dock tap back here does not fade again.
                     val chipFade = historyChipFade
                     if (chipFade) SideEffect { historyChipFade = false }
-                    val kindPicker: @Composable () -> Unit = {
-                            val choose: (String) -> Unit = { id ->
-                                if (id in setOf("activity", "measurement", "harvest", "vc") && id != historyChip) { historyChipFade = true; chipHaptics.segmentTick() }
-                                when (id) {
-                                    "mine" -> { historyVm.mine(!history.mine); harvestHistoryVm.mine(!history.mine) }
-                                    "activity", "measurement" -> {
-                                        historyChip = id
-                                        historyVm.filter(history.filter.copy(type = if (id == "measurement") ActivityType.MEASUREMENT.wire else null), history.filterSeason)
-                                    }
-                                    "harvest", "vc" -> historyChip = id
-                                    else -> {
-                                        financeKind = when (id) { "expense" -> OperationalKind.EXPENSE.wire; "sale" -> OperationalKind.SALE.wire; else -> OperationalKind.ASSET.wire }
-                                        financeLink++
-                                        tab = 4
-                                    }
-                                }
+                    val choose: (String) -> Unit = { id ->
+                        if (id in setOf("activity", "measurement", "harvest", "vc", "sale") && id != historyChip) { historyChipFade = true; chipHaptics.segmentTick() }
+                        when (id) {
+                            "mine" -> { historyVm.mine(!history.mine); harvestHistoryVm.mine(!history.mine) }
+                            "activity", "measurement" -> {
+                                historyChip = id
+                                historyVm.filter(history.filter.copy(type = if (id == "measurement") ActivityType.MEASUREMENT.wire else null), history.filterSeason)
                             }
+                            "harvest", "vc", "sale" -> historyChip = id
+                            else -> {
+                                financeKind = when (id) { "expense" -> OperationalKind.EXPENSE.wire; else -> OperationalKind.ASSET.wire }
+                                financeLink++
+                                tab = 4
+                            }
+                        }
+                    }
+                    val kindPicker: @Composable () -> Unit = {
                             if (manager) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                                 val seasonList = farmSeasons?.list?.seasons.orEmpty()
                                 // Revisi 11 Des 2026: Riwayat lists running seasons only (null until the season list has loaded).
@@ -1482,11 +1482,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     historyVm.refreshSeason(running, context.seasons, context.groups)
                                     harvestHistoryVm.refreshSeason(running, context.seasons, context.groups)
                                 }
-                                com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
+                                com.inofarm.jogja.feature.history.CanopyTypeChips(historyChip, choose)
+                                if (historyChip != "sale" && historyChip != "vc") com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
                                     historyVm.applySeason(picked, running, context.seasons, context.groups)
                                     harvestHistoryVm.applySeason(picked, running, context.seasons, context.groups)
                                 }
-                                com.inofarm.jogja.feature.history.CanopyTypeChips(historyChip, choose)
                             }
                             else Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                                 RecordTypeChips(historyChip, manager, history.mine, choose)
@@ -1497,7 +1497,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             }
                         }
                     // Revisi 11 Des 2026: "Biaya GH" lists the VC payments of running seasons per greenhouse.
-                    if (manager && historyChip == "vc") {
+                    if (manager && historyChip == "sale") {
+                        HistoryScreen(session, context, saleHistory, saleHistoryVm, activity.queue,
+                            onEdit = { record, replace -> saleVm.open(record, replace, saleStock(context)); saleHistoryVm.close() },
+                            kind = OperationalKind.SALE, canopy = true, onSync = onSync,
+                            contentFade = chipFade, historyKindPicker = kindPicker, financeLinks = choose)
+                    } else if (manager && historyChip == "vc") {
                         val openSeasons = farmSeasons?.list?.seasons?.filter { it.open }
                         com.inofarm.jogja.feature.history.VcHistoryList(session, runtime.expenseHistory,
                             listOf(expenseHistory.changed, vc.changed, context.lastSyncedAt, expenseHistory.selected == null),
@@ -1516,7 +1521,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         recordScope=if (manager && canRecordFromHome) listOfNotNull(homeSnapshot?.selected?.text("name"),homeSnapshot?.period?.text("season_name")).joinToString(" · ")
                         else null,
                         onSync=onSync, canopy = true, contentFade = chipFade,
-                        historyKindPicker = kindPicker,
+                        historyKindPicker = kindPicker, financeLinks = if (manager) choose else null,
                         header = {
                             if (manager && historyChip == "measurement") item("measurement-trend-link") {
                                 com.inofarm.jogja.feature.managerhome.HarvestRow("Tren pengukuran", "EC sebelum dan sesudah inject per greenhouse", null,

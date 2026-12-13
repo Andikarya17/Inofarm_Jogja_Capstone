@@ -70,6 +70,7 @@ import java.util.Locale
     historyKindPicker:(@Composable ()->Unit)?=null, canopy:Boolean=false, contentFade:Boolean=false,
     /** Manager "Ubah isian" on a whole Catat kegiatan entry (revisi pengguna 11 Des 2026); null keeps the per-part detail. */
     onEditEntry:((String)->Unit)?=null,
+    financeLinks:((String)->Unit)?=null,
     header:LazyListScope.()->Unit={}) {
     // After a kind chip changes, the chips and filters stay put and only the list under them fades in.
     val fadeIn = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (contentFade) 0f else 1f) }
@@ -192,6 +193,7 @@ import java.util.Locale
                     HistoryRecordRow(record, kind, context, session.scope.accountId.takeIf { session.role == UserRole.WORKER }, state.checks) { vm.select(record.id) }
                 }
             }
+            if (financeLinks != null && !state.hasMore) item("finance-links") { HistoryFinanceLinks(financeLinks) }
             if(state.hasMore) item { Faded(fade) {
                 if (canopy) OutlinedButton(onClick=vm::more,enabled=!state.loading,shape=FarmShape.Control,
                     modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("finance-history-more")) {Text("Muat 50 berikutnya")}
@@ -465,7 +467,11 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
             if(kind==OperationalKind.ASSET && record.serverVersion!=null) AssetDepreciation(depreciation,context)
             com.inofarm.jogja.feature.RecordActions(buildList {
                 if(editable) add {
-                    FarmActionRow(if(record.serverVersion==null) "Lanjutkan draf" else "Koreksi catatan", "Membuat revisi baru; versi lama tetap di riwayat",
+                    FarmActionRow(when {
+                        record.serverVersion == null -> "Lanjutkan draf"
+                        kind == OperationalKind.SALE -> "Ubah penjualan dan pembayaran"
+                        else -> "Koreksi catatan"
+                    }, "Versi sebelumnya tetap ada di riwayat",
                         FarmIcon.Edit, Modifier.testTag("finance-edit"), enabled=!state.busy) {onEdit(record,reviewable)}
                 }
                 // Catat aset (Fase 2): the nota belongs to the asset's payment, offered once the server takes files.

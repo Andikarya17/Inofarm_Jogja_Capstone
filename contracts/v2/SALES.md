@@ -1,6 +1,6 @@
 # FIN10 sales
 
-Migration 29 (13 December 2026) accepts both paid and unpaid sales. An active unpaid sale consumes harvest stock immediately. It contributes no paid revenue. For an unpaid sale, the wire field `paid_at` records the sale timestamp and the payment method and reference are null. To settle, update the same sale with `payment_status=paid` and the payment timestamp. The previous version remains in the audit history. Partial payments are outside this contract.
+Migration 30 adds optional decimal string down_payment (20,2). Android offers Lunas (paid) and DP (unpaid with 0 < down_payment < rounded total_amount and payment_method cash, transfer or qris). The balance is total_amount minus down_payment. Older unpaid records without DP retain null amount and method. Active sales reserve stock immediately. Reports count the full amount once paid. To settle, update the same sale to paid with the payment time and method, omitting down_payment. The previous amount and method remain in audit history. While unpaid, paid_at records sale time.
 
 ## Original contract
 

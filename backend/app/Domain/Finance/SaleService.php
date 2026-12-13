@@ -118,7 +118,13 @@ final class SaleService
                 foreach (['payment_method', 'payment_reference', 'customer_type'] as $key) {
                     $data[$key] = array_key_exists($key, $p) ? $p[$key] : ($row->$key ?? null);
                 }
-                if ($data['payment_status'] === 'unpaid') {
+                $unpaid = $data['payment_status'] === 'unpaid';
+                $dp = $p['down_payment'] ?? ($unpaid ? ($row->down_payment ?? null) : null);
+                if ($dp !== null && (!$unpaid || !$data['payment_method'] || bccomp($dp, '0', 2) <= 0 || bccomp($dp, $quote['total_amount'], 2) >= 0)) {
+                    throw new DomainFailure('invalid_down_payment', 'Pilih metode bayar dan isi DP lebih dari nol serta kurang dari total penjualan.');
+                }
+                $data['down_payment'] = $dp;
+                if ($unpaid && $dp === null) {
                     $data['payment_method'] = $data['payment_reference'] = null;
                 }
                 // A named buyer (21 Nov 2026) sets the type and keeps a copy of the name as it was at the sale.

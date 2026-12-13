@@ -163,6 +163,7 @@
             "$ref": "#/$defs/legacyItem"
           }
         },
+        "down_payment": {"type": "string", "pattern": "^[0-9]{1,18}(\\.[0-9]{1,2})?$"},
         "payment_method": {
           "anyOf": [
             {
@@ -303,6 +304,7 @@
           "maxLength": 1000,
           "pattern": "\\S"
         },
+        "down_payment": {"type": "string", "pattern": "^[0-9]{1,18}(\\.[0-9]{1,2})?$"},
         "payment_method": {
           "anyOf": [
             {
