@@ -112,12 +112,14 @@ final class SaleService
             $version = ($row->version ?? 0) + 1;
             if ($quote === null) {$data = ['record_state' => 'cancelled'];}
             else {
-                abort_unless(($p['payment_status'] ?? null) === 'paid', 422, 'Model awal mencatat penjualan yang telah lunas.');
                 $data = ['farm_season_id' => $farmId, ...$this->target($row, $used, $seasons, $farmId), 'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'),
-                    'payment_status' => 'paid', 'customer_name' => $p['customer_name'], 'notes' => $p['notes'], ...collect($quote)->except('items')->all()];
+                    'payment_status' => $p['payment_status'], 'customer_name' => $p['customer_name'], 'notes' => $p['notes'], ...collect($quote)->except('items')->all()];
                 // Older clients omit these keys; an update from them keeps the stored values instead of clearing them.
                 foreach (['payment_method', 'payment_reference', 'customer_type'] as $key) {
                     $data[$key] = array_key_exists($key, $p) ? $p[$key] : ($row->$key ?? null);
+                }
+                if ($data['payment_status'] === 'unpaid') {
+                    $data['payment_method'] = $data['payment_reference'] = null;
                 }
                 // A named buyer (21 Nov 2026) sets the type and keeps a copy of the name as it was at the sale.
                 if (isset($p['customer'])) {

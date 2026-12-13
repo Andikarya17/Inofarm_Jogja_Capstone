@@ -2176,6 +2176,22 @@ class FinanceEntryUiTest {
         captureSecondary("sale-summary-retail")
     }
     /** The real entry point: Catat → Penjualan for the greenhouse, then Simpan opens the Ringkasan. */
+    @Test fun unpaidSaleReachesSummaryWithoutPaymentMethod() {
+        saleStockFixture.set(true)
+        managerLogin()
+        rule.openRecordIn("sale", gh)
+        readyNode("sale-review")
+        rule.waitUntil(10000) { saleEditor().state.value.draft?.seasonId == season }
+        rule.onNodeWithTag("sale-type-consumer").performScrollTo().performClick()
+        addSaleLine(inthanonGroup, gradeCacat, "5", null, "10000")
+        rule.onNodeWithTag("sale-notes").performScrollTo()
+        rule.onNodeWithText("Cara bayar").assertDoesNotExist()
+        captureInternal("revisi-penjualan")
+        rule.onNodeWithTag("sale-review").performClick()
+        readyNode("sale-queue")
+        rule.onNodeWithText("Belum lunas").assertExists()
+    }
+
     @Test fun saleFromCatatSheetReachesRingkasan() {
         saleStockFixture.set(true);managerLogin()
         rule.openRecordIn("sale",gh)
@@ -2297,6 +2313,25 @@ class FinanceEntryUiTest {
         else rule.runOnIdle {ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.expenses.FinancialEntryViewModel::class.java].new(com.inofarm.jogja.core.contracts.RecordKind.EXPENSE,gh)}
     }
     /** Catat → Uang keluar → Beli aset (Fase 2), for greenhouse [gh]. */
+    @Test fun assetPickerOnlyListsActiveSeasonMembers() {
+        secondGreenhouse.set(true)
+        farmSale.set(true)
+        farmSaleBackfilled.set(true)
+        unplantedGreenhouse.set(true)
+        rule.logoutFromAccount()
+        login("manager@example.invalid", waitForSync = false)
+        rule.waitUntil(15_000) { runtime().store.lastSyncedAt(runtime().vault.current!!.scope.key) != null }
+        readyListNode("farm-season-card-$farmSaleId")
+        openAssetBuy()
+        readyNode("asset-buy-gh").performScrollTo().performClick()
+        readyNode("asset-buy-gh-option-$gh").assertExists()
+        rule.onNodeWithTag("asset-buy-gh-option-$gh2").assertExists()
+        rule.onNodeWithTag("asset-buy-gh-option-$gh3").assertDoesNotExist()
+        captureInternal("revisi-aset")
+        rule.onNodeWithTag("asset-buy-gh-option-all").performClick()
+        readyNode("asset-buy-split-note").assertTextContains("2 GH aktif", substring = true)
+    }
+
     private fun openAssetBuy() {
         readyNode("finance-record-fab").performClick();readyNode("record-expense").performScrollTo().performClick()
         readyNode("money-out-asset").performClick();readyNode("asset-buy-name")

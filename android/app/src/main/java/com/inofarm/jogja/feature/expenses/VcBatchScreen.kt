@@ -85,6 +85,8 @@ private fun vcOption(id: String, name: String) = JSONObject().put("id", id).put(
         FarmFormSection("Waktu", sectionStatus(listOf("paid_at"), state.errors, batch.date.isNotBlank()), FarmIcon.Calendar, FarmTone.Neutral, "Wajib") {
             FarmFieldPair({ FinanceDateField("Tanggal", batch.date, { value -> vm.edit { it.copy(date = value) } }, "vc-date", state.errors["paid_at"]) },
                 { FinanceTimeField("Jam (WIB)", batch.time, { value -> vm.edit { it.copy(time = value) } }, "vc-time") }, minPairWidth = 320.dp)
+            if (batch.futureDate())
+                FarmInfoNote("Tanggal masih akan datang. Biaya langsung masuk ke total musim saat disimpan.")
         }
         state.message?.let { Notice(it, true) }
     }
@@ -109,7 +111,9 @@ private fun vcOption(id: String, name: String) = JSONObject().put("id", id).put(
                 FarmFact(row.name.trim(), runCatching { FarmFormat.money(SpendDraft.money(row.amount)) }.getOrDefault(row.amount))
             }
             FarmFact("Total", FarmFormat.money(batch.total()), Modifier.testTag("vc-total"), prominent = true)
-            FarmFact("Dibayar", whenLabel(batch.date, batch.time))
+            FarmFact("Tanggal biaya", whenLabel(batch.date, batch.time))
+            if (batch.futureDate())
+                FarmInfoNote("Tanggal masih akan datang. Biaya langsung masuk ke total musim saat disimpan.")
         }
         state.message?.let { Notice(it, true) }
     }

@@ -182,14 +182,15 @@ internal fun CanopyRecordRow(
         }.getOrNull()
         shown?.let { moneyLabel(it) }
     } else null
+    val unpaid = kind == OperationalKind.SALE && (data.optString("payment_status") == "unpaid" || local?.optBoolean("paid", true) == false)
     val signed = when (kind) {
         OperationalKind.EXPENSE -> amountText?.let { "−$it" }
-        OperationalKind.SALE -> amountText?.let { "+$it" }
+        OperationalKind.SALE -> amountText?.let { if (unpaid) "Belum lunas · $it" else "+$it" }
         else -> amountText
     }
     val spoken = when (kind) {
         OperationalKind.EXPENSE -> amountText?.let { "Pembayaran $it" }
-        OperationalKind.SALE -> amountText?.let { "Penjualan lunas $it" }
+        OperationalKind.SALE -> amountText?.let { if (unpaid) "Penjualan belum lunas $it" else "Penjualan lunas $it" }
         else -> amountText
     }
     val grades = if (kind == OperationalKind.HARVEST) facts.optJSONArray("items")?.let { arr ->

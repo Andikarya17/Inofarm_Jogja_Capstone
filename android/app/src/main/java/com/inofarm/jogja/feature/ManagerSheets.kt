@@ -37,7 +37,7 @@ internal enum class RecordChoice(val label: String, val detail: String, val icon
     MEASUREMENT("Pengukuran", "EC dan PPM", FarmIcon.Droplet),
     HARVEST("Panen", "Layak dan cacat per varietas", FarmIcon.Basket),
     EXPENSE("Biaya", "Uang keluar", FarmIcon.Wallet),
-    SALE("Penjualan", "Sudah lunas", FarmIcon.TrendUp),
+    SALE("Penjualan", "Lunas atau belum lunas", FarmIcon.TrendUp),
 }
 
 /**

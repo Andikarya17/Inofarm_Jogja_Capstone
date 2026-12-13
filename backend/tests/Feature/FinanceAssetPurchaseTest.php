@@ -160,11 +160,25 @@ class FinanceAssetPurchaseTest extends FinanceTestCase
         $this->assertNothingSaved();
     }
 
+    public function test_season_purchase_allows_future_date_and_only_its_members(): void
+    {
+        $gh = $this->greenhouses();
+        $id = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season',
+            ['name' => 'Musim aset', 'start_date' => '2026-10-20', 'notes' => null, 'greenhouse_ids' => [$gh['A'], $gh['B']]]))
+            ->assertCreated()->json('data.id');
+        $tomorrow = CarbonImmutable::now('Asia/Jakarta')->addDay()->format('Y-m-d').'T08:00:00+07:00';
+        $scope = ['farm_season_id' => $id, 'paid_at' => $tomorrow];
+        $this->postJson('/api/v2/assets', $this->buy($gh['C'], $scope))->assertStatus(422)->assertJsonPath('code', 'members_changed');
+        $this->postJson('/api/v2/assets', $this->batchBuy($gh, null, $scope))->assertStatus(422);
+        $this->postJson('/api/v2/assets', $this->batchBuy($gh, ['A', 'B'], $scope))->assertCreated();
+        $this->assertDatabaseCount('assets', 2);
+        $this->assertDatabaseMissing('assets', ['greenhouse_id' => $gh['C']]);
+    }
+
     public function test_validation(): void
     {
         $gh = $this->greenhouses();
-        $tomorrow = CarbonImmutable::now('Asia/Jakarta')->addDay()->format('Y-m-d').'T08:00:00+07:00';
-        foreach ([['residual' => '1000000.01'], ['cost' => '0'], ['life_years' => 0], ['life_years' => 101], ['name' => '   '], ['paid_at' => $tomorrow]] as $bad) {
+        foreach ([['residual' => '1000000.01'], ['cost' => '0'], ['life_years' => 0], ['life_years' => 101], ['name' => '   ']] as $bad) {
             $this->postJson('/api/v2/assets', $this->buy($gh['A'], $bad))->assertStatus(422);
         }
         $this->postJson('/api/v2/assets', $this->buy($gh['A'], ['residual' => '1000000.01']))->assertStatus(422)

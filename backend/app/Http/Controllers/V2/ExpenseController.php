@@ -148,7 +148,7 @@ final class ExpenseController extends Controller
         $onlySpendCreate = $spend && $action === 'create' ? 'sometimes' : 'prohibited';
         $rules = $action === 'cancel' ? ($expenses ? ['whole_batch' => 'sometimes|boolean'] : []) : ($expenses ? [
             'greenhouse_id' => ['required', OperationInput::UUID], 'category_id' => [$oldShape, OperationInput::UUID],
-            'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal pembayaran')], 'amount' => 'required|string|max:30',
+            'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', ...($spend ? [] : [OperationInput::notFuture('Tanggal pembayaran')])], 'amount' => 'required|string|max:30',
             'payment_kind' => $oldShape.'|in:operating,asset_acquisition', 'notes' => 'present|string|max:2000',
             'cost_line_id' => ['sometimes', OperationInput::UUID], 'cost_line_name' => ['sometimes', 'filled', 'string', 'max:150', 'regex:/\S/u'],
             'cost_class' => $spendClass.'|in:FC,VC', 'entry_batch_id' => [$onlySpendCreate, OperationInput::UUID],

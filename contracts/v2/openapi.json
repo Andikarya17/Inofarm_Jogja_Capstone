@@ -26323,7 +26323,7 @@
             "format": "date-time"
           },
           "payment_status": {
-            "const": "paid"
+            "enum": ["paid", "unpaid"]
           },
           "customer_name": {
             "type": "string",

@@ -956,10 +956,17 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             spendVm.new(greenhouse, season)
         }
     }
-    // Catat aset (Fase 2): any active greenhouse, season or not; the picked one when it is active.
-    fun startBuy(target: String?) {
-        val eligible = com.inofarm.jogja.feature.assets.AssetBuyOptions.eligible(context.greenhouses)
-        buyVm.new(target?.takeIf { id -> eligible.any { it.first == id } } ?: eligible.singleOrNull()?.first.orEmpty())
+    val buySeasons = farmSeasons?.list?.seasons.orEmpty().filter { it.open }
+    val seasonPick = com.inofarm.jogja.feature.farmseason.RecordSeasonPick
+    fun buySeason(id: String?, target: String?) = if (!id.isNullOrBlank()) buySeasons.find { it.id == id }
+        else buySeasons.find { farm -> farm.members.any { it.open && it.greenhouseId == target } }
+            ?: seasonPick.default(buySeasons, recordFarmSeason)
+    val assetSeason = buy.draft?.takeUnless { buy.locked }?.let { buySeason(it.farmSeasonId, it.greenhouseId) }
+    val assetGreenhouses = if (buy.locked) context.greenhouses else seasonPick.greenhouses(assetSeason, context.greenhouses)
+    fun startBuy(target: String?, seasonId: String) {
+        val farm = buySeason(seasonId, target)
+        val eligible = seasonPick.greenhouses(farm, context.greenhouses)
+        buyVm.new(seasonPick.keepGreenhouse(farm, target) ?: eligible.singleOrNull()?.optString("id").orEmpty(), farm?.id.orEmpty())
     }
     fun startRecord(choice: RecordChoice, pickedGreenhouse: String? = null, farmSeasonId: String? = null) {
         farmSeasonId?.let { recordFarmSeason = it }
@@ -986,7 +993,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     moneyOut?.let { (target, season) ->
         MoneyOutSheet(
             onVariable = { moneyOut = null; vcVm.new(target, season) },
-            onAsset = { moneyOut = null; startBuy(target.ifBlank { null }) },
+            onAsset = { moneyOut = null; startBuy(target.ifBlank { null }, season) },
             onDismiss = { moneyOut = null })
     }
     moneyPick?.let { kind ->
@@ -1007,6 +1014,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     if (manager && farmSeasonNav.create) com.inofarm.jogja.core.design.FarmFullScreenDialog(onDismissRequest = {}) {
         com.inofarm.jogja.feature.farmseason.CreateFarmSeasonScreen(session, ticket, runtime.farmSeasons, context.greenhouses,
             farmSeasons?.list?.seasons.orEmpty(), setOfNotNull(farmSeasonNav.createFor),
+            admin = runtime.admin, onGreenhousesChanged = farmSeasonChanged,
             onClose = { onFarmSeasonNav(farmSeasonNav.back()) },
             onSaved = { saved ->
                 tab = 0; gh = null; periodReview = false
@@ -1220,8 +1228,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onOpenSeasons = { openSeasonsForSpend() }, onRetrySeasons = { managerRefresh++ })
                 session.role==UserRole.MANAGER && vc.batch!=null -> if(vc.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.expenses.VcBatchReview(vc,vcVm,farmSeasons?.list?.seasons,context.greenhouses) }
                     else com.inofarm.jogja.feature.expenses.VcBatchForm(vc,vcVm,farmSeasons?.list?.seasons,context.greenhouses)
-                session.role==UserRole.MANAGER && buy.draft!=null -> if(buy.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.assets.AssetBuyReview(buy,context.greenhouses,buyVm::backToForm,buyVm::queue) }
-                    else com.inofarm.jogja.feature.assets.AssetBuyForm(buy,buyVm,context.greenhouses)
+                session.role==UserRole.MANAGER && buy.draft!=null -> if(buy.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.assets.AssetBuyReview(buy,assetGreenhouses,buyVm::backToForm,buyVm::queue) }
+                    else com.inofarm.jogja.feature.assets.AssetBuyForm(buy, buyVm, assetGreenhouses, assetSeason)
                 session.role==UserRole.MANAGER && expenseHistory.selected!=null -> HistoryScreen(session,context,expenseHistory,expenseHistoryVm,activity.queue,onEdit={record,replace -> openExpense(record,replace);expenseHistoryVm.close()},kind=OperationalKind.EXPENSE,returnToQueue=tab==1)
                 session.role==UserRole.MANAGER && allocationHistory.selected!=null -> HistoryScreen(session,context,allocationHistory,allocationHistoryVm,activity.queue,onEdit={record,replace -> financialVm.open(record,replace);allocationHistoryVm.close()},kind=OperationalKind.COST_ALLOCATION,returnToQueue=tab==1)
                 history.selected!=null -> HistoryScreen(session,context,history,historyVm,activity.queue,onEdit={record,replace -> vm.open(record,replace);historyVm.close()},returnToQueue=tab==1 || detailFromOutbox,

@@ -19,17 +19,19 @@ private fun option(id: String, name: String) = JSONObject().put("id", id).put("n
  * bought. Step 1 of 2; Simpan opens the Ringkasan. A correction of an asset with depreciation keeps price, residual, life
  * and date as they are.
  */
-@Composable fun AssetBuyForm(state: AssetBuyState, vm: AssetBuyViewModel, greenhouses: List<JSONObject>) {
+@Composable fun AssetBuyForm(state: AssetBuyState, vm: AssetBuyViewModel, greenhouses: List<JSONObject>,
+                             season: com.inofarm.jogja.feature.farmseason.FarmSeason? = null) {
     val draft = state.draft ?: return
     val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
     val eligible = remember(greenhouses) { AssetBuyOptions.eligible(greenhouses) }
     val correcting = state.locked
     // A new form with one active greenhouse takes it; a Semua GH split follows the active greenhouses.
-    LaunchedEffect(eligible, correcting) {
-        if (correcting) return@LaunchedEffect
+    LaunchedEffect(eligible, correcting, season?.id, draft.id) {
+        if (correcting || eligible.isEmpty()) return@LaunchedEffect
+        if (season != null && draft.farmSeasonId.isBlank()) vm.settle { it.copy(farmSeasonId = season.id) }
         if (draft.greenhouseId.isBlank() || (!draft.allGreenhouses && eligible.none { it.first == draft.greenhouseId }))
             vm.settle { AssetBuyOptions.pickGreenhouse(it, eligible.singleOrNull()?.first.orEmpty()) }
-        else AssetBuyOptions.refreshSplit(draft, eligible)?.let { refreshed -> vm.edit { refreshed } }
+        else AssetBuyOptions.refreshSplit(draft, eligible)?.let { refreshed -> vm.edit { refreshed.copy(farmSeasonId = it.farmSeasonId) } }
     }
     val empty = !correcting && eligible.isEmpty()
     val locked = draft.lockedValues
@@ -50,12 +52,13 @@ private fun option(id: String, name: String) = JSONObject().put("id", id).put("n
             enabled = !state.busy, busy = state.busy, saveLabel = "Batal")
     }) {
         if (empty) {
-            FarmEmptyState(FarmIcon.Greenhouse, "Belum ada greenhouse aktif", "Aset dicatat untuk greenhouse aktif. Aktifkan atau tambah greenhouse dulu di Kelola.",
+            FarmEmptyState(FarmIcon.Greenhouse, "Belum ada greenhouse di musim ini", "Tambahkan greenhouse ke musim berjalan untuk mencatat aset.",
                 Modifier.testTag("asset-buy-no-greenhouse"), tone = FarmTone.Amber)
             return@FarmFormFrame
         }
 
         FarmFormSection("Greenhouse", sectionStatus(listOf("greenhouse"), state.errors, draft.greenhouseId.isNotBlank()), FarmIcon.Greenhouse, FarmTone.Neutral, "Wajib") {
+            if (season != null) Text(season.name, style = MaterialTheme.typography.bodyMedium)
             if (correcting) {
                 val name = greenhouses.firstOrNull { it.optString("id") == draft.greenhouseId }?.optString("name")?.ifBlank { null } ?: "Greenhouse"
                 FarmFact("Greenhouse", name, Modifier.testTag("asset-buy-gh-fixed"))
@@ -97,8 +100,10 @@ private fun option(id: String, name: String) = JSONObject().put("id", id).put("n
 
         FarmFormSection("Waktu beli", sectionStatus(listOf("paid_at", "notes", "reason"), state.errors, draft.date.isNotBlank()), FarmIcon.Calendar, FarmTone.Neutral, "Wajib") {
             FarmFieldPair({ FinanceDateField("Tanggal beli", draft.date, { value -> vm.edit { it.copy(date = value) } }, "asset-buy-date", state.errors["paid_at"],
-                hint = "Juga tanggal mulai dipakai.", enabled = !locked) },
+                hint = "Tanggal ini juga menjadi awal pemakaian.", enabled = !locked) },
                 { FinanceTimeField("Jam (WIB)", draft.time, { value -> vm.edit { it.copy(time = value) } }, "asset-buy-time", enabled = !locked) }, minPairWidth = 320.dp)
+            if (runCatching { com.inofarm.jogja.core.cultivation.ManualTime.afterToday(draft.paidAt()) }.getOrDefault(false))
+                FarmInfoNote("Tanggal beli masih akan datang. Saat disimpan, aset dan pembayarannya langsung tercatat.")
             FinanceField("Catatan (opsional)", draft.notes, { value -> vm.edit { it.copy(notes = value) } }, "asset-buy-notes", state.errors["notes"], singleLine = false)
             if (draft.baseVersion != null) FinanceField("Alasan koreksi (opsional)", draft.reason, { value -> vm.edit { it.copy(reason = value) } },
                 "asset-buy-reason", state.errors["reason"], singleLine = false)
@@ -132,7 +137,7 @@ private fun reviewProblems(draft: AssetBuyDraft, eligible: List<Pair<String, Str
             FarmFact("Usia pakai", "${draft.lifeYears.trim()} tahun")
             FarmFact(if (shares.isNotEmpty()) "Nilai sisa total" else "Nilai sisa", money(draft.residual))
             FarmFact("Greenhouse", if (shares.isNotEmpty()) "Semua GH (${shares.size} greenhouse)" else where)
-            FarmFact("Dibeli", whenLabel(draft.date, draft.time))
+            FarmFact("Tanggal beli", whenLabel(draft.date, draft.time))
             AssetBuyOptions.perSeason(draft.cost, draft.residual, draft.lifeYears, shares.size.coerceAtLeast(1))?.let {
                 FarmFact(if (shares.isNotEmpty()) "Penyusutan per musim per GH" else "Penyusutan per musim", "kira-kira ${FarmFormat.money(it)}",
                     Modifier.testTag("asset-buy-estimate-fact"))

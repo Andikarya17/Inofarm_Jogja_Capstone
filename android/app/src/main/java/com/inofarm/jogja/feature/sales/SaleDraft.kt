@@ -45,9 +45,8 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
             if(runCatching {WireContract.uuid(farmSeasonId)}.isFailure) put("season","Pilih musim penjualan.")
             items.forEachIndexed {index,line -> if(runCatching {WireContract.uuid(line.greenhouseId)}.isFailure) put("items.$index.greenhouse","Pilih greenhouse.")}
         }
-        if(runCatching {paidAt()}.isFailure) put("paid_at","Pilih tanggal dan jam lunas dari kalender dan jam.")
-        else if(com.inofarm.jogja.core.cultivation.ManualTime.afterToday(paidAt())) put("paid_at","Tanggal lunas tidak boleh sesudah hari ini.")
-        if(!paid) put("paid","Konfirmasikan pembayaran sudah lunas sebelum menyimpan.")
+        if(runCatching {paidAt()}.isFailure) put("paid_at","Pilih tanggal dan jam penjualan dari kalender dan jam.")
+        else if(com.inofarm.jogja.core.cultivation.ManualTime.afterToday(paidAt())) put("paid_at","Tanggal penjualan tidak boleh sesudah hari ini.")
         if(customer.length>200) put("customer","Nama pembeli maksimal200 karakter.")
         if(notes.length>2000) put("notes","Keterangan maksimal2.000 karakter.")
         if(items.isEmpty()) put("items","Pilih buah yang dijual.")
@@ -81,11 +80,11 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
     }
     fun payload():JSONObject {
         require(validation(false).isEmpty()) {validation(false).values.joinToString("\n")}
-        return JSONObject().apply {if(isLegacy()) put("season_id",seasonId) else put("farm_season_id",farmSeasonId)}.put("paid_at",paidAt()).put("payment_status","paid").put("customer_name",customer).put("notes",notes)
+        return JSONObject().apply {if(isLegacy()) put("season_id",seasonId) else put("farm_season_id",farmSeasonId)}.put("paid_at",paidAt()).put("payment_status",if(paid) "paid" else "unpaid").put("customer_name",customer).put("notes",notes)
             .put("lines",JSONArray().also {rows -> items.forEach {rows.put(JSONObject().put("id",it.id).put("planting_group_id",it.groupId).put("grade_id",it.gradeId).put("quantity_kg",decimal(it.quantity,true).toPlainString())
                 .put("fruit_count",it.fruitCount.trim().toIntOrNull() ?: JSONObject.NULL).put("price_per_kg",decimal(it.price,false).toPlainString()).apply {if(it.buyerGrade.isNotBlank()) put("buyer_grade",it.buyerGrade)})}})
             .apply {if(baseVersion!=null && reason.isNotBlank()) put("reason",reason)}
-            .apply {if(paymentMethod.isNotBlank()) put("payment_method",paymentMethod)}
+            .apply {if(paid && paymentMethod.isNotBlank()) put("payment_method",paymentMethod)}
             .apply {
                 if(hasCustomer()) put("customer_type",buyerType).put("customer",JSONObject().put("id",buyerId).put("type",buyerType).put("name",customer.trim())
                     .put("whatsapp",buyerWhatsapp.trim().ifBlank {null} ?: JSONObject.NULL))

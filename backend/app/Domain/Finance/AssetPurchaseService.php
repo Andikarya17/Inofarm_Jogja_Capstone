@@ -180,7 +180,18 @@ final class AssetPurchaseService
         foreach (array_keys($parts) as $partGh) {
             $this->expenses->writableGreenhouse($current, $partGh);
         }
-        $ordered = isset($p['split']) ? $this->batchGreenhouses($current, array_keys($parts)) : [$gh];
+        if (isset($p['farm_season_id'])) {
+            [$farm] = RunningMembership::lock($p['farm_season_id']);
+            $members = $farm?->status === 'open'
+                ? array_column(RunningMembership::activeMembers($farm->id), 'greenhouse_id') : [];
+            $ordered = isset($p['split']) ? $members : [$gh];
+            if (! in_array($gh, $members, true) || count($ordered) !== count($parts) || array_diff($ordered, array_keys($parts))) {
+                throw new DomainFailure('members_changed', 'Greenhouse musim berubah. Pilih kembali greenhouse.', 422);
+            }
+        } else {
+            // Previously queued purchases had no season and split over the whole farm.
+            $ordered = isset($p['split']) ? $this->batchGreenhouses($current, array_keys($parts)) : [$gh];
+        }
         $costs = SpendSplit::shares($cost, $ordered);
         $residuals = SpendSplit::shares($residual, $ordered);
         foreach ($ordered as $id) {

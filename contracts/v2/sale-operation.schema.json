@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Inofarm v2 paid sale operation",
+  "title": "Inofarm v2 sale operation",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -144,7 +144,7 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$"
         },
         "payment_status": {
-          "const": "paid"
+          "enum": ["paid", "unpaid"]
         },
         "customer_name": {
           "type": "string",
@@ -278,7 +278,7 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$"
         },
         "payment_status": {
-          "const": "paid"
+          "enum": ["paid", "unpaid"]
         },
         "customer_name": {
           "type": "string",

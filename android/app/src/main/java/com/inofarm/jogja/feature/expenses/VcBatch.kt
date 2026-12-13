@@ -28,6 +28,8 @@ data class VcBatch(
     val date: String = LocalDate.now(ManualTime.WIB).toString(),
     val time: String = LocalTime.now(ManualTime.WIB).format(DateTimeFormatter.ofPattern("HH:mm")),
 ) {
+    fun futureDate() = runCatching { ManualTime.afterToday(ManualTime.encode(date, time)) }.getOrDefault(false)
+
     fun filledRows() = rows.filter { it.filled() }
 
     /** Sheet VC lines first, in sheet order, keeping amounts already typed; typed rows stay after them. */
@@ -56,7 +58,6 @@ data class VcBatch(
         }
         val at = runCatching { ManualTime.encode(date, time) }.getOrNull()
         if (at == null) put("paid_at", "Pilih tanggal dan jam dari kalender dan jam.")
-        else if (ManualTime.afterToday(at)) put("paid_at", "Tanggal tidak boleh sesudah hari ini.")
     }
 
     fun total(): BigDecimal = filledRows().mapNotNull { runCatching { SpendDraft.money(it.amount) }.getOrNull() }.fold(BigDecimal.ZERO, BigDecimal::add)

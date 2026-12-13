@@ -9,6 +9,14 @@ import java.math.BigDecimal
 import java.util.UUID
 
 class AssetBuyDraftTest {
+    @Test fun seasonIsKeptAcrossDraftRestoreAndSentWithPurchase() {
+        val id = "10000000-0000-4000-8000-000000000001"
+        val source = draft().copy(farmSeasonId = id, date = "2035-12-17")
+        val restored = AssetBuyDraft.from(source.id, source.greenhouseId, source.localJson(), null)
+        assertEquals(id, restored.payload().getString("farm_season_id"))
+        assertTrue(restored.payload().getString("paid_at").startsWith("2035-12-17"))
+    }
+
     private val gh = UUID.randomUUID().toString()
     private val gh2 = UUID.randomUUID().toString()
     private fun draft() = AssetBuyDraft(greenhouseId = gh, name = "Mesin diesel", cost = "1000000", residual = "200000", lifeYears = "2",
@@ -22,7 +30,7 @@ class AssetBuyDraftTest {
         for (bad in listOf("", "-1", "1000001")) assertEquals(bad, "Isi nilai sisa, boleh 0, tidak lebih dari harga.", draft().copy(residual = bad).validation()["residual"])
         assertTrue(draft().copy(residual = "0").validation().isEmpty())
         for (bad in listOf("", "0", "101", "2,5")) assertEquals(bad, "Isi usia pakai 1–100 tahun.", draft().copy(lifeYears = bad).validation()["life"])
-        assertEquals("Tanggal beli tidak boleh sesudah hari ini.", draft().copy(date = "2999-01-01").validation()["paid_at"])
+        assertFalse(draft().copy(date = "2999-01-01").validation().containsKey("paid_at"))
         assertEquals("Pilih greenhouse.", draft().copy(greenhouseId = "").validation()["greenhouse"])
     }
 
@@ -83,7 +91,7 @@ class AssetBuyDraftTest {
             JSONObject().put("id", "g1").put("name", "GH1").put("active", true), JSONObject().put("id", "x").put("name", "GH9").put("active", false))
         val eligible = AssetBuyOptions.eligible(rows)
         val all = AssetBuyOptions.pickAll(draft(), eligible)
-        assertEquals("Dibagi rata ke 3 GH aktif: GH1, GH2, UJI ALUR A. Harga dan nilai sisa ikut dibagi.", AssetBuyOptions.splitNote(all, eligible))
+        assertEquals("Dibagi rata ke 3 GH aktif di musim ini: GH1, GH2, UJI ALUR A. Harga dan nilai sisa ikut dibagi.", AssetBuyOptions.splitNote(all, eligible))
     }
 
     @Test fun from_reads_local_form_and_server_rows() {

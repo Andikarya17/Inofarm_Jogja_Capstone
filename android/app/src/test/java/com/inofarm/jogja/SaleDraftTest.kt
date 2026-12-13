@@ -15,7 +15,14 @@ class SaleDraftTest {
     private fun withBuyer(type:String)=ready().copy(buyerType=type,buyerId=UUID.randomUUID().toString(),customer="Pembeli")
     @Test fun rawInvalidInputsAndUnconfirmedPaidRemainDraftAcrossSerialization() {
         val draft=ready().copy(date="belum",paid=false,items=listOf(SaleLine(quantity="1,2,3",price="")))
-        assertEquals(draft,SaleDraft.from(draft.id,gh,draft.localJson(),null));assertTrue(draft.validation().containsKey("paid"));assertTrue(draft.validation().containsKey("items.0.price"));assertThrows(IllegalArgumentException::class.java) {draft.payload()}
+        assertEquals(draft,SaleDraft.from(draft.id,gh,draft.localJson(),null));assertFalse(draft.validation().containsKey("paid"));assertTrue(draft.validation().containsKey("items.0.price"));assertThrows(IllegalArgumentException::class.java) {draft.payload()}
+    }
+    @Test fun unpaidSaleSendsNoPaymentMethodAndReopensUnpaid() {
+        val draft = ready().copy(paid = false, paymentMethod = "cash")
+        val body = draft.payload()
+        assertEquals("unpaid", body.getString("payment_status"))
+        assertFalse(body.has("payment_method"))
+        assertFalse(SaleDraft.from(draft.id, gh, draft.localJson(), null).paid)
     }
     @Test fun wireAmountsAreExactAndTotalsRemainServerOwned() {
         val draft=ready();val body=draft.payload();val row=body.getJSONArray("lines").getJSONObject(0)

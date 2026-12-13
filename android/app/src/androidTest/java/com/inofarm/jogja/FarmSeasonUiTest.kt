@@ -410,6 +410,27 @@ class FarmSeasonUiTest {
         rule.onNodeWithTag("farm-season-next").performClick()
     }
 
+    @Test fun createGreenhouseReturnsToSameSeasonWithBothSelections() {
+        val api = WizardApi(emptyList())
+        val admin = com.inofarm.jogja.feature.admin.AdminRepository(context, vault, store, api, FixtureCipher(), "$name-admin")
+        val seasons = repository(FormApi())
+        rule.setContent { InofarmTheme {
+            CreateFarmSeasonScreen(session, vault.generation, seasons, listOf(ghRow(0)), emptyList(),
+                setOf(ghIds[0]), {}, {}, admin)
+        } }
+        fillStepOne()
+        rule.onNodeWithTag("farm-season-create-gh").performScrollTo().performClick()
+        rule.onNodeWithTag("wizard-name").performTextReplacement("GH6")
+        rule.onNodeWithTag("wizard-next").performClick()
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("2 dipilih").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Musim Akhir 2026").assertExists()
+        rule.onNodeWithText("GH6").assertExists()
+        assertEquals("greenhouses", api.posts.single().first)
+        rule.waitForIdle()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        java.io.File(context.filesDir, "revisi-musim.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun createFlowSendsSelectedGreenhouses() {
         val api = FormApi()
         var saved: FarmSeason? = null

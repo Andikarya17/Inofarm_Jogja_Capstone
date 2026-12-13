@@ -122,6 +122,7 @@ fun GreenhouseWizardHost(
     plantIn: PlantIn? = null,
     farmSeasons: FarmSeasonRepository? = null,
     onCreateSeason: ((greenhouseId: String) -> Unit)? = null,
+    onGreenhouseSaved: ((String, String) -> Unit)? = null,
 ) {
     if (session.role != UserRole.MANAGER) { LaunchedEffect(Unit) { onClose() }; return }
     val ticket = repository.vault.generation
@@ -215,7 +216,7 @@ fun GreenhouseWizardHost(
         run("Menyimpan greenhouse…") {
             send(AdminForm(AdminResource.GREENHOUSE, id = ghId, values = mapOf("name" to name.trim())))
             ghDone = true
-            step = 2
+            if (onGreenhouseSaved != null) onGreenhouseSaved(ghId, name.trim()) else step = 2
         }
     }
 
@@ -308,9 +309,9 @@ fun GreenhouseWizardHost(
                         OutlinedButton(onClick = { onOpenGreenhouse(ghId) }, shape = FarmShape.Control,
                             modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-open")) { Text("Ke greenhouse") }
                     } else {
-                        if (plantIn == null) FarmStepIndicator(step, listOf("1 · Greenhouse", "2 · Musim dan semai"))
+                        if (plantIn == null && onGreenhouseSaved == null) FarmStepIndicator(step, listOf("1 · Greenhouse", "2 · Musim dan semai"))
                         // Mockup Wizard: the step bar alone says where the manager is; the step line stays for TalkBack as an announcement.
-                        Text(if (plantIn != null) name.trim() else if (step == 1) "Langkah 1 dari 2" else "Langkah 2 dari 2 · bisa dilewati",
+                        if (onGreenhouseSaved == null) Text(if (plantIn != null) name.trim() else if (step == 1) "Langkah 1 dari 2" else "Langkah 2 dari 2 · bisa dilewati",
                             Modifier.testTag("wizard-step").semantics { liveRegion = LiveRegionMode.Polite }
                                 .then(if (plantIn == null) Modifier.size(1.dp).alpha(0f) else Modifier),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -338,7 +339,8 @@ fun GreenhouseWizardHost(
                                 }
                                 // Saved at "Simpan dan lanjut", so the note says when, not "saat selesai" (the mockup's wording).
                                 if (plantIn == null && !ghDone) com.inofarm.jogja.feature.FarmInfoNote(
-                                    "Perlu internet. Greenhouse disimpan saat Anda menekan Simpan dan lanjut. Langkah musim dan semai boleh dilewati.")
+                                    if (onGreenhouseSaved != null) "Greenhouse langsung tersimpan dan dipilih untuk musim ini. Perlu internet."
+                                    else "Perlu internet. Greenhouse disimpan saat Anda menekan Simpan dan lanjut. Langkah musim dan semai boleh dilewati.")
                             }
                             else -> {
                                 val outside = plantIn != null && seasonId == null && !joining
@@ -438,7 +440,7 @@ fun GreenhouseWizardHost(
                     }
                     }
                 }
-                if (!finished && !(step == 2 && plantIn != null && seasonId == null && !joining)) FarmFormBar("wizard-back", { if (step > 1 && plantIn == null) step-- else close() }, "wizard-next", if (step == 2) "Simpan dan selesai" else "Simpan dan lanjut",
+                if (!finished && !(step == 2 && plantIn != null && seasonId == null && !joining)) FarmFormBar("wizard-back", { if (step > 1 && plantIn == null) step-- else close() }, "wizard-next", if (onGreenhouseSaved != null) "Simpan greenhouse" else if (step == 2) "Simpan dan selesai" else "Simpan dan lanjut",
                     { if (step == 1) saveGreenhouse() else savePlanting() },
                     enabled = !busy && !(step == 2 && seasonId == null && running == null), busy = busy, saveLabel = if (step == 1 || plantIn != null) "Batal" else "Kembali", showSave = true)
             }

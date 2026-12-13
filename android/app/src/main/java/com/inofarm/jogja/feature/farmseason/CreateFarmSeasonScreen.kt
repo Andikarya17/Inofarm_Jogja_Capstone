@@ -83,13 +83,21 @@ internal fun CreateFarmSeasonScreen(
     preselected: Set<String>,
     onClose: () -> Unit,
     onSaved: (FarmSeason) -> Unit,
+    admin: com.inofarm.jogja.feature.admin.AdminRepository? = null,
+    onGreenhousesChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val id = rememberSaveable { UUID.randomUUID().toString() }
     val today = remember { LocalDate.now(ActivityDraft.WIB).toString() }
     // A conflict reloads the list, so the form keeps its own copy of the seasons it checks against.
     var known by remember(seasons) { mutableStateOf(seasons) }
-    val choices = remember(greenhouses, known) { FarmSeasonRules.choices(greenhouses, known) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var created by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // Keep confirmed rows selectable while the context refresh is still in flight.
+    val available = remember(greenhouses, created) {
+        (greenhouses + created.map { JSONObject(it) }).distinctBy { it.getString("id") }
+    }
+    val choices = remember(available, known) { FarmSeasonRules.choices(available, known) }
     val initial = remember { preselected.filter { gh -> choices.any { it.id == gh && it.enabled } } }
     var step by rememberSaveable { mutableIntStateOf(1) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -108,6 +116,17 @@ internal fun CreateFarmSeasonScreen(
     // Registered after the cancel handler, so on step 2 Back returns to step 1 first.
     BackHandler(enabled = step == 2 && !busy) { step = 1; serverError = null }
 
+    if (adding && admin != null) {
+        com.inofarm.jogja.feature.admin.GreenhouseWizardHost(session, admin, onGreenhousesChanged,
+            onOpenGreenhouse = {}, onRecord = {}, onClose = { adding = false },
+            onGreenhouseSaved = { gh, label ->
+                created = created + JSONObject().put("id", gh).put("name", label).toString()
+                selected = selected + gh
+                fieldErrors = fieldErrors - "greenhouses"
+                adding = false
+            })
+    }
+
     fun next() {
         val problems = buildMap {
             FarmSeasonRules.nameError(name, known)?.let { put("name", it) }
@@ -121,7 +140,7 @@ internal fun CreateFarmSeasonScreen(
     suspend fun reload(): Boolean {
         val fresh = runCatching { repository.list(session, ticket) }.getOrNull() ?: return false
         known = fresh.seasons
-        val open = FarmSeasonRules.choices(greenhouses, fresh.seasons).filter { it.enabled }.map { it.id }.toSet()
+        val open = FarmSeasonRules.choices(available, fresh.seasons).filter { it.enabled }.map { it.id }.toSet()
         selected = selected.filter { it in open }
         return true
     }
@@ -212,6 +231,10 @@ internal fun CreateFarmSeasonScreen(
                         }) {
                             Text("Pilih satu atau semuanya. Satu greenhouse hanya bisa ikut satu musim yang sedang berjalan.",
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (admin != null) TextButton({ adding = true }, enabled = !busy,
+                                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("farm-season-create-gh")) {
+                                Text("+ Tambah greenhouse")
+                            }
                             GreenhouseChecklist(choices, selected.toSet(), !busy, fieldErrors["greenhouses"],
                                 onToggle = { gh -> selected = if (gh in selected) selected - gh else selected + gh; fieldErrors = fieldErrors - "greenhouses" },
                                 onSelectAll = { selected = choices.filter { it.enabled }.map { it.id }; fieldErrors = fieldErrors - "greenhouses" })
@@ -254,7 +277,7 @@ private fun GreenhouseChecklist(choices: List<GreenhouseChoice>, selected: Set<S
     val chosen = farmToneColors(FarmTone.Good).first
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
         if (choices.isEmpty()) {
-            Text("Belum ada greenhouse aktif. Tambah greenhouse dulu dari Kelola.", style = MaterialTheme.typography.bodyMedium)
+            Text("Belum ada greenhouse aktif.", style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         Column(Modifier.fillMaxWidth().clip(shape).border(BorderStroke(1.dp, if (error != null) colors.error else colors.outlineVariant), shape)) {

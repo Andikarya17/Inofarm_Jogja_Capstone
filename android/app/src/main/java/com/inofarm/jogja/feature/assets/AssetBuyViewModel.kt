@@ -61,9 +61,9 @@ class AssetBuyViewModel(private val repository: AssetRepository) : ViewModel() {
     }
 
     /** A new purchase; [gh] may be blank when the manager still has to pick one. */
-    fun new(gh: String) {
+    fun new(gh: String, farmSeasonId: String = "") {
         pauseAutosave(); writtenGh = null
-        val draft = AssetBuyDraft(greenhouseId = gh)
+        val draft = AssetBuyDraft(greenhouseId = gh, farmSeasonId = farmSeasonId)
         mutable.value = state.value.copy(draft = draft, errors = emptyMap(), reviewing = false, saved = false, message = null,
             locked = false, depreciatedIn = null, replaceRejected = false)
         entry.start(null, draft)

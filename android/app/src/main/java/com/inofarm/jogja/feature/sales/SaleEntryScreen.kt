@@ -134,15 +134,16 @@ private fun seasonName(context: CultivationUiState, id: String) = context.season
             }
         }
 
-        FarmFormSection("Pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("paid_at", "paid", "payment_method"), state.errors, draft.paid && draft.date.isNotBlank()),
+        FarmFormSection("Pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("paid_at", "paid", "payment_method"), state.errors, draft.date.isNotBlank()),
             FarmIcon.Wallet, FarmTone.Sales, "Wajib") {
-            FarmFieldPair({ FinanceDateField("Tanggal lunas", draft.date, { value -> vm.edit { it.copy(date = value) } }, "sale-date", state.errors["paid_at"]) },
+            FarmCheckbox("Pembayaran sudah lunas", draft.paid, { value -> vm.edit { it.copy(paid = value) } }, Modifier.testTag("sale-paid"))
+            if (!draft.paid) FarmInfoNote("Belum lunas. Stok berkurang saat penjualan disimpan. Ubah penjualan ini setelah pembeli melunasi.")
+            FarmFieldPair({ FinanceDateField(if (draft.paid) "Tanggal lunas" else "Tanggal jual", draft.date, { value -> vm.edit { it.copy(date = value) } }, "sale-date", state.errors["paid_at"]) },
                 { FinanceTimeField("Jam (WIB)", draft.time, { value -> vm.edit { it.copy(time = value) } }, "sale-time") }, minPairWidth = 320.dp)
-            FarmChoiceChips("Cara bayar", draft.paymentMethod.ifBlank { null },
+            if (draft.paid) FarmChoiceChips("Cara bayar", draft.paymentMethod.ifBlank { null },
                 listOf("cash" to "Tunai", "transfer" to "Transfer", "qris" to "QRIS").map { (id, name) -> JSONObject().put("id", id).put("name", name) }, "sale-payment") { id ->
                 vm.edit { it.copy(paymentMethod = if (it.paymentMethod == id) "" else id) }
             }
-            FarmCheckbox("Saya memastikan pembayaran ini sudah lunas.", draft.paid, { value -> vm.edit { it.copy(paid = value) } }, Modifier.testTag("sale-paid"))
             state.errors["paid"]?.let { FieldError(it) }
             FinanceField("Keterangan (opsional)", draft.notes, { value -> vm.edit { it.copy(notes = value) } }, "sale-notes", state.errors["notes"], singleLine = false)
             if (draft.baseVersion != null) FinanceField(vm.reasonLabel, draft.reason, { value -> vm.edit { it.copy(reason = value) } }, "sale-reason", state.errors["reason"], singleLine = false)
@@ -421,8 +422,8 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
                     if (farm) add(Triple("Musim", scope.name.ifBlank { "Musim" }, draft.items.map { it.greenhouseId }.filter { it.isNotBlank() }.distinct()
                         .map(scope::greenhouseName).joinToString(", ").ifBlank { null }))
                     else add(Triple("Greenhouse", listOfNotNull(greenhouseName(context, draft.greenhouseId), seasonName(context, draft.seasonId)).joinToString(" · "), null))
-                    add(Triple("Lunas", whenLabel(draft.date, draft.time).substringAfter(", ").replace(" · ", ", "), null))
-                    if (draft.paymentMethod.isNotBlank()) add(Triple("Cara bayar", when (draft.paymentMethod) { "cash" -> "Tunai"; "qris" -> "QRIS"; else -> "Transfer" }, null))
+                    add(Triple(if (draft.paid) "Lunas" else "Belum lunas", whenLabel(draft.date, draft.time).substringAfter(", ").replace(" · ", ", "), null))
+                    if (draft.paid && draft.paymentMethod.isNotBlank()) add(Triple("Cara bayar", when (draft.paymentMethod) { "cash" -> "Tunai"; "qris" -> "QRIS"; else -> "Transfer" }, null))
                     if (draft.notes.isNotBlank()) add(Triple("Keterangan", draft.notes, null))
                     if (draft.reason.isNotBlank()) add(Triple("Alasan koreksi", draft.reason, null))
                 }
@@ -522,7 +523,7 @@ private val SaleErrorOrder = listOf("reason", "season", "buyer_type", "customer"
     val farm = SaleFormModel.farm(draft)
     val scope = SaleScope.of(draft.farmSeasonId, context.seasons, context.greenhouses)
     FarmFact("Musim", (if (farm) scope.name.ifBlank { null } else seasonName(context, draft.seasonId)) ?: "Nama belum tersedia")
-    FarmFact("Pembayaran", "${whenLabel(draft.date, draft.time)} · ${if (draft.paid) "Lunas" else "Belum dikonfirmasi"}")
+    FarmFact("Pembayaran", "${whenLabel(draft.date, draft.time)} · ${if (draft.paid) "Lunas" else "Belum lunas"}")
     if (draft.customer.isNotBlank()) FarmFact("Pembeli", draft.customer)
     if (draft.hasBuyer()) FarmFact("Tipe pembeli", BuyerTypes.label(draft.buyerType))
     val names = (if (farm) context.seasons.filter { it.optString("farm_season_id") == draft.farmSeasonId }.map { it.optString("id") } else listOf(draft.seasonId))

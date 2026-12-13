@@ -22,6 +22,21 @@ class FinanceSaleTest extends FinanceTestCase
         return $this->operation('sale', ['season_id' => $ctx['season']['id'], 'paid_at' => '2026-10-30T09:00:00+07:00', 'payment_status' => 'paid', 'customer_name' => '', 'notes' => 'Lunas sintetis',
             'items' => [['id' => (string) Str::uuid(), 'harvest_item_id' => $ctx['source'], 'quantity_kg' => $quantity, 'price_per_kg' => $price]]]);
     }
+    public function test_unpaid_sale_reserves_stock_once_until_settled(): void
+    {
+        $ctx = $this->prepared();
+        $op = $this->sale($ctx);
+        $op['payload']['payment_status'] = 'unpaid';
+        $op['payload']['payment_method'] = 'cash';
+        $this->postJson('/api/v2/sales', $op)->assertCreated()->assertJsonPath('data.payment_status', 'unpaid')
+            ->assertJsonPath('data.payment_method', null);
+        $this->postJson('/api/v2/sales', $this->sale($ctx))->assertConflict();
+        $this->assertSame(0, DB::table('sales')->where('payment_status', 'paid')->count());
+        $update = $this->operation('sale', [...$op['payload'], 'payment_status' => 'paid', 'reason' => 'Pelunasan'], 'update', $op['entity_id'], 1);
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $update)->assertOk()->assertJsonPath('data.payment_status', 'paid');
+        $this->assertDatabaseHas('harvest_items', ['id' => $ctx['source'], 'sold_weight_kg' => '3.000000']);
+    }
+
     public function test_paid_sale_replay_oversell_cancel_and_harvest_source_guard(): void
     {
         $ctx = $this->prepared();$op = $this->sale($ctx);

@@ -123,6 +123,10 @@ private fun reviewProblems(draft: SpendDraft, scope: SpendScope?, lines: List<co
                            correcting: Boolean, kept: KeptLine?): Map<String, String> = buildMap {
     if (!correcting && scope != null && draft.greenhouseId.isNotBlank() && scope.eligible.none { it.id == draft.greenhouseId })
         put("greenhouse", "Greenhouse ini tidak lagi ikut musim berjalan. Pilih greenhouse lain.")
+    val costClass = if (draft.other) draft.otherClass else lines.find { it.id == draft.costLineId }?.costClass
+        ?: kept?.takeIf { it.id == draft.costLineId }?.costClass
+    if (costClass == "FC" && runCatching { com.inofarm.jogja.core.cultivation.ManualTime.afterToday(draft.paidAt()) }.getOrDefault(false))
+        put("paid_at", "Tanggal biaya tetap tidak boleh sesudah hari ini.")
     if (sheetRead && SpendOptions.lineGone(draft, lines, kept))
         put("line", "Pilihan ini tidak ada lagi di lembar biaya. Pilih yang lain.")
 }
