@@ -1210,6 +1210,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         // The Catat button grows with the font, so a worker's list keeps more room behind it at large sizes.
         val recordInset = 8.dp
         CompositionLocalProvider(LocalFarmListBottomInset provides recordInset, LocalShellBars provides shellBars.takeIf { manager },
+            com.inofarm.jogja.feature.expenses.LocalHouseVariety provides { id ->
+                val open = context.seasons.filter { it.optString("greenhouse_id") == id && it.optString("status") == "open" }.map { it.optString("id") }
+                context.groups.filter { it.optString("season_id") in open && it.optBoolean("active", true) }.sortedBy { it.optString("sowing_date") }
+                    .mapNotNull { com.inofarm.jogja.feature.harvest.varietyName(context, it) }.distinct().joinToString(" dan ").ifBlank { null }
+            },
             LocalShellInset provides if (manager && !homeOverview && !manageOverview) FarmSpace.Page else 0.dp) {
         // Built when the run or its records change, not on every recomposition of the shell.
         val runItems = remember(runSaved, activity.records, context.greenhouses) {

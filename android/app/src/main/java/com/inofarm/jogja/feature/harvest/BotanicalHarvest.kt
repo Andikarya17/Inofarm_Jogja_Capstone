@@ -85,7 +85,7 @@ private fun VarietyFields(part: HarvestDraft, errors: Map<String, String>, prefi
             PairErrors(errors["${prefix}items.$good.weight"], errors["${prefix}items.$bad.weight"], errors["${prefix}items"])
         }
         // The count belongs to the saleable fruit, the figure the harvest target is measured with.
-        if (good >= 0) BotanicalField("Jumlah buah layak", part.items[good].fruitCount, { change(good, part.items[good].copy(fruitCount = it.filter(Char::isDigit))) },
+        if (good >= 0) BotanicalField("Jumlah buah", part.items[good].fruitCount, { change(good, part.items[good].copy(fruitCount = it.filter(Char::isDigit))) },
             "${tag}count-$good", optional = true, error = errors["${prefix}items.$good.count"],
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = "buah")
         if (bad >= 0 && part.items[bad].fruitCount.isNotBlank()) BotanicalField("Jumlah buah cacat", part.items[bad].fruitCount,

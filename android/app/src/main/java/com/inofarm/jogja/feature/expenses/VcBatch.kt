@@ -27,7 +27,12 @@ data class VcBatch(
     val rows: List<VcRow> = emptyList(),
     val date: String = LocalDate.now(ManualTime.WIB).toString(),
     val time: String = LocalTime.now(ManualTime.WIB).format(DateTimeFormatter.ofPattern("HH:mm")),
+    /** Every greenhouse of the season when the purchase is for all of them: each row is then one split payment. */
+    val split: List<EligibleGh> = emptyList(),
+    /** Names one open form, so a new one starts at the top. */
+    val id: String = UUID.randomUUID().toString(),
 ) {
+    val allHouses get() = split.size >= 2
     fun futureDate() = runCatching { ManualTime.afterToday(ManualTime.encode(date, time)) }.getOrDefault(false)
 
     fun filledRows() = rows.filter { it.filled() }
@@ -51,8 +56,8 @@ data class VcBatch(
             if (total == null || total.signum() <= 0) put("amount:${row.key}", "Isi nominal rupiah lebih dari nol.")
             if (row.typed) {
                 val name = row.name.trim()
-                if (name.isEmpty() || name.length > 150 || name.equals(SpendOptions.DEPRECIATION_LINE, ignoreCase = true))
-                    put("name:${row.key}", "Isi nama biaya, maksimal 150 karakter.")
+                if (name.isEmpty() || name.length > 150 || name.none(Char::isLetter) || name.equals(SpendOptions.DEPRECIATION_LINE, ignoreCase = true))
+                    put("name:${row.key}", "Isi nama belanja yang memuat huruf.")
                 else if (!names.add(name.lowercase())) put("name:${row.key}", "Nama ini sudah ada di atas.")
             }
         }
@@ -66,5 +71,6 @@ data class VcBatch(
     fun drafts(): List<SpendDraft> = filledRows().map { row ->
         SpendDraft(greenhouseId = greenhouseId, costLineId = row.lineId.orEmpty(), other = row.typed, otherName = row.name.trim(), otherClass = "VC",
             amount = row.amount, date = date, time = time, farmSeasonId = farmSeasonId)
+            .let { if (allHouses) SpendOptions.pickAll(it, split) else it }
     }
 }
