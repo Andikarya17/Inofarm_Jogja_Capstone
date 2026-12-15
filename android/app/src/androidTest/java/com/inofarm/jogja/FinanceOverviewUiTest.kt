@@ -253,7 +253,7 @@ class FinanceOverviewUiTest {
         var retried=0
         var failed by androidx.compose.runtime.mutableStateOf(false)
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-            SeasonSalesScreen(null,null,{sales},onBack={},onOpen=null,onExcel=null,seasonLoading=!failed,seasonError=if(failed) "Server tidak terjangkau" else null,onRetry={retried++})
+            SeasonSalesScreen(null,{sales},onBack={},onOpen=null,onBuyers={},onSell={},stock={null},seasonError=if(failed) "Server tidak terjangkau" else null,onRetry={retried++})
         }}}
         rule.onNodeWithTag("season-sales-loading").assertExists();rule.onAllNodesWithText("Musim belum dimuat",substring=true).assertCountEquals(0)
         failed=true
