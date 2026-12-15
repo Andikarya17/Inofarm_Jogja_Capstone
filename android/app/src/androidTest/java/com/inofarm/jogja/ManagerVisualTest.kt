@@ -278,4 +278,27 @@ class ManagerVisualTest {
         rule.onNodeWithTag("danger-deactivate").performClick()
         assertEquals(true, deactivate)
     }
+    @Test fun materialEditor() {
+        val row = org.json.JSONObject(materials.first().toString()).put("dimension", "volume").put("active", true)
+        var form by mutableStateOf(AdminForm(AdminResource.MATERIAL, "0", 1L, values = mapOf("name" to "AB Mix", "dimension" to "volume", "active" to "true")))
+        var reviewed = false
+        show {
+            Box(Modifier.fillMaxSize().testTag("material-editor")) {
+                BotanicalMasterList(AdminResource.MATERIAL, "semua GH", AdminState(AdminResource.MATERIAL, "gh", materials, listChecked = true),
+                    {}, {}, {}, {}, {}, controls = { MaterialControls(true, true, true, {}, {}) })
+                Box(Modifier.matchParentSize().background(botanical.scrim))
+                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()) {
+                    BotanicalMasterEditor(AdminResource.MATERIAL, form, row, false, false, false, {},
+                        { key, value -> form = form.copy(values = form.values + (key to value)) }, {}, { reviewed = true }, {})
+                }
+            }
+        }
+        capture("087", "material-editor")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("087-dark", "material-editor")
+        rule.onNodeWithTag("admin-active").performScrollTo().performClick()
+        rule.onNodeWithTag("admin-submit").performScrollTo().performClick()
+        assertEquals("false", form.values["active"])
+        assertEquals(true, reviewed)
+    }
 }

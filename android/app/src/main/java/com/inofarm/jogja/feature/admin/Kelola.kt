@@ -804,6 +804,21 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
     val action = when { form.version == null -> "Tambah"; form.action == "close" -> "Tutup"; form.action == "reopen" -> "Buka kembali"; else -> "Ubah" }
     val context = listOf(greenhouseName.takeIf { form.resource != AdminResource.USER && form.resource != AdminResource.GREENHOUSE }.orEmpty(),
         form.values["name"].orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    val botanicalEditor = form.resource == AdminResource.MATERIAL && keys == null && !showSummary
+    if (botanicalEditor) {
+        val stored = state.rows.firstOrNull { it.optString("id") == form.id }
+        com.inofarm.jogja.core.design.BotanicalSheet(state.busy, vm::requestCancel) {
+            BotanicalMasterEditor(form.resource, form, stored, state.busy, state.pending, state.rejected,
+                messages = {
+                    state.message?.let { Notice(it) }
+                    if (state.pending) Notice("Belum terkirim. Kirim ulang dengan isi yang sama, atau tutup untuk membatalkan.")
+                    AdminConflict(state, vm)
+                }, change = vm::edit, close = vm::requestCancel,
+                review = { if (state.pending) vm.submit(password, onAccepted) else summary = true },
+                delete = { if (stored != null) vm.askDelete(form.resource, listOf(stored), "Hapus ${masterRowTitle(form.resource, stored)}?", emptyList()) })
+        }
+        return
+    }
     ModalBottomSheet(onDismissRequest = vm::requestCancel, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface,
         shape = FarmShape.Sheet, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) }) {
         CompositionLocalProvider(LocalCanopyForm provides true) {
