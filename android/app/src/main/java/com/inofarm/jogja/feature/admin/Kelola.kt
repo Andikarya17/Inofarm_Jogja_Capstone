@@ -386,6 +386,12 @@ internal fun ColumnScope.MasterListPage(
     resume: @Composable () -> Unit, onSwitch: (AdminResource) -> Unit, onAdd: () -> Unit, onOpen: (JSONObject) -> Unit, onCopy: (String) -> Unit,
 ) {
     val loaded = state.resource == resource && state.greenhouse == greenhouse
+    if (resource in setOf(AdminResource.VARIETY, AdminResource.UNIT, AdminResource.GRADE)) {
+        BotanicalMasterList(resource, greenhouseName,
+            if (loaded) state else AdminState(resource, greenhouse, busy = true), back, resume, onAdd, onOpen,
+            more = { vm.reload(state.cursor != null && state.listChecked) })
+        return
+    }
     val rows = if (loaded) state.rows else emptyList()
     var filter by rememberSaveable(resource, greenhouse) { mutableStateOf("on") }
     var search by rememberSaveable(resource, greenhouse) { mutableStateOf("") }

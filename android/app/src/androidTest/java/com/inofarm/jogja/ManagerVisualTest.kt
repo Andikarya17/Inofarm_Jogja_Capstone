@@ -191,4 +191,23 @@ class ManagerVisualTest {
             assertEquals(result, picked)
         }
     }
+
+    @Test fun varieties() {
+        val rows = listOf("Sweet Hami", "Yellow Hami", "Golden Aroma", "Inthanon").mapIndexed { i, name ->
+            org.json.JSONObject().put("id", "$i").put("name", name).put("description",
+                listOf("Melon jaring, daging hijau · dipakai 20 catatan", "Kulit kuning · dipakai 6 catatan", "Uji coba di GH1 · dipakai 2 catatan", "belum dipakai")[i])
+        }
+        var result = ""
+        show {
+            BotanicalMasterList(AdminResource.VARIETY, "semua GH", AdminState(AdminResource.VARIETY, "gh", rows, listChecked = true),
+                { result = "back" }, {}, { result = "new" }, { result = it.getString("name") }, {})
+        }
+        capture("032", "master-page")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("032-dark", "master-page")
+        rule.onNodeWithTag("admin-row-1").performScrollTo().performClick()
+        assertEquals("Yellow Hami", result)
+        rule.onNodeWithTag("admin-new").performClick()
+        assertEquals("new", result)
+    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -81,5 +82,31 @@ internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<
                     fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold)
             }
         }
+    }
+}
+
+@Composable
+internal fun BotanicalBottom(content: @Composable RowScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(botanical.surface)) {
+        HorizontalDivider(color = botanical.outline)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+internal fun BotanicalButton(label: String, tag: String, enabled: Boolean = true, modifier: Modifier = Modifier,
+    icon: Glyph? = null, outline: Boolean = false, danger: Boolean = false, compact: Boolean = false, click: () -> Unit) {
+    val c = botanical
+    val fill = if (danger) c.error else if (outline) c.ink else c.primary
+    val color = if (outline) fill else if (danger && !LocalFarmTheme.current.dark) Color.White else c.onPrimary
+    val shape = RoundedCornerShape(14.dp)
+    Row(modifier.heightIn(min = if (compact) 48.dp else 52.dp).testTag(tag)
+        .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = .45f })
+        .clip(shape).then(if (outline) Modifier.border(1.5.dp, fill, shape) else Modifier.background(fill))
+        .clickable(enabled = enabled, role = Role.Button, onClick = click).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        icon?.Draw(20, color, line = true)
+        Text(label, style = Type.action, color = color, textAlign = TextAlign.Center)
     }
 }
