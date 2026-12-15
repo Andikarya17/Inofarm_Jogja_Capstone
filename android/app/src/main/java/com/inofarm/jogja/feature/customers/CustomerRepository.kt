@@ -86,6 +86,18 @@ class CustomerRepository(private val vault: FinanceSessionVault, private val api
         }
     }
 
+    /** Active buyers of every type, or null when a list is longer than one page. */
+    suspend fun count(session: FinanceSession, ticket: Long): Int? = listOf("consumer", "retail", "partner").map { search(session, ticket, it, "", 100).size }.takeIf { sizes -> sizes.none { it >= 100 } }?.sum()
+
+    /** The server's answer per sheet row: "created", "existing" or "invalid" with its reason. */
+    suspend fun importAnswers(session: FinanceSession, ticket: Long, type: String, rows: List<ImportRow>, dryRun: Boolean): Map<Int, Pair<String, String>> = withContext(Dispatchers.IO) {
+        check(session, ticket)
+        buildMap { rows.chunked(200).forEach { part ->
+            val lines = api.request(session.scope.server, session.token, "customers/import", "POST", importBody(type, part, dryRun)).getJSONArray("rows")
+            for (i in 0 until lines.length()) lines.getJSONObject(i).let { put(it.getInt("row"), it.getString("status") to it.optString("reason").takeUnless { _ -> it.isNull("reason") }.orEmpty()) }
+        } }
+    }
+
     /** Sends rows in chunks of [chunk] (the server takes up to 1.000 / 128 KiB per request) and sums the outcome. */
     suspend fun importRows(session: FinanceSession, ticket: Long, type: String, rows: List<ImportRow>, dryRun: Boolean, chunk: Int = 200): ImportOutcome =
         withContext(Dispatchers.IO) {

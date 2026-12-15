@@ -1177,7 +1177,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var manageBuyers by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && manageBuyers) FarmFullScreenDialog({ manageBuyers = false }) {
         BackHandler { manageBuyers = false }
-        Box(Modifier.fillMaxSize().background(botanical.background).safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
+        Box(Modifier.fillMaxSize().background(botanical.background).safeDrawingPadding().imePadding()) {
             com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customerRepository) { manageBuyers = false }
         }
     }
@@ -1546,6 +1546,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         },
                         cash = farmCash, paid = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.paid(context, it) },
                         stock = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.stock(context, saleStock(context), it) },
+                        stockText = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.stockText(context, saleStock(context), it) },
                         houses = context.greenhouses.associate { it.optString("id") to com.inofarm.jogja.feature.history.sownNow(context, it.optString("id")) },
                         onSpend = { expenseSheet = true }, onDepreciation = { financeKind = OperationalKind.DEPRECIATION.wire; financeLink++; tab = 4 },
                         onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot,

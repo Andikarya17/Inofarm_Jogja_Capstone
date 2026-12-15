@@ -55,6 +55,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     onFullScreen: (Boolean) -> Unit = {},
     /** Month cash, payments already made and what else comes from the device; see [FinanceView]. */
     cash: FinanceCash? = null, paid: (String) -> List<PaidRow> = { emptyList() }, stock: (String) -> BigDecimal? = { null }, houses: Map<String, String> = emptyMap(),
+    stockText: (String) -> String? = { null },
     onSpend: () -> Unit = {}, onDepreciation: () -> Unit = {}, onCompare: () -> Unit = {},
     /** Grows when the Keuangan tab is tapped again; the overview then returns to its first page. */
     rootRequest: Int = 0,
@@ -80,6 +81,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         if (initialRequest != seenRequest) { seenRequest = initialRequest; if (initialFarmSeason != null) farmSeason = initialFarmSeason; page = FinancePage.OVERVIEW }
     }
     var salesFilter by remember(session.scope.key) { mutableStateOf(SalesFilter()) }
+    var buyersFromSales by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     // Starts from the repository's copy, so coming back from a sale detail (which replaces this screen) keeps the season.
     var overview by remember(session.scope.key) { mutableStateOf(repository.cachedOverview(session, ticket, farmSeason)) }
@@ -119,11 +121,9 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     when (page) {
         FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, overview?.selected?.farmSeasonId, { page = FinancePage.OVERVIEW; reload++ }, overview?.selected?.costs)
         FinancePage.LEDGER -> ledger { page = ledgerReturn }
-        FinancePage.CUSTOMERS -> com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customers) { page = FinancePage.OVERVIEW }
-        FinancePage.SALES -> SeasonSalesScreen(overview?.selected, overview?.totals(overview?.selected?.farmSeasonId)?.greenhouseCount,
-            loadSales, onBack = { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, onOpen = openSale, onExcel = onExcel,
-            filter = salesFilter, onFilter = { salesFilter = it }, refresh = refresh,
-            seasonLoading = overview == null && error == null, seasonError = error.takeIf { overview == null }, onRetry = { reload++ })
+        FinancePage.CUSTOMERS -> com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customers) { page = if (buyersFromSales) FinancePage.SALES else FinancePage.OVERVIEW; buyersFromSales = false }
+        FinancePage.SALES -> SeasonSalesScreen(overview?.selected, loadSales, { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, openSale, { buyersFromSales = true; page = FinancePage.CUSTOMERS }, { onRecordSale(overview?.selected?.farmSeasonId.orEmpty()) }, stockText,
+            salesFilter, { salesFilter = it }, refresh, error.takeIf { overview == null }, { customers.count(session, ticket) }) { reload++ }
         FinancePage.OVERVIEW -> {
             val shown = overview
             val current = shown?.selected

@@ -45,6 +45,8 @@ internal class RecordLine(val id: String, val title: String, val detail: String,
     val clock: String get() = at?.format(DateTimeFormatter.ofPattern("HH.mm")) ?: "waktu belum ada"
     /** "GH1 · 16.45 · Pengelola", under a day heading. */
     fun meta() = listOfNotNull(house, clock, recorder).joinToString(" · ")
+    /** "11 Des 16.45". */
+    fun moment() = listOfNotNull(at?.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID"))), clock).joinToString(" ")
     /** "11 Des 16.45 · Pengelola", where the greenhouse is already known. */
     fun dated() = listOfNotNull(listOfNotNull(at?.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID"))), clock).joinToString(" "), recorder).joinToString(" · ")
 }

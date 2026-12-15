@@ -41,6 +41,14 @@ internal object FinanceDeviceData {
             rows("asset", "Beli aset", context.assets.filter { it.live() && it.word("expense_id") in bought }, "cost", "in_service_date") { it.word("name") }
     }
 
+    /** "Sweet Hami 6,5 kg (layak 4,5 kg, cacat 2 kg)" per variety, or "0 kg". */
+    fun stockText(context: CultivationUiState, stock: SaleStock, farmSeasonId: String): String = context.seasons.filter { it.word("farm_season_id") == farmSeasonId }.flatMap { stock.options(it.optString("id")) }
+        .groupBy { it.varietyName.ifBlank { "Melon" } }.map { (name, rows) ->
+            fun kg(quality: String?) = rows.filter { it.quality == quality }.fold(BigDecimal.ZERO) { sum, o -> sum + o.availableKg }
+            val parts = listOf("layak" to kg("saleable"), "cacat" to kg("defective")).filter { it.second.signum() > 0 }
+            "$name ${kgLabel(rows.fold(BigDecimal.ZERO) { sum, o -> sum + o.availableKg })}" + if (parts.isEmpty()) "" else parts.joinToString(", ", " (", ")") { "${it.first} ${kgLabel(it.second)}" }
+        }.joinToString(", ").ifBlank { "0 kg" }
+
     /** Kilograms still sellable in the open greenhouses of a farm season. */
     fun stock(context: CultivationUiState, stock: SaleStock, farmSeasonId: String): BigDecimal = context.seasons.filter { it.word("farm_season_id") == farmSeasonId }
         .flatMap { stock.options(it.optString("id")) }.fold(BigDecimal.ZERO) { sum, option -> sum + option.availableKg }
