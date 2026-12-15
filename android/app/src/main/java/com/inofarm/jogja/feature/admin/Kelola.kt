@@ -81,6 +81,7 @@ internal fun KelolaHome(
     counts: Map<AdminResource, Int> = emptyMap(),
     onSeason: (String) -> Unit = {}, onCreate: () -> Unit = {},
     onMaster: (AdminResource, String) -> Unit = { _, _ -> },
+    onInactive: (String, InactiveAction) -> Unit = { id, _ -> onOpenGreenhouse(id) },
     onBuyers: () -> Unit = {}, onAccount: (() -> Unit)? = null,
 ) {
     var pricesOpen by rememberSaveable { mutableStateOf(false) }
@@ -127,7 +128,7 @@ internal fun KelolaHome(
     }
     val actions = ManageActions(onAddGreenhouse, onOpenGreenhouse, onStartPlanting, onCreate, onSeason, onPeople,
         onBuyers, { resource -> active.singleOrNull()?.let { onMaster(resource, it.id) } ?: run { master = resource } },
-        { pricesOpen = true }, recovery?.backups, onAccount ?: { account = true })
+        { pricesOpen = true }, recovery?.backups, onAccount ?: { account = true }, onInactive)
     ManageContent(overview, farms, enabled, counts, priceCount, session.name, actions) {
         error?.let { message ->
             Notice(if (overview == null) message else "$message Daftar di bawah dari pembacaan terakhir.", error = overview == null)

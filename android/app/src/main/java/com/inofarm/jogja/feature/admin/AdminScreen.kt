@@ -58,6 +58,7 @@ import org.json.JSONObject
     onClose: () -> Unit,
     initialGreenhouse: String? = null,
     initialEdit: Boolean = false,
+    inactiveAction: InactiveAction? = null,
     /** Adding a greenhouse goes through the three-step wizard, the same as from Beranda and Kelola. */
     onAddGreenhouse: (() -> Unit)? = null,
     /** Opens the wizard on its first sowing step for a greenhouse that has nothing planted. */
@@ -110,6 +111,23 @@ import org.json.JSONObject
             row == null -> vm.open()
             changes.isEmpty() -> vm.open(row)
             else -> vm.openChanged(row, changes)
+        }
+    }
+    // Quick actions open the existing review or confirmation, never a direct mutation.
+    var offered by rememberSaveable(first, inactiveAction) { mutableStateOf(false) }
+    LaunchedEffect(route, state.settings, state.busy, state.listChecked) {
+        val settings = state.settings
+        if (!offered && inactiveAction != null && route == first && initialGreenhouse != null &&
+            state.settingsFor == initialGreenhouse && settings != null && state.listChecked && !state.busy && !state.editing) {
+            val row = state.rows.find { it.optString("id") == initialGreenhouse && !it.optBoolean("active", true) }
+            if (row != null) {
+                offered = true
+                when (inactiveAction) {
+                    InactiveAction.ACTIVATE -> edit(row, setOf("active", "reason"), mapOf("active" to "true"))
+                    InactiveAction.DELETE -> vm.askDelete(AdminResource.GREENHOUSE, listOf(row), "Hapus ${row.optString("name")}?",
+                        listOf(greenhouseDeleteConsequence(settings.farmSeasons, settings.allMaterials)))
+                }
+            }
         }
     }
     val greenhouseNames = state.options["greenhouses"].orEmpty()

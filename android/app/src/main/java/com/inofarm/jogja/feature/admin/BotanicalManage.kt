@@ -31,10 +31,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+enum class InactiveAction { ACTIVATE, DELETE }
+
 internal class ManageActions(
     val add: () -> Unit, val greenhouse: (String) -> Unit, val sow: (String) -> Unit,
     val create: () -> Unit, val season: (String) -> Unit, val people: () -> Unit, val buyers: () -> Unit,
     val master: (AdminResource) -> Unit, val prices: () -> Unit, val backup: (() -> Unit)?, val account: () -> Unit,
+    val inactive: (String, InactiveAction) -> Unit,
 )
 
 @Composable
@@ -116,7 +119,9 @@ internal fun ManageContent(data: KelolaOverview?, farms: List<FarmSeason>?, enab
                         }
                         ManageLine(gh.name, detail, Glyph.Gh, "manage-gh-${gh.id}", enabled,
                             if (gh.offersStartPlanting) c.honey else if (gh.active) c.sage else c.variant,
-                            if (gh.offersStartPlanting) c.onHoney else c.ink, trailing = if (gh.offersStartPlanting) ({
+                            if (gh.offersStartPlanting) c.onHoney else c.ink, trailing = if (!gh.active) ({
+                                InactiveLinks(gh.id, enabled, actions.inactive)
+                            }) else if (gh.offersStartPlanting) ({
                                 Box(Modifier.widthIn(max = 120.dp).heightIn(min = 44.dp).border(1.5.dp, c.ink, RoundedCornerShape(14.dp))
                                     .testTag("manage-start-${gh.id}").clickable(enabled = enabled, role = Role.Button) { actions.sow(gh.id) }
                                     .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
@@ -181,5 +186,23 @@ internal fun ManageContent(data: KelolaOverview?, farms: List<FarmSeason>?, enab
             ManageHeading("Akun saya")
             BotanicalPanel { ManageLine("Profil, tema dan keluar", name, Glyph.User, "manage-account", enabled, action = actions.account) }
         }
+    }
+}
+
+@Composable
+private fun InactiveLinks(id: String, enabled: Boolean, choose: (String, InactiveAction) -> Unit) {
+    @Composable fun Link(action: InactiveAction, label: String, color: Color) {
+        Box(Modifier.heightIn(min = 44.dp).testTag("manage-${action.name}-$id")
+            .clickable(enabled = enabled, role = Role.Button) { choose(id, action) }
+            .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = Type.action, textDecoration = TextDecoration.Underline, color = color)
+        }
+    }
+    if (LocalDensity.current.fontScale > 1.2f) Column(Modifier.widthIn(max = 125.dp)) {
+        Link(InactiveAction.ACTIVATE, "Aktifkan", botanical.ink)
+        Link(InactiveAction.DELETE, "Hapus", botanical.error)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Link(InactiveAction.ACTIVATE, "Aktifkan", botanical.ink)
+        Link(InactiveAction.DELETE, "Hapus", botanical.error)
     }
 }

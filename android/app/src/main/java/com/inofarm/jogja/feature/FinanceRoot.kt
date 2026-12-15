@@ -114,6 +114,7 @@ import com.inofarm.jogja.feature.expenses.*
 import com.inofarm.jogja.feature.attachments.*
 import com.inofarm.jogja.feature.sales.*
 import com.inofarm.jogja.feature.managerhome.*
+import com.inofarm.jogja.feature.admin.InactiveAction
 import org.json.JSONObject
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -245,7 +246,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         mutableStateOf(com.inofarm.jogja.feature.farmseason.FarmSeasonNav()) }
     // Raised after any farm season write, so the Beranda reads its season list and manager-home again.
     var farmSeasonRevision by remember { mutableIntStateOf(0) }
-    val openAdmin: (AdminResource) -> Unit = { adminGreenhouse = null; adminEdit = false; adminEntry = it }
+    var inactiveAction by rememberSaveable(authState.session?.scope?.key) { mutableStateOf<InactiveAction?>(null) }
+    val openAdmin: (AdminResource) -> Unit = { inactiveAction = null; adminGreenhouse = null; adminEdit = false; adminEntry = it }
     BackHandler(authState.loading && authState.session!=null) { /* Wait for the bounded local persistence boundary. */ }
     // The email is remembered only after the server accepted the login, never the password.
     var pendingLoginEmail by remember { mutableStateOf<String?>(null) }
@@ -285,6 +287,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     investmentWorkspace, openAdmin, { adminEntry = null },
                                     adminPeriodRequest, { adminPeriodRequest = null }, { id, edit -> adminGreenhouse = id; adminEdit = edit },
                                     { wizardOpen = "" }, wizardTarget, { wizardTarget = null }, { id -> wizardOpen = id }, adminEntry != null,
+                                    onInactive = { id, action ->
+                                        openAdmin(AdminResource.GREENHOUSE)
+                                        adminGreenhouse = id
+                                        inactiveAction = action
+                                    },
                                     farmSeasonNav = farmSeasonNav, onFarmSeasonNav = { farmSeasonNav = it },
                                     farmSeasonRevision = farmSeasonRevision, onFarmSeasonChanged = { farmSeasonRevision++ },
                                     spendWork = com.inofarm.jogja.feature.expenses.SpendWorkspace(spendState, spend),
@@ -305,7 +312,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         AdminHost(adminSession, runtime.admin, context::refresh, admin,
             onReviewPeriod = { greenhouse -> adminPeriodRequest = greenhouse; adminEntry = null; adminGreenhouse = null; adminEdit = false },
             onClose = { adminEntry = null; adminGreenhouse = null; adminEdit = false },
-            initialGreenhouse = adminGreenhouse, initialEdit = adminEdit,
+            initialGreenhouse = adminGreenhouse, initialEdit = adminEdit, inactiveAction = inactiveAction,
             onAddGreenhouse = { adminEntry = null; adminGreenhouse = null; adminEdit = false; wizardOpen = "" },
             onStartPlanting = { id -> adminEntry = null; adminGreenhouse = null; adminEdit = false; wizardOpen = id },
             onOpenFarmSeason = { id -> adminEntry = null; adminGreenhouse = null; adminEdit = false; seasonPageRequest = id },
@@ -340,6 +347,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     onStartPlanting: (String) -> Unit, adminOpen: Boolean = false,
     farmSeasonNav: com.inofarm.jogja.feature.farmseason.FarmSeasonNav = com.inofarm.jogja.feature.farmseason.FarmSeasonNav(),
     onFarmSeasonNav: (com.inofarm.jogja.feature.farmseason.FarmSeasonNav) -> Unit = {},
+    onInactive: (String, InactiveAction) -> Unit,
     farmSeasonRevision: Int = 0, onFarmSeasonChanged: () -> Unit = {},
     spendWork: com.inofarm.jogja.feature.expenses.SpendWorkspace,
     vcWork: Pair<com.inofarm.jogja.feature.expenses.VcBatchState, com.inofarm.jogja.feature.expenses.VcBatchViewModel>,
@@ -1485,7 +1493,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onSeason = { id -> tab = 0; gh = null; onFarmSeasonNav(farmSeasonNav.openSeason(id)) },
                         onCreate = { tab = 0; gh = null; onFarmSeasonNav(farmSeasonNav.startCreate()) },
                         onMaster = { resource, id -> onAdmin(resource); onAdminGreenhouse(id, false) },
-                        onBuyers = { manageBuyers = true }, onAccount = { profile = true })
+                        onInactive = onInactive, onBuyers = { manageBuyers = true }, onAccount = { profile = true })
                 }
                 tab==5 -> tabState.SaveableStateProvider("history-$historyChip") {
                     FarmPullRefresh(context.loading, onSync) {
