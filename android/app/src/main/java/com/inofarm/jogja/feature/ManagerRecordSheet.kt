@@ -243,6 +243,6 @@ private fun ExpenseCard(asset: Boolean, enabled: Boolean, modifier: Modifier, cl
         BotanicalGlyph(if (asset) BotanicalIcon.Asset else BotanicalIcon.Seed, 28, c.ink, c.duo)
         Spacer(Modifier.height(6.dp))
         Text(if (asset) "Beli aset" else "Belanja bahan", style = Type.expense)
-        Text(if (asset) "Satu per transaksi" else "(Variabel Cost)", style = Type.detail, color = c.muted)
+        Text(if (asset) "Satu atau beberapa" else "(Variabel Cost)", style = Type.detail, color = c.muted)
     }
 }
