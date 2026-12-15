@@ -113,7 +113,9 @@ class ManagerVisualTest {
         HomeTasks(exampleTasks())
     }
 
-    @Test fun overview() {
+    @Test fun overview() = overviewScenario("005")
+    @Test fun allClear() = overviewScenario("009")
+    private fun overviewScenario(id: String) {
         val date = java.time.LocalDate.of(2026, 12, 11)
         val members = listOf(1, 3).map { number ->
             val variety = if (number == 1) "Sweet Hami" else "Yellow Hami"
@@ -129,9 +131,9 @@ class ManagerVisualTest {
         }
         val cash = org.json.JSONObject("""{"from":"2026-12-01","until":"2026-12-13","receipts":{"amount":"22885000"},"payments":{"amount":"4050000"}}""")
         var opened = false
-        home("005") {
+        home(id) {
             BotanicalShortcuts({}, {}, {}, {})
-            HomeTasks(exampleTasks())
+            HomeTasks(if (id == "009") listOf(allClearTask()) else exampleTasks())
             HomeSeasons(listOf(farm), {}, {})
             HomeHouseTitle(farm.name, 2, 3)
             cards.forEachIndexed { i, card ->
@@ -145,8 +147,8 @@ class ManagerVisualTest {
         rule.onNodeWithTag("home-finance").performScrollTo().performClick()
         assertEquals(true, opened)
         rule.onNodeWithTag("end").performScrollTo()
-        capture("005-bottom-dark", "home")
+        capture("$id-bottom-dark", "home")
         rule.runOnIdle { theme = ThemeMode.LIGHT }
-        capture("005-bottom", "home")
+        capture("$id-bottom", "home")
     }
 }

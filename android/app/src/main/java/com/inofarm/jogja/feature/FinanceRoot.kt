@@ -1304,6 +1304,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                 account = { profile = true }, queue = { queueFocus = null; showOutbox = true },
                                 queueReady = activity.queueLoaded, queueFailed = activity.queueLoadError != null)
                         },
+                        queueClear = activity.queueLoaded && activity.queueLoadError == null && unsent == 0,
                         onFinance = { tab = 4 },
                         onExpense = { expenseSheet = true },
                         onAddGreenhouse = onAddGreenhouse,

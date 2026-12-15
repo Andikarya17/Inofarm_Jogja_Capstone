@@ -227,3 +227,5 @@ internal fun HomeTasks(tasks: List<HomeTask>) {
         }
     }
 }
+internal fun allClearTask() = HomeTask("Semua beres hari ini",
+    "Pengukuran tercatat, catatan pekerja sudah dicek, semua terkirim.", "", Glyph.Check) {}

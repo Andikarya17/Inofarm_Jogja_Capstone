@@ -70,6 +70,7 @@ internal fun ManagerHomeScreen(
     onDesignate: suspend (String?, String) -> Unit,
     reviewCount: Int? = null,
     overviewHeader: @Composable () -> Unit = {},
+    queueClear: Boolean = false,
     onFinance: () -> Unit = {},
     onExpense: () -> Unit = {},
     onReviewInbox: () -> Unit = {},
@@ -244,7 +245,13 @@ internal fun ManagerHomeScreen(
                     if (queued != null) add(HomeTask("Belum terkirim", queued.error?.text("message") ?: "Ada catatan yang perlu dicek.",
                         "Cek", BotanicalIcon.Warn) { onQueue(queued) })
                 }
-                HomeTasks(tasks)
+                val ready = active.filter { it.optJSONObject("period")?.text("state") == "ready" }
+                val complete = validToday && queueClear && reviewCount == 0 && ready.isNotEmpty() &&
+                    farmSeasons?.list?.fromCache == false && ready.all { card ->
+                        val reading = state.readings[card.getString("id")]
+                        reading != null && !reading.queued && reading.at.atZone(ActivityDraft.WIB).toLocalDate() == today
+                    }
+                HomeTasks(if (tasks.isEmpty() && complete) listOf(allClearTask()) else tasks)
             }
             if (snapshot != null) {
                 if (farmSeasons?.list != null) item("seasons") { HomeSeasons(running, onOpenFarmSeason, onCreateFarmSeason) }
