@@ -87,6 +87,8 @@ internal object BotanicalType {
     val tag = style(12.0, 700)
     val optional = style(13.5, 500, 18.9)
     val unit = style(14.0, 400)
+    val total = style(26.0, 700).copy(fontFeatureSettings = "tnum")
+    val result = style(30.0, 600, serif = true).copy(letterSpacing = 0.sp, fontFeatureSettings = "tnum")
     val kv = style(14.5, 400)
     val stat = style(18.0, 700).copy(fontFeatureSettings = "tnum")
     val tab = style(11.0, 600)

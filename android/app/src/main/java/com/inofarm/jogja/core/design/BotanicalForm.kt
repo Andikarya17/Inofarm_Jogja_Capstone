@@ -226,7 +226,7 @@ internal class KvRow(val label: String, val value: String, val tag: String? = nu
 
 /** Label left, value right, a hairline between rows (`.kv`). Stacks at large fonts. */
 @Composable
-internal fun BotanicalKv(rows: List<KvRow>, modifier: Modifier = Modifier, total: Boolean = false) {
+internal fun BotanicalKv(rows: List<KvRow>, modifier: Modifier = Modifier, labelColor: Color = botanical.muted) {
     val c = botanical
     val large = LocalDensity.current.fontScale > 1.4f
     Column(modifier.fillMaxWidth()) {
@@ -235,10 +235,10 @@ internal fun BotanicalKv(rows: List<KvRow>, modifier: Modifier = Modifier, total
             val box = Modifier.fillMaxWidth().then(if (row.tag == null) Modifier else Modifier.testTag(row.tag))
                 .semantics(mergeDescendants = true) {}.padding(vertical = 9.dp)
             if (large) Column(box) {
-                Text(row.label, style = Type.kv, color = c.muted)
+                Text(row.label, style = Type.kv, color = labelColor)
                 Text(row.value, style = Type.kvValue, color = c.ink)
             } else Row(box, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(row.label, Modifier.widthIn(max = 170.dp), style = Type.kv, color = c.muted)
+                Text(row.label, Modifier.widthIn(max = 170.dp), style = Type.kv, color = labelColor)
                 Text(row.value, Modifier.weight(1f), style = if (row.strong) Type.cardTitle else Type.kvValue, color = c.ink, textAlign = TextAlign.End)
             }
         }

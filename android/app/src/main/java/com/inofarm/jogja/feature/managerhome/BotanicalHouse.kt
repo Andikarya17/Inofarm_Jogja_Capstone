@@ -215,17 +215,17 @@ internal fun HouseGroupCard(group: HouseGroup, tag: String, open: () -> Unit) {
                     Text(group.name, style = Type.action, color = c.ink)
                     Text(group.detail, style = Type.saleDetail, color = c.muted)
                 }
-                if (group.done) BotanicalTag("Selesai", c.successContainer, c.success) else BotanicalTag("Berjalan", c.sky, c.onSky)
+                if (group.done) BotanicalTag("Selesai") else BotanicalTag("Berjalan", c.successContainer, c.success)
                 Glyph.Next.Draw(20, c.ink, line = true)
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Text("Hasil", style = Type.note, color = c.muted)
-                Text(group.total.kgText(), style = Type.page, color = c.ink)
+                Text("Hasil", Modifier.alignByBaseline(), style = Type.note, color = c.muted)
+                Text(group.total.kgText(), Modifier.alignByBaseline(), style = Type.page, color = c.ink)
             }
             HarvestMeter(group.good, group.bad, group.unknown, Modifier.padding(top = 6.dp))
-            Text(listOfNotNull("Layak ${group.good.kgText()}", "cacat ${group.bad.kgText()}", group.unknown.takeIf { it.signum() > 0 }?.let { "belum dinilai ${it.kgText()}" }).joinToString(" · "),
+            Text(if (group.total.signum() == 0) "Belum ada panen" else listOfNotNull("Layak ${group.good.kgText()}", "Cacat ${group.bad.kgText()}", group.unknown.takeIf { it.signum() > 0 }?.let { "Belum dinilai ${it.kgText()}" }).joinToString(" · "),
                 Modifier.padding(top = 6.dp), style = Type.note, color = c.muted)
-            BotanicalBanner(group.target ?: "Target belum ditetapkan.", if (group.target == null) BannerTone.Warn else BannerTone.Info, Modifier.padding(top = 10.dp), Glyph.Rekap)
+            BotanicalBanner(group.target ?: "Target belum ditetapkan", if (group.target == null) BannerTone.Warn else BannerTone.Info, Modifier.padding(top = 10.dp), Glyph.Rekap)
         }
     }
 }

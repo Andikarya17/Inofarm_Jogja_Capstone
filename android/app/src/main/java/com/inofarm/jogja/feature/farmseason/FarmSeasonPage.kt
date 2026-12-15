@@ -182,7 +182,7 @@ internal fun FarmSeasonPage(
     val subtitle = current?.let {
         if (it.open) "Berjalan · mulai ${FarmFormat.date(it.startDate.toString())}" else "Selesai · ${FarmFormat.date(it.closedAt)}"
     }
-    val inBar = rememberShellBar(current?.name ?: "Musim", subtitle, backLabel, "farm-season-page-back", editAction, onBack)
+    val inBar = rememberShellBar(current?.name ?: "Musim", subtitle, backLabel, "farm-season-page-back", editAction, onBack = onBack)
 
     Column(Modifier.fillMaxWidth().testTag("farm-season-page")) {
         if (!inBar) PageHeader(current?.name ?: "Musim", subtitle, editAction, onBack, backLabel)

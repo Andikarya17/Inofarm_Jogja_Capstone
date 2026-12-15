@@ -1500,21 +1500,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         }
                     }
                 }  }}
-                harvestProgressOpen && manager && harvestRecapList && harvestProgressGroup == null ->
+                harvestProgressOpen && manager && harvestProgressGroup == null ->
                     // Kept across a visit to a group's rekap, so its tab and greenhouse filter are still set on return.
                     tabState.SaveableStateProvider("harvest-recap") {
                         com.inofarm.jogja.feature.harvest.HarvestRecapScreen(session, ticket, context, runtime.harvest, syncUpdates,
                             onBack = { harvestProgressOpen = false; harvestRecapList = false },
                             onOpen = { ghId, groupId -> harvestProgressGreenhouse = ghId; harvestProgressGroup = groupId })
                     }
-                harvestProgressOpen && manager -> HarvestProgressScreen(session, ticket, context, runtime.harvest,
-                    harvestProgressGreenhouse, harvestProgressGroup, syncUpdates,
-                    { if (harvestRecapList) harvestProgressGroup = null else harvestProgressOpen = false }, onSync, {
-                        harvestProgressOpen = false
-                        harvestRecapList = false
-                        showOutbox = true
-                        tab = 1
-                    }, backLabel = if (harvestRecapList) "Kembali ke Rekap panen" else if (tab == 0) "Kembali ke Beranda" else "Kembali ke Panen")
+                harvestProgressOpen && manager && harvestProgressGroup != null -> HarvestProgressScreen(session, ticket, context, runtime.harvest, runtime.admin, harvestProgressGroup!!, syncUpdates,
+                    { if (harvestRecapList) harvestProgressGroup = null else harvestProgressOpen = false }, onSync, { queueFocus = null; showOutbox = true }, { harvestHistoryVm.select(it) },
+                    if (harvestRecapList) "Kembali ke Rekap panen" else "Kembali")
                 harvestProgressOpen -> tabState.SaveableStateProvider("worker-progress-${harvestProgressGreenhouse.orEmpty()}-${harvestProgressGroup.orEmpty()}") {
                     WorkerHarvestProgress(session, ticket, context, runtime.harvest,
                         harvestProgressGreenhouse, harvestProgressGroup, syncUpdates, { harvestProgressOpen = false },
@@ -1670,7 +1665,7 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     }
     if (manager && bar != null) {
         BotanicalTop(bar.title, bar.onBack, bar.backTag, Modifier.fullBleed(FarmSpace.Page), bar.subtitle?.takeIf { bar.onBack != null }) {
-            bar.badge?.let { (label, tone) -> val (bg, ink) = if (tone == FarmTone.Good) botanical.successContainer to botanical.success else farmToneColors(tone); BotanicalTag(label, bg, ink, Modifier.padding(end = 8.dp)) }
+            bar.badge?.let { (label, tone) -> val (bg, ink) = if (tone == FarmTone.Good) botanical.successContainer to botanical.success else farmToneColors(tone); BotanicalTag(label, bg, ink, Modifier.padding(end = 12.dp)) }
             bar.action?.let { action ->
                 IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { FarmControlIcon(action.icon, action.label) }
             }
