@@ -142,11 +142,12 @@ internal fun BotanicalSowReview(draft: SowDraft, scope: Pair<String, String>, se
 /** Tambah greenhouse: a name and whether it joins a running season now. [season] is an id, or null for "Nanti saja". */
 @Composable
 internal fun BotanicalHouseForm(title: String, scope: Pair<String, String>, name: String, error: String?, message: String?, busy: Boolean, seasons: List<SeasonPick>?, season: String?,
-    cancel: () -> Unit, review: () -> Unit, rename: (String) -> Unit, pick: (String?) -> Unit, seasonNote: String? = null) {
+    cancel: () -> Unit, review: () -> Unit, rename: (String) -> Unit, pick: (String?) -> Unit, seasonNote: String? = null, conflict: (@Composable () -> Unit)? = null) {
     val c = botanical
     BotanicalForm(title, 1, busy, cancel, review, "botanical-house-form", errors = if (error == null) emptyMap() else mapOf("name" to error), message = message, scrollKey = null, liveErrors = true,
         closeTag = "wizard-close", backTag = "wizard-back", saveTag = "wizard-next") {
         BotanicalScope(scope.first, scope.second)
+        conflict?.invoke()
         BotanicalFormCard(invalid = error != null) {
             BotanicalField("Nama greenhouse", name, { rename(it.take(150)) }, "wizard-name", placeholder = "Contoh: GH4", error = error,
                 hint = "Pakai nama yang mudah dibedakan. \"GH 1\" dan \"GH1\" dianggap sama.")

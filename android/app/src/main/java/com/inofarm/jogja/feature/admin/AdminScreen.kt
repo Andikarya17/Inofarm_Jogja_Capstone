@@ -1,5 +1,19 @@
 package com.inofarm.jogja.feature.admin
 
+import com.inofarm.jogja.core.design.botanical
+import com.inofarm.jogja.core.design.BotanicalTop
+import com.inofarm.jogja.core.design.BotanicalBanner
+import com.inofarm.jogja.core.design.BannerTone
+import com.inofarm.jogja.core.design.BotanicalLink
+import com.inofarm.jogja.core.design.FarmSkeleton
+import com.inofarm.jogja.core.design.SkeletonBlock
+import com.inofarm.jogja.core.design.BotanicalDialog
+import com.inofarm.jogja.core.design.BotanicalIcon
+import com.inofarm.jogja.feature.DISCARD_TEXT
+import com.inofarm.jogja.feature.DISCARD_TITLE
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
+import java.time.OffsetDateTime
 import com.inofarm.jogja.core.design.FarmFullScreenDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -116,6 +130,13 @@ import org.json.JSONObject
     }
     // Quick actions open the existing review or confirmation, never a direct mutation.
     var offered by rememberSaveable(first, inactiveAction) { mutableStateOf(false) }
+    var activating by remember { mutableStateOf<JSONObject?>(null) }
+    // A quick action has no page of its own: once its form or question is gone, the host goes with it.
+    val quick = inactiveAction != null && inactiveAction != InactiveAction.DEACTIVATE
+    var settled by remember(first, inactiveAction) { mutableStateOf(false) }
+    LaunchedEffect(offered, state.editing, state.deleting, state.busy, activating) {
+        if (quick && offered && !state.busy && state.deleting == null && activating == null && !state.editing && state.form == null) { if (settled) onClose() } else if (quick && offered) settled = true
+    }
     LaunchedEffect(route, state.settings, state.busy, state.listChecked) {
         val settings = state.settings
         if (!offered && inactiveAction != null && route == first && initialGreenhouse != null &&
@@ -126,7 +147,7 @@ import org.json.JSONObject
                 when (inactiveAction) {
                     InactiveAction.DEACTIVATE -> Unit
                     InactiveAction.RENAME -> edit(row, setOf("name", "reason"), emptyMap())
-                    InactiveAction.ACTIVATE -> edit(row, setOf("active", "reason"), mapOf("active" to "true"))
+                    InactiveAction.ACTIVATE -> activating = row
                     InactiveAction.DELETE -> vm.askDelete(AdminResource.GREENHOUSE, listOf(row), "Hapus ${row.optString("name")}?",
                         listOf(greenhouseDeleteConsequence(settings.farmSeasons, settings.allMaterials)))
                 }
@@ -143,10 +164,10 @@ import org.json.JSONObject
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             CompositionLocalProvider(LocalFarmDialogPicker provides true) {
                 val form = state.form
-                // A new account needs role cards and a password pair, so it keeps the full-screen form.
-                val fullScreen = state.editing && form != null && form.resource == AdminResource.USER && form.version == null
-                if (fullScreen) Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = FarmSpace.Page)) {
-                    AdminEditor(state, vm, onAccepted)
+                // Accounts and a greenhouse's name have a form of their own; other records open in a sheet.
+                val fullScreen = state.editing && form != null && (form.resource == AdminResource.USER || form.resource == AdminResource.GREENHOUSE && form.version != null)
+                if (fullScreen) Box(Modifier.fillMaxSize().background(botanical.background).safeDrawingPadding().imePadding()) {
+                    if (form?.resource == AdminResource.USER) AccountEditor(session, state, vm, onAccepted) else HouseRenameEditor(state, vm, onAccepted)
                 } else Column(Modifier.fillMaxSize()
                     // Every Kelola page opens with a surface-coloured top bar; the status bar strip continues it.
                     .drawBehind { drawRect(statusStrip, size = androidx.compose.ui.geometry.Size(size.width, statusTop.toPx())) }
@@ -157,15 +178,29 @@ import org.json.JSONObject
                             Text(if (state.pending) "Kirim ulang ${form.resource.label.lowercase()}" else "Lanjutkan isian ${form.resource.label.lowercase()} yang belum disimpan")
                         }
                     }
+                    val failed = state.message
                     when {
+                        quick -> Column(Modifier.fillMaxSize().background(botanical.background)) {
+                            BotanicalTop(nameOf(initialGreenhouse).ifBlank { "Greenhouse" }, close, "kelola-back")
+                            Column(Modifier.padding(horizontal = 20.dp)) {
+                                if (failed != null && !state.busy) { BotanicalBanner(failed, BannerTone.Bad); BotanicalLink("Coba lagi", "quick-retry") { initialGreenhouse?.let(vm::openGreenhouse) } }
+                                else FarmSkeleton("Memuat greenhouse…", tag = "quick-loading") { SkeletonBlock(120.dp) }
+                            }
+                        }
                         route.startsWith("gh:") -> GreenhouseSettingsPage(route.removePrefix("gh:"), state, vm, back, push, edit, resume,
                             onReviewPeriod = onReviewPeriod?.let { review -> { id: String -> if (vm.flush()) review(id) } },
                             onStartPlanting = onStartPlanting?.let { start -> { id: String -> if (vm.flush()) start(id) } },
                             onCopy = { source -> vm.copyMasters(source, onAccepted) })
                         route.startsWith("off:") -> DeactivatePage(route.removePrefix("off:"), state, vm, back, unsentFor, onAccepted)
-                        route == "people" -> PeoplePage(session, state, back, push, edit, resume)
-                        route.startsWith("account:") -> AccountPage(session, route.removePrefix("account:"), state, back, edit) { row ->
-                            vm.askDelete(AdminResource.USER, listOf(row), "Hapus ${row.optString("name")}?", listOf("Penugasannya ikut terhapus. Akun ini tidak bisa masuk lagi."))
+                        route == "people" -> PeoplePage(session, state, back, push, { edit(null, null, emptyMap()) }, { vm.reload() }, resume)
+                        route.startsWith("account:") -> AccountPage(session, route.removePrefix("account:"), state, vm, back, { row -> edit(row, null, emptyMap()) }, onAccepted)
+                        parseList(route)?.let { it.first == AdminResource.TARGET && it.second != null } == true -> TargetScreen(session, repository, parseList(route)!!.second!!, onAccepted, back)
+                        parseList(route)?.first == AdminResource.SCHEDULE -> {
+                            val gh = parseList(route)!!.second
+                            val now = remember(state.rows) { OffsetDateTime.now() }
+                            val rows = if (state.resource == AdminResource.SCHEDULE && state.greenhouse == gh && state.listChecked) state.rows.filter { it.optBoolean("active", true) }.map { ScheduleLine.of(it, now) to it.optString("planned_at") }
+                                .sortedWith(compareBy({ it.first.past }, { it.second })).map { it.first } else null
+                            SchedulePage(nameOf(gh), rows, state.message, state.busy, gh != null, back, { id -> state.rows.find { it.optString("id") == id }?.let { edit(it, null, emptyMap()) } }, { edit(null, null, emptyMap()) }, { vm.reload() }, resume)
                         }
                         else -> parseList(route)?.let { (resource, gh) ->
                             MasterListPage(resource, gh, nameOf(gh), state, vm, back, resume,
@@ -183,27 +218,14 @@ import org.json.JSONObject
         }
         state.replace?.let { target ->
             val currentLabel = state.form?.resource?.label?.lowercase().orEmpty()
-            AlertDialog(onDismissRequest = vm::keepCurrent, containerColor = MaterialTheme.colorScheme.surface,
-                title = { Text(if (state.pending) "Batalkan pengiriman sebelumnya?" else "Buang isian sebelumnya?") },
-                text = { Text(if (state.pending) "Pengiriman $currentLabel belum selesai. Perubahan itu mungkin sudah tersimpan; periksa daftarnya nanti."
-                    else "Isian $currentLabel yang belum disimpan akan dibuang supaya Anda bisa membuka ${target.resource.label.lowercase()} ini.") },
-                confirmButton = { Button(onClick = vm::confirmReplace, shape = FarmShape.Control, modifier = Modifier.testTag("admin-replace-confirm")) { Text("Buang dan lanjut") } },
-                dismissButton = { TextButton(onClick = vm::resume, modifier = Modifier.testTag("admin-replace-keep")) { Text("Buka isian sebelumnya") } })
+            BotanicalDialog(if (state.pending) "Batalkan pengiriman sebelumnya?" else "Buang isian sebelumnya?", if (state.pending) "Pengiriman $currentLabel belum selesai. Perubahan itu mungkin sudah tersimpan; periksa daftarnya nanti."
+                else "Isian $currentLabel yang belum disimpan akan dibuang supaya Anda bisa membuka ${target.resource.label.lowercase()} ini.", "Buang dan lanjut", "Buka sebelumnya", vm::confirmReplace, vm::resume, "admin-replace", "admin-replace-confirm", "admin-replace-keep")
         }
-        state.deleting?.let { ask ->
-            val single = ask.rows.singleOrNull()
-            com.inofarm.jogja.core.design.FarmDangerDialog(ask.title, ask.consequences, state.busy, ask.outcome,
-                onConfirm = { vm.confirmDelete(onAccepted, onDeleted = { if (ask.resource == AdminResource.GREENHOUSE || ask.resource == AdminResource.USER) back() }) },
-                onDismiss = vm::dismissDelete,
-                onDeactivateInstead = if (single != null && ask.resource != AdminResource.GREENHOUSE && single.optBoolean("active", true)) { { vm.deactivateInstead(onAccepted) } } else null,
-                failure = ask.failure)
-        }
-        if (state.confirmCancel) AlertDialog(onDismissRequest = vm::dismissCancel, containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(if (state.pending) "Batalkan pengiriman?" else "Buang perubahan?") },
-            text = { Text(if (state.pending) "Perubahan ini mungkin sudah tersimpan. Setelah dibatalkan, periksa daftarnya."
-                else "Isian ini belum disimpan dan akan dibuang. Data yang sudah tersimpan tidak berubah.") },
-            confirmButton = { TextButton(onClick = vm::discard, modifier = Modifier.testTag("admin-cancel-confirm")) { Text(if (state.pending) "Batalkan pengiriman" else "Buang") } },
-            dismissButton = { TextButton(onClick = vm::dismissCancel) { Text("Lanjut mengisi") } })
+        AdminDeleteDialog(state, vm, onAccepted) { if (state.deleting?.resource.let { it == AdminResource.GREENHOUSE || it == AdminResource.USER } && !quick) back() }
+        activating?.let { row -> BotanicalDialog("Aktifkan ${row.optString("name")} lagi?", "GH muncul lagi di Beranda dan Catat. Catatan lamanya tetap ada.", "Aktifkan", "Kembali", { vm.setActive(row, true, onAccepted); activating = null }, { activating = null },
+            "activate-dialog", "activate-confirm", icon = BotanicalIcon.Gh, bg = botanical.sage, ink = botanical.ink, danger = false, busy = state.busy) }
+        if (state.confirmCancel) BotanicalDialog(if (state.pending) "Batalkan pengiriman?" else DISCARD_TITLE, if (state.pending) "Perubahan ini mungkin sudah tersimpan. Setelah dibatalkan, periksa daftarnya." else DISCARD_TEXT,
+            if (state.pending) "Batalkan" else "Buang", "Lanjut mengisi", vm::discard, vm::dismissCancel, "admin-cancel-dialog", "admin-cancel-confirm", "admin-cancel-keep")
     }
 }
 
@@ -359,68 +381,6 @@ internal fun adminConfirmation(form: AdminForm, state: AdminState, password: Str
         TextButton(onClick = vm::useServer, enabled = !state.busy) { Text("Pakai data terbaru") }
     }
     if (state.rejected) TextButton(onClick = vm::reviseRejected, enabled = !state.busy, modifier = Modifier.testTag("admin-revise")) { Text("Tetap pakai isian saya") }
-}
-
-/** The full-screen form, kept for a new account (role cards and a password pair). Other records open in the sheet. */
-@Composable private fun AdminEditor(state:AdminState,vm:AdminViewModel,onAccepted:()->Unit) {
-    val form=state.form ?: return
-    var password by remember(form.id,state.pending) {mutableStateOf("")}
-    var passwordConfirmation by remember(form.id,state.pending) {mutableStateOf("")}
-    val confirmPassword=form.resource==AdminResource.USER && !state.pending && (form.version==null || password.isNotEmpty())
-    val action = if (form.version == null) "Tambah" else "Ubah"
-    val confirmation = adminConfirmation(form, state, password)
-    val passwordMatches=!confirmPassword || password.length>=12 && password==passwordConfirmation
-    val user = form.resource==AdminResource.USER
-    // Simpan opens the summary; its own Simpan sends. A retry after a lost connection sends at once with the same content.
-    var summary by rememberSaveable(form.id) {mutableStateOf(false)}
-    // A refusal reopens the form at the field to fix, not the summary.
-    LaunchedEffect(state.message) { if (state.message != null) summary = false }
-    val showSummary = summary && !state.pending && !state.rejected && state.server == null
-    BackHandler(enabled = showSummary && !state.busy) { summary = false }
-    if (showSummary) {
-        val name = form.resource.label.lowercase()
-        val icon = when (form.resource) { AdminResource.GREENHOUSE -> FarmIcon.Greenhouse; AdminResource.USER -> FarmIcon.Account; else -> FarmIcon.CheckList }
-        val subtitle = listOfNotNull(action, form.values["name"]?.takeIf { it.isNotBlank() }).joinToString(" · ")
-        FarmReviewFrame(name, subtitle, icon, state.busy, "admin-save", "admin-summary-back", { summary = false }, { vm.submit(password, onAccepted) },
-            mainLabel = confirmation?.third ?: "Simpan", summary = true,
-            summaryHint = "Periksa sekali lagi. Menyimpan perlu internet.") {
-            state.message?.let { Notice(it, true) }
-            confirmation?.let { Notice(it.second) }
-            FarmFormSection("Rincian") {
-                form.fields.filterNot { user && it.key == "greenhouse_id" }.forEach { FarmFact(it.label, adminDisplay(it, form, state)) }
-                if (user && password.isNotEmpty()) FarmFact(if (form.version == null) "Password awal" else "Password baru", "Sudah diisi")
-            }
-        }
-        return
-    }
-    // The form's own rules (format, order of dates, units) run before the summary, so a known problem never reaches
-    // the server's refusal (QA 28 Nov 2026: email, end date and target unit only failed after Simpan).
-    var problem by remember(form.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(form.values) { problem = null }
-    FarmFormFrame(errors = listOfNotNull(problem).associateBy { "form" },
-        header = { FarmFormHeader("$action ${form.resource.label}", state.saved, "admin-saved", "admin-close", vm::requestCancel, !state.busy,
-            showDraftStatus = false, closeLabel = "Batal", step = if (state.pending) null else 1) },
-        bar = { FarmFormBar("admin-cancel", vm::requestCancel, "admin-submit", if (state.pending) "Kirim ulang" else "Simpan",
-            { if (state.pending) vm.submit(password, onAccepted) else {
-                problem = runCatching { form.payload(password) }.exceptionOrNull()?.let { it.message ?: "Periksa isian." }
-                if (problem == null) summary = true
-            } },
-            enabled = !state.busy, busy = state.busy, mainEnabled = !state.busy && !state.rejected && passwordMatches, saveLabel = "Batal") }
-    ) {
-        state.message?.let {Notice(it)}
-        if(state.pending) Notice("Belum terkirim. Kirim ulang dengan isi yang sama, atau Batal untuk membatalkan.")
-        val dataFields = form.fields.filter { !(user && (it.key=="role" || it.key=="greenhouse_id")) }
-        if(user) {
-            form.fields.filter { it.key=="role" }.forEach { AdminFieldInput(it, state, vm) }
-            // Accounts are not tied to a greenhouse any more; greenhouse_id is only the API's record placement, filled for the user.
-            FarmFormSection("Data akun") {
-                dataFields.forEach { AdminFieldInput(it, state, vm) }
-                AdminPasswordFields(state, password, { password = it }, passwordConfirmation, { passwordConfirmation = it }, required = false)
-            }
-        } else FarmFormSection("Isian ${form.resource.label.lowercase()}") { dataFields.forEach { AdminFieldInput(it, state, vm) } }
-        AdminConflict(state, vm)
-        if(confirmPassword && !passwordMatches) Text("Isi password minimal 12 karakter dan ulangi dengan isian yang sama.")
-    }
 }
 
 /** Copy the master lists of another greenhouse: pick the source, then confirm what will be added. */

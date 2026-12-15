@@ -161,7 +161,9 @@ internal enum class BannerTone { Info, Warn, Bad, Ok }
 internal fun BotanicalBanner(text: String, tone: BannerTone, modifier: Modifier = Modifier, icon: Glyph? = null, title: String? = null,
     lead: String? = null, strong: String? = null,
     /** [text] continues [lead] without a space, as before a comma. */
-    tight: Boolean = false) {
+    tight: Boolean = false,
+    /** Plain words, a bold value and what follows, such as a password to hand over. */
+    value: Triple<String, String, String>? = null) {
     val c = botanical
     val (bg, ink) = when (tone) {
         BannerTone.Info -> c.sky to c.onSky
@@ -176,6 +178,7 @@ internal fun BotanicalBanner(text: String, tone: BannerTone, modifier: Modifier 
         Column(Modifier.weight(1f)) {
             if (title != null) Text(title, style = Type.banner, fontWeight = FontWeight.Bold, color = ink)
             Text(buildAnnotatedString {
+                value?.let { (before, bold, after) -> append(before); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }; append(after) }
                 if (lead != null) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(lead) }; if (!tight) append(' ') }
                 append(text)
                 if (strong != null) { append(' '); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(strong) } }

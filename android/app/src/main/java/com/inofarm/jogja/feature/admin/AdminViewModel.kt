@@ -239,6 +239,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         if(state.value.busy || !loaded) return
         val target=if(row==null) AdminForm(state.value.resource,values=buildMap {
             state.value.greenhouse?.let {put("greenhouse_id",it)}
+            if(state.value.resource==AdminResource.USER) put("role","worker")
             if(state.value.resource==AdminResource.ASSIGNMENT)
                 put("effective_from",OffsetDateTime.now(ActivityDraft.WIB).withNano(0).toString())
         }) else AdminForm.edit(state.value.resource,row,action)
@@ -310,6 +311,15 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         mutable.value=state.value.copy(editing=false)
         submit("",onAccepted,done=if(active) "${target.resource.label} aktif lagi." else "${target.resource.label} dinonaktifkan.",
             onSuccess=if(leave && !active) {{mutable.value=state.value.copy(deactivated=row.getString("id"))}} else null)
+    }
+    /** Sets a new password in one step; the caller has already asked the manager and shows [password] once when [done] runs. */
+    fun resetPassword(row:JSONObject,password:String,onAccepted:()->Unit,done:()->Unit) {
+        if(state.value.busy || !loaded) return
+        val target=AdminForm.edit(AdminResource.USER,row)
+        if(state.value.form!=null) {request(target);return}
+        start(target,dirty=true)
+        mutable.value=state.value.copy(editing=false)
+        submit(password,onAccepted,done="Password ${row.optString("name")} sudah direset.",onSuccess=done)
     }
     fun edit(key:String,value:String) {
         if(state.value.pending || state.value.busy) return

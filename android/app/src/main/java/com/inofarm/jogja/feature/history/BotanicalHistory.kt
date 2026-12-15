@@ -85,7 +85,7 @@ private fun HistoryKinds(selected: HistoryKind, pick: (HistoryKind) -> Unit) {
 
 /** A row with medal, title, one line and a chevron (`.row`). */
 @Composable
-internal fun BotanicalLinkRow(title: String, detail: String, icon: Glyph, bg: Color, ink: Color, tag: String, enabled: Boolean = true, chevron: Boolean = true, badge: String? = null, titleColor: Color = botanical.ink, click: () -> Unit) {
+internal fun BotanicalLinkRow(title: String, detail: String, icon: Glyph, bg: Color, ink: Color, tag: String, enabled: Boolean = true, chevron: Boolean = true, badge: String? = null, titleColor: Color = botanical.ink, badgeGood: Boolean = false, click: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).clickable(enabled, role = Role.Button, onClick = click).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         BotanicalMedal(icon, bg, ink)
@@ -93,7 +93,7 @@ internal fun BotanicalLinkRow(title: String, detail: String, icon: Glyph, bg: Co
             Text(title, style = Type.action, color = titleColor)
             Text(detail, style = Type.linkDetail, color = botanical.muted)
         }
-        badge?.let { BotanicalTag(it) }
+        badge?.let { if (badgeGood) BotanicalTag(it, botanical.successContainer, botanical.success) else BotanicalTag(it) }
         if (chevron) Glyph.Next.Draw(20, botanical.ink, line = true)
     }
 }

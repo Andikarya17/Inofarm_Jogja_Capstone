@@ -162,7 +162,8 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
     }
     suspend fun sendOperation(session:FinanceSession,ticket:Long,form:AdminForm,operation:JSONObject):JSONObject=withContext(Dispatchers.IO) {
         current(session,ticket)
-        val result=api.request(session.scope.server,session.token,form.resource.path,"POST",operation)
+        val change=form.action=="update"
+        val result=api.request(session.scope.server,session.token,if(change) "${form.resource.path}/${form.id}" else form.resource.path,if(change) "PATCH" else "POST",operation)
         current(session,ticket)
         require(result.getString("operation_id")==operation.getString("operation_id") && result.getString("entity_id")==form.id)
         result
