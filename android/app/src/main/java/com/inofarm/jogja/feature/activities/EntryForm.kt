@@ -105,6 +105,9 @@ internal fun lastTypedAge(records: List<LocalRecord>, greenhouse: String): Strin
             .format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID")))}"
     }
 
+internal fun CultivationUiState.materialName(id: String): String? = materials.firstOrNull { it.optString("id") == id }?.optString("name")
+internal fun CultivationUiState.unitName(id: String): String? = units.firstOrNull { it.optString("id") == id }?.optString("name")
+
 internal fun entrySeasonDetail(context: CultivationUiState, entry: EntryDraft): String? {
     val season = context.seasons.firstOrNull { it.optString("id") == entry.seasonId }
     val name = season?.optString("farm_season_name")?.takeUnless { it.isBlank() || it == "null" }
@@ -129,8 +132,11 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
         val season = entrySeasonDetail(context, entry)
         BotanicalActivityContent(entry, state.errors, state.message, state.busy, title, season, lastTypedAge(state.records, entry.greenhouseId),
             cancel, vm::reviewEntry, vm::editEntry,
-            nutrition = { NutritionFields(entry, state.errors, vm, context) },
-            spray = { SprayFields(entry, state.errors, vm, context, varieties) })
+            varieties = varieties.map { it.getString("id") }.toSet(),
+            nutrition = { BotanicalNutrition(entry, state.errors, context::materialName, context::unitName, vm::editEntry) },
+            spray = { BotanicalSpray(entry, state.errors, context.materials.filter { it.optString("greenhouse_id") == entry.greenhouseId &&
+                it.optBoolean("active", true) && it.optString("purpose") == "spray" }.map { it.getString("id") to it.optString("name") },
+                varieties.map { it.getString("id") to it.getString("name") }, context::unitName, vm::editEntry) })
         return
     }
     FarmFormFrame(errors = state.errors, scrollKey = "activity-${entry.id}",
@@ -393,19 +399,20 @@ internal fun entrySummaryParts(entry: EntryDraft, context: CultivationUiState, g
 internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm: ActivityViewModel, worker: Boolean) {
     val entry = state.entry ?: return
     val greenhouse = context.greenhouses.find { it.optString("id") == entry.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
+    val varieties = context.entryVarieties(entry).map { it.getString("name") }
+    if (!worker) {
+        val title = (listOf(greenhouse) + varieties).joinToString(" · ")
+        val details = entrySummaryParts(entry, context, greenhouse).filter { it.tag !in setOf("summary-age", "summary-measurement") }
+            .map { com.inofarm.jogja.core.design.KvRow(it.title, it.lines.joinToString("\n"), it.tag) }
+        BotanicalActivityReview(entry, title, entrySeasonDetail(context, entry), state.busy, state.message, details, vm::backToForm, vm::queueEntry)
+        return
+    }
     val names = context.entryVarieties(entry).associate { it.getString("id") to it.getString("name") }
     fun material(row: MaterialDraft) = entryMaterialText(context, row)
-    // Manager summary (mockup RingkasanForm): one card, one row per part with "Ubah"; the worker keeps the sections.
-    val parts: List<SummaryPart> = if (worker) emptyList() else entrySummaryParts(entry, context, greenhouse)
     FarmReviewFrame("kegiatan", "$greenhouse · ${whenLabel(entry.date, entry.time)}", FarmIcon.CheckList, state.busy, "finance-queue", "finance-back",
-        vm::backToForm, vm::queueEntry, mainLabel = if (worker) "Kirim" else "Simpan", summary = !worker,
-        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.",
-        strip = if (worker) null else "$greenhouse · ${whenLabel(entry.date, entry.time)}" to "Satu isian, ${parts.size} bagian") {
+        vm::backToForm, vm::queueEntry, mainLabel = "Kirim", summary = false,
+        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
         state.message?.let { Notice(it, true) }
-        if (!worker) {
-            FarmSummaryCard(parts, vm::backToForm)
-            return@FarmReviewFrame
-        }
         FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {
             FarmFact("Umur tanaman", "${entry.ageBasis.uppercase()} ${entry.ageDay}")
             FarmFact("Greenhouse", greenhouse)

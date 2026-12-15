@@ -71,7 +71,33 @@ internal enum class FarmIcon {
     Sun, Moon,
 }
 
+/** The Botanical mark for an older icon, or null when there is none (the old drawing stays). */
+internal fun FarmIcon.botanical(): BotanicalIcon? = when (this) {
+    FarmIcon.Account -> BotanicalIcon.User; FarmIcon.Eye -> BotanicalIcon.Eye; FarmIcon.EyeOff -> BotanicalIcon.Eyeoff
+    FarmIcon.Close -> BotanicalIcon.Close; FarmIcon.ChevronRight -> BotanicalIcon.Next; FarmIcon.ChevronDown -> BotanicalIcon.Cd
+    FarmIcon.ChevronLeft -> BotanicalIcon.Back; FarmIcon.Payment -> BotanicalIcon.Expense; FarmIcon.Asset -> BotanicalIcon.Asset
+    FarmIcon.Depreciation -> BotanicalIcon.Susut; FarmIcon.Report -> BotanicalIcon.Doc; FarmIcon.Investment -> BotanicalIcon.Calc
+    FarmIcon.Backup -> BotanicalIcon.Box; FarmIcon.Logout -> BotanicalIcon.Logout; FarmIcon.Greenhouse, FarmIcon.GreenhouseAdd -> BotanicalIcon.Gh
+    FarmIcon.Schedule -> BotanicalIcon.Clock; FarmIcon.Add -> BotanicalIcon.Plus; FarmIcon.Mail -> BotanicalIcon.Mail
+    FarmIcon.Lock -> BotanicalIcon.Lock; FarmIcon.AlertTriangle -> BotanicalIcon.Warn; FarmIcon.Droplet, FarmIcon.Spray -> BotanicalIcon.Drop
+    FarmIcon.Basket -> BotanicalIcon.Harvest; FarmIcon.BarChart -> BotanicalIcon.Rekap; FarmIcon.CheckList -> BotanicalIcon.Cek
+    FarmIcon.Check -> BotanicalIcon.Check; FarmIcon.Calendar -> BotanicalIcon.Cal; FarmIcon.Wallet -> BotanicalIcon.Wallet
+    FarmIcon.TrendUp -> BotanicalIcon.Tren; FarmIcon.Store, FarmIcon.Truck -> BotanicalIcon.Receipt; FarmIcon.Download -> BotanicalIcon.Down
+    FarmIcon.Edit -> BotanicalIcon.Pencil; FarmIcon.Leaf -> BotanicalIcon.Tunas; FarmIcon.Flask -> BotanicalIcon.Bag
+    FarmIcon.Upload -> BotanicalIcon.Send; FarmIcon.Sun -> BotanicalIcon.Sun; FarmIcon.Moon -> BotanicalIcon.Moon
+    else -> null
+}
+
 @Composable internal fun FarmControlIcon(icon: FarmIcon, description: String?) {
+    if (LocalBotanicalUi.current) {
+        val glyph = icon.botanical()
+        if (glyph != null) {
+            Box(if (description == null) Modifier else Modifier.semantics { contentDescription = description }, propagateMinConstraints = true) {
+                glyph.Draw(24, LocalContentColor.current, line = true)
+            }
+            return
+        }
+    }
     val color = LocalContentColor.current
     Canvas(Modifier.size(24.dp).semantics {
         if (description != null) contentDescription = description
@@ -391,6 +417,7 @@ internal enum class FarmIcon {
 internal val LocalFarmFactsInline = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable internal fun FarmFact(label: String, value: String, modifier: Modifier = Modifier, prominent: Boolean = false) {
+    if (LocalBotanicalUi.current) { BotanicalKv(listOf(KvRow(label, value, strong = prominent)), modifier); return }
     if (LocalFarmFactsInline.current && !prominent && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) {
         Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
             verticalAlignment = Alignment.Top) {

@@ -77,4 +77,13 @@ internal object BotanicalType {
     val expense = style(13.5, 700, 16.0)
     val detail = style(12.0, 600, 14.0)
     val saleDetail = style(13.0, 400, 18.0)
+    val note = style(13.0, 400)
+    val error = style(13.0, 600)
+    val banner = style(14.0, 400)
+    val step = style(12.5, 600)
+    val tag = style(12.0, 700)
+    val optional = style(13.5, 500, 18.9)
+    val unit = style(14.0, 400)
+    val kv = style(14.5, 400)
+    val kvValue = style(14.5, 700)
 }

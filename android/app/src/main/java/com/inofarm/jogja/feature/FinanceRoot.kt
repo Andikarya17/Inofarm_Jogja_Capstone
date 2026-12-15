@@ -258,6 +258,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         val accepted = pendingLoginEmail
         if (authState.session != null && accepted != null) { LastLoginEmail.save(loginContext, accepted); pendingLoginEmail = null }
     }
+    BotanicalTheme(authState.session?.role == UserRole.MANAGER) {
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
         if(authState.session==null) {
             val configured = runtime.configuredLoginEndpoint.value
@@ -336,6 +337,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             onCreateSeason = { id -> wizardOpen = null; farmSeasonNav = farmSeasonNav.startCreate(id) })
     }
     if(authState.session!=null && !authState.loading && authState.error!=null) AlertDialog(onDismissRequest=auth::clearError,title={Text("Belum keluar")},text={Text(authState.error!!)},confirmButton={TextButton(onClick=auth::clearError) {Text("Kembali ke isian")}})
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1201,12 +1203,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             PaddingValues(start = padding.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
                 end = padding.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
                 top = padding.calculateTopPadding(), bottom = systemBottom)
-        } else padding
-        Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(padding).imePadding().padding(horizontal = if (homeOverview || manageOverview) 0.dp else FarmSpace.Page),
+        } else if (managerFormOpen) PaddingValues(top = padding.calculateTopPadding()) else padding
+        // A manager form paints its own bar behind the system navigation, so it keeps the bottom inset.
+        Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(if (managerFormOpen) contentPadding else padding).imePadding().padding(horizontal = if (homeOverview || manageOverview) 0.dp else FarmSpace.Page),
             contentAlignment = Alignment.TopCenter) {
         // The Catat button grows with the font, so a worker's list keeps more room behind it at large sizes.
         val recordInset = 8.dp
-        CompositionLocalProvider(LocalFarmListBottomInset provides recordInset, LocalShellBars provides shellBars.takeIf { manager }) {
+        CompositionLocalProvider(LocalFarmListBottomInset provides recordInset, LocalShellBars provides shellBars.takeIf { manager },
+            LocalShellInset provides if (manager && !homeOverview && !manageOverview) FarmSpace.Page else 0.dp) {
         // Built when the run or its records change, not on every recomposition of the shell.
         val runItems = remember(runSaved, activity.records, context.greenhouses) {
             runSaved.split(',').filter { it.isNotBlank() }.mapNotNull { id ->
@@ -1622,6 +1626,19 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     val manager = session.role == UserRole.MANAGER
     if (manager && accountOpen) {
         ManagerAccount(session.name, writing, { accountOpen = false }, { accountOpen = false; onLogout() })
+    }
+    if (manager && bar != null) {
+        BotanicalTop(bar.title, bar.onBack, bar.backTag, Modifier.fullBleed(FarmSpace.Page), bar.subtitle?.takeIf { bar.onBack != null }) {
+            bar.badge?.let { (label, tone) -> val (bg, ink) = farmToneColors(tone); BotanicalTag(label, bg, ink, Modifier.padding(end = 8.dp)) }
+            bar.action?.let { action ->
+                IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { FarmControlIcon(action.icon, action.label) }
+            }
+            if (unsent > 0) IconButton(onClick = onUnsent, modifier = Modifier.testTag("finance-unsent").semantics { contentDescription = "$unsent belum terkirim" }) {
+                Box { BotanicalIcon.Cloudoff.Draw(22, botanical.onHoney); BotanicalTag("$unsent", botanical.honey, botanical.onHoney, Modifier.align(Alignment.TopEnd).offset(10.dp, (-8).dp)) }
+            }
+            if (bar.onBack == null) BotanicalAvatar(session.name) { accountOpen = true }
+        }
+        return
     }
     val largeFont = LocalDensity.current.fontScale > 1.3f
     val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
@@ -2211,6 +2228,7 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 @Composable internal fun Notice(message:String,error:Boolean=false) {
+    if (LocalBotanicalUi.current) { BotanicalBanner(message, if (error) BannerTone.Bad else BannerTone.Info); return }
     val colors = MaterialTheme.colorScheme
     Surface(
         color = if (error) colors.errorContainer else colors.secondaryContainer,
@@ -2222,6 +2240,14 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
 /** Field corner in Canopy forms (mockup `.in`, 13 px). */
 internal val CanopyFieldShape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp)
 @Composable internal fun FinanceField(label:String,value:String,onChange:(String)->Unit,tag:String,error:String?=null,keyboard:KeyboardType=KeyboardType.Text,hint:String?=null,singleLine:Boolean=true,enabled:Boolean=true,suffix:String?=null,prominent:Boolean=false,visual:androidx.compose.ui.text.input.VisualTransformation=androidx.compose.ui.text.input.VisualTransformation.None,placeholder:String?=null,leadingIcon:(@Composable ()->Unit)?=null,trailingAction:(@Composable ()->Unit)?=null) {
+    if (LocalBotanicalUi.current) {
+        val optional = label.endsWith("(opsional)")
+        val money = visual === com.inofarm.jogja.core.design.IdrGrouping
+        BotanicalField(label.removeSuffix("(opsional)").trim(), value, if (money) ({ onChange(it.replace('.', ',')) }) else onChange, tag, optional,
+            placeholder.orEmpty(), enabled, error, KeyboardOptions(keyboardType = keyboard), if (suffix == "Rp") suffix else null, visual,
+            suffix.takeIf { it != "Rp" }, singleLine, hint = hint, leading = leadingIcon, trailing = trailingAction)
+        return
+    }
     val canopy = LocalCanopyForm.current
     val labelAbove = LocalDensity.current.fontScale > 1.5f || canopy
     // Grouped amounts show dots as thousands separators, so a typed dot becomes the decimal comma: what is shown is what is saved.
@@ -2288,7 +2314,11 @@ internal val LocalAddMaster = staticCompositionLocalOf<((AdminResource, String) 
     val dialogOnly = LocalFarmDialogPicker.current
     val value = options.find { it.optString("id") == selected }?.optString("name")
         ?: if (selected.isNullOrEmpty()) "Belum dipilih" else "Pilihan tersimpan belum tersedia"
-    OutlinedButton(
+    if (LocalBotanicalUi.current) BotanicalSelect(if (compact) "" else label, value, tag, error != null, selected.isNullOrEmpty(),
+        Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused }, label) {
+        restoreFocus = focused; sheet = !dialogOnly; expanded = true
+    }
+    else OutlinedButton(
         onClick = {
             restoreFocus = focused
             sheet = !dialogOnly && options.size > 6
@@ -2421,6 +2451,7 @@ private fun HarvestPatternSection(greenhouseId: String, context: com.inofarm.jog
 
 /** Mockup Umpan: a forest card with a sage tick, the message bold, and "Lihat" in sage. */
 @Composable private fun FarmSnackbar(data: SnackbarData) {
+    if (LocalBotanicalUi.current) { BotanicalSnack(data.visuals.message, data.visuals.actionLabel) { data.performAction() }; return }
     Surface(Modifier.padding(horizontal = FarmSpace.Page, vertical = 8.dp).fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         color = FarmColors.ForestContainer, contentColor = FarmColors.Surface, shadowElevation = 8.dp) {
         Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,

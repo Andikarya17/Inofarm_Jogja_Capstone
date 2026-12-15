@@ -51,11 +51,11 @@ internal fun Modifier.farmShadow(shape: Shape, layers: List<FarmShadowLayer>, fi
 
 /** The card shadow in the light theme, nothing in the dark one. Put it on the card's modifier, before its own clip. */
 @Composable internal fun Modifier.farmCardShadow(shape: Shape = FarmShape.Card): Modifier =
-    if (LocalFarmTheme.current.dark) this else farmShadow(shape, FarmCardShadow, MaterialTheme.colorScheme.surface)
+    if (LocalBotanicalUi.current) botanicalShadow(shape) else if (LocalFarmTheme.current.dark) this else farmShadow(shape, FarmCardShadow, MaterialTheme.colorScheme.surface)
 
 /** The card edge: none on the light page, the thin outline on the forest page. */
 @Composable internal fun farmCardEdge(): BorderStroke? =
-    if (farmCardBorder(LocalFarmTheme.current.dark)) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+    if (!LocalBotanicalUi.current && farmCardBorder(LocalFarmTheme.current.dark)) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
 
 /**
  * Start and end of a CSS `linear-gradient(<angle>deg, …)` across a box of [size]: 0° points up, 90° right, and the

@@ -83,7 +83,14 @@ internal fun farmTonePair(tone: FarmTone, dark: Boolean): Pair<Color, Color> = w
     FarmTone.Muted -> if (dark) ForestScheme.surfaceVariant to ForestScheme.onSurfaceVariant else FarmColors.Soft to FarmColors.Muted
 }
 
-@Composable internal fun farmToneColors(tone: FarmTone): Pair<Color, Color> = farmTonePair(tone, LocalFarmTheme.current.dark)
+@Composable internal fun farmToneColors(tone: FarmTone): Pair<Color, Color> = if (LocalBotanicalUi.current) botanical.run { when (tone) {
+    FarmTone.Neutral, FarmTone.Muted -> variant to (if (tone == FarmTone.Muted) muted else ink)
+    FarmTone.Good -> sage to ink
+    FarmTone.Info -> sky to onSky
+    FarmTone.Amber, FarmTone.Sales -> honey to onHoney
+    FarmTone.Error -> errorContainer to error
+    FarmTone.Forest, FarmTone.Brand -> primary to onPrimary
+} } else farmTonePair(tone, LocalFarmTheme.current.dark)
 
 /** Press scales the element with a spring; hover lifts it 2 dp. Both stop on their own when the pointer leaves. */
 @Composable internal fun Modifier.farmPressable(
@@ -261,6 +268,10 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
     /** One cream track lifted off the page (mockup `.seg`), instead of the tonal track. */
     lifted: Boolean = false,
 ) {
+    if (LocalBotanicalUi.current && tabs.size <= 4) {
+        Box(modifier) { BotanicalSegments(tabs.map { it.second }, tabs.indexOfFirst { it.first == selected }, tags = tabs.map { tagPrefix + it.first }) { onSelect(tabs[it].first) } }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val positions = remember { mutableStateMapOf<String, Triple<Int, Int, Int>>() }
     val target = positions[selected]
@@ -322,6 +333,12 @@ private val RoundedCornerShapeLarge = androidx.compose.foundation.shape.RoundedC
     /** False when the chips explain themselves (mockup Cek catatan status pills): the label is then read by TalkBack only. */
     showLabel: Boolean = true, onSelect: (String) -> Unit
 ) {
+    if (LocalBotanicalUi.current && !scroll) {
+        BotanicalChoices(label.takeIf { showLabel }?.removeSuffix("(opsional)")?.trim(), selected,
+            options.map { it.getString("id") to it.optString("choice_label").ifBlank { it.getString("name") } }, tag,
+            label.endsWith("(opsional)"), error, { !loading }, onSelect)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val canopyForm = com.inofarm.jogja.feature.LocalCanopyForm.current
@@ -476,6 +493,16 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
     icon: FarmIcon, title: String, body: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral,
     action: Pair<String, () -> Unit>? = null, secondary: Pair<String, () -> Unit>? = null, actionTag: String? = null
 ) {
+    if (LocalBotanicalUi.current) {
+        val (bg, ink) = farmToneColors(if (tone == FarmTone.Neutral) FarmTone.Good else tone)
+        BotanicalEmpty(icon.botanical() ?: BotanicalIcon.Info, title, body, modifier, bg, ink, if (action == null && secondary == null) null else ({
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                action?.let { (label, click) -> BotanicalButton(label, actionTag ?: "empty-action", compact = true, click = click) }
+                secondary?.let { (label, click) -> BotanicalLink(label, "empty-secondary", click = click) }
+            }
+        }))
+        return
+    }
     // Mockup Keadaan: no card, a large tile (88, radius 28) in the kind's tone, title 18/700, the main action as a small
     // button and the secondary one as a link under it.
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = false) {}.padding(horizontal = 16.dp, vertical = 32.dp),
