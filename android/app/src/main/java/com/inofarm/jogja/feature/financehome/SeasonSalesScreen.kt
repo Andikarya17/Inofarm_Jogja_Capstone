@@ -104,6 +104,6 @@ internal fun SalesPage(view: SalesPageView, change: (SalesFilter) -> Unit, open:
         if (detail == null) Column(Modifier.padding(horizontal = 20.dp)) {
             if (seasonError == null) FarmSkeleton("Memuat musim…", tag = "season-sales-loading") { SkeletonRows(4, 88.dp) }
             else { BotanicalBanner("Musim belum bisa dimuat. $seasonError", BannerTone.Bad); BotanicalLink("Coba lagi", "season-sales-retry", click = onRetry) }
-        } else SalesPage(SalesPageView(detail.name, detail.running, rows, detail.byGreenhouse.map { it.id to it.name }, filter, if (detail.running) stock(detail.farmSeasonId) else null, error, buyers), onFilter, { onOpen?.invoke(it) }, onBuyers, onSell) { attempt++ }
+        } else SalesPage(SalesPageView(detail.name, detail.running, rows?.let { all -> all.filter { sale -> sale.houses.isEmpty() || detail.byGreenhouse.isEmpty() || detail.byGreenhouse.any { it.id in sale.houses } } }, detail.byGreenhouse.map { it.id to it.name }, filter, if (detail.running) stock(detail.farmSeasonId) else null, error, buyers), onFilter, { onOpen?.invoke(it) }, onBuyers, onSell) { attempt++ }
     }
 }

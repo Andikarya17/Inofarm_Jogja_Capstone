@@ -221,7 +221,7 @@ import org.json.JSONObject
             BotanicalDialog(if (state.pending) "Batalkan pengiriman sebelumnya?" else "Buang isian sebelumnya?", if (state.pending) "Pengiriman $currentLabel belum selesai. Perubahan itu mungkin sudah tersimpan; periksa daftarnya nanti."
                 else "Isian $currentLabel yang belum disimpan akan dibuang supaya Anda bisa membuka ${target.resource.label.lowercase()} ini.", "Buang dan lanjut", "Buka sebelumnya", vm::confirmReplace, vm::resume, "admin-replace", "admin-replace-confirm", "admin-replace-keep")
         }
-        AdminDeleteDialog(state, vm, onAccepted) { if (state.deleting?.resource.let { it == AdminResource.GREENHOUSE || it == AdminResource.USER } && !quick) back() }
+        AdminDeleteDialog(state, vm, onAccepted) { gone -> if ((gone == AdminResource.GREENHOUSE || gone == AdminResource.USER) && !quick) back() }
         activating?.let { row -> BotanicalDialog("Aktifkan ${row.optString("name")} lagi?", "GH muncul lagi di Beranda dan Catat. Catatan lamanya tetap ada.", "Aktifkan", "Kembali", { vm.setActive(row, true, onAccepted); activating = null }, { activating = null },
             "activate-dialog", "activate-confirm", icon = BotanicalIcon.Gh, bg = botanical.sage, ink = botanical.ink, danger = false, busy = state.busy) }
         if (state.confirmCancel) BotanicalDialog(if (state.pending) "Batalkan pengiriman?" else DISCARD_TITLE, if (state.pending) "Perubahan ini mungkin sudah tersimpan. Setelah dibatalkan, periksa daftarnya." else DISCARD_TEXT,

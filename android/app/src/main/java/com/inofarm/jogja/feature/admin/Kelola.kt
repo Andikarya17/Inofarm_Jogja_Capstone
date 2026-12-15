@@ -614,11 +614,11 @@ internal fun turnOffBlocked(name: String, season: String?, running: Boolean, uns
 
 /** Every permanent delete of the admin pages: the question, then the server's refusal with Nonaktifkan in its place. */
 @Composable
-internal fun AdminDeleteDialog(state: AdminState, vm: AdminViewModel, onAccepted: () -> Unit, onDeleted: () -> Unit) {
+internal fun AdminDeleteDialog(state: AdminState, vm: AdminViewModel, onAccepted: () -> Unit, onDeleted: (AdminResource) -> Unit) {
     val ask = state.deleting ?: return
     val single = ask.rows.singleOrNull()
     val name = single?.let { masterRowTitle(ask.resource, it) } ?: "Data ini"
-    val confirm = { vm.confirmDelete(onAccepted, onDeleted) }
+    val confirm = { vm.confirmDelete(onAccepted) { onDeleted(ask.resource) } }
     if (ask.resource == AdminResource.GREENHOUSE) {
         var typed by remember(ask.title) { mutableStateOf("") }
         com.inofarm.jogja.core.design.BotanicalSheet(state.busy, vm::dismissDelete) {

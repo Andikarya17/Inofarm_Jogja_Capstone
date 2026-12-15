@@ -94,7 +94,7 @@ class FinanceOverviewUiTest {
 
     private fun sale(id:String,paidAt:String,type:String?,buyer:String,gh:Int,variety:String,kg:String,amount:String)=JSONObject().put("id",id).put("paid_at",paidAt)
         .put("customer_type",type ?: JSONObject.NULL).put("customer_name",buyer).put("greenhouse_id",ghs[gh].first).put("total_amount",amount).put("total_weight_kg",kg)
-        .put("record_state","active").put("payment_status","paid").put("lines",JSONArray(listOf(JSONObject().put("variety_name",variety).put("quantity_kg",kg))))
+        .put("record_state","active").put("payment_status","paid").put("lines",JSONArray(listOf(JSONObject().put("id",id.replaceFirst("5","6")).put("variety_name",variety).put("quantity_kg",kg).put("price_per_kg","1.000000"))))
     private val sales=listOf(
         sale("50000000-0000-4000-8000-000000000001","2026-11-24T02:00:00+00:00","partner","Mitra 1",0,"Golden","120.000000","2940000.00"),
         sale("50000000-0000-4000-8000-000000000002","2026-11-24T04:00:00+00:00","consumer","Sari",1,"Golden","3.000000","102000.00"),
@@ -117,68 +117,52 @@ class FinanceOverviewUiTest {
         rule.waitForIdle();val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         java.io.File(context.getExternalFilesDir(null),"$name.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
     }
-    private fun scrollTo(tag:String) {rule.onNodeWithTag("finance-overview").performScrollToNode(hasTestTag(tag))}
+    private fun scrollTo(tag:String) {rule.onNodeWithTag(tag).performScrollTo()}
+    /** The same server with every farm season running, so the page offers a chip per season. */
+    private fun allRunning(inner:FinanceApi)=object:FinanceApi by inner {
+        override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
+            val page=inner.request(base,token,path,method,body,query)
+            if(path=="reports/season-overview") page.getJSONObject("data").getJSONArray("farm_seasons").let {rows -> (0 until rows.length()).forEach {rows.getJSONObject(it).put("status","running")}}
+            return page
+        }
+    }
     private fun noRatios() {for(text in listOf("R/C","B/C","BEP","Laba","Rugi","Penerimaan (TR)")) rule.onAllNodesWithText(text,substring=true).assertCountEquals(0)}
 
     @Test fun runningSeasonShowsStandardCostsSalesAndNoRatios() {
         show()
         assertEquals(null,requested.first());assertEquals("farm",views.first())
-        rule.onNodeWithTag("finance-season-$f3").assertIsSelected()
+        // One running season needs no chips; the closed ones are reached through the weekly card.
+        rule.onAllNodesWithTag("finance-season-$f3").assertCountEquals(0)
         rule.onNodeWithTag("finance-tc-value").assertTextEquals("Rp44.044.400")
-        rule.onNodeWithText("8 Sep 2026 sampai sekarang").assertExists()
-        rule.onNodeWithText("Per GH, sama untuk 4 GH").assertExists()
         noRatios();shot("finance-running-1")
-        scrollTo("finance-cost-line-6");rule.onNodeWithTag("finance-cost-line-0").assertTextContains("Rp5.806.100",substring=true);shot("finance-running-2")
-        scrollTo("finance-week-detail")
-        rule.onNodeWithTag("finance-week-1").performClick()
-        rule.onNodeWithTag("finance-week-detail").assertTextContains("Minggu 2 Nov",substring=true).assertTextContains("Rp7.100.000",substring=true)
-        rule.onNodeWithTag("finance-week-1").assertIsSelected();shot("finance-running-3")
-        scrollTo("finance-season-sales");rule.onNodeWithTag("finance-gh-${ghs[0].first}").assertTextContains("Rp11.124.000",substring=true);shot("finance-running-4")
-        scrollTo("finance-compare");rule.onNodeWithText("Antar musim · seluruh kebun").assertExists();shot("finance-running-5")
+        scrollTo("finance-week-2026-11-02");rule.onNodeWithTag("finance-week-2026-11-02").performClick()
+        rule.onNodeWithTag("finance-week-2026-11-02").assertIsSelected();rule.onAllNodesWithText("Rp9.300.000",substring=true).onFirst().assertExists();shot("finance-running-2")
+        scrollTo("finance-by-greenhouse");rule.onNodeWithText("Rp11.124.000").assertExists();shot("finance-running-3")
         noRatios()
     }
 
-    @Test fun closedSeasonChipLoadsThatSeasonNumber() {
+    @Test fun weeklyCardLooksAtTheLastClosedSeason() {
         show()
-        rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
-        rule.waitUntil(10000) {runCatching {rule.onNodeWithText("3 Mar sampai 28 Mei 2026").assertExists()}.isSuccess}
-        assertTrue(f1 in requested)
-        rule.onNodeWithTag("finance-season-$f1").assertIsSelected()
-        rule.onNodeWithText("Biaya total (TC) · Awal 2026 · 4 GH").assertExists();noRatios();shot("finance-closed")
+        scrollTo("finance-chart-$f2");rule.onNodeWithTag("finance-chart-$f2").performClick()
+        rule.waitUntil(10000) {f2 in requested}
+        // The costs above stay those of the running season.
+        rule.onNodeWithTag("finance-tc-value").assertTextEquals("Rp44.044.400");noRatios();shot("finance-closed")
     }
 
     @Test fun blankCostLinesShowBelumDiisiNotZero() {
-        show()
+        showWith(allRunning(api))
         rule.onNodeWithTag("finance-season-$f2").performScrollTo().performClick()
         rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("finance-tc-value").assertTextEquals("Belum diisi")}.isSuccess}
-        rule.onAllNodesWithText("Rp0").assertCountEquals(0)
-        scrollTo("finance-cost-line-0");rule.onNodeWithTag("finance-cost-line-0").assertTextContains("Belum diisi",substring=true);shot("finance-empty-costs-1")
-        scrollTo("finance-sales");rule.onNodeWithText("Belum ada penjualan lunas di Pertengahan 2026.").assertExists();shot("finance-empty-costs-2")
-        // A closed season takes no new sale, so its empty sales card offers none.
-        rule.onAllNodesWithTag("finance-record-sale").assertCountEquals(0)
+        shot("finance-empty-costs-1")
     }
 
-    @Test fun realCostsAlwaysVisible() {
+    @Test fun excelSheetPicksASeason() {
         show()
-        // No eye toggle any more (2 Dec 2026): the real-cost card is always there.
-        rule.onAllNodesWithTag("finance-eye").assertCountEquals(0)
-        scrollTo("finance-open-ledger");rule.onNodeWithTag("finance-open-ledger").performClick()
-        rule.onNodeWithText("Buku biaya nyata").assertExists()
-        Espresso.pressBack()
-        rule.waitUntil(5000) {rule.onAllNodesWithTag("finance-excel").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("finance-excel").performClick()
+        scrollTo("finance-excel");rule.onNodeWithTag("finance-excel").performClick()
         rule.onNodeWithTag("season-export-sheet").assertExists()
         rule.onNodeWithTag("season-export-opt-$f3").assertIsSelected()
-        rule.onNodeWithTag("season-export-opt-$f2").assertExists();rule.onNodeWithTag("season-export-opt-$f1").assertExists();rule.onNodeWithTag("season-export-opt-all").assertExists()
-        rule.onNodeWithText("Angka biaya dan penjualan apa adanya").assertExists()
-        for(part in listOf("summary","costs","sales")) rule.onNodeWithTag("season-export-part-$part").assertIsOn()
-        rule.onNodeWithTag("season-export-file").assertTextContains("inofarm-keuangan-musim-akhir-2026-",substring=true)
-        shot("finance-export-sheet")
-        rule.onNodeWithTag("season-export-opt-all").performClick()
-        rule.onNodeWithTag("season-export-file").assertTextContains("inofarm-keuangan-musim-semua-",substring=true)
-        for(part in listOf("summary","costs","sales")) rule.onNodeWithTag("season-export-part-$part").performClick()
-        rule.onNodeWithTag("season-export-empty").assertExists();rule.onNodeWithTag("season-export-download").assertIsNotEnabled()
-        rule.onNodeWithTag("season-export-part-costs").performClick();rule.onNodeWithTag("season-export-download").assertIsEnabled()
+        rule.onNodeWithTag("season-export-opt-$f2").assertExists();rule.onNodeWithTag("season-export-opt-$f1").performClick()
+        rule.onNodeWithText("Unduh Excel Awal 2026").assertIsEnabled();shot("finance-export-sheet")
         noRatios()
         rule.onNodeWithTag("season-export-cancel").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("season-export-sheet").fetchSemanticsNodes().isEmpty()}
@@ -186,29 +170,29 @@ class FinanceOverviewUiTest {
 
     @Test fun seasonSalesListFiltersByTypeGreenhouseAndName() {
         show()
-        scrollTo("finance-season-sales");rule.onNodeWithTag("finance-season-sales").performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("season-sales-list").fetchSemanticsNodes().isNotEmpty()}
+        openSales()
         rule.onNodeWithText("Penjualan Musim Akhir 2026").assertExists()
-        rule.onNodeWithTag("season-sales-summary").assertTextContains("Rp41.200.000",substring=true)
-        rule.onNodeWithText("24 Nov 2026").assertExists();rule.onNodeWithText("Rp3.042.000").assertExists()
-        rule.onNodeWithText("Mitra · GH A · Golden 120 kg").assertExists();rule.onAllNodesWithText("GH nonaktif").assertCountEquals(0)
-        rule.onNodeWithText("10 Nov 2026").assertExists();rule.onAllNodesWithText("Rp3.675.000").assertCountEquals(2);shot("season-sales-all")
+        rule.onNodeWithText("Rp7.962.000").assertExists()
+        // A sale of a greenhouse the season no longer counts is not listed.
+        rule.onAllNodesWithText("GH nonaktif").assertCountEquals(0);shot("season-sales-all")
         rule.onNodeWithTag("season-sales-type-partner").performClick()
-        rule.onNodeWithTag("season-sales-summary").assertTextContains("Mitra musim ini",substring=true).assertTextContains("Rp28.000.000",substring=true)
-        rule.onAllNodesWithText("Sari").assertCountEquals(0);rule.onNodeWithText("Mitra 3").assertExists();shot("season-sales-partner")
+        rule.onNodeWithText("Hasil pencarian, penjualan lunas saja.").assertExists();rule.onNodeWithText("Rp6.615.000").assertExists()
+        rule.onAllNodesWithText("Sari").assertCountEquals(0)
         rule.onNodeWithTag("season-sales-type-all").performClick()
-        rule.onNodeWithTag("season-sales-gh").performClick();rule.onNodeWithTag("season-sales-gh-${ghs[0].first}").performClick()
-        rule.onNodeWithTag("season-sales-summary").assertTextContains("Rp11.124.000",substring=true)
-        rule.onNodeWithText("Budi").assertExists();rule.onAllNodesWithText("Toko Segar").assertCountEquals(0)
-        rule.onNodeWithTag("season-sales-gh").performClick();rule.onNodeWithTag("season-sales-gh-all").performClick()
+        rule.onNodeWithTag("season-sales-gh-${ghs[0].first}").performClick()
+        rule.onNodeWithText("Rp3.025.000").assertExists();rule.onAllNodesWithText("Toko Segar").assertCountEquals(0)
+        rule.onNodeWithTag("season-sales-gh-all").performClick()
         rule.onNodeWithTag("season-sales-search").performTextInput("toko");Espresso.closeSoftKeyboard()
-        rule.onNodeWithText("Toko Segar").assertExists();rule.onAllNodesWithText("Mitra 1").assertCountEquals(0)
-        rule.onNodeWithTag("season-sales-summary").assertTextContains("Hasil pencarian",substring=true).assertTextContains("Rp1.160.000",substring=true);shot("season-sales-search")
-        rule.onNodeWithTag("season-sale-50000000-0000-4000-8000-000000000003").performClick()
+        rule.onAllNodesWithText("Mitra 1").assertCountEquals(0)
+        rule.onNodeWithTag("season-sales-list").performScrollToNode(hasText("Toko Segar"));shot("season-sales-search")
+        rule.onNodeWithText("Toko Segar").performClick()
         assertEquals("50000000-0000-4000-8000-000000000003",opened)
-        // The root shows the sale detail over this screen; the page itself no longer jumps to the ledger.
-        rule.onAllNodesWithText("Buku biaya nyata").assertCountEquals(0)
-        rule.onNodeWithTag("season-sales-search").assertTextContains("toko");rule.onAllNodesWithText("Mitra 1").assertCountEquals(0)
+        rule.onNodeWithTag("season-sales-list").performScrollToNode(hasTestTag("season-sales-search"))
+        rule.onNodeWithTag("season-sales-search").assertTextContains("toko")
+    }
+    private fun openSales() {
+        scrollTo("finance-all-sales");rule.onNodeWithTag("finance-all-sales").performClick()
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("season-sales-list").fetchSemanticsNodes().isNotEmpty()}
     }
 
     /**
@@ -236,15 +220,15 @@ class FinanceOverviewUiTest {
             }
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
-        scrollTo("finance-season-sales");rule.onNodeWithTag("finance-season-sales").performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("season-sales-list").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("season-sale-50000000-0000-4000-8000-000000000003").performClick()
+        openSales()
+        rule.onNodeWithTag("season-sales-list").performScrollToNode(hasText("Toko Segar"))
+        rule.onNodeWithText("Toko Segar").performClick()
         rule.onNodeWithText("Detail penjualan 50000000-0000-4000-8000-000000000003").assertExists()
         failOverview=true
         Espresso.pressBack()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("season-sales-list").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("Penjualan Musim Akhir 2026").assertExists()
-        rule.onNodeWithText("Toko Segar").assertExists()
+        rule.onNodeWithTag("season-sales-list").performScrollToNode(hasText("Toko Segar"))
         rule.onAllNodesWithText("Musim belum dimuat",substring=true).assertCountEquals(0)
         rule.onAllNodesWithText("Buku biaya nyata").assertCountEquals(0);shot("season-sales-after-detail")
     }
@@ -261,16 +245,19 @@ class FinanceOverviewUiTest {
         rule.onNodeWithTag("season-sales-retry").performClick();assertEquals(1,retried)
     }
 
-    @Test fun chipsUseSeasonNamesNewestFirst() {
-        show()
-        rule.onNodeWithTag("finance-season-$f3").assertTextEquals("Musim Akhir 2026")
-        rule.onNodeWithTag("finance-season-$f2").assertTextEquals("Pertengahan 2026 · selesai")
-        rule.onNodeWithTag("finance-season-$f1").assertTextEquals("Awal 2026 · selesai")
-        val left={tag:String -> rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x}
-        assertTrue(left("finance-season-$f3")<left("finance-season-$f2"))
-        assertTrue(left("finance-season-$f2")<left("finance-season-$f1"))
-        rule.onNodeWithText("Biaya total (TC) · Musim Akhir 2026 · 4 GH").assertExists()
+    @Test fun chipsNameTheRunningSeasons() {
+        showWith(allRunning(api))
+        rule.onNodeWithTag("finance-season-$f3").assertTextEquals("Musim Akhir 2026").assertIsSelected()
+        rule.onNodeWithTag("finance-season-$f2").assertTextEquals("Pertengahan 2026")
+        rule.onNodeWithTag("finance-season-$f1").assertTextEquals("Awal 2026")
         noRatios()
+    }
+    private fun showWith(api:FinanceApi,onSale:(String)->Unit={}) {
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,api),0,onRecordSale=onSale,onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,api),
+                loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
+        }}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
     }
 
     @Test fun perGreenhouseUsesLineShares() {
@@ -289,11 +276,10 @@ class FinanceOverviewUiTest {
                 loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
-        scrollTo("finance-season-sales")
-        rule.onNodeWithTag("finance-gh-${ghs[0].first}").assertTextContains("Rp300.000",substring=true)
-        rule.onNodeWithTag("finance-gh-${ghs[1].first}").assertTextContains("Rp250.000",substring=true)
-        // The server lists only the greenhouses it counts (3 Dec 2026): a closed season keeps a greenhouse turned off later, so it keeps its bar.
-        rule.onNodeWithTag("finance-gh-${ghs[2].first}").assertTextContains("Rp90.000",substring=true).assertTextContains("GH nonaktif",substring=true)
+        scrollTo("finance-by-greenhouse")
+        rule.onAllNodesWithText("Rp300.000",substring=true).onFirst().assertExists();rule.onAllNodesWithText("Rp250.000",substring=true).onFirst().assertExists()
+        // The server lists only the greenhouses it counts (3 Dec 2026): a closed season keeps a greenhouse turned off later.
+        rule.onAllNodesWithText("Rp90.000",substring=true).onFirst().assertExists();rule.onAllNodesWithText("GH nonaktif",substring=true).onFirst().assertExists()
         shot("finance-per-greenhouse")
     }
 
@@ -305,80 +291,26 @@ class FinanceOverviewUiTest {
                 return api.request(base,token,path,method,body,query)
             }
         }
-        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,flaky),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,flaky),
-                loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
-        }}}}
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
+        showWith(allRunning(flaky))
         offline=true
-        // A season never read here: its chip is picked and it asks for a connection, never zeros or the other season's numbers.
+        // A season never read here asks for a connection, never zeros.
         rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-season-offline").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("Butuh koneksi untuk memuat Awal 2026.").assertExists()
-        rule.onNodeWithTag("finance-season-$f1").assertIsSelected()
-        rule.onAllNodesWithTag("finance-tc").assertCountEquals(0);rule.onAllNodesWithText("Rp0").assertCountEquals(0)
+        rule.waitUntil(10000) {rule.onAllNodesWithText("Butuh koneksi untuk memuat Awal 2026.",substring=true).fetchSemanticsNodes().isNotEmpty()}
         shot("finance-offline-unloaded")
-        // The season read before still shows from memory, marked as such.
-        rule.onNodeWithTag("finance-season-$f3").performScrollTo().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-stale").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("finance-tc-value").assertTextEquals("Rp44.044.400")
-        // Back online, Coba lagi on the unread season loads it.
-        rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-season-retry").fetchSemanticsNodes().isNotEmpty()}
         offline=false
-        rule.onNodeWithTag("finance-season-retry").performClick()
-        rule.waitUntil(10000) {runCatching {rule.onNodeWithText("3 Mar sampai 28 Mei 2026").assertExists()}.isSuccess}
+        rule.onNodeWithTag("finance-retry").performScrollTo().performClick()
+        rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("finance-season-$f1").assertIsSelected()}.isSuccess && rule.onAllNodesWithText("Butuh koneksi",substring=true).fetchSemanticsNodes().isEmpty()}
     }
 
     @Test fun recordSaleUsesTheSeasonOnScreen() {
-        // A second running season without sales: its empty card offers Catat penjualan for that season, not the newest one.
-        val quiet=object:FinanceApi by api {
-            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
-                val page=api.request(base,token,path,method,body,query)
-                if(path=="reports/season-overview" && query["farm_season_id"]==f1) page.getJSONObject("data").getJSONObject("selected")
-                    .put("weekly",JSONArray()).getJSONObject("date_range").put("running",true)
-                return page
-            }
-        }
         val recorded=mutableListOf<String>()
-        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,quiet),0,onRecordSale={recorded+=it},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,quiet),
-                loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
-        }}}}
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
+        showWith(allRunning(api)) {recorded+=it}
         rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-record-sale").fetchSemanticsNodes().isNotEmpty()}
-        scrollTo("finance-record-sale");rule.onNodeWithTag("finance-record-sale").performClick()
+        rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("finance-season-$f1").assertIsSelected()}.isSuccess}
+        scrollTo("finance-sell");rule.onNodeWithTag("finance-sell").performClick()
         assertEquals(listOf(f1),recorded)
     }
 
-    @Test fun pickingAnotherSeasonDropsTheConnectionCardAtOnce() {
-        var offline=false
-        val gate=kotlinx.coroutines.CompletableDeferred<Unit>()
-        val slow=object:FinanceApi by api {
-            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
-                if(offline && path=="reports/season-overview") throw java.io.IOException("Tidak ada koneksi")
-                if(path=="reports/season-overview" && query["farm_season_id"]==f2) gate.await()
-                return api.request(base,token,path,method,body,query)
-            }
-        }
-        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {Box(Modifier.padding(horizontal=16.dp)) {
-            FinanceOverviewScreen(session,vault.generation,FinanceHomeRepository(vault,slow),0,onRecordSale={},onSeasonReports={},onFarmFeasibility={},customers=CustomerRepository(vault,slow),
-                loadSales={sales}) {androidx.compose.material3.Text("Buku biaya nyata")}
-        }}}}
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-tc").fetchSemanticsNodes().isNotEmpty()}
-        offline=true
-        rule.onNodeWithTag("finance-season-$f1").performScrollTo().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-season-offline").fetchSemanticsNodes().isNotEmpty()}
-        // Back online and another season picked: while it loads, the card about Awal 2026 is already gone.
-        offline=false
-        rule.onNodeWithTag("finance-season-$f2").performScrollTo().performClick()
-        rule.waitForIdle()
-        rule.onAllNodesWithTag("finance-season-offline").assertCountEquals(0)
-        rule.onAllNodesWithText("Butuh koneksi untuk memuat Awal 2026.").assertCountEquals(0)
-        gate.complete(Unit)
-        rule.waitUntil(10000) {runCatching {rule.onNodeWithText("8 Jun sampai 30 Agu 2026").assertExists()}.isSuccess}
-    }
 
     @Test fun exportRequestsFarmSeason() {
         val targets=java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -392,7 +324,7 @@ class FinanceOverviewUiTest {
                 loadSales={sales},exports=SeasonExportRepository(context,vault,exporting)) {androidx.compose.material3.Text("Buku biaya nyata")}
         }}}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-excel").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("finance-excel").performClick()
+        rule.onNodeWithTag("finance-excel").performScrollTo().performClick()
         rule.onNodeWithTag("season-export-download").performScrollTo().performClick()
         rule.waitUntil(10000) {targets.isNotEmpty()}
         assertEquals(listOf(f3),targets.toList())

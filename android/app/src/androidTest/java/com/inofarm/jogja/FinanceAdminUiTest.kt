@@ -57,7 +57,7 @@ class FinanceAdminUiTest {
         // The form is kept on the device while editing, so closing the app does not lose it.
         rule.waitUntil(5000) {repository.read(session,vault.generation).optJSONObject("form")?.getJSONObject("values")?.optString("name")=="GH batal sintetis"}
         rule.onNodeWithTag("admin-cancel").scrollIfScrollable().performClick()
-        rule.onNodeWithText("Buang perubahan?").assertIsDisplayed()
+        rule.onNodeWithText("Buang isian ini?").assertIsDisplayed()
         rule.onNodeWithText("Lanjut mengisi").performClick()
         rule.onNodeWithTag("admin-name").assertTextContains("GH batal sintetis")
         rule.onNodeWithTag("admin-cancel").scrollIfScrollable().performClick()
@@ -192,7 +192,7 @@ class FinanceAdminUiTest {
         rule.waitUntil(5000) {rule.onAllNodesWithTag("admin-delete").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("admin-delete").performScrollTo().performClick()
         rule.onNodeWithTag("danger-dialog").assertIsDisplayed()
-        rule.onNodeWithText("Hapus Daconil?").assertIsDisplayed();rule.onNodeWithText("Tidak bisa dibatalkan.").assertIsDisplayed();shot("kelola-delete-dialog")
+        rule.onNodeWithText("Hapus Daconil?").assertIsDisplayed();rule.onNodeWithText("Data dihapus permanen",substring=true).assertIsDisplayed();shot("kelola-delete-dialog")
         rule.onNodeWithTag("danger-confirm").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="materials/M1/delete"}}
         val body=server.sent.single {it.second=="materials/M1/delete"}.third
@@ -229,7 +229,9 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("admin-toggle-active").assertTextContains("Aktifkan lagi")
         rule.onNodeWithTag("admin-delete-greenhouse").performClick()
         rule.onNodeWithText("Hapus GH Uji?").assertIsDisplayed()
-        rule.onNodeWithText("Kelompok tanam, keanggotaan di Musim 1 dan 1 bahan bawaannya ikut terhapus.").assertIsDisplayed();shot("kelola-delete-greenhouse")
+        rule.onNodeWithText("Kelompok tanam, keanggotaan di Musim 1 dan 1 bahan bawaannya ikut terhapus.",substring=true).assertIsDisplayed();shot("kelola-delete-greenhouse")
+        rule.onNodeWithTag("danger-confirm").assertIsNotEnabled()
+        rule.onNodeWithTag("delete-house-name").performTextInput("gh uji");Espresso.closeSoftKeyboard()
         rule.onNodeWithTag("danger-confirm").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="greenhouses/G3/delete"}}
         assertEquals(2,server.sent.single {it.second=="greenhouses/G3/delete"}.third.getInt("base_version"))
@@ -248,13 +250,13 @@ class FinanceAdminUiTest {
         rule.onAllNodesWithTag("admin-row-M1").assertCountEquals(0)
     }
     @Test fun deactivateDialogNamesTheSeasonMoney() {
-        val server=KelolaServer()
+        val server=KelolaServer().apply {running=null}
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.GREENHOUSE,onClose={},initialGreenhouse="G1")}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("gh-materials").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("gh-settings").performScrollToNode(hasTestTag("admin-toggle-active"))
         rule.onNodeWithTag("admin-toggle-active").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("deactivate-money").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("deactivate-page").performScrollToNode(hasTestTag("deactivate-money"))
+        rule.onNodeWithTag("deactivate-money").performScrollTo()
         rule.onNodeWithText("Biaya standar dan penjualan GH Satu tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.").assertIsDisplayed()
     }
     @Test fun greenhouseSettingsShowCountsAndASheetChangesOneRowThroughItsSummary() {
@@ -273,7 +275,7 @@ class FinanceAdminUiTest {
         rule.waitUntil(5000) {rule.onAllNodesWithTag("admin-active").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("admin-active").performScrollTo().performClick();shot("kelola-sheet-step1")
         rule.onNodeWithTag("admin-submit").performScrollTo().performClick()
-        rule.onNodeWithText("Ringkasan bahan").assertExists();rule.onNodeWithText("Tampil di form").assertExists();shot("kelola-sheet-summary")
+        rule.onNodeWithText("Ringkasan bahan").assertExists();rule.onNodeWithText("Nonaktif").assertExists();shot("kelola-sheet-summary")
         rule.onNodeWithTag("admin-save").performScrollTo().performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="materials/M1"}}
         val (method,_,body)=server.sent.single {it.second=="materials/M1"}
@@ -286,12 +288,13 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("gh-settings").performScrollToNode(hasTestTag("admin-toggle-active"))
         rule.onNodeWithTag("admin-toggle-active").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("deactivate-clear-period").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("admin-toggle-confirm").assertIsNotEnabled();shot("kelola-deactivate-blocked")
+        rule.onNodeWithTag("admin-toggle-active-off").assertIsNotEnabled();shot("kelola-deactivate-blocked")
         rule.onNodeWithTag("deactivate-clear-period").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="greenhouses/G1/running-period"}}
         val clear=server.sent.single {it.second=="greenhouses/G1/running-period"}.third
         assertTrue(clear.getJSONObject("payload").isNull("planting_group_id"));assertEquals(3,clear.getInt("base_version"))
-        rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("admin-toggle-confirm").assertIsEnabled()}.isSuccess};shot("kelola-deactivate-ready")
+        rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("admin-toggle-active-off").assertIsEnabled()}.isSuccess};shot("kelola-deactivate-ready")
+        rule.onNodeWithTag("admin-toggle-active-off").performClick()
         rule.onNodeWithTag("admin-toggle-confirm").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="greenhouses/G1"}}
         val off=server.sent.single {it.second=="greenhouses/G1"}.third
@@ -304,21 +307,42 @@ class FinanceAdminUiTest {
         val server=KelolaServer()
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.USER,onClose={})}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText(" (Anda)").assertExists()
-        rule.onNodeWithTag("people-filter-worker").assertTextContains("Pekerja · 1");shot("kelola-people")
+        rule.onNodeWithText("Pengelola (Anda)").assertExists();shot("kelola-people")
         rule.onNodeWithTag("person-${server.me}").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("account-edit").fetchSemanticsNodes().isNotEmpty()}
-        rule.onAllNodesWithTag("account-role").assertCountEquals(0);rule.onAllNodesWithTag("account-deactivate").assertCountEquals(0)
+        rule.onAllNodesWithTag("account-delete").assertCountEquals(0)
+        rule.onNodeWithTag("account-edit").performClick()
+        rule.onNodeWithTag("admin-role-worker").performScrollTo().assertIsNotEnabled();rule.onNodeWithTag("admin-active-off").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("admin-cancel").performClick()
         rule.onNodeWithTag("kelola-back").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("person-W1").performClick()
-        rule.waitUntil(5000) {rule.onAllNodesWithTag("account-role").fetchSemanticsNodes().isNotEmpty()};shot("kelola-account")
-        rule.onNodeWithTag("account-page").performScrollToNode(hasTestTag("account-role"))
-        rule.onNodeWithTag("account-role").performClick()
-        rule.waitUntil(5000) {rule.onAllNodesWithText("Ringkasan akun").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("admin-save").assertTextContains("Ubah peran").performScrollTo().performClick()
+        rule.waitUntil(5000) {rule.onAllNodesWithTag("account-edit").fetchSemanticsNodes().isNotEmpty()};shot("kelola-account")
+        rule.onNodeWithTag("account-edit").performScrollTo().performClick()
+        rule.onNodeWithTag("admin-role-manager").performScrollTo().performClick()
+        rule.onNodeWithTag("admin-submit").performClick()
+        rule.onNodeWithText("Akun ini keluar dari semua perangkat",substring=true).assertExists()
+        assertTrue(server.sent.isEmpty())
+        rule.onNodeWithTag("admin-save").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="users/W1"}}
         assertEquals("manager",server.sent.single {it.second=="users/W1"}.third.getJSONObject("payload").getString("role"))
+    }
+    @Test fun resetShowsTheTemporaryPasswordOnceAndNeverStoresIt() {
+        val server=KelolaServer();val admin=server.repository()
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,admin,{},AdminResource.USER,onClose={})}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("person-W1").performClick()
+        rule.waitUntil(5000) {rule.onAllNodesWithTag("account-password").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("account-password").performClick();assertTrue(server.sent.isEmpty())
+        rule.onNodeWithTag("account-reset-confirm").performClick()
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("account-temporary").fetchSemanticsNodes().isNotEmpty()}
+        val sent=server.sent.single {it.second=="users/W1"}.third.getJSONObject("payload").getString("password")
+        assertTrue(sent.length>=12);rule.onNodeWithText(sent,substring=true).assertExists()
+        assertFalse(admin.read(session,vault.generation).toString().contains(sent))
+        rule.onNodeWithTag("kelola-back").performClick()
+        rule.waitUntil(5000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("person-W1").performClick()
+        rule.onAllNodesWithText(sent,substring=true).assertCountEquals(0)
     }
     @Test fun kelolaHomeListsGreenhousesWithStatusAndTheAccountCounts() {
         val server=KelolaServer();var opened:String?=null;var planted:String?=null
@@ -414,8 +438,6 @@ class FinanceAdminUiTest {
             }
         }
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {com.inofarm.jogja.feature.customers.CustomerListScreen(session,vault.generation,com.inofarm.jogja.feature.customers.CustomerRepository(vault,api)) {}}}
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("customers-type-retail").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("customers-type-retail").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Toko Sayur Segar").fetchSemanticsNodes().isNotEmpty()}
         assertTrue("retail" in queries);rule.onNodeWithText("2 transaksi",substring=true).assertExists();shot("customers-retail")
     }
@@ -425,15 +447,16 @@ class FinanceAdminUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("person-W1").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("account-page").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("account-page").performScrollToNode(hasText("Akun sudah punya riwayat, nonaktifkan saja."))
-        rule.onAllNodesWithTag("account-delete").assertCountEquals(0)
+        rule.onNodeWithTag("account-delete").performScrollTo().performClick()
+        rule.onNodeWithText("Pekerja Satu tidak bisa dihapus").assertIsDisplayed()
+        rule.onNodeWithTag("dialog-dismiss").performClick()
+        assertTrue(server.sent.isEmpty())
         rule.onNodeWithTag("kelola-back").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("person-W2").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("person-W2").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("account-page").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("account-page").performScrollToNode(hasTestTag("account-delete"))
-        rule.onNodeWithTag("account-delete").performClick()
-        rule.onNodeWithText("Hapus Akun Salah?").assertIsDisplayed();shot("kelola-account-delete")
+        rule.onNodeWithTag("account-delete").performScrollTo().performClick()
+        rule.onNodeWithText("Hapus akun Akun Salah?").assertIsDisplayed();shot("kelola-account-delete")
         rule.onNodeWithTag("danger-confirm").performClick()
         rule.waitUntil(10000) {server.sent.any {it.second=="users/W2/delete"}}
         val body=server.sent.single {it.second=="users/W2/delete"}.third
@@ -467,7 +490,8 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("customer-row-C1").performClick()
         rule.onNodeWithTag("customer-name").performTextReplacement("Bu Sari")
         Espresso.closeSoftKeyboard();shot("customer-edit")
-        rule.onNodeWithTag("customer-save").performScrollTo().performClick()
+        rule.onNodeWithTag("customer-save").performScrollTo().performClick();assertTrue(sent.isEmpty())
+        rule.onNodeWithTag("customer-confirm").performClick()
         rule.waitUntil(10000) {sent.any {it.first=="customers/C1"}}
         val rename=sent.first {it.first=="customers/C1"}.second
         assertEquals("Bu Sari",rename.getJSONObject("payload").getString("name"));assertEquals(1,rename.getInt("base_version"));assertEquals("update",rename.getString("action"))
@@ -476,10 +500,8 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("customer-toggle").performScrollTo().assertTextContains("Nonaktifkan").performClick()
         rule.waitUntil(10000) {sent.count {it.first=="customers/C1"}==2}
         assertEquals("cancelled",sent.last().second.getJSONObject("payload").getString("record_state"));assertEquals(2,sent.last().second.getInt("base_version"))
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("customer-row-C1").fetchSemanticsNodes().isEmpty()}
-        rule.onNodeWithTag("customers-show-inactive").performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithTag("customer-row-C1").fetchSemanticsNodes().isNotEmpty()}
-        assertTrue(queries.any {it["include_inactive"]=="1"});rule.onNodeWithText("Nonaktif",substring=true).assertExists()
+        rule.waitUntil(10000) {rule.onAllNodesWithText("Nonaktif").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(queries.any {it["include_inactive"]=="1"});rule.onNodeWithTag("customer-row-C1").assertExists()
     }
     @Test fun consumerPriceConflictReloadsTheListAndTheRetryUsesTheFreshVersion() {
         val server=PriceServer();server.conflictOnce=true

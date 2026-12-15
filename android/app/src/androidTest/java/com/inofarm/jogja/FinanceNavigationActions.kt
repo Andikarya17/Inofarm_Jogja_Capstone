@@ -11,6 +11,9 @@ internal typealias FinanceTestRule = AndroidComposeTestRule<ActivityScenarioRule
 
 internal fun FinanceTestRule.configureFinanceEndpoint(endpoint: String) {
     runOnUiThread { ViewModelProvider(activity)[FinanceRuntime::class.java].configuredLoginEndpoint.value = endpoint }
+    // A remembered account shows as a card without an email field; every test signs in with its own address.
+    waitForIdle()
+    if (onAllNodesWithTag("finance-forget-email").fetchSemanticsNodes().isNotEmpty()) onNodeWithTag("finance-forget-email").performScrollTo().performClick()
 }
 
 internal fun FinanceTestRule.waitForFinanceMasterPull() {
@@ -147,7 +150,7 @@ internal fun FinanceTestRule.finishChoice(tag: String) {
 internal fun FinanceTestRule.openFinanceShortcut(tag: String) {
     selectFinanceTab(2)
     waitUntil(15_000) { onAllNodesWithTag("finance-overview").fetchSemanticsNodes().isNotEmpty() }
-    waitUntil(15_000) { runCatching { onNodeWithTag("finance-overview").performScrollToNode(hasTestTag(tag)) }.isSuccess }
+    waitUntil(15_000) { runCatching { onNodeWithTag(tag).performScrollTo() }.isSuccess }
     onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
 }
 

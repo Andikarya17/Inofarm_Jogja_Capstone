@@ -151,7 +151,7 @@ internal fun saleLine(record: LocalRecord, context: CultivationUiState): RecordL
     val (status, tone) = recordStatus(listOf(record), emptyMap())
     val paid = if (due) "Belum lunas" to RowTone.Warn else "Lunas" to RowTone.Good
     val shown = if (status == "Terkirim") paid else status to tone
-    return RecordLine(record.id, draft?.customer?.trim()?.ifBlank { null } ?: draft?.buyerType?.ifBlank { null }?.let(BuyerTypes::label) ?: "Penjualan", detail,
+    return RecordLine(record.id, draft?.customer?.trim()?.ifBlank { null } ?: record.body.filled("customer_name")?.trim() ?: draft?.buyerType?.ifBlank { null }?.let(BuyerTypes::label) ?: "Penjualan", detail,
         record.body.optJSONArray("lines")?.let { rows -> (0 until rows.length()).mapNotNull { rows.getJSONObject(it).filled("greenhouse_name") }.distinct().sorted().joinToString(", ").ifBlank { null } }
             ?: house(listOf(record), context), record.body.filled("recorded_by_name"), record.body.moment(), shown.first, shown.second, RowMark.Sale,
         amount = total?.let { FarmFormat.money(it) }, cancelled = listOf(record).cancelled())

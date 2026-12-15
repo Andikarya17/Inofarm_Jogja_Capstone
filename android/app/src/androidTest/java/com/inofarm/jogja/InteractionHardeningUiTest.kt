@@ -80,10 +80,9 @@ class InteractionHardeningUiTest {
     @Test fun loginOffersTheRememberedEmailAndBukanSayaRemovesIt() {
         LastLoginEmail.save(context, "  Pekerja@Example.Invalid ")
         rule.setContent { InofarmTheme { FinanceLogin(AuthUiState(loading = false), "https://example.invalid/api/v2/") { _, _, _ -> } } }
-        rule.onNodeWithTag("finance-email").assertTextContains("pekerja@example.invalid")
-        rule.onNodeWithTag("finance-login").assertIsNotEnabled()
-        // Password managers find the two fields through these hints.
-        rule.onNodeWithTag("finance-email").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
+        // The remembered account shows as a card; only the password is asked for.
+        rule.onNodeWithTag("login-known").assertExists();rule.onNodeWithTag("finance-email").assertDoesNotExist()
+        // Password managers find the fields through these hints.
         rule.onNodeWithTag("finance-password").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.Password))
         capture("f2-login-remembered-email.png")
 
@@ -91,6 +90,7 @@ class InteractionHardeningUiTest {
         rule.onNodeWithTag("finance-forget-email").assertDoesNotExist()
         rule.onNodeWithTag("finance-email").assert(hasText("pekerja@example.invalid").not())
         assertEquals("", LastLoginEmail.read(context))
+        rule.onNodeWithTag("finance-email").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
 
         // Typing another address never shows the action: nothing is remembered until a login is accepted.
         rule.onNodeWithTag("finance-email").performTextReplacement("lain@example.invalid")
