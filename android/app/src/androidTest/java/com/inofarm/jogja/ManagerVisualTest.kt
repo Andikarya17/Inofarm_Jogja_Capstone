@@ -90,4 +90,20 @@ class ManagerVisualTest {
     }
 
     @Test fun homeLoading() = home("006") { HomeLoading() }
+
+    private fun exampleTasks() = listOf(
+        HomeTask("GH1 belum diukur hari ini", "Sweet Hami · Musim 4 · terakhir 11 Des", "Catat pengukuran", BotanicalIcon.Drop) {},
+        HomeTask("2 catatan pekerja menunggu", "Kegiatan GH1, dikirim kemarin", "Cek", BotanicalIcon.Cek) {},
+        HomeTask("GH2 belum mulai semai", "Masukkan ke musim lalu mulai semai", "Mulai", BotanicalIcon.Gh) {},
+    )
+    @Test fun homeError() {
+        var retried = false
+        home("007") {
+            HomeFailure("Gagal memuat data terbaru. Yang tampil adalah data tersimpan 12 Des, 23.10.") { retried = true }
+            BotanicalShortcuts({}, {}, {}, {})
+            HomeTasks(exampleTasks())
+        }
+        rule.onNodeWithTag("home-retry").performScrollTo().performClick()
+        assertEquals(true, retried)
+    }
 }

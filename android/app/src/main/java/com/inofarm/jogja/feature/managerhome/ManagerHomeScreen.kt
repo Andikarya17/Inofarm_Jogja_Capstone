@@ -197,15 +197,42 @@ internal fun ManagerHomeScreen(
                 else -> "Diperbarui ${snapshot.asOf.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'"))}"
             }) { onPeriodReview(true) } }
         }
-        if (state.message != null || state.cached) item("coverage") { HomeItem(trailing) {
+        if (selection != null && (state.message != null || state.cached)) item("coverage") { HomeItem(trailing) {
             FarmPanel {
                 Text(if (state.cached) "Belum bisa memperbarui. Data yang tampil adalah data tersimpan." else state.message.orEmpty())
                 TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Perbarui") }
             } }
         }
         if (selection == null) {
-            attention()
-            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onExpense, onHarvestProgress, onSeasonReport) }}
+            if (state.message != null || state.cached) item("coverage") {
+                val saved = snapshot?.asOf?.atZone(ActivityDraft.WIB)?.format(DateTimeFormatter.ofPattern("d MMM, HH.mm", Locale.forLanguageTag("id-ID")))
+                HomeFailure(if (state.cached && saved != null) "Gagal memuat data terbaru. Yang tampil adalah data tersimpan $saved."
+                    else state.message ?: "Gagal memuat data terbaru.", onRefresh)
+            }
+            item("shortcuts") { BotanicalShortcuts(onReviewInbox, onHarvestProgress, onExpense, onSeasonReport) }
+            item("home-tasks") {
+                val tasks = buildList {
+                    findings.forEach { finding ->
+                        val id = finding.getString("greenhouse_id")
+                        val name = finding.getString("greenhouse_name")
+                        val period = snapshot?.cards?.find { it.text("id") == id }?.optJSONObject("period")
+                        when (finding.text("type")) {
+                            "measurement_missing_today" -> add(HomeTask("$name belum diukur hari ini",
+                                listOfNotNull(period?.text("variety"), period?.text("season_name")).joinToString(" · "),
+                                "Catat pengukuran", BotanicalIcon.Drop) { onRecordFor(id) })
+                            "period_review" -> add(HomeTask("$name perlu dipilih", "Tetapkan tanam saat ini", "Tetapkan",
+                                BotanicalIcon.Gh) { onSelect(id); onPeriodReview(true) })
+                            else -> add(HomeTask("$name di luar acuan", "PPM ${finding.text("actual").orEmpty()}",
+                                "Lihat", BotanicalIcon.Alert) { onSelect(id) })
+                        }
+                    }
+                    if (reviewsWaiting) add(HomeTask("$reviewCount catatan pekerja menunggu", "Kegiatan dan panen dari pekerja",
+                        "Cek", BotanicalIcon.Cek, onReviewInbox))
+                    if (queued != null) add(HomeTask("Belum terkirim", queued.error?.text("message") ?: "Ada catatan yang perlu dicek.",
+                        "Cek", BotanicalIcon.Warn) { onQueue(queued) })
+                }
+                HomeTasks(tasks)
+            }
             if (snapshot != null) item("cash-hero") { HomeItem(trailing) {
                 CashHero(snapshot, when {
                     state.cached -> "Data tersimpan · ${timeLabel(snapshot.asOf.toString())}"

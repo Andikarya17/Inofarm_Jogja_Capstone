@@ -140,3 +140,88 @@ internal fun HomeLoading() {
         Text("Memuat data kebun…", Modifier.fillMaxWidth().padding(vertical = 16.dp), style = Type.saleDetail, color = c.muted, textAlign = TextAlign.Center)
     }
 }
+
+@Composable
+internal fun HomeFailure(message: String, retry: () -> Unit) {
+    val c = botanical
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp)
+        .background(c.errorContainer, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Glyph.Cloudoff.Draw(20, c.error)
+        Text(message, Modifier.weight(1f), color = c.error, style = Type.chip, fontWeight = FontWeight.Normal)
+        Text("Coba lagi", Modifier.widthIn(max = 90.dp).testTag("home-retry")
+            .clickable(role = Role.Button, onClick = retry).padding(horizontal = 4.dp, vertical = 6.dp),
+            color = c.error, style = Type.action, textDecoration = TextDecoration.Underline)
+    }
+}
+
+@Composable
+internal fun BotanicalShortcuts(review: () -> Unit, harvest: () -> Unit, expense: () -> Unit, report: () -> Unit) {
+    val c = botanical
+    val columns = if (LocalDensity.current.fontScale > 1.15f) 2 else 4
+    val labels = listOf("Cek catatan", "Rekap panen", "Pengeluaran", "Laporan\nmusim")
+    val icons = listOf(Glyph.Cek, Glyph.Rekap, Glyph.Expense, Glyph.Doc)
+    val fills = listOf(c.sage, c.honey, c.terra, c.sky)
+    val inks = listOf(c.ink, c.onHoney, c.onTerra, c.onSky)
+    val tags = listOf("manager-review-inbox", "manager-home-harvest-progress", "manager-expense", "manager-home-season-report")
+    val actions = listOf(review, harvest, expense, report)
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp, start = 10.dp, end = 10.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        labels.indices.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { i ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).testTag(tags[i])
+                        .clickable(role = Role.Button, onClick = actions[i]), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(62.dp).background(fills[i], CircleShape), contentAlignment = Alignment.Center) {
+                            icons[i].Draw(32, inks[i], line = true)
+                        }
+                        Text(labels[i], Modifier.padding(top = 8.dp), style = Type.label.copy(lineHeight = 16.25.sp),
+                            color = c.ink, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+internal data class HomeTask(val title: String, val detail: String, val link: String, val icon: Glyph, val action: () -> Unit)
+
+@Composable
+internal fun HomeTasks(tasks: List<HomeTask>) {
+    if (tasks.isEmpty()) return
+    val c = botanical
+    val large = LocalDensity.current.fontScale > 1.15f
+    Column(Modifier.padding(horizontal = 20.dp).padding(top = 26.dp)) {
+        Text("Perlu perhatian hari ini", Modifier.padding(bottom = 12.dp).semantics { heading() }, style = Type.heading, color = c.ink)
+        BotanicalPanel {
+            tasks.forEachIndexed { index, task ->
+                if (index > 0) HorizontalDivider(color = c.outline)
+                val primary = task.icon == Glyph.Drop
+                val review = task.icon == Glyph.Cek
+                val inline = !primary && !large && task.link.length <= 8
+                val clickable = if (task.link.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClick = task.action)
+                Row(Modifier.fillMaxWidth().then(if (review) Modifier.testTag("manager-attention-review") else Modifier)
+                    .then(clickable).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    when {
+                        primary -> BotanicalMedal(task.icon, c.terra, c.onTerra)
+                        review || task.icon == Glyph.Check -> BotanicalMedal(task.icon)
+                        else -> BotanicalMedal(task.icon, c.honey, c.onHoney)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, style = Type.action, color = c.ink)
+                        Text(task.detail, Modifier.padding(top = 2.dp), style = Type.saleDetail, color = c.muted)
+                        if (!inline && task.link.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Box(Modifier.heightIn(min = 48.dp).background(c.primary, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 18.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(task.link, style = Type.action, color = c.onPrimary)
+                            }
+                        }
+                    }
+                    if (inline && task.link.isNotEmpty()) Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        Text(task.link, style = Type.action, color = c.ink, textDecoration = TextDecoration.Underline)
+                    }
+                }
+            }
+        }
+    }
+}
