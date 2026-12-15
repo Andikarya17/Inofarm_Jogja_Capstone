@@ -340,7 +340,7 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
     var openStage by rememberSaveable(entry.id) { mutableStateOf(entry.stage.isNotBlank()) }
     var openNotes by rememberSaveable(entry.id) { mutableStateOf(entry.notes.isNotBlank()) }
     BotanicalForm(if (entry.editing) "Ubah isian" else "Catat kegiatan", 1, busy, cancel, review, "botanical-activity",
-        errors = errors, message = message, scrollKey = "activity-${entry.id}", errorTag = "entry-validation", liveErrors = true, top = 8.dp) {
+        errors = errors, message = message, scrollKey = "activity-${entry.id}", errorTag = "entry-validation", liveErrors = true) {
         BotanicalScope(scope, detail)
         if (entry.scheduleId.isNotBlank()) {
             val type = ActivityType.entries.find { it.wire == entry.scheduleType }?.label ?: "Kegiatan"

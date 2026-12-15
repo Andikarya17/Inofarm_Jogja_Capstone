@@ -33,7 +33,7 @@ class BotanicalActivityTest : BotanicalScreens() {
         spray = { BotanicalSpray(entry, errors, spray, varieties, { null }) { change -> entry = change(entry) } })
 
     @Test fun form() {
-        screen("014", 1543) { Form() }
+        screen("014", 1554) { Form() }
         rule.onNodeWithTag("entry-age-basis-option-hss").performScrollTo().performClick()
         rule.onNodeWithTag("entry-age-day").performScrollTo().performTextInput("9")
         rule.onNodeWithTag("entry-ec").performScrollTo().performTextReplacement("1.8")
@@ -65,7 +65,7 @@ class BotanicalActivityTest : BotanicalScreens() {
     @Test fun spraying() {
         entry = aged.copy(measurements = listOf(MeasurementDraft()), sprayOpen = true, sprayPeriod = "morning", sprayGroups = setOf(a, b),
             spray = listOf(MaterialDraft(m1, quantity = "1", unitName = "mL"), MaterialDraft(m2, quantity = "2", unitName = "gram")))
-        screen("017", 2035) { Form() }
+        screen("017", 2046) { Form() }
         rule.onNodeWithTag("entry-spray-group-$a").performScrollTo().performClick()
         assertEquals(setOf(a), entry.sprayGroups)
         rule.onNodeWithTag("entry-spray-remove-1").performScrollTo().performClick()
@@ -80,7 +80,7 @@ class BotanicalActivityTest : BotanicalScreens() {
     @Test fun nutrition() {
         entry = aged.copy(measurements = listOf(MeasurementDraft()), abMixQuantity = "2", abMixUnit = "L", sprayOpen = true, sprayPeriod = "morning",
             sprayGroups = setOf(a, b), spray = listOf(MaterialDraft(m1, quantity = "0,5", unitName = "L")))
-        screen("132", 1966) { Form() }
+        screen("132", 1977) { Form() }
         rule.onNodeWithTag("entry-nutrition-name-0").performScrollTo().performTextInput("Kalsium 200 gram")
         assertEquals(MaterialDraft(name = "Kalsium", quantity = "200", unitName = "gram"), entry.nutrition.single())
         rule.onNodeWithTag("entry-ab-mix-unit-option-mL").performScrollTo().performClick()
@@ -93,7 +93,7 @@ class BotanicalActivityTest : BotanicalScreens() {
     @Test fun limits() {
         entry = aged.copy(measurements = listOf(MeasurementDraft("before_injection", "18", ph = "15")))
         errors = EntryRules.formats(entry)
-        screen("133", 1592) { Form() }
+        screen("133", 1603) { Form() }
         assertEquals(setOf("measurements.0.manual_ec", "measurements.0.manual_ph"), errors.keys)
     }
 }
