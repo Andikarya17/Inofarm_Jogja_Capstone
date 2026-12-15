@@ -1129,7 +1129,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         tab == 5 -> ManagerBar("Riwayat", null, null, theme = true)
         tab == 4 -> ManagerBar("Keuangan", null, null, theme = true)
         tab == 6 -> ManagerBar("Kelola", null, null)
-        tab == 1 -> ManagerBar("Cek catatan", null, { if (reviewActivity != null) reviewActivity = null else tab = 0 },
+        tab == 1 -> ManagerBar("Cek catatan pekerja", null, { if (reviewActivity != null) reviewActivity = null else tab = 0 },
             if (reviewActivity != null) "Kembali ke daftar" else "Kembali ke Beranda")
         else -> null
     }
