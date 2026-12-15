@@ -41,6 +41,30 @@ internal object FinanceDeviceData {
             rows("asset", "Beli aset", context.assets.filter { it.live() && it.word("expense_id") in bought }, "cost", "in_service_date") { it.word("name") }
     }
 
+    /** Assets with a quarter of their yearly depreciation, what closed seasons booked, and what the running ones will book. */
+    fun depreciation(context: CultivationUiState, allocations: List<JSONObject>, seasons: List<com.inofarm.jogja.feature.farmseason.FarmSeason>, today: LocalDate): DepreciationView {
+        val names = context.greenhouses.associate { it.optString("id") to it.optString("name") }
+        fun JSONObject.ends(): LocalDate? = day(word("in_service_date"))?.plusYears(optLong("life_years", 0))
+        fun JSONObject.quarter(): BigDecimal? = optInt("life_years", 0).takeIf { it > 0 && ends()?.isAfter(today) == true }
+            ?.let { (money("cost") - money("residual_value")).divide(BigDecimal(it * 4), 2, java.math.RoundingMode.HALF_UP) }
+        val owned = context.assets.filter { it.live() }
+        // One purchase for several greenhouses is stored as one asset each; it reads as one row.
+        val rows = owned.groupBy { listOf(it.word("name"), it.word("in_service_date"), it.optInt("life_years").toString()) }.values.map { same ->
+            val one = same.first()
+            DepreciationAsset(one.optString("id"), one.word("name") ?: "Aset", listOf(rupiah(same.fold(BigDecimal.ZERO) { a, r -> a + r.money("cost") }), "${one.optInt("life_years")} tahun",
+                same.mapNotNull { names[it.optString("greenhouse_id")] }.distinct().sorted().joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · "), same.mapNotNull { it.quarter() }.takeIf { it.isNotEmpty() }?.fold(BigDecimal.ZERO, BigDecimal::add))
+        }.sortedBy { it.name }
+        val farmOf = context.seasons.associate { it.optString("id") to it.word("farm_season_id") }
+        val booked = allocations.filter { it.live() }.groupBy { farmOf[it.optString("season_id")] }
+        fun total(id: String) = booked[id].orEmpty().fold(BigDecimal.ZERO) { a, r -> a + r.money("amount") }
+        return DepreciationView(rows, seasons.sortedBy { it.startDate }.filter { !it.open && total(it.id).signum() > 0 }.map { "${it.name} · ditutup ${day(it.closedAt)?.let { d -> com.inofarm.jogja.core.design.FarmFormat.date(d.toString()) } ?: ""}".trim() to total(it.id) },
+            seasons.sortedBy { it.startDate }.filter { it.open }.mapNotNull { farm ->
+                val houses = farm.members.map { it.greenhouseId }.toSet()
+                val sum = owned.filter { it.optString("greenhouse_id") in houses }.mapNotNull { it.quarter() }.fold(BigDecimal.ZERO, BigDecimal::add)
+                if (sum.signum() > 0) "${farm.name} · dicatat saat ditutup" to sum else null
+            })
+    }
+
     /** "Sweet Hami 6,5 kg (layak 4,5 kg, cacat 2 kg)" per variety, or "0 kg". */
     fun stockText(context: CultivationUiState, stock: SaleStock, farmSeasonId: String): String = context.seasons.filter { it.word("farm_season_id") == farmSeasonId }.flatMap { stock.options(it.optString("id")) }
         .groupBy { it.varietyName.ifBlank { "Melon" } }.map { (name, rows) ->

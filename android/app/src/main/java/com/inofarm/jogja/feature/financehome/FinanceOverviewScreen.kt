@@ -35,7 +35,7 @@ internal object FinanceChart {
     val CostTrack = Color(0xFFECEFE2)
 }
 
-private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
+private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COMPARE, DEPRECIATION }
 
 /**
  * Manager Keuangan tab per Musim ke-n (25 Nov 2026, artboard KeuanganMusim): the season's standard cost (TC, FC, VC),
@@ -56,7 +56,11 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     /** Month cash, payments already made and what else comes from the device; see [FinanceView]. */
     cash: FinanceCash? = null, paid: (String) -> List<PaidRow> = { emptyList() }, stock: (String) -> BigDecimal? = { null }, houses: Map<String, String> = emptyMap(),
     stockText: (String) -> String? = { null },
-    onSpend: () -> Unit = {}, onDepreciation: () -> Unit = {}, onCompare: () -> Unit = {},
+    onSpend: () -> Unit = {},
+    /** Farm seasons with their closing day and harvest; without it Bandingkan musim cannot read the harvest. */
+    farmSeasons: com.inofarm.jogja.feature.farmseason.FarmSeasonRepository? = null,
+    /** Assets and booked depreciation from this phone, given the farm seasons. */
+    depreciation: suspend (List<com.inofarm.jogja.feature.farmseason.FarmSeason>) -> DepreciationView = { DepreciationView(emptyList(), emptyList(), emptyList()) },
     /** Grows when the Keuangan tab is tapped again; the overview then returns to its first page. */
     rootRequest: Int = 0,
     /** Picks the record kind the real-cost ledger opens on (the four buttons on the Biaya nyata card). */
@@ -111,11 +115,13 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     var seenRoot by rememberSaveable { mutableIntStateOf(rootRequest) }
     LaunchedEffect(rootRequest) { if (rootRequest != seenRoot) { seenRoot = rootRequest; page = FinancePage.OVERVIEW } }
     BackHandler(page != FinancePage.OVERVIEW) { page = if (page == FinancePage.LEDGER) ledgerReturn else FinancePage.OVERVIEW }
-    val fullScreen = page in setOf(FinancePage.COSTS, FinancePage.CUSTOMERS, FinancePage.SALES)
+    val fullScreen = page in setOf(FinancePage.COSTS, FinancePage.CUSTOMERS, FinancePage.SALES, FinancePage.COMPARE, FinancePage.DEPRECIATION)
     DisposableEffect(fullScreen) {
         onFullScreen(fullScreen)
         onDispose { onFullScreen(false) }
     }
+    // The phone's copy answers without a connection.
+    suspend fun seasonList() = farmSeasons?.let { seasons -> runCatching { seasons.list(session, ticket) }.getOrNull() ?: seasons.cached(session, ticket) }?.seasons.orEmpty()
     // The root shows the sale detail over this screen, so the page stays where it is and Back returns to the list.
     val openSale: ((String) -> Unit)? = onOpenSale
     when (page) {
@@ -124,6 +130,8 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
         FinancePage.CUSTOMERS -> com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customers) { page = if (buyersFromSales) FinancePage.SALES else FinancePage.OVERVIEW; buyersFromSales = false }
         FinancePage.SALES -> SeasonSalesScreen(overview?.selected, loadSales, { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, openSale, { buyersFromSales = true; page = FinancePage.CUSTOMERS }, { onRecordSale(overview?.selected?.farmSeasonId.orEmpty()) }, stockText,
             salesFilter, { salesFilter = it }, refresh, error.takeIf { overview == null }, { customers.count(session, ticket) }) { reload++ }
+        FinancePage.COMPARE -> SeasonCompareScreen(overview?.seasons.orEmpty(), { requireNotNull(farmSeasons).harvestSummary(session, ticket, it) }, { id -> paid(id).fold(BigDecimal.ZERO) { sum, row -> sum + row.amount } }) { page = FinancePage.OVERVIEW }
+        FinancePage.DEPRECIATION -> DepreciationScreen({ depreciation(seasonList()) }, refresh) { page = FinancePage.OVERVIEW }
         FinancePage.OVERVIEW -> {
             val shown = overview
             val current = shown?.selected
@@ -144,10 +152,10 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
                 loading, error ?: missing, stale, exports != null),
                 FinanceActions(onSpend, { onRecordSale(current?.farmSeasonId.orEmpty()) }, { if (it != farmSeason) unreadable = null; farmSeason = it }, { chartSeason = it }, { page = FinancePage.COSTS }, { page = FinancePage.SALES }, { page = FinancePage.CUSTOMERS },
                     { row -> onLedgerKind(if (row.asset) com.inofarm.jogja.core.contracts.RecordKind.ASSET.wire else com.inofarm.jogja.core.contracts.RecordKind.EXPENSE.wire); ledgerReturn = FinancePage.OVERVIEW; page = FinancePage.LEDGER },
-                    onDepreciation, onSeasonReports, onCompare, onFarmFeasibility, { exportOpen = true }, { reload++ }))
+                    { page = FinancePage.DEPRECIATION }, onSeasonReports, { page = FinancePage.COMPARE }, onFarmFeasibility, { exportOpen = true }, { reload++ }))
         }
     }
-    if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.seasons.orEmpty(), overview?.selected?.farmSeasonId) { exportOpen = false }
+    if (exportOpen && exports != null) SeasonExportFlow(session, ticket, exports, overview?.seasons.orEmpty(), overview?.selected?.farmSeasonId, { seasonList().associate { it.id to it.closedAt } }) { exportOpen = false }
 }
 
 @Composable internal fun FinanceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

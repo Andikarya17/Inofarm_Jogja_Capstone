@@ -87,6 +87,9 @@ class AssetRepository(val vault:FinanceSessionVault,private val store:LocalFinan
             .sortedByDescending { it.periodStart }
     }
 
+    /** Every depreciation allocation on this phone, of any greenhouse. */
+    suspend fun allocations(session: FinanceSession): List<JSONObject> = withContext(Dispatchers.IO) { store.cachedAll(session.scope.key, "depreciation_allocation") }
+
     companion object {
         /** A record the Catat aset form opens: an asset bought through it, or a local draft of that form. */
         fun isBuy(record: com.inofarm.jogja.core.database.LocalRecord): Boolean = record.kind == "asset" &&
