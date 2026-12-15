@@ -1,6 +1,13 @@
 package com.inofarm.jogja
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.inofarm.jogja.feature.managerhome.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -54,4 +61,33 @@ class ManagerVisualTest {
             assertEquals(key, action)
         }
     }
+
+    private fun home(id: String, pending: Int = 0, body: @Composable () -> Unit) {
+        var action = ""
+        show {
+            Column(Modifier.fillMaxSize().background(botanical.background).testTag("home")) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    BotanicalGreeting("Pengelola", java.time.ZonedDateTime.parse("2026-12-13T08:00:00+07:00"), pending, false,
+                        { action = "profile" }, { action = "queue" })
+                    body()
+                }
+                ManagerNavigation(0, { action = "tab-$it" }, { action = "record" }, true)
+            }
+        }
+        capture(id, "home")
+        rule.onNodeWithTag("theme-toggle").performClick()
+        capture("$id-dark", "home")
+        rule.onNodeWithTag("finance-account").performClick()
+        assertEquals("profile", action)
+        rule.onNodeWithTag("finance-tab-2").performClick()
+        assertEquals("tab-2", action)
+        rule.onNodeWithTag("finance-record-fab").performClick()
+        assertEquals("record", action)
+        if (pending > 0) {
+            rule.onNodeWithTag("finance-unsent").performClick()
+            assertEquals("queue", action)
+        }
+    }
+
+    @Test fun homeLoading() = home("006") { HomeLoading() }
 }

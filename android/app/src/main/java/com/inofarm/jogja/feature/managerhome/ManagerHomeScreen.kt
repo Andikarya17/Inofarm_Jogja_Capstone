@@ -72,6 +72,7 @@ internal fun ManagerHomeScreen(
     seasonActions: @Composable (JSONObject) -> Unit,
     onDesignate: suspend (String?, String) -> Unit,
     reviewCount: Int? = null,
+    overviewHeader: @Composable () -> Unit = {},
     onExpense: () -> Unit = {},
     onReviewInbox: () -> Unit = {},
     onAddGreenhouse: () -> Unit = {},
@@ -170,8 +171,15 @@ internal fun ManagerHomeScreen(
     LazyColumn(
         Modifier.fillMaxSize().graphicsLayer { alpha = appearance.value }.testTag("finance-home-list"),
         state = if (snapshot == null) placeholderList else list,
-        contentPadding = padding, verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
+        contentPadding = if (selection == null) PaddingValues(bottom = 32.dp) else padding, verticalArrangement = Arrangement.spacedBy(if (selection == null) 0.dp else FarmSpace.Medium),
     ) {
+        if (selection == null) {
+            item("greeting") { overviewHeader() }
+            if (snapshot == null && state.loading) {
+                item("loading") { HomeLoading() }
+                return@LazyColumn
+            }
+        }
         if (selection != null && selected != null) item("hero") {
             if (opening != null) LaunchedEffect(Unit) { opening.play(selection) }
             val surface = MaterialTheme.colorScheme.surface
