@@ -301,4 +301,30 @@ class ManagerVisualTest {
         assertEquals("false", form.values["active"])
         assertEquals(true, reviewed)
     }
+    @Test fun varietyEditor() {
+        val rows = listOf("Sweet Hami", "Yellow Hami", "Golden Aroma", "Inthanon").mapIndexed { i, name ->
+            org.json.JSONObject().put("id", "$i").put("name", name).put("active", true).put("description",
+                listOf("Melon jaring, daging hijau · dipakai 20 catatan", "Kulit kuning · dipakai 6 catatan", "Uji coba di GH1 · dipakai 2 catatan", "belum dipakai")[i])
+        }
+        var form by mutableStateOf(AdminForm(AdminResource.VARIETY, "3", 1L, values = mapOf("name" to "Inthanon", "active" to "true")))
+        var deleted = false
+        show {
+            Box(Modifier.fillMaxSize().testTag("variety-editor")) {
+                BotanicalMasterList(AdminResource.VARIETY, "semua GH", AdminState(AdminResource.VARIETY, "gh", rows, listChecked = true),
+                    {}, {}, {}, {}, {})
+                Box(Modifier.matchParentSize().background(botanical.scrim))
+                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()) {
+                    BotanicalMasterEditor(AdminResource.VARIETY, form, rows.last(), false, false, false, {},
+                        { key, value -> form = form.copy(values = form.values + (key to value)) }, {}, {}, { deleted = true })
+                }
+            }
+        }
+        capture("089", "variety-editor")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("089-dark", "variety-editor")
+        rule.onNodeWithTag("admin-reason").performScrollTo().performTextInput("Nama disesuaikan")
+        rule.runOnIdle { assertEquals("Nama disesuaikan", form.values["reason"]) }
+        rule.onNodeWithTag("admin-delete").performScrollTo().performClick()
+        assertEquals(true, deleted)
+    }
 }

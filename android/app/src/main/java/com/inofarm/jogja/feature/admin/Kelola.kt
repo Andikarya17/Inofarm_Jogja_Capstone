@@ -804,7 +804,7 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
     val action = when { form.version == null -> "Tambah"; form.action == "close" -> "Tutup"; form.action == "reopen" -> "Buka kembali"; else -> "Ubah" }
     val context = listOf(greenhouseName.takeIf { form.resource != AdminResource.USER && form.resource != AdminResource.GREENHOUSE }.orEmpty(),
         form.values["name"].orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
-    val botanicalEditor = form.resource == AdminResource.MATERIAL && keys == null && !showSummary
+    val botanicalEditor = form.resource in setOf(AdminResource.MATERIAL, AdminResource.VARIETY) && keys == null && !showSummary
     if (botanicalEditor) {
         val stored = state.rows.firstOrNull { it.optString("id") == form.id }
         com.inofarm.jogja.core.design.BotanicalSheet(state.busy, vm::requestCancel) {
