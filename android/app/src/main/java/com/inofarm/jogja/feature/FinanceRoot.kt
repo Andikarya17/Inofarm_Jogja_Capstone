@@ -337,6 +337,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             onOpenGreenhouse = { id -> farmSeasonNav = farmSeasonNav.openGreenhouse(); wizardTarget = id to false; wizardOpen = null },
             onRecord = { id -> farmSeasonNav = farmSeasonNav.openGreenhouse(); wizardTarget = id to true; wizardOpen = null },
             onClose = { wizardOpen = null }, plantIn = plantIn, farmSeasons = runtime.farmSeasons,
+            varieties = contextState.varieties, houseNames = contextState.greenhouses.map { it.optString("name") },
             onCreateSeason = { id -> wizardOpen = null; farmSeasonNav = farmSeasonNav.startCreate(id) })
     }
     if(authState.session!=null && !authState.loading && authState.error!=null) AlertDialog(onDismissRequest=auth::clearError,title={Text("Belum keluar")},text={Text(authState.error!!)},confirmButton={TextButton(onClick=auth::clearError) {Text("Kembali ke isian")}})

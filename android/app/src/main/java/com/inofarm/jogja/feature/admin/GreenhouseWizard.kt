@@ -1,5 +1,6 @@
 package com.inofarm.jogja.feature.admin
 
+import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.alpha
 import com.inofarm.jogja.feature.FarmFormBar
@@ -46,9 +47,6 @@ import com.inofarm.jogja.feature.farmseason.FarmSeasonRepository
 import com.inofarm.jogja.core.design.FarmFormat
 import com.inofarm.jogja.feature.FarmContextStrip
 
-/** The "Nanti saja" chip: the new greenhouse is saved without a season and without sowing. */
-private const val LATER = "later"
-
 /** A join failure already worded for the manager. */
 private class JoinFailure(val text: String) : Exception(text)
 
@@ -70,11 +68,16 @@ internal object WizardRules {
             open?.optString("start_date").orEmpty())
     }
 
-    fun greenhouseNameError(name: String): String? = when {
+    /** [taken] are the other greenhouses: "GH 1" next to "GH1" is refused because the two read the same. */
+    fun greenhouseNameError(name: String, taken: List<String> = emptyList()): String? = when {
         name.isBlank() -> "Isi nama greenhouse."
+        name.none(Char::isLetter) -> "Nama greenhouse harus memuat huruf, tidak boleh hanya angka atau simbol."
+        taken.any { key(it) == key(name) } -> "Nama ini mirip dengan ${taken.first { key(it) == key(name) }} yang sudah ada. Pakai nama lain."
         name.trim().length > 150 -> "Nama maksimal 150 karakter."
         else -> null
     }
+
+    private fun key(name: String) = name.filterNot(Char::isWhitespace).lowercase()
 
     /** One planting per variety, 1 or 2 varieties (Inofarm 2.4). [varieties] holds name to plant count. */
     fun plantingErrors(varieties: List<Pair<String, String>>, sowing: String, transplant: String): Map<String, String> = buildMap {
@@ -85,7 +88,9 @@ internal object WizardRules {
                 varieties.take(index).any { it.first.trim().equals(name.trim(), ignoreCase = true) } ->
                     put("variety$index", "Nama varietas kedua harus berbeda dari yang pertama.")
             }
-            if (population.toIntOrNull()?.let { it >= 0 } != true) put("population$index", "Isi jumlah tanaman sebagai angka bulat.")
+            val plants = population.trim().toIntOrNull()
+            if (plants == null || plants < 1) put("population$index", "Isi jumlah tanaman ${name.trim()}.".replace(" .", "."))
+            else if (plants > 100_000) put("population$index", "Populasi paling banyak 100.000 tanaman.")
         }
         val sown = runCatching { LocalDate.parse(sowing) }.getOrNull()
         if (sown == null) put("sowing", "Pilih tanggal semai dari kalender.")
@@ -99,16 +104,12 @@ internal object WizardRules {
 }
 
 /**
- * Two steps: greenhouse, then first planting (optional) with one or two varieties planted together. Each variety
- * becomes a planting group named after it, which the recording screens never show. Workers need no assignment
- * (17 Nov 2026), so there is no worker step. Each step saves as soon as the user continues, so a failure leaves
- * earlier steps intact. Operation ids are reused on retry.
+ * Tambah greenhouse (no [plantIn]) and Mulai semai ([plantIn]): one filled page and its Ringkasan each. Nothing is sent
+ * before Simpan on the Ringkasan; the operations then run in order and keep their ids, so a retry after a lost
+ * connection never makes a second greenhouse or planting.
  *
- * Musim kebun (30 Nov 2026): the planting goes into the season the greenhouse takes part in; this screen never creates
- * a season. A new greenhouse joins a running season chosen on step 2 ("Masukkan ke musim", or "Nanti saja" to skip
- * sowing) through [farmSeasons], the app's one shared repository. [plantIn] without a membership shows "belum masuk
- * musim": "Masukkan ke musim berjalan" offers the same season choice here, and "Buat musim baru" calls [onCreateSeason]
- * with the greenhouse id, for the host to open Buat musim with that greenhouse chosen (hidden while it is null).
+ * A greenhouse outside every running season picks one here before sowing; "Buat musim" calls [onCreateSeason].
+ * [onGreenhouseSaved] is set by Buat musim, which adds the new greenhouse to its own list, so no season is asked.
  */
 @Composable
 fun GreenhouseWizardHost(
@@ -118,332 +119,160 @@ fun GreenhouseWizardHost(
     onOpenGreenhouse: (String) -> Unit,
     onRecord: (String) -> Unit,
     onClose: () -> Unit,
-    /** Start planting in an existing greenhouse: only the planting step is shown. */
     plantIn: PlantIn? = null,
     farmSeasons: FarmSeasonRepository? = null,
     onCreateSeason: ((greenhouseId: String) -> Unit)? = null,
     onGreenhouseSaved: ((String, String) -> Unit)? = null,
+    /** Variety rows of every greenhouse on the device; the chips list their names once. */
+    varieties: List<JSONObject> = emptyList(),
+    /** Names already taken, for the "GH 1" and "GH1" check. */
+    houseNames: List<String> = emptyList(),
 ) {
     if (session.role != UserRole.MANAGER) { LaunchedEffect(Unit) { onClose() }; return }
     val ticket = repository.vault.generation
     val scope = rememberCoroutineScope()
-    var step by rememberSaveable { mutableIntStateOf(if (plantIn != null) 2 else 1) }
-    var finished by rememberSaveable { mutableStateOf(false) }
+    var reviewing by rememberSaveable { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var fieldErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val today = remember { LocalDate.now(ActivityDraft.WIB).toString() }
-
-    val ghId = rememberSaveable { plantIn?.greenhouseId ?: UUID.randomUUID().toString() }
-    var ghDone by rememberSaveable { mutableStateOf(plantIn != null) }
+    // Ids by purpose ("house", "variety:Inthanon", "group:Inthanon"), and the steps the server has already accepted.
+    val ids = rememberSaveable { HashMap<String, String>() }
+    val done = rememberSaveable { HashSet<String>() }
+    fun idOf(key: String) = ids.getOrPut(key) { UUID.randomUUID().toString() }
+    val house = plantIn?.greenhouseId ?: idOf("house")
     var name by rememberSaveable { mutableStateOf(plantIn?.name.orEmpty()) }
-
-    // The greenhouse's own season row inside the farm season; set once the greenhouse is a member.
-    var seasonId by rememberSaveable { mutableStateOf(plantIn?.seasonId) }
-    var seasonName by rememberSaveable { mutableStateOf(plantIn?.seasonName.orEmpty()) }
-    var seasonStart by rememberSaveable { mutableStateOf(plantIn?.seasonStart.orEmpty()) }
-    // The running farm season picked on the chips, or [LATER]; null until the list has loaded.
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    var joining by rememberSaveable { mutableStateOf(false) }
-    var running by remember { mutableStateOf<List<FarmSeason>?>(null) }
-    var seasonsFailed by remember { mutableStateOf(false) }
-    var reloadSeasons by remember { mutableIntStateOf(0) }
-    val varietyIds = rememberSaveable { listOf(UUID.randomUUID().toString(), UUID.randomUUID().toString()) }
-    val groupIds = rememberSaveable { listOf(UUID.randomUUID().toString(), UUID.randomUUID().toString()) }
-    var varietyDone by rememberSaveable { mutableStateOf(listOf(false, false)) }
-    var groupDone by rememberSaveable { mutableStateOf(listOf(false, false)) }
-    var periodDone by rememberSaveable { mutableStateOf(false) }
-    var names by rememberSaveable { mutableStateOf(listOf("", "")) }
-    var populations by rememberSaveable { mutableStateOf(listOf("", "")) }
-    var twoVarieties by rememberSaveable { mutableStateOf(false) }
+    var season by rememberSaveable { mutableStateOf<String?>(null) }
+    var seasonTouched by rememberSaveable { mutableStateOf(false) }
+    var seasonRow by rememberSaveable { mutableStateOf(plantIn?.seasonId) }
+    var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val plants = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
+        save = { map -> map.flatMap { listOf(it.key, it.value) } },
+        restore = { flat -> mutableStateMapOf<String, String>().also { map -> flat.chunked(2).forEach { map[it[0]] = it[1] } } })) { mutableStateMapOf() }
     var sowing by rememberSaveable { mutableStateOf(today) }
     var transplant by rememberSaveable { mutableStateOf("") }
-    val scroll = rememberScrollState()
-    LaunchedEffect(error) { if (error != null) scroll.animateScrollTo(0) }
-    LaunchedEffect(step) { fieldErrors = emptyMap() }
-    // A rejected step answers with the same short buzz as the other manager forms (UI audit 28 Nov 2026, U2).
-    val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
-    LaunchedEffect(fieldErrors.isNotEmpty()) { if (fieldErrors.isNotEmpty()) haptics.reject() }
-
+    var running by remember { mutableStateOf<List<FarmSeason>?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
     val operations = remember { mutableMapOf<String, JSONObject>() }
 
-    // Running farm seasons for the chips; only read while the greenhouse still needs a season.
     // The state writes stay on the main thread: a test's effect dispatcher can resume on the IO thread, and a write from
     // there may not schedule a recomposition.
-    LaunchedEffect(reloadSeasons, seasonId == null) { withContext(Dispatchers.Main.immediate) {
-        if (seasonId != null) return@withContext
-        val repository = farmSeasons ?: run { running = emptyList(); return@withContext }
-        seasonsFailed = false
-        val list = try { repository.list(session, ticket).seasons.filter { it.open } }
+    LaunchedEffect(reload) { withContext(Dispatchers.Main.immediate) {
+        val source = farmSeasons ?: run { running = emptyList(); return@withContext }
+        val list = try { source.list(session, ticket).seasons.filter { it.open } }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { seasonsFailed = true; repository.runCatching { cached(session, ticket)?.seasons?.filter { it.open } }.getOrNull() }
+            catch (failure: Exception) {
+                error = "Daftar musim belum terbaca. Periksa internet, lalu buka lagi."
+                source.runCatching { cached(session, ticket)?.seasons?.filter { it.open } }.getOrNull()
+            }
         running = list.orEmpty()
-        if (chosen == null || (chosen != LATER && running.orEmpty().none { it.id == chosen }))
-            chosen = running.orEmpty().firstOrNull()?.id ?: if (plantIn == null) LATER else null
+        if (!seasonTouched || running.orEmpty().none { it.id == season }) season = running.orEmpty().firstOrNull()?.id
     } }
 
     // An operation is reused only while its payload is identical (a lost-response retry); edited fields get a fresh one.
-    suspend fun send(form: AdminForm, password: String = ""): JSONObject? {
-        val key = form.id + "|" + form.payload(password).toString()
-        val operation = operations.getOrPut(key) { repository.buildOperation(session, ticket, form, password) }
-        return try {
-            repository.sendOperation(session, ticket, form, operation)
-        } catch (failure: FinanceApiFailure) {
-            if (failure.code == "entity_exists") null else throw failure
-        }
+    suspend fun send(step: String, form: AdminForm) {
+        if (step in done) return
+        val operation = operations.getOrPut(form.id + "|" + form.payload("").toString()) { repository.buildOperation(session, ticket, form, "") }
+        try { repository.sendOperation(session, ticket, form, operation) }
+        catch (failure: FinanceApiFailure) { if (failure.code != "entity_exists") throw failure }
+        done += step
     }
 
-    fun run(label: String, work: suspend () -> Unit) {
+    /** Joins the chosen running season. "already_member" after a lost response means the earlier attempt went through. */
+    suspend fun join(target: FarmSeason) {
+        val source = farmSeasons ?: throw JoinFailure("Daftar musim belum terbaca. Tutup lalu buka lagi.")
+        val joined = try { source.addMembers(session, ticket, target, listOf(house)) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) {
+                if ((failure as? FinanceApiFailure)?.code == "already_member") source.show(session, ticket, target.id)
+                else {
+                    if ((failure as? FinanceApiFailure)?.code in setOf("version_conflict", "greenhouse_in_open_season", "farm_season_closed")) reload++
+                    throw JoinFailure(if (failure is java.io.IOException) "Butuh koneksi internet untuk menyimpan musim." else FarmSeasonErrors.message(failure))
+                }
+            }
+        seasonRow = joined.members.firstOrNull { it.greenhouseId == house && it.open }?.seasonId
+            ?: throw JoinFailure("Greenhouse belum tercatat di ${joined.name}. Muat ulang lalu coba lagi.")
+    }
+
+    fun run(work: suspend () -> Unit) {
         if (busy) return
-        busy = true; error = null; progress = label
+        busy = true; error = null
         scope.launch(Dispatchers.Main.immediate) {
             try { work() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: JoinFailure) { error = failure.text }
-            catch (failure: Exception) {
-                error = if (failure is java.io.IOException) "Tidak ada koneksi. Isian tetap di layar; coba lagi." else userMessage(failure)
-            }
-            finally { onChanged(); busy = false; progress = null }
+            catch (failure: Exception) { error = if (failure is java.io.IOException) "Tidak ada koneksi. Isian tetap di layar; coba lagi." else userMessage(failure) }
+            finally { onChanged(); busy = false }
         }
     }
 
-    fun saveGreenhouse() {
-        val problem = WizardRules.greenhouseNameError(name)
-        fieldErrors = if (problem != null) mapOf("name" to problem) else emptyMap()
-        if (problem != null) return
-        if (ghDone) { step = 2; return }
-        run("Menyimpan greenhouse…") {
-            send(AdminForm(AdminResource.GREENHOUSE, id = ghId, values = mapOf("name" to name.trim())))
-            ghDone = true
-            if (onGreenhouseSaved != null) onGreenhouseSaved(ghId, name.trim()) else step = 2
+    fun saveHouse() = run {
+        send("house", AdminForm(AdminResource.GREENHOUSE, id = house, values = mapOf("name" to name.trim())))
+        val target = if (onGreenhouseSaved == null) running.orEmpty().firstOrNull { it.id == season } else null
+        if (target != null && seasonRow == null) join(target)
+        if (onGreenhouseSaved != null) onGreenhouseSaved(house, name.trim()) else onOpenGreenhouse(house)
+    }
+
+    fun saveSowing() = run {
+        if (seasonRow == null) join(running.orEmpty().firstOrNull { it.id == season } ?: throw JoinFailure("Pilih musim untuk greenhouse ini."))
+        picked.forEach { raw ->
+            val variety = raw.trim()
+            val known = varieties.firstOrNull { it.optString("greenhouse_id") == house && it.optBoolean("active", true) && it.optString("name").trim().equals(variety, ignoreCase = true) }
+            val varietyId = known?.optString("id") ?: idOf("variety:$variety").also {
+                send("variety:$variety", AdminForm(AdminResource.VARIETY, id = it, values = mapOf("greenhouse_id" to house, "name" to variety))) }
+            // The planting group carries the variety's name; recording screens show varieties, not groups.
+            send("group:$variety", AdminForm(AdminResource.GROUP, id = idOf("group:$variety"), values = mapOf("season_id" to seasonRow!!, "variety_id" to varietyId, "name" to variety,
+                "population" to plants[raw].orEmpty().trim(), "sowing_date" to sowing, "transplant_date" to transplant)))
         }
-    }
-
-    val count = if (twoVarieties) 2 else 1
-    // Joins the chosen running season. A lost response is recovered by reading the season back: already_member then
-    // means the earlier attempt went through.
-    suspend fun join(repository: FarmSeasonRepository, season: FarmSeason) {
-        progress = "Memasukkan ke ${season.name}…"
-        val joined = try { repository.addMembers(session, ticket, season, listOf(ghId)) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) {
-                if ((failure as? FinanceApiFailure)?.code == "already_member") repository.show(session, ticket, season.id)
-                else {
-                    if ((failure as? FinanceApiFailure)?.code in setOf("version_conflict", "greenhouse_in_open_season", "farm_season_closed")) reloadSeasons++
-                    throw JoinFailure(if (failure is java.io.IOException) "Butuh koneksi internet untuk menyimpan musim." else FarmSeasonErrors.message(failure))
-                }
-            }
-        val member = joined.members.firstOrNull { it.greenhouseId == ghId && it.open }
-            ?: throw JoinFailure("Greenhouse belum tercatat di ${joined.name}. Muat ulang lalu coba lagi.")
-        seasonId = member.seasonId; seasonName = joined.name; seasonStart = joined.startDate.toString()
-    }
-
-    fun savePlanting() {
-        // Only "Nanti saja" saves without sowing; anything typed is never dropped while the season list is still loading.
-        if (seasonId == null && plantIn == null && chosen == LATER) { finished = true; return }
-        val target = running.orEmpty().firstOrNull { it.id == chosen }
-        val problems = WizardRules.plantingErrors((0 until count).map { names[it] to populations[it] }, sowing, transplant) +
-            (if (seasonId == null && target == null) mapOf("season" to if (running == null) "Daftar musim masih dimuat. Tunggu sebentar lalu simpan lagi."
-                else "Pilih musim untuk greenhouse ini.") else emptyMap())
-        fieldErrors = problems
-        if (problems.isNotEmpty()) return
-        run("Menyimpan semai…") {
-            if (seasonId == null) join(farmSeasons ?: throw JoinFailure("Daftar musim belum terbaca. Tutup lalu buka lagi."), target!!)
-            val season = seasonId!!
-            for (index in 0 until count) {
-                val name = names[index].trim()
-                if (!varietyDone[index]) {
-                    progress = "Menyimpan varietas $name…"
-                    send(AdminForm(AdminResource.VARIETY, id = varietyIds[index], values = mapOf("greenhouse_id" to ghId, "name" to name)))
-                    varietyDone = varietyDone.toMutableList().also { it[index] = true }
-                }
-                if (!groupDone[index]) {
-                    // The planting group carries the variety's name; recording screens show varieties, not groups.
-                    send(AdminForm(AdminResource.GROUP, id = groupIds[index], values = mapOf("season_id" to season, "variety_id" to varietyIds[index],
-                        "name" to name, "population" to populations[index].trim(), "sowing_date" to sowing, "transplant_date" to transplant)))
-                    groupDone = groupDone.toMutableList().also { it[index] = true }
-                }
-            }
-            if (!periodDone) {
-                progress = "Menetapkan semai saat ini…"
-                val version = repository.options(session, ticket, "greenhouses", null).firstOrNull { it.getString("id") == ghId }
-                    ?.getLong("version") ?: error("Greenhouse belum muncul di daftar. Perbarui lalu coba lagi.")
-                val operation = operations.getOrPut("period|$version|${groupIds[0]}") { repository.designateOperation(session, ticket, ghId, version, groupIds[0]) }
-                repository.sendDesignation(session, ticket, ghId, operation)
-                periodDone = true
-            }
-            finished = true
+        if ("period" !in done) {
+            val first = idOf("group:${picked.first().trim()}")
+            val version = repository.options(session, ticket, "greenhouses", null).firstOrNull { it.getString("id") == house }?.getLong("version")
+                ?: error("Greenhouse belum muncul di daftar. Perbarui lalu coba lagi.")
+            repository.sendDesignation(session, ticket, house, operations.getOrPut("period|$version|$first") { repository.designateOperation(session, ticket, house, version, first) })
+            done += "period"
         }
+        onOpenGreenhouse(house)
     }
 
-    // Once the greenhouse is saved, leaving goes to the finish screen so the manager sees it already exists.
-    val close: () -> Unit = { if (!busy) { if (ghDone && !finished && plantIn == null) finished = true else onClose() } }
-    FarmFullScreenDialog(onDismissRequest = close) {
-        BackHandler { if (!busy) { if (finished) onClose() else if (step > 1 && plantIn == null) step-- else close() } }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            CompositionLocalProvider(LocalCanopyForm provides true) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = FarmSpace.Page)) {
-                // Close sits at the start like every manager form (UI audit 28 Nov 2026, U3).
-                Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    val title = if (plantIn != null) "Mulai semai" else "Tambah greenhouse"
-                    IconButton(onClick = close, enabled = !busy) { com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.Close, "Tutup $title") }
-                    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    val changed = if (plantIn == null) name.isNotBlank() else picked.isNotEmpty() || transplant.isNotBlank() || sowing != today
+    val picks = running?.map { SeasonPick(it.id, it.name, com.inofarm.jogja.core.design.dayMonthLabel(it.startDate)) }
+    FarmFullScreenDialog(onDismissRequest = {}) {
+        val cancel = com.inofarm.jogja.feature.rememberEntryCancel(busy, { changed && !reviewing }, onClose)
+        BackHandler(reviewing) { if (!busy) reviewing = false }
+        Box(Modifier.fillMaxSize().background(com.inofarm.jogja.core.design.botanical.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding()) {
+            if (plantIn != null) {
+                val draft = SowDraft(name, season, picked, plants.toMap(), sowing, transplant)
+                val needsSeason = seasonRow == null
+                val heading = if (needsSeason) "$name · kosong" to "Mulai tanam baru" else "$name · ${plantIn.seasonName.ifBlank { "musim berjalan" }}" to
+                    (runCatching { "Musim berjalan sejak ${com.inofarm.jogja.core.design.dayMonthLabel(LocalDate.parse(plantIn.seasonStart))}" }.getOrDefault("Mulai tanam baru"))
+                val known = varieties.filter { it.optBoolean("active", true) }.map { it.optString("name").trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+                val problems = if (checked) draft.errors(if (needsSeason) picks.orEmpty() else null) else emptyMap()
+                if (reviewing) BotanicalSowReview(draft, heading, if (needsSeason) picks.orEmpty().firstOrNull { it.id == season }?.name.orEmpty() else plantIn.seasonName, busy, error, { reviewing = false }, ::saveSowing)
+                else if (needsSeason && picks == null) com.inofarm.jogja.core.design.FarmSkeleton("Memuat musim berjalan…", Modifier.padding(20.dp), tag = "wizard-seasons-loading") {
+                    com.inofarm.jogja.core.design.SkeletonRows(4, 96.dp) }
+                else BotanicalSowForm(draft, heading, if (needsSeason) picks else null, known, problems, error, busy, cancel, {
+                    checked = true
+                    if (draft.errors(if (needsSeason) picks.orEmpty() else null).isEmpty()) { error = null; reviewing = true }
+                }, onCreateSeason?.let { create -> { create(house) } }) { change ->
+                    val next = change(draft)
+                    if (next.season != season) seasonTouched = true
+                    season = next.season; picked = next.picked; sowing = next.sowing; transplant = next.transplant
+                    next.plants.forEach { (key, value) -> plants[key] = value }
                 }
-                Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = FarmSpace.Medium),
-                    verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    androidx.compose.animation.AnimatedContent(finished, label = "Wizard selesai", transitionSpec = {
-                        androidx.compose.animation.fadeIn(tween(FarmMotion.State, delayMillis = FarmMotion.TabExit)) togetherWith
-                            androidx.compose.animation.fadeOut(tween(FarmMotion.TabExit))
-                    }) { done ->
-                    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    if (done) {
-                        Text("Greenhouse siap dicatat", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                        Text(name.trim(), style = MaterialTheme.typography.titleMedium)
-                        val planted = (0 until count).filter { groupDone[it] }.map { names[it].trim() }
-                        Text(if (periodDone) "Mulai semai ${planted.joinToString(" dan ")}. Semua pekerja sudah bisa mencatat di sini."
-                            else "Belum mulai semai. Mulai semai dari halaman greenhouse sebelum mencatat.", style = MaterialTheme.typography.bodyMedium)
-                        if (periodDone) Button(onClick = { onRecord(ghId) }, shape = FarmShape.Control,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-record")) { Text("Catat kegiatan") }
-                        OutlinedButton(onClick = { onOpenGreenhouse(ghId) }, shape = FarmShape.Control,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-open")) { Text("Ke greenhouse") }
-                    } else {
-                        if (plantIn == null && onGreenhouseSaved == null) FarmStepIndicator(step, listOf("1 · Greenhouse", "2 · Musim dan semai"))
-                        // Mockup Wizard: the step bar alone says where the manager is; the step line stays for TalkBack as an announcement.
-                        if (onGreenhouseSaved == null) Text(if (plantIn != null) name.trim() else if (step == 1) "Langkah 1 dari 2" else "Langkah 2 dari 2 · bisa dilewati",
-                            Modifier.testTag("wizard-step").semantics { liveRegion = LiveRegionMode.Polite }
-                                .then(if (plantIn == null) Modifier.size(1.dp).alpha(0f) else Modifier),
-                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        progress?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                        error?.let { Notice(it, true) }
-                        // Forward slides in from the end, Kembali from the start: the same shared axis as the shell.
-                        androidx.compose.animation.AnimatedContent(step, label = "Langkah wizard", transitionSpec = {
-                            val direction = if (targetState > initialState) 1 else -1
-                            val enter = tween<androidx.compose.ui.unit.IntOffset>(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate)
-                            val exit = tween<androidx.compose.ui.unit.IntOffset>((FarmMotion.Depth * FarmMotion.DepthExitShare).toInt(), easing = FarmMotion.EmphasizedAccelerate)
-                            (androidx.compose.animation.slideInHorizontally(enter) { (it * 0.08f).toInt() * direction } +
-                                androidx.compose.animation.fadeIn(tween(FarmMotion.Depth, easing = FarmMotion.EmphasizedDecelerate))) togetherWith
-                                (androidx.compose.animation.slideOutHorizontally(exit) { -(it * 0.08f).toInt() * direction } +
-                                    androidx.compose.animation.fadeOut(tween((FarmMotion.Depth * FarmMotion.DepthExitShare).toInt(), easing = FarmMotion.EmphasizedAccelerate)))
-                        }) { shown ->
-                        Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                        when (shown) {
-                            1 -> {
-                                // One name, said once: the step bar already reads "Greenhouse" (UI audit 28 Nov 2026, U3).
-                                if (ghDone) FarmInfoCard { Text("Greenhouse ${name.trim()} sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }
-                                FarmFormSection("Greenhouse baru", com.inofarm.jogja.feature.sectionStatus(listOf("name"), fieldErrors, name.isNotBlank()),
-                                    FarmIcon.Greenhouse, FarmTone.Good, "Wajib") {
-                                    FinanceField("Nama greenhouse", name, { name = it }, "wizard-name", fieldErrors["name"], enabled = !busy && !ghDone,
-                                        hint = "Dipakai di semua daftar dan laporan, misalnya GH6.")
-                                }
-                                // Saved at "Simpan dan lanjut", so the note says when, not "saat selesai" (the mockup's wording).
-                                if (plantIn == null && !ghDone) com.inofarm.jogja.feature.FarmInfoNote(
-                                    if (onGreenhouseSaved != null) "Greenhouse langsung tersimpan dan dipilih untuk musim ini. Perlu internet."
-                                    else "Perlu internet. Greenhouse disimpan saat Anda menekan Simpan dan lanjut. Langkah musim dan semai boleh dilewati.")
-                            }
-                            else -> {
-                                val outside = plantIn != null && seasonId == null && !joining
-                                val skipped = plantIn == null && seasonId == null && chosen == LATER
-                                val saved = (0 until count).filter { groupDone[it] }.takeIf { it.isNotEmpty() }?.joinToString(" dan ") { names[it].trim() }
-                                if (saved != null) FarmInfoCard { Text("$saved sudah tersimpan.", style = MaterialTheme.typography.bodyMedium) }
-                                when {
-                                    // Mockup MulaiSemai (GH5): the greenhouse is in no running season, so there is nothing to sow into yet.
-                                    outside -> KelolaCard(Modifier.testTag("wizard-outside-season")) {
-                                        Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                            FarmIconTile(FarmIcon.AlertTriangle, tone = FarmTone.Amber, size = 52.dp)
-                                            Text("Greenhouse ini belum masuk musim", Modifier.semantics { heading() },
-                                                style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            Text("Masukkan ke musim berjalan atau buat musim baru.", style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            if (running.orEmpty().isNotEmpty()) Button(onClick = { joining = true; if (chosen == null) chosen = running!!.first().id },
-                                                shape = FarmShape.Control, modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-join-season")) {
-                                                Text("Masukkan ke musim berjalan", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            }
-                                            if (onCreateSeason != null) OutlinedButton(onClick = { onCreateSeason(ghId) }, shape = FarmShape.Control,
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-create-season")) {
-                                                Text("Buat musim baru", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                            }
-                                            // Holds the place of "Masukkan ke musim berjalan" until the season list answers.
-                                            if (running == null && !seasonsFailed) com.inofarm.jogja.core.design.FarmSkeleton("Memuat musim berjalan…",
-                                                tag = "wizard-seasons-loading") {
-                                                com.inofarm.jogja.core.design.SkeletonBlock(FarmSpace.Touch, shape = FarmShape.Control)
-                                            }
-                                            if (seasonsFailed && running.orEmpty().isEmpty()) TextButton(onClick = { reloadSeasons++ },
-                                                modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Daftar musim belum terbaca. Coba lagi") }
-                                        }
-                                    }
-                                    // Mockup MulaiSemai (GH4): the season the greenhouse takes part in, instead of the old name and start fields.
-                                    seasonId != null -> Box(Modifier.testTag("wizard-season")) {
-                                        FarmContextStrip(seasonName.ifBlank { "Musim berjalan" },
-                                            listOfNotNull(seasonStart.takeIf { it.isNotBlank() }?.let { "Mulai ${FarmFormat.date(it)}" }, "${name.trim()} ikut musim ini").joinToString(" · "),
-                                            null, FarmIcon.Calendar)
-                                    }
-                                    // Mockup WizardGH step 2: the running seasons to join, and "Nanti saja" to save the greenhouse without sowing.
-                                    // No "Lengkap" mark: a chip is always chosen, so only a missing choice is worth flagging (mockup WizardGH).
-                                    else -> FarmFormSection("Masukkan ke musim", com.inofarm.jogja.feature.sectionStatus(listOf("season"), fieldErrors, false),
-                                        FarmIcon.Calendar, FarmTone.Neutral, null) {
-                                        val options = running.orEmpty().map { JSONObject().put("id", it.id).put("name", it.name) } +
-                                            (if (plantIn == null) listOf(JSONObject().put("id", LATER).put("name", "Nanti saja")) else emptyList())
-                                        com.inofarm.jogja.core.design.FarmChoiceChips("Musim", chosen, options, "wizard-season", loading = running == null,
-                                            error = fieldErrors["season"], showLabel = false) { if (!busy) { chosen = it; fieldErrors = fieldErrors - "season" } }
-                                        when {
-                                            seasonsFailed && running.orEmpty().isEmpty() -> TextButton(onClick = { reloadSeasons++ }, enabled = !busy,
-                                                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("wizard-season-retry")) { Text("Daftar musim belum terbaca. Coba lagi") }
-                                            running?.isEmpty() == true -> Text("Belum ada musim yang berjalan. Pilih Nanti saja, lalu buat musim dari Beranda.",
-                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            skipped -> Text("Greenhouse disimpan tanpa musim dan tanpa semai. Masukkan ke musim nanti dari Beranda.",
-                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                }
-                                if (!outside && !skipped) {
-                                val planted = groupDone.any { it }
-                                // Mockup Wizard step 2: dates side by side and the varieties in one "Semai dan varietas" section.
-                                val keys = listOf("sowing", "transplant") + (0 until count).flatMap { listOf("variety$it", "population$it") }
-                                FarmFormSection("Semai dan varietas", com.inofarm.jogja.feature.sectionStatus(keys, fieldErrors,
-                                    sowing.isNotBlank() && (0 until count).all { names[it].isNotBlank() && populations[it].isNotBlank() }),
-                                    FarmIcon.Leaf, FarmTone.Good, "$count dari 2 varietas") {
-                                    Text("Semua varietas di greenhouse ini disemai serentak.", style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Box(Modifier.weight(1f)) { FinanceDateField("Tanggal semai", sowing, { sowing = it }, "wizard-sowing", fieldErrors["sowing"], enabled = !busy && !planted) }
-                                        Box(Modifier.weight(1f)) { FinanceDateField("Pindah tanam (opsional)", transplant, { transplant = it }, "wizard-transplant", fieldErrors["transplant"], enabled = !busy && !planted) }
-                                    }
-                                    for (index in 0 until count) {
-                                        val locked = busy || varietyDone[index]
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Varietas ${index + 1}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            if (index == 1 && !varietyDone[1]) TextButton(onClick = { twoVarieties = false; names = listOf(names[0], ""); populations = listOf(populations[0], "") },
-                                                enabled = !busy, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("wizard-remove-variety")) { Text("Hapus") }
-                                        }
-                                        FinanceField("Nama varietas", names[index], { value -> names = names.toMutableList().also { it[index] = value }; fieldErrors = fieldErrors - "variety$index" },
-                                            "wizard-variety-$index", fieldErrors["variety$index"], enabled = !locked)
-                                        FinanceField("Jumlah tanaman", populations[index], { value -> populations = populations.toMutableList().also { it[index] = value }; fieldErrors = fieldErrors - "population$index" },
-                                            "wizard-population-$index", fieldErrors["population$index"], KeyboardType.Number, enabled = !busy && !groupDone[index], suffix = "tanaman")
-                                    }
-                                    if (!twoVarieties && !planted) FilledTonalButton(onClick = { twoVarieties = true }, enabled = !busy,
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("wizard-add-variety")) {
-                                        Box(Modifier.size(18.dp)) { com.inofarm.jogja.core.design.FarmControlIcon(FarmIcon.Add, null) }
-                                        Spacer(Modifier.width(8.dp)); Text("Tambah varietas kedua", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                        Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                                }
-                            }
-                        }
-                        }
-                        }
-                    }
-                    }
-                    }
-                }
-                if (!finished && !(step == 2 && plantIn != null && seasonId == null && !joining)) FarmFormBar("wizard-back", { if (step > 1 && plantIn == null) step-- else close() }, "wizard-next", if (onGreenhouseSaved != null) "Simpan greenhouse" else if (step == 2) "Simpan dan selesai" else "Simpan dan lanjut",
-                    { if (step == 1) saveGreenhouse() else savePlanting() },
-                    enabled = !busy && !(step == 2 && seasonId == null && running == null), busy = busy, saveLabel = if (step == 1 || plantIn != null) "Batal" else "Kembali", showSave = true)
-            }
+            } else {
+                val problem = WizardRules.greenhouseNameError(name, houseNames)
+                val heading = "Greenhouse baru" to if (onGreenhouseSaved == null) "Nama dan musim" else "Langsung dipilih untuk musim ini"
+                val target = picks.orEmpty().firstOrNull { it.id == season }
+                if (reviewing) BotanicalHouseReview("Tambah greenhouse", heading, buildList {
+                    add(com.inofarm.jogja.core.design.KvRow("Nama", name.trim()))
+                    if (onGreenhouseSaved == null) add(com.inofarm.jogja.core.design.KvRow("Musim", target?.let { "Masuk ${it.name}, belum semai" } ?: "Belum ikut musim"))
+                    add(com.inofarm.jogja.core.design.KvRow("Varietas", "Dipilih saat mulai semai"))
+                }, busy, error, { reviewing = false }, ::saveHouse)
+                else BotanicalHouseForm("Tambah greenhouse", heading, name, problem.takeIf { checked }, error, busy, if (onGreenhouseSaved != null) null else picks.orEmpty(), season, cancel, {
+                    checked = true
+                    if (problem == null) { error = null; reviewing = true }
+                }, { name = it }, { season = it; seasonTouched = true })
             }
         }
     }
