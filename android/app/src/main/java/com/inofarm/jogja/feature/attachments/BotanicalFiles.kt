@@ -46,7 +46,8 @@ internal fun FilesCard(view: FilesView, actions: FilesActions) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BotanicalMedal(Glyph.Doc, if (row.active) c.sky else c.variant, if (row.active) c.onSky else c.ink)
                     Column(Modifier.weight(1f).testTag("attachment-${row.id}").clickable(enabled = !view.busy, role = Role.Button) { actions.open(row) }) {
-                        Text(row.name, style = Type.action, color = c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        // A long file name breaks after its dashes, not in the middle of a word.
+                        Text(row.name.replace("-", "-\u200B"), style = Type.action, color = c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Text(row.note, style = Type.caption, color = c.muted)
                     }
                     if (row.cancellable && view.asking != row.id) BotanicalLink("Batalkan", "attachment-cancel-${row.id}", enabled = !view.busy) { actions.ask(row.id) }

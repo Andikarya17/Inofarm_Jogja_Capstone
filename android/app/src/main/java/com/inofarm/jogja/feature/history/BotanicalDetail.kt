@@ -66,7 +66,7 @@ internal fun RecordPageView(page: RecordPage, actions: RecordPageActions, busy: 
             BotanicalKv(listOf(KvRow("Dicatat oleh", page.recorder), KvRow("Waktu kejadian", page.at)))
             HorizontalDivider(color = c.outline)
             val (bg, ink) = page.tone.colors()
-            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Status", style = Type.kv, color = c.muted)
                 BotanicalTag(page.status, bg, ink, Modifier.testTag("record-status"))
             }
@@ -206,7 +206,7 @@ private fun DiffRows(rows: List<KvRow>, differs: (KvRow) -> Boolean) {
     val large = LocalDensity.current.fontScale > 1.4f
     rows.forEachIndexed { i, row ->
         if (i > 0) HorizontalDivider(color = c.outline)
-        val box = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 9.dp)
+        val box = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = if (differs(row)) 7.5.dp else 9.dp)
         val value: @Composable (Modifier) -> Unit = { m ->
             Row(m, horizontalArrangement = Arrangement.spacedBy(4.dp, if (large) Alignment.Start else Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.value, Modifier.weight(1f, fill = false), style = Type.kvValue, color = c.ink)

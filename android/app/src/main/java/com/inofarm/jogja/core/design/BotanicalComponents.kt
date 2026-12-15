@@ -119,7 +119,7 @@ internal fun BotanicalButton(label: String, tag: String, enabled: Boolean = true
     Row(modifier.heightIn(min = if (compact) 48.dp else 52.dp).testTag(tag)
         .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = .45f })
         .clip(shape).then(if (outline) Modifier.border(1.5.dp, fill, shape) else Modifier.background(fill))
-        .clickable(enabled = enabled, role = Role.Button, onClick = click).padding(horizontal = 18.dp, vertical = 8.dp),
+        .clickable(enabled = enabled, role = Role.Button, onClick = click).padding(horizontal = 18.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         icon?.Draw(20, color, line = true)
         Text(label, style = Type.action, color = color, textAlign = TextAlign.Center)
