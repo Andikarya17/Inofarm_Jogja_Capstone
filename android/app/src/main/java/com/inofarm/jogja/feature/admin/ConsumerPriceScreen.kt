@@ -82,62 +82,13 @@ internal fun ConsumerPriceScreen(session: FinanceSession, ticket: Long, reposito
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) { error = userMessage(failure); if (prices == null) prices = emptyList() }
     }
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize()) {
-        KelolaTopBar("Harga perorangan", "Kelola · Data master", onBack, "Kembali")
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("consumer-price-list"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
-            contentPadding = PaddingValues(horizontal = FarmSpace.Page, vertical = FarmSpace.Large)) {
-            item("intro") {
-                Text("Harga per kg untuk pembeli akhir, sama berapa pun beratnya. Dipakai sebagai isian awal saat mencatat penjualan perorangan, dan masih bisa diubah di transaksinya.",
-                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            }
-            conflict?.let { message -> item("conflict") { Notice("$message Daftar sudah dimuat ulang; ubah lagi bila perlu.", true) } }
-            saved?.let { message -> item("saved") { com.inofarm.jogja.feature.FarmInfoNote(message, tone = FarmTone.Sales) } }
-            error?.let { message -> item("error") {
-                Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    Notice("$message Butuh koneksi untuk melihat dan mengubah harga.", true)
-                    TextButton({ reload++ }, Modifier.heightIn(min = FarmSpace.Touch).testTag("consumer-price-retry")) { Text("Coba lagi") }
-                }
-            } }
-            if (prices == null) item("loading") {
-                com.inofarm.jogja.core.design.FarmSkeleton("Memuat harga…", tag = "consumer-price-loading") {
-                    com.inofarm.jogja.core.design.SkeletonRows(4, 64.dp)
-                }
-            }
-            val list = prices
-            if (list != null && varieties.isEmpty() && error == null) item("none") {
-                Text("Belum ada varietas. Tambah varietas di pengaturan greenhouse, lalu atur harganya di sini.", style = MaterialTheme.typography.bodyMedium)
-            }
-            if (list != null) QUALITIES.forEach { (quality, label) ->
-                // Mockup Harga perorangan: the quality as a chip with how many prices are set, then one row per variety.
-                item("section-$quality") {
-                    val set = varieties.count { ConsumerPrices.find(list, it, quality) != null }
-                    Row(Modifier.padding(start = 4.dp, top = FarmSpace.Medium).semantics(mergeDescendants = true) { heading() },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FarmStatusChip(label, tone = if (quality == "defective") FarmTone.Amber else FarmTone.Good)
-                        Text("$set dari ${varieties.size} diatur", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
-                    }
-                }
-                item("card-$quality") {
-                    KelolaCard {
-                        varieties.forEachIndexed { index, name ->
-                            if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
-                            val price = ConsumerPrices.find(list, name, quality)
-                            PriceRow(name, price, if (price != null) changedOn(price.updatedAt) else "Belum diatur, diketik saat menjual",
-                                Modifier.testTag("consumer-price-$quality-${tagKey(name)}")) {
-                                saved = null; conflict = null
-                                editing = ConsumerPriceDraft(price?.id, name, quality, typed(price), price?.version)
-                            }
-                        }
-                    }
-                }
-            }
-            item("note") {
-                Text("Retail dan mitra tidak punya harga di sini karena harganya ditawar per transaksi. Mengubah harga tidak mengubah penjualan yang sudah tersimpan.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-        }
+    val edit = { name: String, quality: String ->
+        val price = ConsumerPrices.find(prices.orEmpty(), name, quality)
+        saved = null
+        conflict = null
+        editing = ConsumerPriceDraft(price?.id, name, quality, typed(price), price?.version)
     }
+    BotanicalPriceList(prices, varieties, error, saved, conflict, onBack, { reload++ }, edit, edit)
     editing?.let { draft ->
         ConsumerPriceSheet(session, ticket, repository, draft, previous = ConsumerPrices.find(prices.orEmpty(), draft.varietyName, draft.quality), onDismiss = { editing = null }, onSaved = { price ->
             prices = prices.orEmpty().filterNot { it.id == price.id } + price
@@ -215,25 +166,81 @@ private fun ConsumerPriceSheet(session: FinanceSession, ticket: Long, repository
     }
 }
 
-/** One variety's price: an amber tile and the amount when set, a neutral tile and a soft "Atur" when not. */
-@Composable private fun PriceRow(name: String, price: ConsumerPrice?, hint: String?, modifier: Modifier, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(horizontal = FarmSpace.Large, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FarmIconTile(FarmIcon.TrendUp, tone = if (price != null) FarmTone.Sales else FarmTone.Neutral, size = 36.dp,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant) }
-        }
-        // One text, so "Rp34.000/kg" is read as one amount; the unit is smaller and muted.
-        if (price != null) Text(androidx.compose.ui.text.buildAnnotatedString {
-            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.ExtraBold, color = farmToneColors(FarmTone.Sales).second)) {
-                append(com.inofarm.jogja.feature.financehome.rupiah(java.math.BigDecimal(price.pricePerKg)))
+@Composable
+internal fun BotanicalPriceList(prices: List<ConsumerPrice>?, varieties: List<String>, error: String?, saved: String?, conflict: String?,
+    back: () -> Unit, retry: () -> Unit, add: (String, String) -> Unit, open: (String, String) -> Unit) {
+    val c = botanical
+    val combinations = varieties.flatMap { name -> QUALITIES.map { (quality, title) ->
+        PriceOption(name, quality, title, ConsumerPrices.find(prices.orEmpty(), name, quality))
+    } }
+    val stored = combinations.filter { it.price != null }
+    val unset = combinations.filter { it.price == null }
+    val next = unset.firstOrNull()
+    var showUnset by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(c.background).testTag("consumer-price-page")) {
+        BotanicalTop("Harga pembeli perorangan", back, "kelola-back")
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("consumer-price-list"),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("intro") {
+                val count = if (prices != null && error == null) " ${stored.size} aktif." else ""
+                Text("Dipakai otomatis saat menjual ke pembeli perorangan. Retail dan mitra memakai harga transaksi.$count",
+                    Modifier.padding(horizontal = 4.dp), style = BotanicalType.saleDetail, color = c.muted)
             }
-            withStyle(androidx.compose.ui.text.SpanStyle(fontSize = 12.sp, color = colors.onSurfaceVariant)) { append("/kg") }
-        }, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"))
-        else Text("Atur", Modifier.background(colors.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            conflict?.let { item("conflict") { Notice("$it Daftar sudah dimuat ulang; ubah lagi bila perlu.", true) } }
+            saved?.let { item("saved") { com.inofarm.jogja.feature.FarmInfoNote(it, tone = FarmTone.Sales) } }
+            error?.let {
+                item("error") {
+                    Notice("$it Butuh koneksi untuk melihat dan mengubah harga.", true)
+                    BotanicalButton("Coba lagi", "consumer-price-retry", outline = true, click = retry)
+                }
+            }
+            if (prices == null && error == null) item("loading") {
+                FarmSkeleton("Memuat harga…", tag = "consumer-price-loading") { SkeletonRows(4, 64.dp) }
+            }
+            if (prices != null && varieties.isEmpty() && error == null) item("none") {
+                Text("Belum ada varietas. Tambah varietas di pengaturan greenhouse, lalu atur harganya di sini.",
+                    style = BotanicalType.body, color = c.muted)
+            }
+            if (stored.isNotEmpty()) item("stored") {
+                PriceOptionPanel(stored, open)
+            }
+            if (prices != null && unset.isNotEmpty()) {
+                if (showUnset || stored.isEmpty()) {
+                    item("missing-title") { Text("Harga belum diatur", Modifier.padding(start = 4.dp), style = BotanicalType.section, color = c.ink) }
+                    item("missing") { PriceOptionPanel(unset, open) }
+                }
+            }
+            item("note") {
+                Text("Ketuk untuk mengubah harga. Perubahan harga tidak mengubah transaksi yang sudah tersimpan.",
+                    Modifier.padding(horizontal = 4.dp), style = BotanicalType.hint, color = c.muted)
+            }
+            if (prices != null && unset.isNotEmpty() && stored.isNotEmpty() && !showUnset) item("missing-action") {
+                TextButton({ showUnset = true }, Modifier.testTag("consumer-price-unset")) {
+                    Text("Lihat harga yang belum diatur", style = BotanicalType.label, color = c.ink)
+                }
+            }
+        }
+        BotanicalBottom {
+            BotanicalButton("Tambah harga", "consumer-price-new", next != null && prices != null && error == null,
+                Modifier.fillMaxWidth(), icon = BotanicalIcon.Plus) { if (next != null) add(next.name, next.quality) }
+        }
+    }
+}
+
+private data class PriceOption(val name: String, val quality: String, val label: String, val price: ConsumerPrice?)
+
+@Composable
+private fun PriceOptionPanel(rows: List<PriceOption>, open: (String, String) -> Unit) {
+    val c = botanical
+    BotanicalPanel {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) HorizontalDivider(color = c.outline)
+            val detail = row.price?.let { ConsumerPrices.display(it).replace("/kg", " per kg") } ?: "Diketik saat menjual"
+            ManageLine("${row.name} · ${row.label}", detail, BotanicalIcon.Tag,
+                "consumer-price-${row.quality}-${tagKey(row.name)}", true, c.sky, c.onSky) {
+                open(row.name, row.quality)
+            }
+        }
     }
 }

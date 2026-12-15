@@ -383,11 +383,12 @@ class FinanceAdminUiTest {
         rule.waitUntil(10000) {rule.onAllNodesWithText("1 harga").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("kelola-consumer-prices").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("consumer-price-saleable-golden-melon").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("Harga per kg untuk pembeli akhir",substring=true).assertExists()
-        rule.onNodeWithText("Rp34.000/kg").assertExists();rule.onNodeWithText("Diubah 20 Nov 2026").assertExists()
+        rule.onNodeWithText("Dipakai otomatis saat menjual ke pembeli perorangan.",substring=true).assertExists()
+        rule.onNodeWithText("Rp34.000 per kg").assertExists()
         // The two spellings of Golden Melon are one row, and the deactivated variety has none.
+        rule.onNodeWithTag("consumer-price-unset").performClick()
         rule.onAllNodesWithTag("consumer-price-defective-golden-melon").assertCountEquals(1);rule.onAllNodesWithText("Lama").assertCountEquals(0)
-        rule.onAllNodesWithText("Belum diatur, diketik saat menjual").assertCountEquals(3);shot("kelola-consumer-prices")
+        rule.onAllNodesWithText("Diketik saat menjual").assertCountEquals(3);shot("kelola-consumer-prices")
         rule.onNodeWithTag("consumer-price-saleable-golden-melon").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("consumer-price-input").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("consumer-price-input").performTextReplacement("36000")
@@ -400,7 +401,7 @@ class FinanceAdminUiTest {
         assertEquals("PATCH",method);assertEquals(2,body.getInt("base_version"));assertEquals("update",body.getString("action"))
         val payload=body.getJSONObject("payload")
         assertEquals("active",payload.getString("record_state"));assertEquals("36000.00",payload.getString("price_per_kg"));assertEquals("saleable",payload.getString("quality"))
-        rule.waitUntil(10000) {rule.onAllNodesWithText("Rp36.000/kg").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(10000) {rule.onAllNodesWithText("Rp36.000 per kg").fetchSemanticsNodes().isNotEmpty()}
     }
     @Test fun customerListFiltersRetail() {
         val queries=java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -493,7 +494,7 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("consumer-price-save").performScrollTo().performClick()
         // The sheet closes, the server message shows on the list, and the list now carries the version from the server.
         rule.waitUntil(10000) {rule.onAllNodesWithText("Harga ini baru diubah",substring=true).fetchSemanticsNodes().isNotEmpty()}
-        rule.waitUntil(10000) {rule.onAllNodesWithText("Rp35.000/kg").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(10000) {rule.onAllNodesWithText("Rp35.000 per kg").fetchSemanticsNodes().isNotEmpty()}
         rule.onAllNodesWithTag("consumer-price-input").assertCountEquals(0)
         rule.onNodeWithTag("consumer-price-saleable-golden-melon").performClick()
         rule.waitUntil(5000) {rule.onAllNodesWithTag("consumer-price-input").fetchSemanticsNodes().isNotEmpty()}

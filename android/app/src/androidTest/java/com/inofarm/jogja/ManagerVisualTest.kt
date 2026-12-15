@@ -352,4 +352,24 @@ class ManagerVisualTest {
         rule.onNodeWithTag("admin-copy-confirm").performScrollTo().performClick()
         assertEquals(true, copied)
     }
+    private val priceVarieties = listOf("Sweet Hami", "Yellow Hami", "Golden Aroma")
+    private val perKgPrices = listOf("25000", "12000", "27000", "28000", "13000").mapIndexed { i, value ->
+        ConsumerPrice("$i", priceVarieties[if (i < 2) 0 else if (i < 3) 1 else 2],
+            if (i == 1 || i == 4) "defective" else "saleable", value, 1, null)
+    }
+
+    @Test fun consumerPrices() {
+        var result = ""
+        show {
+            BotanicalPriceList(perKgPrices, priceVarieties, null, null, null, {}, {},
+                { name, quality -> result = "$name $quality" }, { name, quality -> result = "$name $quality" })
+        }
+        capture("090", "consumer-price-page")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("090-dark", "consumer-price-page")
+        rule.onNodeWithTag("consumer-price-saleable-sweet-hami").performClick()
+        assertEquals("Sweet Hami saleable", result)
+        rule.onNodeWithTag("consumer-price-new").performClick()
+        assertEquals("Yellow Hami defective", result)
+    }
 }
