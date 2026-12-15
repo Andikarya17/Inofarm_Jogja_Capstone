@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.VisualTransformation
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,7 +52,7 @@ internal fun BotanicalSheetBody(title: String, tag: String, closeTag: String, en
 @Composable
 internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit, tag: String,
     optional: Boolean = false, placeholder: String = "", enabled: Boolean = true, error: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default, prefix: String? = null) {
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default, prefix: String? = null, visual: VisualTransformation = VisualTransformation.None) {
     val c = botanical
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -60,7 +61,7 @@ internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit
         }
         BasicTextField(value, edit, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
             enabled = enabled, singleLine = true, textStyle = BotanicalType.field.copy(color = c.ink),
-            keyboardOptions = keyboardOptions, cursorBrush = SolidColor(c.ink), decorationBox = { inner ->
+            keyboardOptions = keyboardOptions, visualTransformation = visual, cursorBrush = SolidColor(c.ink), decorationBox = { inner ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 50.dp)
                     .border(1.5.dp, if (error == null) c.outline else c.error, RoundedCornerShape(14.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),

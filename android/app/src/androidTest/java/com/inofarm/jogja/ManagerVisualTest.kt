@@ -372,4 +372,29 @@ class ManagerVisualTest {
         rule.onNodeWithTag("consumer-price-new").performClick()
         assertEquals("Yellow Hami defective", result)
     }
+    @Test fun consumerPriceFields() {
+        var variety by mutableStateOf("Yellow Hami")
+        var quality by mutableStateOf("defective")
+        var price by mutableStateOf("13000")
+        var reviewed = false
+        show {
+            Box(Modifier.fillMaxSize().testTag("price-editor")) {
+                BotanicalPriceList(perKgPrices, priceVarieties, null, null, null, {}, {}, { _, _ -> }, { _, _ -> })
+                Box(Modifier.matchParentSize().background(botanical.scrim))
+                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()) {
+                    BotanicalPriceFields(priceVarieties + "Inthanon", variety, quality, price, { variety = it }, { quality = it },
+                        { price = it }, { true }, null, {}, { reviewed = true })
+                }
+            }
+        }
+        capture("136", "price-editor")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("136-dark", "price-editor")
+        rule.onNodeWithTag("consumer-variety-inthanon").performScrollTo().performClick()
+        rule.onNodeWithTag("consumer-quality-saleable").performScrollTo().performClick()
+        rule.onNodeWithTag("consumer-price-submit").performScrollTo().performClick()
+        assertEquals("Inthanon", variety)
+        assertEquals("saleable", quality)
+        assertEquals(true, reviewed)
+    }
 }
