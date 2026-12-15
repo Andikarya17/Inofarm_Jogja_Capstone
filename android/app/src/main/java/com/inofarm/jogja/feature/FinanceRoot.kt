@@ -150,6 +150,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val vcBatchState by vcBatch.state.collectAsStateWithLifecycle()
     val buy:com.inofarm.jogja.feature.assets.AssetBuyViewModel=viewModel(factory=remember(runtime){factory {com.inofarm.jogja.feature.assets.AssetBuyViewModel(runtime.assets)}})
     val buyState by buy.state.collectAsStateWithLifecycle()
+    val assetBatch:com.inofarm.jogja.feature.assets.AssetBatchViewModel=viewModel(key="asset-batch",factory=remember(runtime){factory {com.inofarm.jogja.feature.assets.AssetBatchViewModel(runtime.assets)}})
+    val assetBatchState by assetBatch.state.collectAsStateWithLifecycle()
     val expenseHistory:HistoryViewModel=viewModel(key="expense-history",factory=remember(runtime){factory {HistoryViewModel(runtime.expenseHistory)}})
     val allocationHistory:HistoryViewModel=viewModel(key="allocation-history",factory=remember(runtime){factory {HistoryViewModel(runtime.allocationHistory)}})
     val attachments:AttachmentViewModel=viewModel(factory=remember(runtime){factory {AttachmentViewModel(runtime.attachments,runtime.viewer)}})
@@ -185,7 +187,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     LaunchedEffect(contextState.lastSyncedAt) {if(attachmentState.parent!=null) attachments.reload()}
     LaunchedEffect(attachmentState.changed) {if(attachmentState.changed>0) {activities.reload();context.refresh()}}
     LaunchedEffect(authState.session?.scope?.key,authState.session?.role) { context.bind(authState.session);activities.bind(authState.session);history.bind(authState.session);harvest.bind(authState.session);harvestHistory.bind(authState.session) }
-    LaunchedEffect(authState.session?.scope?.key,authState.session?.role) {val manager=authState.session?.takeIf {it.role==UserRole.MANAGER};financial.bind(manager);spend.bind(manager);buy.bind(manager);expenseHistory.bind(manager);allocationHistory.bind(manager);sales.bind(manager);saleHistory.bind(manager);assets.bind(manager);assetHistory.bind(manager);depreciationHistory.bind(manager);reports.bind(manager);investments.bind(manager)}
+    LaunchedEffect(authState.session?.scope?.key,authState.session?.role) {val manager=authState.session?.takeIf {it.role==UserRole.MANAGER};financial.bind(manager);spend.bind(manager);buy.bind(manager);assetBatch.bind(manager?.scope?.key);expenseHistory.bind(manager);allocationHistory.bind(manager);sales.bind(manager);saleHistory.bind(manager);assets.bind(manager);assetHistory.bind(manager);depreciationHistory.bind(manager);reports.bind(manager);investments.bind(manager)}
     LaunchedEffect(contextState.loading,contextState.message) { if(authState.session!=null && !contextState.loading) {activities.reload();history.reload();harvest.reload();harvestHistory.reload()} }
     LaunchedEffect(activityState.records,historyState.changed) {if(authState.session!=null) history.reload()}
     LaunchedEffect(historyState.changed) {if(historyState.changed>0 && authState.session!=null) {activities.reload();context.refresh()} }
@@ -203,7 +205,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     LaunchedEffect(financialState.changed,spendState.changed,vcBatchState.changed,expenseHistoryState.changed,allocationHistoryState.changed,saleState.changed,saleHistoryState.changed) {
         if(authState.session?.role==UserRole.MANAGER) {expenseHistory.reload();allocationHistory.reload();saleHistory.reload();if(financialState.changed>0 || spendState.changed>0 || vcBatchState.changed>0 || expenseHistoryState.changed>0 || allocationHistoryState.changed>0 || saleState.changed>0 || saleHistoryState.changed>0) {activities.reload();context.refresh()}}
     }
-    LaunchedEffect(assetState.changed,buyState.changed,assetHistoryState.changed,depreciationHistoryState.changed) {if(authState.session?.role==UserRole.MANAGER) {assetHistory.reload();depreciationHistory.reload();expenseHistory.reload();if(assetState.changed>0 || buyState.changed>0 || assetHistoryState.changed>0 || depreciationHistoryState.changed>0) {activities.reload();context.refresh()}}}
+    LaunchedEffect(assetState.changed,buyState.changed,assetBatchState.changed,assetHistoryState.changed,depreciationHistoryState.changed) {if(authState.session?.role==UserRole.MANAGER) {assetHistory.reload();depreciationHistory.reload();expenseHistory.reload();if(assetState.changed>0 || buyState.changed>0 || assetHistoryState.changed>0 || depreciationHistoryState.changed>0) {activities.reload();context.refresh()}}}
     LaunchedEffect(reportState.changed) {if(reportState.changed>0 && authState.session?.role==UserRole.MANAGER) {activities.reload();context.refresh();reports.reload()}}
     LaunchedEffect(investmentState.changed) {if(investmentState.changed>0 && authState.session?.role==UserRole.MANAGER) {activities.reload();context.refresh();investments.reload()}}
     val pending=activityState.queue.firstOrNull { it.state=="QUEUED" }?.id
@@ -297,6 +299,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                     farmSeasonRevision = farmSeasonRevision, onFarmSeasonChanged = { farmSeasonRevision++ },
                                     spendWork = com.inofarm.jogja.feature.expenses.SpendWorkspace(spendState, spend),
                                     vcWork = vcBatchState to vcBatch,
+                                    assetBatch = assetBatchState to assetBatch,
                                     buyWork = com.inofarm.jogja.feature.assets.AssetBuyWorkspace(buyState, buy),
                                     seasonPageRequest = seasonPageRequest, onSeasonPageOpened = { seasonPageRequest = null })
                             }
@@ -353,11 +356,13 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     farmSeasonRevision: Int = 0, onFarmSeasonChanged: () -> Unit = {},
     spendWork: com.inofarm.jogja.feature.expenses.SpendWorkspace,
     vcWork: Pair<com.inofarm.jogja.feature.expenses.VcBatchState, com.inofarm.jogja.feature.expenses.VcBatchViewModel>,
+    assetBatch: Pair<com.inofarm.jogja.feature.assets.AssetBatchState, com.inofarm.jogja.feature.assets.AssetBatchViewModel>,
     buyWork: com.inofarm.jogja.feature.assets.AssetBuyWorkspace,
     seasonPageRequest: String? = null, onSeasonPageOpened: () -> Unit = {}) {
     val spend = spendWork.state
     val spendVm = spendWork.vm
     val (vc, vcVm) = vcWork
+    val (batch, batchVm) = assetBatch
     val buy = buyWork.state
     val buyVm = buyWork.vm
     val runtime:FinanceRuntime=viewModel()
@@ -602,7 +607,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             if (season == null || selectedGroup == null) group = null
         }
     }
-    val backEnabled = berandaBack != null || measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || spend.draft!=null || vc.batch!=null || buy.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
+    val backEnabled = berandaBack != null || measurementOpen || harvestProgressOpen || correctionsOpen || !manager && selectedGreenhouse != null || investments.state.active || reports.state.active || asset.entry.draft!=null || asset.history.selected!=null || asset.depreciation.selected!=null || sale.draft!=null || saleHistory.selected!=null || attachment.parent!=null || writing || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null || spend.draft!=null || vc.batch!=null || batch.items!=null || buy.draft!=null || history.selected!=null || harvestHistory.selected!=null || expenseHistory.selected!=null || allocationHistory.selected!=null || tab!=0
     // One back action for the system Back button, the gesture and the predictive preview below.
     val handleBack: () -> Unit = {
         when {
@@ -634,6 +639,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             spend.draft!=null -> spendVm.saveAndClose()
             vc.batch!=null && vc.reviewing -> vcVm.backToForm()
             vc.batch!=null -> vcVm.cancel()
+            batch.items!=null && batch.reviewing -> batchVm.backToForm()
+            batch.items!=null -> batchVm.cancel()
             buy.draft!=null && buy.reviewing -> buyVm.backToForm()
             buy.draft!=null -> buyVm.saveAndClose()
             expenseHistory.comparison!=null -> expenseHistoryVm.closeComparison()
@@ -675,6 +682,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         manager && financial.draft != null -> if (financial.reviewing) FinanceDestination.Review("financial") else FinanceDestination.Form("financial")
         manager && spend.draft != null -> if (spend.reviewing) FinanceDestination.Review("spend") else FinanceDestination.Form("spend")
         manager && vc.batch != null -> if (vc.reviewing) FinanceDestination.Review("vc_batch") else FinanceDestination.Form("vc_batch")
+        manager && batch.items != null -> if (batch.reviewing) FinanceDestination.Review("asset_batch") else FinanceDestination.Form("asset_batch")
         manager && buy.draft != null -> if (buy.reviewing) FinanceDestination.Review("asset_buy") else FinanceDestination.Form("asset_buy")
         manager && expenseHistory.selected != null -> FinanceDestination.Detail("expense")
         manager && allocationHistory.selected != null -> FinanceDestination.Detail("allocation")
@@ -732,9 +740,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val financePageOpen = manager && tab == 4 && financeFullScreen
     // Manager forms carry their own header (X, title, step): the greeting bar above them only takes room from the fields.
     val managerFormOpen = manager && (activity.draft != null || activity.entry != null || harvest.draft != null || sale.draft != null ||
-        financial.draft != null || spend.draft != null || vc.batch != null || buy.draft != null || asset.entry.draft != null || reports.state.draft != null ||
+        financial.draft != null || spend.draft != null || vc.batch != null || batch.items != null || buy.draft != null || asset.entry.draft != null || reports.state.draft != null ||
         investments.state.scenarioDraft != null || investments.state.reportDraft != null)
-    val showNavigation = !financePageOpen && !seasonPageOpen && !(tab == 4 && feasibilityOpen) && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && spend.draft==null && vc.batch==null && buy.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
+    val showNavigation = !financePageOpen && !seasonPageOpen && !(tab == 4 && feasibilityOpen) && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && spend.draft==null && vc.batch==null && batch.items==null && buy.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
     val sessionExpired = session.expired()
     val detailOpen = history.selected != null || harvestHistory.selected != null
     val formOpen = activity.draft != null || activity.entry != null || harvest.draft != null
@@ -974,7 +982,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     fun startBuy(target: String?, seasonId: String) {
         val farm = buySeason(seasonId, target)
         val eligible = seasonPick.greenhouses(farm, context.greenhouses)
-        buyVm.new(seasonPick.keepGreenhouse(farm, target) ?: eligible.singleOrNull()?.optString("id").orEmpty(), farm?.id.orEmpty())
+        batchVm.new(seasonPick.keepGreenhouse(farm, target) ?: eligible.singleOrNull()?.optString("id").orEmpty(), farm?.id.orEmpty())
     }
     fun startRecord(choice: RecordChoice, pickedGreenhouse: String? = null, farmSeasonId: String? = null) {
         farmSeasonId?.let { recordFarmSeason = it }
@@ -1120,6 +1128,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         spend.message.takeIf { spend.draft == null }?.let { it to "finance" },
         vc.message.takeIf { vc.batch == null }?.let { it to "finance" },
         buy.message.takeIf { buy.draft == null }?.let { it to "finance" },
+        batch.message.takeIf { batch.items == null }?.let { it to "finance" },
         asset.entry.message.takeIf { asset.entry.draft == null }?.let { it to "finance" },
     ).firstOrNull()
     val managerSaved = managerSavedWhere?.first
@@ -1132,7 +1141,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             // Show first, then clear: clearing first changes the key and cancels this effect before the snackbar shows.
             // A refusal stays until dismissed: a short snackbar vanished before it could be read (QA 4 Dec 2026).
             val result = snackbar.showSnackbar(text, actionLabel = "Lihat", duration = if (accepted) SnackbarDuration.Short else SnackbarDuration.Long)
-            vm.clearMessage(); harvestVm.clearMessage(); saleVm.clearMessage(); financialVm.clearMessage(); spendVm.clearMessage(); vcVm.clearMessage(); buyVm.clearMessage(); asset.vm.clearMessage()
+            vm.clearMessage(); harvestVm.clearMessage(); saleVm.clearMessage(); financialVm.clearMessage(); spendVm.clearMessage(); vcVm.clearMessage(); buyVm.clearMessage(); batchVm.clearMessage(); asset.vm.clearMessage()
             if (result == SnackbarResult.ActionPerformed) when (where) {
                 "activity", "harvest" -> { historyChip = where; tab = 5 }
                 else -> tab = 4
@@ -1232,7 +1241,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             }
         }
         // A form stays visible while its save runs, so touches are held until the save has settled.
-        val saving = asset.entry.busy || sale.busy || activity.busy || harvest.busy || financial.busy || spend.busy || buy.busy || runPhase == 4
+        val saving = batch.busy || vc.busy || asset.entry.busy || sale.busy || activity.busy || harvest.busy || financial.busy || spend.busy || buy.busy || runPhase == 4
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         LaunchedEffect(saving) { if (saving) focusManager.clearFocus() }
         FarmDestinationMotion(destination, tab, Modifier.widthIn(max = 900.dp).fillMaxSize().holdTouches(saving), { backPreview }, { backFromLeft }) {
@@ -1265,6 +1274,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onOpenSeasons = { openSeasonsForSpend() }, onRetrySeasons = { managerRefresh++ })
                 session.role==UserRole.MANAGER && vc.batch!=null -> if(vc.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.expenses.VcBatchReview(vc,vcVm,farmSeasons?.list?.seasons,context.greenhouses) }
                     else com.inofarm.jogja.feature.expenses.VcBatchForm(vc,vcVm,farmSeasons?.list?.seasons,context.greenhouses)
+                session.role==UserRole.MANAGER && batch.items!=null -> {
+                    val eligible = com.inofarm.jogja.feature.expenses.SpendOptions.eligibleGreenhouses(farmSeasons?.list?.seasons.orEmpty(), context.greenhouses)
+                    if(batch.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.assets.AssetBatchReview(batch, batchVm, eligible) }
+                    else com.inofarm.jogja.feature.assets.AssetBatchForm(batch, batchVm, eligible)
+                }
                 session.role==UserRole.MANAGER && buy.draft!=null -> if(buy.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.assets.AssetBuyReview(buy,assetGreenhouses,buyVm::backToForm,buyVm::queue) }
                     else com.inofarm.jogja.feature.assets.AssetBuyForm(buy, buyVm, assetGreenhouses, assetSeason)
                 session.role==UserRole.MANAGER && expenseHistory.selected!=null -> HistoryScreen(session,context,expenseHistory,expenseHistoryVm,activity.queue,onEdit={record,replace -> openExpense(record,replace);expenseHistoryVm.close()},kind=OperationalKind.EXPENSE,returnToQueue=tab==1)

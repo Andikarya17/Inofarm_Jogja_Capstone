@@ -55,7 +55,7 @@ class BotanicalActivityTest : BotanicalScreens() {
     @Test fun review() {
         var action = ""
         val done = aged.copy(measurements = listOf(MeasurementDraft("before_injection", "1,9", "1250")))
-        screen("016", 852) { BotanicalActivityReview(done, house, season, false, null, emptyList(), { action = "edit" }, { action = "save" }) }
+        screen("016", 852) { BotanicalActivityReview(done, house, season, false, null, activityRows(done, { null }, { null }, varieties.toMap()), { action = "edit" }, { action = "save" }) }
         rule.onNodeWithTag("finance-back").performClick()
         assertEquals("edit", action)
         rule.onNodeWithTag("finance-queue").performClick()
@@ -75,6 +75,8 @@ class BotanicalActivityTest : BotanicalScreens() {
         assertEquals("Bahan baru", entry.spray.single().name)
         rule.onNodeWithTag("finance-review").performClick()
         assertTrue(errors.toString(), errors.isEmpty())
+        val rows = activityRows(entry, spray.toMap()::get, { null }, varieties.toMap()).associate { it.label to it.value }
+        assertEquals("Bahan baru 1 mL · Sweet Hami", rows["Penyemprotan"])
     }
 
     @Test fun nutrition() {

@@ -402,9 +402,8 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
     val varieties = context.entryVarieties(entry).map { it.getString("name") }
     if (!worker) {
         val title = (listOf(greenhouse) + varieties).joinToString(" · ")
-        val details = entrySummaryParts(entry, context, greenhouse).filter { it.tag !in setOf("summary-age", "summary-measurement") }
-            .map { com.inofarm.jogja.core.design.KvRow(it.title, it.lines.joinToString("\n"), it.tag) }
-        BotanicalActivityReview(entry, title, entrySeasonDetail(context, entry), state.busy, state.message, details, vm::backToForm, vm::queueEntry)
+        val rows = activityRows(entry, context::materialName, context::unitName, context.entryVarieties(entry).associate { it.getString("id") to it.getString("name") })
+        BotanicalActivityReview(entry, title, entrySeasonDetail(context, entry), state.busy, state.message, rows, vm::backToForm, vm::queueEntry)
         return
     }
     val names = context.entryVarieties(entry).associate { it.getString("id") to it.getString("name") }

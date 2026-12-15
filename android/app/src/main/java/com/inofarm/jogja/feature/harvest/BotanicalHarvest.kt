@@ -164,8 +164,8 @@ internal fun BotanicalHarvestReview(draft: HarvestDraft, house: String, detail: 
             parts.forEach { part ->
                 val name = if (part.groupId == draft.groupId) names.first else names.second ?: "Varietas"
                 add(KvRow(name, part.items.filter { it.sent }.joinToString(" · ") { line ->
-                    "${lineName(line)} ${kgOf(line).kgText()}" + line.fruitCount.takeIf { it.isNotBlank() }?.let { " ($it buah)" }.orEmpty()
-                }))
+                    "${lineName(line)} ${kgOf(line).kgText()}" + if (line.legacy) line.fruitCount.takeIf { it.isNotBlank() }?.let { " ($it buah)" }.orEmpty() else ""
+                } + part.items.filter { it.sent && !it.legacy }.mapNotNull { HarvestDraft.count(it.fruitCount) }.takeIf { it.isNotEmpty() }?.let { " · ${it.sum()} buah" }.orEmpty()))
             }
             add(KvRow("Total", parts.fold(BigDecimal.ZERO) { sum, part -> sum + part.kgTotal() }.kgText()))
             if (draft.notes.isNotBlank()) add(KvRow("Keterangan", draft.notes))

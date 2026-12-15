@@ -401,9 +401,9 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
 
 @Composable
 internal fun BotanicalActivityReview(entry: EntryDraft, scope: String, detail: String?, busy: Boolean, message: String?,
-    extra: List<KvRow>, edit: () -> Unit, save: () -> Unit) {
+    rows: List<KvRow>, edit: () -> Unit, save: () -> Unit) {
     BotanicalForm(if (entry.editing) "Ubah isian" else "Catat kegiatan", 2, busy, edit, save, "botanical-activity-review", message = message) {
-        BotanicalReviewBody(scope, detail, activityRows(entry) + extra)
+        BotanicalReviewBody(scope, detail, rows)
     }
 }
 
@@ -422,18 +422,31 @@ internal fun BotanicalReviewBody(scope: String, detail: String?, rows: List<KvRo
     }
 }
 
-/** Time, plant age and each reading; the same rows as on the record's own page. */
-internal fun activityRows(entry: EntryDraft): List<KvRow> = buildList {
+/** Every filled part of an entry as label and value; Ringkasan and the record's own page share it. */
+internal fun activityRows(entry: EntryDraft, materialName: (String) -> String?, unitName: (String) -> String?, varieties: Map<String, String>): List<KvRow> = buildList {
+    fun dose(row: MaterialDraft) = NutrientText.write(materialName(row.materialId) ?: row.name.trim().ifBlank { "Bahan" }, row.quantity, row.unitName.ifBlank { unitName(row.unitId).orEmpty() })
     add(KvRow("Waktu", whenText(entry.date, entry.time), "summary-time"))
-    add(KvRow("Umur tanaman", "${entry.ageBasis.uppercase(Locale.ROOT)} ${entry.ageDay}", "summary-age"))
-    entry.measurements.filter { it.filled }.forEachIndexed { i, block ->
+    add(KvRow("Umur tanaman", "${entry.ageBasis.uppercase(Locale.ROOT)} ${entry.ageDay}".trim(), "summary-age"))
+    val read = entry.measurements.filter { it.filled }
+    read.forEachIndexed { i, block ->
         val moment = MeasureMoments[block.moment]?.lowercase(Locale.ROOT)
+        val tag = if (i == 0) "summary-measurement" else "summary-measurement-$i"
+        // With two readings each pH and temperature names its moment.
+        val suffix = if (read.size > 1 && moment != null) " $moment" else ""
         add(KvRow(listOfNotNull("EC", moment).joinToString(" "), listOfNotNull("${measureText(block.ec)} mS/cm",
-            block.ppm.takeIf { it.isNotBlank() }?.let { "PPM ${measureText(it)}" },
-            block.ph.takeIf { it.isNotBlank() }?.let { "pH ${measureText(it)}" },
-            block.waterTemperature.takeIf { it.isNotBlank() }?.let { "$it °C" }).joinToString(" · "),
-            if (i == 0) "summary-measurement" else "summary-measurement-$i"))
+            block.ppm.takeIf { it.isNotBlank() }?.let { "PPM ${measureText(it)}" }).joinToString(" · "), tag))
+        if (block.ph.isNotBlank()) add(KvRow("pH$suffix", measureText(block.ph), "$tag-ph"))
+        if (block.waterTemperature.isNotBlank()) add(KvRow("Suhu air$suffix", "${measureText(block.waterTemperature)} °C", "$tag-water"))
     }
+    if (entry.nutritionMaterials.isNotEmpty()) add(KvRow("Nutrisi", entry.nutritionMaterials.joinToString(", ", transform = ::dose), "summary-nutrition"))
+    if (entry.hasSpray) {
+        val all = varieties.isNotEmpty() && entry.sprayGroups.containsAll(varieties.keys)
+        add(KvRow("Penyemprotan", entry.spray.joinToString(", ", transform = ::dose) + " · " +
+            if (all && varieties.size > 1) "Semua varietas" else entry.sprayGroups.sorted().joinToString(", ") { varieties[it] ?: "Varietas" }, "summary-spray"))
+        if (entry.sprayDate != entry.date) add(KvRow("Tanggal semprot", dayText(entry.sprayDate), "summary-spray-date"))
+    }
+    if (entry.stage.isNotBlank()) add(KvRow("Stadia", entry.stage, "summary-stage"))
+    if (entry.notes.isNotBlank()) add(KvRow("Catatan", entry.notes, "summary-notes"))
 }
 
 /** "Minggu, 13 Des 2026, 09.15 WIB", the way Ringkasan writes a moment. */

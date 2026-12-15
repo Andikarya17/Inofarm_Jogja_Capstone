@@ -54,6 +54,6 @@ import org.json.JSONObject
 @Composable fun VcBatchReview(state: VcBatchState, vm: VcBatchViewModel, seasons: List<FarmSeason>?, greenhouses: List<JSONObject>) {
     val batch = state.batch ?: return
     val name = greenhouses.firstOrNull { it.optString("id") == batch.greenhouseId }?.optString("name")?.ifBlank { null } ?: "Greenhouse"
-    BotanicalSpendReview(batch, if (batch.allHouses) "Semua GH (${batch.split.joinToString(", ") { it.name }}), dibagi rata"
+    BotanicalSpendReview(batch, if (batch.allHouses) "Semua GH, dibagi rata"
         else listOfNotNull(name, LocalHouseVariety.current(batch.greenhouseId)).joinToString(" · "), state.busy, state.message, vm::backToForm, vm::queue)
 }
