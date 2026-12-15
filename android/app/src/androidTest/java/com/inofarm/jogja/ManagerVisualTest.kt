@@ -1,6 +1,7 @@
 package com.inofarm.jogja
 
 import android.graphics.Bitmap
+import com.inofarm.jogja.feature.farmseason.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -110,5 +111,42 @@ class ManagerVisualTest {
     @Test fun homePending() = home("008", 2) {
         BotanicalShortcuts({}, {}, {}, {})
         HomeTasks(exampleTasks())
+    }
+
+    @Test fun overview() {
+        val date = java.time.LocalDate.of(2026, 12, 11)
+        val members = listOf(1, 3).map { number ->
+            val variety = if (number == 1) "Sweet Hami" else "Yellow Hami"
+            FarmSeasonMember("s$number", "$number", "GH$number", true, true, listOf(
+                MemberGroup("g$number", variety, if (number == 1) date else date.plusDays(9))), java.math.BigDecimal.ZERO)
+        }
+        val farm = FarmSeason("4", "Musim 4", date, null, true, null, null, 1, members, java.math.BigDecimal.ZERO)
+        val cards = listOf(1, 3, 2).map { number ->
+            val period = org.json.JSONObject().put("state", if (number == 2) "empty" else "ready")
+                .put("manual_age", org.json.JSONObject().put("day", 7).put("basis", "hss").put("occurred_at", "2026-12-11T03:00:00Z"))
+                .put("phase", org.json.JSONObject().put("value", "Vegetatif"))
+            org.json.JSONObject().put("id", "$number").put("name", "GH$number").put("period", period)
+        }
+        val cash = org.json.JSONObject("""{"from":"2026-12-01","until":"2026-12-13","receipts":{"amount":"22885000"},"payments":{"amount":"4050000"}}""")
+        var opened = false
+        home("005") {
+            BotanicalShortcuts({}, {}, {}, {})
+            HomeTasks(exampleTasks())
+            HomeSeasons(listOf(farm), {}, {})
+            HomeHouseTitle(farm.name, 2, 3)
+            cards.forEachIndexed { i, card ->
+                HomeHouse(card, farm.takeIf { i != 2 }, members.getOrNull(i),
+                    com.inofarm.jogja.feature.activities.domain.ManualMeasurement("1", java.time.Instant.parse("2026-12-11T01:00:00Z"),
+                        "1.8", null, null, false), date.plusDays(2), i == 0, {}, {})
+            }
+            HomeCash(cash) { opened = true }
+            Spacer(Modifier.height(androidx.compose.ui.unit.Dp(30f)).testTag("end"))
+        }
+        rule.onNodeWithTag("home-finance").performScrollTo().performClick()
+        assertEquals(true, opened)
+        rule.onNodeWithTag("end").performScrollTo()
+        capture("005-bottom-dark", "home")
+        rule.runOnIdle { theme = ThemeMode.LIGHT }
+        capture("005-bottom", "home")
     }
 }

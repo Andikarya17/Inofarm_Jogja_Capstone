@@ -56,6 +56,7 @@ internal data class ManagerHomeState(
     val sessionRejected: Boolean = false,
     val selectionRevoked: Boolean = false,
     val message: String? = null,
+    val readings: Map<String, ManualMeasurement> = emptyMap(),
 )
 
 internal class ManagerHomeRepository(
@@ -133,8 +134,14 @@ internal class ManagerHomeRepository(
         val queued = if (localGreenhouse != null && group != null) store.latestMeasurement(key, localGreenhouse, group, today, queuedOnly = true,
             season = snapshot.period?.text("season_id")) else null
         val pair = listOfNotNull(accepted, queued).maxWithOrNull(compareBy({ it.at }, { it.id }, { it.queued }))
+        val readings = if (gh == null && snapshot.epoch == store.epoch(key)) snapshot.cards.mapNotNull { card ->
+            val id = card.getString("id")
+            val period = card.getJSONObject("period")
+            val groupId = period.text("group_id") ?: return@mapNotNull null
+            store.latestMeasurement(key, id, groupId, today, season = period.text("season_id"))?.let { id to it }
+        }.toMap() else emptyMap()
         return ManagerHomeState(snapshot, pair, localGreenhouse?.let { store.runningPeriodRequest(key, it) },
-            loading = false, cached = cached)
+            loading = false, cached = cached, readings = readings)
     }
 
     suspend fun designate(session: FinanceSession, ticket: Long, snapshot: HomeSnapshot, group: String?, reason: String) = withContext(Dispatchers.IO) {
