@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>uji lokal</title></head>
+<body style="margin:0"><div id="root"></div>
+<script src="dcmock.js"></script>
+<script>const q=new URLSearchParams(location.search);const props={};q.forEach((v,k)=>{if(k!=='f')props[k]=v});dcBoot('project/'+q.get('f'),props);</script>
+</body></html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Tahap 2, arsitektur informasi pengelola</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E3B2C}a:hover{color:#0F2419}
+.ia h2{font-family:Fraunces,serif;font-weight:600;font-size:30px;letter-spacing:-0.02em;margin:0 0 6px}
+.ia h3{font-family:Fraunces,serif;font-weight:600;font-size:21px;margin:0}
+.ia ul{margin:10px 0 0;padding:0;list-style:none}
+.ia li{padding:7px 0;border-top:1px solid #E4DDC8;font-size:14px}
+.ia li.sub{padding-left:16px;color:#4E5F53;font-size:13.5px}
+.col{background:#FFFCF3;border-radius:22px;padding:18px;box-shadow:0 1px 2px rgba(30,59,44,.08),0 8px 22px -12px rgba(30,59,44,.2)}
+.q{font-size:13px;color:#4E5F53;margin-top:4px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 0;border-top:1px solid #E4DDC8}
+.st{background:#F1EBD9;border-radius:10px;padding:6px 10px;font-size:13.5px;font-weight:600}
+.st.k{background:#1E3B2C;color:#FFFCF3}
+.st.r{background:#F4E6C4;color:#6B4A12}
+.ar{color:#8A9A8E;font-weight:700}
+.fl{width:220px;font-weight:700;font-size:14.5px}
+.tp{margin-left:auto;font-size:12.5px;color:#4E5F53;white-space:nowrap}
+.fx td{padding:9px 10px;border-top:1px solid #E4DDC8;font-size:13.5px;vertical-align:top}
+.fx th{padding:9px 10px;text-align:left;font-size:12.5px;color:#4E5F53}
+</style>
+</helmet>
+<div class="ia" style="width:1440px;box-sizing:border-box;padding:56px 64px 64px;background:#F6F1E4;font-family:'Plus Jakarta Sans',sans-serif;color:#1E3B2C">
+<h1 style="margin:0;font-family:Fraunces,serif;font-weight:500;font-size:52px;letter-spacing:-0.03em;line-height:1.05">Arsitektur informasi pengelola</h1>
+<p style="margin:12px 0 0;font-size:17px;max-width:880px;color:#4E5F53">Konsep A Botanical Premium. Lima posisi navigasi bawah tetap. Setiap layar menjawab satu pertanyaan, dan semua pencatatan berangkat dari Catat di tengah.</p>
+
+<h2 style="margin-top:44px">Sitemap</h2>
+<div style="margin-top:16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px">
+<div class="col"><h3>Beranda</h3><p class="q">Apa yang perlu saya lakukan hari ini?</p><ul>
+<li>Akses cepat (4), di atas Perlu perhatian</li><li class="sub">Cek catatan · Rekap panen</li><li class="sub">Pengeluaran · Laporan musim</li>
+<li>Perlu perhatian, tiap baris punya tindakan</li><li class="sub">GH belum diukur → Catat pengukuran</li><li class="sub">Catatan pekerja menunggu → Cek catatan</li><li class="sub">GH kosong → Mulai semai</li><li class="sub">Belum terkirim → Kirim sekarang</li>
+<li>Greenhouse saya → Detail greenhouse</li><li>Kas bulan ini → Keuangan</li><li>Avatar → Akun saya · Bulan → tema</li></ul></div>
+<div class="col"><h3>Riwayat</h3><p class="q">Apa yang sudah saya kerjakan?</p><ul>
+<li>Jenis, posisi tetap</li><li class="sub">Kegiatan · Pengukuran · Panen · Biaya GH</li><li class="sub">Penjualan dan pembayaran (lebar penuh): lunas, DP, sisa</li>
+<li>Kartu terkait, di bawah jenis</li><li class="sub">Pengukuran → Tren: EC atau PPM, 7 atau 14 hari</li><li class="sub">Panen → Rekap → kelompok: target, progres, selesai</li>
+<li>Filter (corong)</li><li class="sub">GH · musim · varietas · status · tanggal bebas</li><li class="sub">Terapkan filter · Hapus semua filter</li>
+<li>Detail catatan → Koreksi · Catat pelunasan</li><li>Catatan lain di Keuangan: Pembayaran biaya · Aset</li></ul></div>
+<div class="col" style="background:#1E3B2C;color:#FFFCF3"><h3>Catat</h3><p class="q" style="color:#DCE6CB">Apa yang ingin saya catat?</p><ul style="color:#FFFCF3">
+<li style="border-color:#3A5646">Pilih GH (dengan varietas dan musim)</li>
+<li style="border-color:#3A5646">Di kebun</li><li class="sub" style="border-color:#3A5646;color:#DCE6CB">Kegiatan dan pengukuran</li><li class="sub" style="border-color:#3A5646;color:#DCE6CB">Panen</li>
+<li style="border-color:#3A5646">Soal uang</li><li class="sub" style="border-color:#3A5646;color:#DCE6CB">Pengeluaran → Belanja bahan (Variabel Cost)</li><li class="sub" style="border-color:#3A5646;color:#DCE6CB">Pengeluaran → Beli aset, satu atau beberapa</li><li class="sub" style="border-color:#3A5646;color:#DCE6CB">Gaji dan sewa tidak dicatat di sini: sudah di biaya standar</li><li class="sub" style="border-color:#3A5646;color:#DCE6CB">Penjualan: Lunas atau DP (cek stok musim dulu)</li>
+<li style="border-color:#3A5646">Semua form: Isi data → Ringkasan</li></ul></div>
+<div class="col"><h3>Keuangan</h3><p class="q">Berapa uang yang masuk dan keluar?</p><ul>
+<li>Kas bulan ini: masuk, keluar</li><li>Biaya musim</li><li class="sub">Total · biaya tetap · biaya variabel · per GH</li><li class="sub">Biaya standar (rencana) dijelaskan</li>
+<li>Penjualan musim</li><li class="sub">Total · kg · transaksi · pembeli</li><li class="sub">Per minggu · per GH · cari dan filter</li>
+<li>Uang yang sudah dibayar dan aset</li><li class="sub">Pembayaran · aset · penyusutan (tanpa Bagi biaya)</li>
+<li>Laporan dan evaluasi</li><li class="sub">Laporan musim · bandingkan musim</li><li class="sub">Kelayakan kebun · unduh Excel</li></ul></div>
+<div class="col"><h3>Kelola</h3><p class="q">Apa yang perlu saya atur?</p><ul>
+<li>Greenhouse</li><li class="sub">Tambah GH satu langkah · ubah nama · Nonaktifkan dulu, baru Hapus</li><li class="sub">GH kosong → Mulai semai</li>
+<li>Musim</li><li class="sub">Tambah musim · ubah · hapus bila belum dipakai</li><li class="sub">Masukkan beberapa GH · keluarkan GH yang belum dipakai</li><li class="sub">Halaman musim → Ringkasan panen per GH dan varietas</li>
+<li>Orang</li><li class="sub">Pekerja dan akun · pembeli dan WhatsApp: tambah, ubah, nonaktifkan, hapus</li>
+<li>Data master</li><li class="sub">Varietas · harga perorangan · bahan · satuan · kualitas</li><li class="sub">Semua: tambah, ubah, nonaktifkan, hapus bila belum dipakai</li>
+<li>Pemeliharaan</li><li class="sub">Cadangan data: buat, rincian, cek</li>
+<li>Akun saya</li><li class="sub">Profil · tema · Keluar</li></ul></div>
+</div>
+
+<div style="margin-top:16px;display:grid;grid-template-columns:2fr 3fr;gap:16px">
+<div class="col"><h3>Detail greenhouse</h3><p class="q">Bagaimana kondisi tanaman saya? Dibuka dari Beranda, Kelola atau kartu perhatian.</p><ul>
+<li>Header: GH · varietas · musim · tanggal semai · umur terakhir dicatat · fase</li>
+<li>Lima tab berikon, semuanya terlihat tanpa digeser</li><li class="sub">Ringkasan · Kegiatan · Panen · Keuangan · Pengaturan</li>
+<li>Pengaturan: Varietas di baris pertama dengan Tambah varietas</li><li class="sub">Tindakan berisiko (Nonaktifkan) dipisah di bagian bawah, berjarak</li></ul></div>
+<div class="col"><h3>Halaman pendukung</h3><p class="q">Dibuka dari pintasan, bukan dari navigasi bawah.</p>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px"><ul>
+<li>Masuk</li><li class="sub">Awal · memproses · sandi salah</li><li class="sub">Luring · sesi berakhir · akun lain</li></ul><ul>
+<li>Cek catatan</li><li class="sub">Kegiatan / Panen · Belum dicek / Sudah</li><li class="sub">Detail → Sesuai / Perlu diperbaiki</li><li>Rekap panen</li><li class="sub">Target belum ada ≠ 0 kg</li></ul><ul>
+<li>Laporan musim</li><li class="sub">Daftar musim selesai → detail</li><li class="sub">Unduh PDF / Excel di atas dan bawah</li><li>Mulai semai</li><li class="sub">Satu atau beberapa varietas → Ringkasan. Musim hanya ditanya bila GH belum ikut</li></ul></div></div>
+</div>
+
+<h2 style="margin-top:44px">Alur pencatatan</h2>
+<p style="margin:0;color:#4E5F53;font-size:14.5px">Hitam: navigasi. Krem: isian. Kuning: Ringkasan, wajib sebelum tersimpan. Hitungan ketukan dari Beranda sampai form terbuka.</p>
+<div class="col" style="margin-top:14px">
+<div class="flow" style="border-top:0"><span class="fl">Pengukuran EC dan PPM</span><span class="st k">Beranda: GH1 belum diukur</span><span class="ar">›</span><span class="st k">Catat pengukuran</span><span class="ar">›</span><span class="st">Umur HSS/HST</span><span class="ar">›</span><span class="st">Pengukuran: EC wajib bila mengukur</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">1 ketukan</span></div>
+<div class="flow"><span class="fl">Kegiatan budidaya</span><span class="st k">Catat</span><span class="ar">›</span><span class="st k">GH1</span><span class="ar">›</span><span class="st k">Kegiatan dan pengukuran</span><span class="ar">›</span><span class="st">Isi minimal satu bagian</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">2 ketukan</span></div>
+<div class="flow"><span class="fl">Panen</span><span class="st k">Catat</span><span class="ar">›</span><span class="st k">Panen</span><span class="ar">›</span><span class="st">Layak kg · Cacat kg · buah opsional</span><span class="ar">›</span><span class="st r">Ringkasan dengan total</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">2 ketukan</span></div>
+<div class="flow"><span class="fl">Belanja benih</span><span class="st k">Catat</span><span class="ar">›</span><span class="st k">Belanja bahan (Variabel Cost)</span><span class="ar">›</span><span class="st">GH · Benih Rp · waktu</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">2 ketukan</span></div>
+<div class="flow"><span class="fl">Pelunasan penjualan DP</span><span class="st k">Riwayat</span><span class="ar">›</span><span class="st k">Penjualan dan pembayaran</span><span class="ar">›</span><span class="st">Detail · Catat pelunasan</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">3 ketukan</span></div>
+<div class="flow"><span class="fl">Beli aset</span><span class="st k">Catat</span><span class="ar">›</span><span class="st k">Beli aset</span><span class="ar">›</span><span class="st">Satu atau beberapa aset: nama · GH · harga · masa manfaat · tanggal</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">2 ketukan</span></div>
+<div class="flow"><span class="fl">Penjualan</span><span class="st k">Catat</span><span class="ar">›</span><span class="st k">Penjualan</span><span class="ar">›</span><span class="st">Stok musim dicek dulu</span><span class="ar">›</span><span class="st">Pembeli · buah · harga · Lunas atau DP</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Simpan</span><span class="tp">2 ketukan</span></div>
+<div class="flow"><span class="fl">Mulai semai GH kosong</span><span class="st k">Beranda: GH2 belum semai</span><span class="ar">›</span><span class="st">Pilih musim, hanya bila belum ikut</span><span class="ar">›</span><span class="st">Satu atau beberapa varietas · populasi · tanggal semai</span><span class="ar">›</span><span class="st r">Ringkasan</span><span class="ar">›</span><span class="st k">Mulai semai</span><span class="tp">1 ketukan</span></div>
+<div class="flow"><span class="fl">Batal setelah mengisi</span><span class="st k">Batal</span><span class="ar">›</span><span class="st r">Buang isian ini?</span><span class="ar">›</span><span class="st">Lanjut mengisi (isi tetap)</span><span class="ar">atau</span><span class="st k">Buang</span></div>
+</div>
+
+<div style="margin-top:44px;display:grid;grid-template-columns:1fr 1.3fr;gap:16px;align-items:start">
+<div class="col"><h3>Hierarki Beranda</h3><ol style="margin:12px 0 0;padding-left:20px;font-size:14.5px;line-height:1.6">
+<li><b>Header</b>: sapaan, tanggal, status kirim, tema, akun</li>
+<li><b>Perlu perhatian</b>: masalah nyata saja, kosong berarti "Semua beres hari ini"</li>
+<li><b>Akses cepat</b>: empat tujuan yang paling sering dicari</li>
+<li><b>Greenhouse saya</b>: ringkas di Beranda, rincian di Detail</li>
+<li><b>Kas bulan ini</b>: masuk dan keluar, tanpa laba atau rasio</li></ol></div>
+<div class="col"><h3>Temuan audit dan tempat perbaikannya</h3>
+<table class="fx" style="width:100%;border-collapse:collapse;margin-top:6px"><thead><tr><th>Temuan</th><th>Perbaikan</th></tr></thead><tbody>
+<tr><td>Umur GH berbeda</td><td>Satu label: "Umur terakhir HSS 7, dicatat 11 Des"</td></tr>
+<tr><td>HSS negatif</td><td>"Tanggal semai 20 Des, belum tiba"</td></tr>
+<tr><td>GH1 dan GH 1 mirip</td><td>Pemilih GH selalu menyebut varietas atau status</td></tr>
+<tr><td>Gaji dan sewa dicatat dua kali</td><td>Hanya di biaya standar (biaya tetap). Catat tidak punya Bayar gaji atau sewa lagi (revisi 14 Des)</td></tr>
+<tr><td>Chip Riwayat berpindah</td><td>Jenis di baris tetap, kartu terkait di bawahnya</td></tr>
+<tr><td>Pengukuran tampak wajib</td><td>"Isi minimal satu bagian" + "EC wajib bila mengukur"</td></tr>
+<tr><td>Pengaturan GH tersembunyi</td><td>Lima tab berikon tanpa geser</td></tr>
+<tr><td>Ganti musim tanpa pilihan</td><td>Hanya tampil bila ada musim lain berstok</td></tr>
+<tr><td>Aksi berisiko di area navigasi</td><td>Bagian "Tindakan berisiko" terpisah dan berjarak</td></tr>
+<tr><td>TC, FC, VC</td><td>Total biaya musim · biaya tetap · biaya variabel</td></tr></tbody></table></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2620}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
