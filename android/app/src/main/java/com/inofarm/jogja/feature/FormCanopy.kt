@@ -450,6 +450,9 @@ internal fun Modifier.fullBleed(inset: androidx.compose.ui.unit.Dp): Modifier = 
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
+/** [fullBleed] for pages outside this package that take their inset from the shell. */
+internal object ShellBleed { fun Modifier.bleed(inset: androidx.compose.ui.unit.Dp): Modifier = fullBleed(inset) }
+
 /** "Kamis, 12 Nov 2026" for a valid ISO date, otherwise the text as it is. */
 internal fun dayText(date: String): String =
     runCatching { dateLabel(java.time.LocalDate.parse(date.trim())) }.getOrDefault(date)

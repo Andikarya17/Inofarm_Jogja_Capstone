@@ -75,7 +75,8 @@ import org.json.JSONObject
         @Suppress("UNCHECKED_CAST") override fun <T:ViewModel> create(modelClass:Class<T>)=AdminViewModel(repository,session) as T
     })
     val state by vm.state.collectAsStateWithLifecycle()
-    val first = remember(initialResource, initialGreenhouse) { initialRoute(initialResource, initialGreenhouse) }
+    val first = remember(initialResource, initialGreenhouse, inactiveAction) {
+        if (inactiveAction == InactiveAction.DEACTIVATE && initialGreenhouse != null) "off:$initialGreenhouse" else initialRoute(initialResource, initialGreenhouse) }
     var stack by rememberSaveable(first) { mutableStateOf(listOf(first)) }
     val route = stack.last()
     // Which fields the sheet shows, and whether it opens on its summary; set by the page that opened the form.
@@ -119,10 +120,12 @@ import org.json.JSONObject
         val settings = state.settings
         if (!offered && inactiveAction != null && route == first && initialGreenhouse != null &&
             state.settingsFor == initialGreenhouse && settings != null && state.listChecked && !state.busy && !state.editing) {
-            val row = state.rows.find { it.optString("id") == initialGreenhouse && !it.optBoolean("active", true) }
+            val row = state.rows.find { it.optString("id") == initialGreenhouse && (inactiveAction == InactiveAction.RENAME || !it.optBoolean("active", true)) }
             if (row != null) {
                 offered = true
                 when (inactiveAction) {
+                    InactiveAction.DEACTIVATE -> Unit
+                    InactiveAction.RENAME -> edit(row, setOf("name", "reason"), emptyMap())
                     InactiveAction.ACTIVATE -> edit(row, setOf("active", "reason"), mapOf("active" to "true"))
                     InactiveAction.DELETE -> vm.askDelete(AdminResource.GREENHOUSE, listOf(row), "Hapus ${row.optString("name")}?",
                         listOf(greenhouseDeleteConsequence(settings.farmSeasons, settings.allMaterials)))

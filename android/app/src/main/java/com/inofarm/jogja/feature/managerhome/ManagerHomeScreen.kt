@@ -91,6 +91,8 @@ internal fun ManagerHomeScreen(
     onCreateFarmSeason: () -> Unit = {},
     onStartPlanting: (String) -> Unit = {},
     onAddToFarmSeason: (String) -> Unit = {},
+    /** The page of the selected greenhouse; it draws itself from the snapshot this screen read. */
+    house: (@Composable (HomeSnapshot?, attention: (@Composable () -> Unit)?) -> Unit)? = null,
 ) {
     val snapshot = state.snapshot
     // Until this greenhouse's summary answers, the tapped card stands in for it (UI audit 28 Nov 2026, U4).
@@ -107,6 +109,18 @@ internal fun ManagerHomeScreen(
     if (opening != null) {
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(FarmMotion.PlaceholderReveal); opening.abandonIfWaiting(selection) }
         DisposableEffect(Unit) { onDispose { opening.abandonIfWaiting(selection) } }
+    }
+    if (selection != null && house != null) {
+        val findingRows = snapshot?.json?.rows("attention").orEmpty().filter { !state.cached && it.text("type") == "measurement_outside_range" }
+        house(snapshot, if (findingRows.isEmpty()) null else ({
+            findingRows.forEach { finding ->
+                val target = finding.getJSONObject("target")
+                val basis = target.text("target_value")?.let { "$it ± ${target.getString("tolerance")}" } ?: "${target.getString("minimum")} sampai ${target.getString("maximum")}"
+                com.inofarm.jogja.core.design.BotanicalBanner("PPM ${finding.getString("actual")} di luar target $basis.", com.inofarm.jogja.core.design.BannerTone.Warn)
+            }
+        }))
+        if (periodReview && snapshot?.selected != null) RunningPeriodSheet(snapshot, state, onPeriodReview, onAdmin, onOpen, seasonActions, onDesignate)
+        return
     }
     val trailing = { if (opening?.pending(selection) == true) opening.trailingAlpha() else 1f }
     val names = snapshot?.choices.orEmpty().associate { it.getString("id") to it.getString("name") }

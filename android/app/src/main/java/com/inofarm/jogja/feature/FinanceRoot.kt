@@ -472,6 +472,27 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var addToSeason by rememberSaveable { mutableStateOf<String?>(null) }
     val seasonPageOpen = manager && tab == 0 && farmSeasonNav.pageOpen
     // Back on the Beranda tab: the season screens first, then a greenhouse page (which used to close the app).
+    // The greenhouse page: its tab, the tab of the shell it was opened from, and this season's cost for it.
+    var houseTab by rememberSaveable(gh) { mutableStateOf("summary") }
+    var houseFrom by rememberSaveable { mutableStateOf<Int?>(null) }
+    var houseOpens by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(houseOpens, gh) { houseOpens?.takeIf { it.first == gh }?.let { houseTab = it.second; houseOpens = null } }
+    LaunchedEffect(gh) { if (gh == null) houseFrom = null }
+    val houseCost by androidx.compose.runtime.produceState<com.inofarm.jogja.feature.managerhome.HouseCost?>(null, gh, syncUpdates, managerRefresh) {
+        value = null
+        val id = gh?.takeIf { manager } ?: return@produceState
+        val row = context.seasons.filter { it.optString("greenhouse_id") == id && it.optString("status") == "open" }.maxByOrNull { it.optString("start_date") } ?: return@produceState
+        val farmId = row.optString("farm_season_id").takeUnless { it.isBlank() || it == "null" } ?: return@produceState
+        fun pick(overview: com.inofarm.jogja.feature.financehome.SeasonOverview?) = overview?.selected?.costs?.let { costs ->
+            (costs.greenhouses?.firstOrNull { it.greenhouseId == id }?.cost ?: costs.perGreenhouse).let { com.inofarm.jogja.feature.managerhome.HouseCost(row.optString("farm_season_name"), it.fc, it.vc) } }
+        value = pick(financeHomeRepository.cachedOverview(session, ticket, farmId))
+        runCatching { financeHomeRepository.seasonOverview(session, ticket, farmId) }.onSuccess { value = pick(it) }
+    }
+    val houseLines = remember(gh, activity.records, context) {
+        if (!manager || gh == null) emptyList() else com.inofarm.jogja.feature.history.groupEntries(activity.records.filter { it.greenhouseId == gh && it.kind == "activity" &&
+            !com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(it.body) }.sortedByDescending { it.body.optString("occurred_at") }, com.inofarm.jogja.core.contracts.OperationalKind.ACTIVITY)
+            .take(12).map { com.inofarm.jogja.feature.history.activityLine(it, context, emptyMap(), false) }
+    }
     val berandaBack = if (manager && tab == 0) com.inofarm.jogja.feature.farmseason.BerandaPlace(gh, farmSeasonNav).back() else null
     val greenhouseOpening = com.inofarm.jogja.feature.managerhome.rememberGreenhouseOpening()
     if (session.rejected || managerHome.sessionRejected) {
@@ -657,7 +678,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             correctionsOpen -> correctionsOpen = false
             tab == 4 && feasibilityOpen -> feasibilityOpen = false
             berandaBack != null -> {
-                if (berandaBack.greenhouse == null && gh != null) { gh = null; periodReview = false }
+                if (berandaBack.greenhouse == null && gh != null) { houseFrom?.let { tab = it }; gh = null; periodReview = false }
                 onFarmSeasonNav(berandaBack.nav)
             }
             tab == 1 && reviewActivity != null -> reviewActivity = null
@@ -1093,11 +1114,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         else -> null
     } else shellBars.top ?: when {
         tab == 0 && gh != null -> {
-            val card = homeSnapshot?.selected ?: greenhouseOpening.card(gh)
-            val active = card?.optBoolean("active", true) != false
-            ManagerBar(card?.text("name") ?: "Greenhouse", card?.optJSONObject("period")?.text("variety"),
-                onBack = { gh = null; periodReview = false; if (farmSeasonNav.from != null) onFarmSeasonNav(farmSeasonNav.backFromGreenhouse()) },
-                badge = if (active) "Aktif" to FarmTone.Good else "Nonaktif" to FarmTone.Neutral)
+            val view = com.inofarm.jogja.feature.managerhome.houseView(gh!!, homeSnapshot?.selected ?: greenhouseOpening.card(gh), homeSnapshot?.detail, managerHome.measurement, context, workerToday, null, null)
+            with(com.inofarm.jogja.feature.managerhome.HouseHeading) { ManagerBar(title(view), null,
+                onBack = { houseFrom?.let { tab = it }; gh = null; periodReview = false; if (farmSeasonNav.from != null) onFarmSeasonNav(farmSeasonNav.backFromGreenhouse()) },
+                badge = badge(view)) }
         }
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
         tab == 5 -> ManagerBar("Riwayat", null, null)
@@ -1365,7 +1385,36 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onOpenFarmSeason = { id -> onFarmSeasonNav(farmSeasonNav.openSeason(id)) },
                         onCreateFarmSeason = { onFarmSeasonNav(farmSeasonNav.startCreate()) },
                         onStartPlanting = onStartPlanting,
-                        onAddToFarmSeason = { id -> addToSeason = id })
+                        onAddToFarmSeason = { id -> addToSeason = id },
+                        house = { snapshot, attention ->
+                            val id = gh!!
+                            val view = com.inofarm.jogja.feature.managerhome.houseView(id, snapshot?.selected ?: greenhouseOpening.card(id), snapshot?.detail, managerHome.measurement, context, workerToday,
+                                houseLines.firstOrNull { it.mark == com.inofarm.jogja.feature.history.RowMark.Activity }?.let { line ->
+                                    "${line.detail} · ${line.at?.format(DateTimeFormatter.ofPattern("d MMM HH.mm", Locale.forLanguageTag("id-ID"))).orEmpty()}" }, houseCost)
+                            fun admin(resource: AdminResource) { onAdmin(resource); onAdminGreenhouse(id, false) }
+                            val member = farmSeasons?.list?.seasons.orEmpty().any { farm -> farm.open && farm.members.any { it.open && it.greenhouseId == id } }
+                            com.inofarm.jogja.feature.managerhome.HousePage(view, houseTab, { houseTab = it }, managerHome.loading,
+                                if (managerHome.cached) "Belum bisa memperbarui. Yang tampil adalah data tersimpan." else managerHome.message,
+                                com.inofarm.jogja.feature.managerhome.HouseActions(
+                                    back = {}, switchPlanting = { periodReview = true }, sow = { if (member) onStartPlanting(id) else addToSeason = id },
+                                    measure = { startRecord(RecordChoice.MEASUREMENT, id) }, trend = { measurementFocus = id; measurementFromList = false; measurementOpen = true },
+                                    record = { startRecord(RecordChoice.ACTIVITY, id) },
+                                    group = { group -> harvestRecapList = false; harvestProgressGreenhouse = id; harvestProgressGroup = group; harvestProgressOpen = true },
+                                    recap = { harvestRecapList = true; harvestProgressGreenhouse = null; harvestProgressGroup = null; harvestProgressOpen = true },
+                                    rename = { onInactive(id, InactiveAction.RENAME) }, variety = { admin(AdminResource.VARIETY) },
+                                    seasons = {
+                                        val farm = farmSeasons?.list?.seasons.orEmpty().firstOrNull { f -> f.open && f.members.any { it.open && it.greenhouseId == id } }
+                                        if (farm != null) onFarmSeasonNav(farmSeasonNav.openSeason(farm.id)).also { gh = null } else addToSeason = id
+                                    },
+                                    schedules = { admin(AdminResource.SCHEDULE) }, targets = { admin(AdminResource.TARGET) }, materials = { admin(AdminResource.MATERIAL) },
+                                    units = { admin(AdminResource.UNIT) }, grades = { admin(AdminResource.GRADE) }, turnOff = { onInactive(id, InactiveAction.DEACTIVATE) },
+                                    activate = { onInactive(id, InactiveAction.ACTIVATE) }, delete = { onInactive(id, InactiveAction.DELETE) }),
+                                houseLines, { line -> if (line.batch != null && line.batch != line.id) historyVm.selectEntry(line.batch, line.id) else historyVm.select(line.id) },
+                                schedules = if (!canRecordFromHome) emptyList() else snapshot?.detail?.optJSONArray("schedules")?.let { rows -> (0 until rows.length()).map { rows.getJSONObject(it) } }.orEmpty().map { row ->
+                                    val type = ActivityType.entries.find { it.wire == row.optString("activity_type") }?.label ?: "Kegiatan"
+                                    "$type · ${timeLabel(row.optString("planned_at"))}" to { openScheduled(id, runningGroup!!, row.getString("id"), runningVersion) } },
+                                refresh = { managerRefresh++; onSync() }, attention = attention)
+                        })
                 }
                 tab==0 && correctionsOpen -> WorkerCorrectionsScreen(workerCorrections, context, onOpen = { row ->
                     if (row.kind == "harvest") harvestHistoryVm.select(row.id) else historyVm.select(row.id)
@@ -1505,7 +1554,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 tab==6 && manager -> tabState.SaveableStateProvider(6) {
                     // Kelola (21 Nov 2026): greenhouses, people and the manager's own account; each greenhouse opens its settings page.
                     com.inofarm.jogja.feature.admin.KelolaHome(session, runtime.admin, listOf(context.lastSyncedAt, adminOpen, syncUpdates), enabled = !writing,
-                        onOpenGreenhouse = { id -> onAdmin(AdminResource.GREENHOUSE); onAdminGreenhouse(id, false) },
+                        onOpenGreenhouse = { id -> houseOpens = id to "settings"; tab = 0; gh = id; houseFrom = 6; periodReview = false },
                         onAddGreenhouse = onAddGreenhouse, onStartPlanting = onStartPlanting,
                         onPeople = { onAdmin(AdminResource.USER) }, onLogout = onLogout, consumerPrices = consumerPriceRepository,
                         farms = farmSeasons?.list?.seasons?.filter { it.open },
@@ -1648,7 +1697,7 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     }
     if (manager && bar != null) {
         BotanicalTop(bar.title, bar.onBack, bar.backTag, Modifier.fullBleed(FarmSpace.Page), bar.subtitle?.takeIf { bar.onBack != null }) {
-            bar.badge?.let { (label, tone) -> val (bg, ink) = farmToneColors(tone); BotanicalTag(label, bg, ink, Modifier.padding(end = 8.dp)) }
+            bar.badge?.let { (label, tone) -> val (bg, ink) = if (tone == FarmTone.Good) botanical.successContainer to botanical.success else farmToneColors(tone); BotanicalTag(label, bg, ink, Modifier.padding(end = 8.dp)) }
             bar.action?.let { action ->
                 IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { FarmControlIcon(action.icon, action.label) }
             }

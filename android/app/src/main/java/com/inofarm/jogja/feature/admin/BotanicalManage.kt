@@ -31,7 +31,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class InactiveAction { ACTIVATE, DELETE }
+/** What a greenhouse row or page asks Kelola to open directly. */
+enum class InactiveAction { ACTIVATE, DELETE, RENAME, DEACTIVATE }
 
 internal class ManageActions(
     val add: () -> Unit, val greenhouse: (String) -> Unit, val sow: (String) -> Unit,

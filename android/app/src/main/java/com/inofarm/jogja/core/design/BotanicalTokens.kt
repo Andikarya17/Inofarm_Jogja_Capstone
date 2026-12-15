@@ -85,5 +85,7 @@ internal object BotanicalType {
     val optional = style(13.5, 500, 18.9)
     val unit = style(14.0, 400)
     val kv = style(14.5, 400)
+    val stat = style(18.0, 700).copy(fontFeatureSettings = "tnum")
+    val tab = style(11.0, 600)
     val kvValue = style(14.5, 700)
 }

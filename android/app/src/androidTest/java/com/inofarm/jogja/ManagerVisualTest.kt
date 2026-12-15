@@ -179,7 +179,7 @@ class ManagerVisualTest {
         rule.runOnIdle { theme = ThemeMode.DARK }
         capture("$id-dark", "manage")
         if (inactive) {
-            for (action in InactiveAction.entries) {
+            for (action in listOf(InactiveAction.ACTIVATE, InactiveAction.DELETE)) {
                 rule.onNodeWithTag("manage-${action.name}-2").performScrollTo().performClick()
                 assertEquals(action.name, picked)
             }
