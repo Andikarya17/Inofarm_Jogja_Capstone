@@ -1,6 +1,7 @@
 package com.inofarm.jogja
 
 import android.graphics.Bitmap
+import com.inofarm.jogja.feature.admin.*
 import com.inofarm.jogja.feature.farmseason.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
@@ -150,5 +151,34 @@ class ManagerVisualTest {
         capture("$id-bottom-dark", "home")
         rule.runOnIdle { theme = ThemeMode.LIGHT }
         capture("$id-bottom", "home")
+    }
+
+    @Test fun manage() {
+        var picked = ""
+        val data = KelolaOverview(listOf(
+            KelolaGreenhouse("1", "GH1", true, "ready", "Sweet Hami", null, 1, true),
+            KelolaGreenhouse("3", "GH3", true, "no_active_period", null, null, 1, null, SownSummary("Yellow Hami", "2026-12-20")),
+            KelolaGreenhouse("2", "GH2", true, "no_active_period", null, null, 0, null)), 1, 2, 0)
+        val farm = FarmSeason("4", "Musim 4", java.time.LocalDate.of(2026, 12, 11), null, true, null, null, 1,
+            data.greenhouses.take(2).map { FarmSeasonMember(it.id, it.id, it.name, true, true, emptyList(), java.math.BigDecimal.ZERO) }, java.math.BigDecimal.ZERO)
+        val actions = ManageActions({}, { picked = it }, { picked = "sow" }, {}, { picked = it }, {}, { picked = "buyers" },
+            { picked = it.name }, {}, {}, { picked = "me" })
+        show {
+            Column(Modifier.fillMaxSize().background(botanical.background).testTag("manage")) {
+                ManagerTitle("Kelola", "Pengelola", actions.account)
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    ManageContent(data, listOf(farm), true, emptyMap(), null, "Pengelola", actions)
+                }
+                ManagerNavigation(3, {}, {}, true)
+            }
+        }
+        capture("049", "manage")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("049-dark", "manage")
+        for ((tag, result) in listOf("gh-1" to "1", "start-2" to "sow", "season-4" to "4", "buyers" to "buyers",
+            "material" to "MATERIAL", "account" to "me")) {
+            rule.onNodeWithTag("manage-$tag").performScrollTo().performClick()
+            assertEquals(result, picked)
+        }
     }
 }

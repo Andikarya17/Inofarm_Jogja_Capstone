@@ -324,9 +324,8 @@ class FinanceAdminUiTest {
         val server=KelolaServer();var opened:String?=null;var planted:String?=null
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {KelolaHome(session,server.repository(),0,true,{opened=it},{},{planted=it},{},{})}}
         rule.waitUntil(10000) {rule.onAllNodesWithTag("manage-gh-G1").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("Yellow hami · 1 pekerja").assertExists()
-        rule.onNodeWithText("Target belum ada").assertExists()
-        rule.onNodeWithText("1 pengelola · 1 pekerja").assertExists();shot("kelola-home")
+        rule.onNodeWithText("Yellow hami · aktif").assertExists()
+        rule.onNodeWithText("2 akun · 0 nonaktif").assertExists();shot("kelola-home")
         rule.onNodeWithTag("manage-start-G2").performClick();assertEquals("G2",planted)
         rule.onNodeWithTag("manage-gh-G1").performClick();assertEquals("G1",opened)
     }
@@ -336,7 +335,7 @@ class FinanceAdminUiTest {
         val server=KelolaServer().apply {running=null}
         rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {KelolaHome(session,server.repository(),0,true,{},{},{},{},{})}}
         rule.waitUntil(15000) {rule.onAllNodesWithTag("manage-gh-G1").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("Yellow hami · 1 pekerja").assertExists()
+        rule.onNodeWithText("Yellow hami · aktif").assertExists()
         rule.onAllNodesWithTag("manage-start-G1").assertCountEquals(0)
         rule.onAllNodesWithTag("manage-start-G2").assertCountEquals(1);shot("kelola-home-sown-no-period")
     }

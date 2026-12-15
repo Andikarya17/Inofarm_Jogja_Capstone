@@ -77,6 +77,11 @@ internal fun KelolaHome(
     onPeople: () -> Unit, onLogout: () -> Unit,
     /** Per-kg prices for the final consumer; the row is hidden when the host has no repository for them. */
     consumerPrices: ConsumerPriceRepository? = null,
+    farms: List<com.inofarm.jogja.feature.farmseason.FarmSeason>? = null,
+    counts: Map<AdminResource, Int> = emptyMap(),
+    onSeason: (String) -> Unit = {}, onCreate: () -> Unit = {},
+    onMaster: (AdminResource, String) -> Unit = { _, _ -> },
+    onBuyers: () -> Unit = {}, onAccount: (() -> Unit)? = null,
 ) {
     var pricesOpen by rememberSaveable { mutableStateOf(false) }
     var priceCount by remember(session.token) { mutableStateOf<Int?>(null) }
@@ -95,7 +100,18 @@ internal fun KelolaHome(
         catch (failure: Exception) { error = userMessage(failure) }
         finally { loading = false }
     }
-    var showInactive by rememberSaveable { mutableStateOf(false) }
+    var master by rememberSaveable { mutableStateOf<AdminResource?>(null) }
+    var account by rememberSaveable { mutableStateOf(false) }
+    if (account) com.inofarm.jogja.feature.ManagerAccount(session.name, !enabled, { account = false }, onLogout)
+    val active = overview?.greenhouses.orEmpty().filter { it.active }
+    master?.let { resource ->
+        com.inofarm.jogja.core.design.FarmPicker("Pilih greenhouse", active.map {
+            com.inofarm.jogja.core.design.FarmOption(it.id, it.name)
+        }, null, { "manage-master-$it" }, { master = null }, { id ->
+            master = null
+            onMaster(resource, id)
+        }, sheet = true, emptyMessage = "Belum ada greenhouse aktif.")
+    }
     val colors = MaterialTheme.colorScheme
     val recovery = com.inofarm.jogja.feature.recovery.LocalRecoveryActions.current
     if (pricesOpen && consumerPrices != null) FarmFullScreenDialog(onDismissRequest = { pricesOpen = false }) {
@@ -109,149 +125,19 @@ internal fun KelolaHome(
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("manage-list"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium),
-        contentPadding = PaddingValues(top = FarmSpace.Medium, bottom = FarmSpace.Large + LocalFarmListBottomInset.current)) {
-        val data = overview
-        item("gh-head") {
-            Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Greenhouse", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), fontWeight = FontWeight.Bold)
-                    data?.let { d ->
-                        val active = d.greenhouses.count { it.active }
-                        val off = d.greenhouses.size - active
-                        Text(if (off > 0) "$active aktif · $off nonaktif" else "$active aktif", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
-                    }
-                }
-                // Mockup Kelola: a filled brand "Tambah".
-                Button(onClick = onAddGreenhouse, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manage-add-greenhouse")) {
-                    FarmControlIcon(FarmIcon.Add, null); Spacer(Modifier.width(6.dp)); Text("Tambah")
-                }
-            }
+    val actions = ManageActions(onAddGreenhouse, onOpenGreenhouse, onStartPlanting, onCreate, onSeason, onPeople,
+        onBuyers, { resource -> active.singleOrNull()?.let { onMaster(resource, it.id) } ?: run { master = resource } },
+        { pricesOpen = true }, recovery?.backups, onAccount ?: { account = true })
+    ManageContent(overview, farms, enabled, counts, priceCount, session.name, actions) {
+        error?.let { message ->
+            Notice(if (overview == null) message else "$message Daftar di bawah dari pembacaan terakhir.", error = overview == null)
+            TextButton(onClick = { retry++ }, enabled = !loading, modifier = Modifier.testTag("manage-retry")) { Text("Coba lagi") }
         }
-        error?.let { message -> item("error") {
-            Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                Notice(if (data == null) message else "$message Daftar di bawah dari pembacaan terakhir.", error = data == null)
-                TextButton(onClick = { retry++ }, enabled = !loading, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manage-retry")) { Text("Coba lagi") }
-            }
-        } }
-        if (data == null && loading) item("loading") {
-            com.inofarm.jogja.core.design.FarmSkeleton("Memuat greenhouse dan akun…", tag = "manage-loading") {
-                com.inofarm.jogja.core.design.SkeletonBlock(196.dp); com.inofarm.jogja.core.design.SkeletonBlock(132.dp)
-            }
-        }
-        if (data != null) {
-            val active = data.greenhouses.filter { it.active }
-            val inactive = data.greenhouses.filterNot { it.active }
-            item("gh-list") {
-                KelolaCard {
-                    if (active.isEmpty()) Text("Belum ada greenhouse aktif. Tambah greenhouse untuk mulai mencatat.",
-                        Modifier.padding(FarmSpace.Large), style = MaterialTheme.typography.bodyMedium)
-                    active.forEachIndexed { index, gh ->
-                        if (index > 0) FarmRowDivider(FarmSpace.Large)
-                        KelolaGreenhouseRow(gh, enabled, { onOpenGreenhouse(gh.id) }, { onStartPlanting(gh.id) })
-                    }
-                    if (inactive.isNotEmpty()) {
-                        if (active.isNotEmpty()) FarmRowDivider(0.dp)
-                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).farmRowFocus().clickable(role = Role.Button) { showInactive = !showInactive }
-                            .semantics { stateDescription = if (showInactive) "Terbuka" else "Tertutup" }
-                            .padding(horizontal = FarmSpace.Large).testTag("manage-inactive-toggle"), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${inactive.size} greenhouse nonaktif", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant)
-                            Box(Modifier.graphicsLayer { rotationZ = if (showInactive) 180f else 0f }) { FarmControlIcon(FarmIcon.ChevronDown, null) }
-                        }
-                        if (showInactive) inactive.forEach { gh ->
-                            FarmRowDivider(FarmSpace.Large)
-                            KelolaGreenhouseRow(gh, enabled, { onOpenGreenhouse(gh.id) }, {})
-                        }
-                    }
-                }
-            }
-        }
-        item("people-head") { KelolaSectionTitle("Orang") }
-        item("people") {
-            KelolaCard {
-                KelolaRow("Pekerja dan akun", data?.let { "${it.managers} pengelola · ${it.workers} pekerja" + if (it.inactiveAccounts > 0) " · ${it.inactiveAccounts} nonaktif" else "" },
-                    Modifier.testTag("manage-users"), enabled = enabled, icon = FarmIcon.Account, tone = FarmTone.Info, onClick = onPeople)
-            }
-        }
-        if (consumerPrices != null) {
-            item("master-head") { KelolaSectionTitle("Data master") }
-            item("master") {
-                KelolaCard {
-                    KelolaRow("Harga perorangan", priceCount?.let { "$it harga" }, Modifier.testTag("kelola-consumer-prices"), enabled = enabled, icon = FarmIcon.TrendUp, tone = FarmTone.Sales) { pricesOpen = true }
-                }
-            }
-        }
-        // Fase 5: Cadangan data moved here from the Alat keuangan sheet. Without recovery actions the button draws
-        // nothing, so its heading is skipped too.
-        if (recovery != null) {
-            item("maintenance-head") { KelolaSectionTitle("Pemeliharaan") }
-            item("maintenance") { KelolaCard { com.inofarm.jogja.feature.recovery.RecoveryBackupButton() } }
-        }
-        item("me-head") { KelolaSectionTitle("Akun saya") }
-        item("me") {
-            KelolaCard {
-                Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                        // Mockup Akun saya: initials on a brand circle.
-                        Box(Modifier.size(48.dp).background(colors.primary, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                            Text(com.inofarm.jogja.core.design.initialsOf(session.name), color = colors.onPrimary, fontWeight = FontWeight.Bold)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(session.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
-                            Text("Pengelola · semua greenhouse dan akun", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
-                        }
-                    }
-                    // Red stays for errors (mockup 29 Nov 2026): Keluar is a neutral outline.
-                    OutlinedButton(onClick = onLogout, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("manage-logout")) {
-                        FarmControlIcon(FarmIcon.Logout, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Keluar")
-                    }
-                    Text("Draf yang belum terkirim tetap tersimpan di perangkat.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
+        if (overview == null && loading) com.inofarm.jogja.core.design.FarmSkeleton("Memuat greenhouse dan akun…", tag = "manage-loading") {
+            com.inofarm.jogja.core.design.SkeletonBlock(196.dp)
         }
     }
 }
-
-@Composable
-private fun KelolaGreenhouseRow(gh: KelolaGreenhouse, enabled: Boolean, onOpen: () -> Unit, onStart: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val amber = farmToneColors(FarmTone.Amber).second
-    val notPlanted = gh.offersStartPlanting
-    val (detail, warn) = when {
-        !gh.active -> "Nonaktif · riwayat tetap ada" to false
-        gh.periodState == "ready" -> listOfNotNull(gh.variety ?: gh.groupName, "${gh.workers} pekerja").joinToString(" · ") to false
-        gh.periodState == "needs_review" -> "Tanam saat ini perlu ditetapkan" to true
-        notPlanted -> "Belum mulai semai" to true
-        // Sown in the open season without a running period: name it as Beranda does (2 Dec 2026).
-        gh.periodState == "no_active_period" && gh.sownAs != null -> "${gh.sownAs.title} · ${gh.workers} pekerja" to false
-        else -> "${gh.workers} pekerja" to false
-    }
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).farmRowFocus().clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
-        .padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small).testTag("manage-gh-${gh.id}"),
-        horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-        FarmIconTile(FarmIcon.Greenhouse, tone = if (warn) FarmTone.Amber else if (gh.active) FarmTone.Good else FarmTone.Neutral)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(gh.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = if (warn) amber else colors.onSurfaceVariant, maxLines = 2)
-        }
-        when {
-            notPlanted -> FilledTonalButton(onClick = onStart, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.surfaceVariant, contentColor = colors.onSurface),
-                contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 40.dp).testTag("manage-start-${gh.id}")) { Text("Mulai semai") }
-            gh.hasTargets == false -> FarmStatusChip("Target belum ada", tone = FarmTone.Amber)
-            else -> FarmControlIcon(FarmIcon.ChevronRight, null)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Shared pieces
-// ---------------------------------------------------------------------------------------------------------------------
 
 @Composable internal fun KelolaCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme

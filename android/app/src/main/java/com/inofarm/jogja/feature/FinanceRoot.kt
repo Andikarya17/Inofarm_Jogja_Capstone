@@ -1129,6 +1129,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             }
         }
     }
+    var manageBuyers by rememberSaveable(session.scope.key) { mutableStateOf(false) }
+    if (manager && manageBuyers) FarmFullScreenDialog({ manageBuyers = false }) {
+        BackHandler { manageBuyers = false }
+        Box(Modifier.fillMaxSize().background(botanical.background).safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
+            com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customerRepository) { manageBuyers = false }
+        }
+    }
+    val manageOverview = manager && tab == 6 && showNavigation
     val homeOverview = manager && tab == 0 && gh == null && showNavigation && !measurementOpen
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
@@ -1137,11 +1145,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
-                .background(if (homeOverview) botanical.variant else MaterialTheme.colorScheme.background)
+                .background(if (homeOverview) botanical.variant else if (manageOverview) botanical.background else MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(horizontal=FarmSpace.Page)
+                .padding(horizontal = if (manageOverview) 0.dp else FarmSpace.Page)
         ) {
-        if (managerFormOpen || financePageOpen || homeOverview) Unit
+        if (manageOverview) com.inofarm.jogja.feature.admin.ManagerTitle("Kelola", session.name) { profile = true }
+        else if (managerFormOpen || financePageOpen || homeOverview) Unit
         else if((attachment.parent!=null && (ime || LocalDensity.current.fontScale>1.5f || LocalConfiguration.current.screenHeightDp<400)) || (ime && (investments.state.scenarioDraft!=null || investments.state.reportDraft!=null || investments.state.cancelReason!=null || reports.state.draft!=null || (!manager && (asset.entry.draft!=null || sale.draft!=null || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null))))) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(if(attachment.parent!=null) "Lampiran" else if(investments.state.active) "Investasi" else if(reports.state.draft!=null) "Evaluasi" else if(asset.entry.draft!=null) "Aset" else if(sale.draft!=null) "Penjualan" else if(financial.draft!=null && LocalDensity.current.fontScale>1.5f) "Isian" else if(financial.draft!=null) "Catat ${financial.draft.kind.label}" else if(harvest.draft!=null) "Catat panen" else "Catat kegiatan",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);TextButton(onClick={keyboard?.hide();if(attachment.parent!=null) {if(attachment.selected!=null) attachmentVm.closeSelected() else attachmentVm.close()} else if(investments.state.active) investments.vm.back() else if(reports.state.draft!=null) reports.vm.back() else if(asset.entry.draft!=null) asset.vm.saveAndClose() else if(sale.draft!=null) saleVm.saveAndClose() else if(financial.draft!=null) financialVm.saveAndClose() else if(harvest.draft!=null) harvestVm.saveAndClose() else vm.saveAndClose()},enabled=!writing) {Text(if(attachment.parent!=null) "Kembali" else if(manager) "Batal" else "Simpan draf")} }
         } else {
@@ -1185,7 +1194,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 end = padding.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
                 top = padding.calculateTopPadding(), bottom = systemBottom)
         } else padding
-        Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(padding).imePadding().padding(horizontal = if (homeOverview) 0.dp else FarmSpace.Page),
+        Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(padding).imePadding().padding(horizontal = if (homeOverview || manageOverview) 0.dp else FarmSpace.Page),
             contentAlignment = Alignment.TopCenter) {
         // The Catat button grows with the font, so a worker's list keeps more room behind it at large sizes.
         val recordInset = 8.dp
@@ -1467,7 +1476,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     com.inofarm.jogja.feature.admin.KelolaHome(session, runtime.admin, listOf(context.lastSyncedAt, adminOpen, syncUpdates), enabled = !writing,
                         onOpenGreenhouse = { id -> onAdmin(AdminResource.GREENHOUSE); onAdminGreenhouse(id, false) },
                         onAddGreenhouse = onAddGreenhouse, onStartPlanting = onStartPlanting,
-                        onPeople = { onAdmin(AdminResource.USER) }, onLogout = onLogout, consumerPrices = consumerPriceRepository)
+                        onPeople = { onAdmin(AdminResource.USER) }, onLogout = onLogout, consumerPrices = consumerPriceRepository,
+                        farms = farmSeasons?.list?.seasons?.filter { it.open },
+                        counts = if (context.lastSyncedAt == null) emptyMap() else mapOf(
+                            AdminResource.VARIETY to context.varieties, AdminResource.MATERIAL to context.materials,
+                            AdminResource.UNIT to context.units, AdminResource.GRADE to context.grades
+                        ).mapValues { (_, rows) -> rows.count { it.optBoolean("active", true) } },
+                        onSeason = { id -> tab = 0; gh = null; onFarmSeasonNav(farmSeasonNav.openSeason(id)) },
+                        onCreate = { tab = 0; gh = null; onFarmSeasonNav(farmSeasonNav.startCreate()) },
+                        onMaster = { resource, id -> onAdmin(resource); onAdminGreenhouse(id, false) },
+                        onBuyers = { manageBuyers = true }, onAccount = { profile = true })
                 }
                 tab==5 -> tabState.SaveableStateProvider("history-$historyChip") {
                     FarmPullRefresh(context.loading, onSync) {
