@@ -1,0 +1,166 @@
+{
+ "1-catat-kegiatan-ringkasan-ubah-simpan": [
+  [
+   "Awal",
+   "01-beranda.png"
+  ],
+  [
+   "Ketuk \"Catat\"",
+   "02-lembar-catat.png"
+  ],
+  [
+   "Ketuk \"Kegiatan dan pengukuran\"",
+   "03-form-kosong.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "04-galat-isian-kosong.png"
+  ],
+  [
+   "Ketuk \"HSS · sejak semai\", lalu Isi Hari ke: 9, lalu Ketuk \"Pengukuran bila dilakukan\", lalu Isi EC: 1,8",
+   "05-form-terisi.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "06-ringkasan.png"
+  ],
+  [
+   "Ketuk \"Ubah\"",
+   "07-kembali-ke-form.png"
+  ],
+  [
+   "Ketuk \"Simpan\", lalu Ketuk \"Simpan\"",
+   "08-tersimpan.png"
+  ]
+ ],
+ "2-batal-buang-isian": [
+  [
+   "Awal",
+   "01-form-kosong.png"
+  ],
+  [
+   "Isi Tanggal bayar: 2026-12-12, lalu Ketuk \"Batal\"",
+   "02-dialog-buang.png"
+  ],
+  [
+   "Ketuk \"Lanjut mengisi\"",
+   "03-lanjut-mengisi.png"
+  ],
+  [
+   "Ketuk \"Batal\", lalu Ketuk \"Buang\"",
+   "04-kembali.png"
+  ]
+ ],
+ "3-panen": [
+  [
+   "Ketuk \"Catat\", lalu Ketuk \"Panen\"",
+   "01-form-kosong.png"
+  ],
+  [
+   "Isi Layak: 12, lalu Isi Cacat: 1,5",
+   "02-form-terisi.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "03-ringkasan.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "04-tersimpan.png"
+  ]
+ ],
+ "4-penjualan-retail": [
+  [
+   "Awal",
+   "01-pilih-pembeli.png"
+  ],
+  [
+   "Ketuk \"Toko Buah A\"",
+   "02-pembeli-terpilih.png"
+  ],
+  [
+   "Isi Berat: 5, lalu Isi Harga per kg: 24000",
+   "03-baris-terisi.png"
+  ],
+  [
+   "Ketuk \"Tunai\", lalu Ketuk \"Simpan\"",
+   "04-ringkasan.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "05-tersimpan.png"
+  ]
+ ],
+ "5-mulai-semai-dua-varietas": [
+  [
+   "Awal",
+   "01-halaman-musim.png"
+  ],
+  [
+   "Ketuk \"Masukkan dan semai\"",
+   "02-form-kosong.png"
+  ],
+  [
+   "Ketuk \"Sweet Hami\", lalu Ketuk \"Golden Aroma\", lalu Isi Populasi Sweet Hami: 400, lalu Isi Populasi Golden Aroma: 250",
+   "03-form-terisi.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "04-ringkasan.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "05-tersimpan.png"
+  ]
+ ],
+ "6-koreksi-catatan": [
+  [
+   "Awal",
+   "01-detail.png"
+  ],
+  [
+   "Ketuk \"Koreksi catatan\"",
+   "02-form-koreksi.png"
+  ],
+  [
+   "Isi Layak: 10, lalu Ketuk \"Simpan\"",
+   "03-ringkasan.png"
+  ],
+  [
+   "Ketuk \"Simpan\"",
+   "04-revisi-tersimpan.png"
+  ]
+ ],
+ "7-cek-catatan-pekerja": [
+  [
+   "Awal",
+   "01-daftar.png"
+  ],
+  [
+   "Ketuk \"Penyemprotan\"",
+   "02-detail.png"
+  ],
+  [
+   "Ketuk \"Perlu diperbaiki\"",
+   "03-isi-alasan.png"
+  ],
+  [
+   "Ketuk \"Kirim perbaikan\"",
+   "04-alasan-wajib.png"
+  ]
+ ],
+ "8-batalkan-catatan": [
+  [
+   "Awal",
+   "01-detail.png"
+  ],
+  [
+   "Ketuk \"Batalkan catatan\"",
+   "02-dialog.png"
+  ],
+  [
+   "Ketuk \"Batalkan\"",
+   "03-dibatalkan.png"
+  ]
+ ]
+}
