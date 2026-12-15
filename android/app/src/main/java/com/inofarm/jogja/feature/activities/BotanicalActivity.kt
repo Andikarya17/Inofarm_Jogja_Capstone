@@ -31,9 +31,11 @@ import java.util.Locale
 
 @Composable
 internal fun BotanicalEntryFrame(title: String, step: Int, busy: Boolean, back: () -> Unit, save: () -> Unit,
-    hint: String, tag: String, body: @Composable ColumnScope.() -> Unit) {
+    hint: String, tag: String, showErrors: Boolean = false, body: @Composable ColumnScope.() -> Unit) {
     val c = botanical
     val reviewing = step == 2
+    val scroll = rememberScrollState()
+    LaunchedEffect(showErrors) { if (showErrors) scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize().background(c.background).testTag(tag)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 61.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -52,7 +54,7 @@ internal fun BotanicalEntryFrame(title: String, step: Int, busy: Boolean, back: 
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 20.dp)
             .padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
         Text(hint, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), style = Type.hint, color = c.muted)
         BotanicalBottom {
@@ -135,7 +137,7 @@ internal fun BotanicalAge(entry: EntryDraft, lastAge: String?, error: String?, e
         }
         if (error != null && selected == -1) ActivityError(error)
         BotanicalField("Hari ke", entry.ageDay, { value -> edit { it.copy(ageDay = value.filter(Char::isDigit).take(4)) } },
-            "entry-age-day", placeholder = "Contoh: 9", error = error?.takeIf { selected != -1 },
+            "entry-age-day", placeholder = "Contoh: 9", error = error?.takeIf { selected != -1 }, invalid = error != null && (selected != -1 || entry.ageDay.isBlank()),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = entry.ageBasis.uppercase(Locale.ROOT).ifBlank { "hari" })
         Text("Ketik sesuai catatan lapangan. Aplikasi tidak menghitungnya otomatis.", style = Type.hint, color = c.muted)
     }
@@ -255,12 +257,13 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
     var openStage by rememberSaveable(entry.id) { mutableStateOf(entry.stage.isNotBlank()) }
     var openNotes by rememberSaveable(entry.id) { mutableStateOf(entry.notes.isNotBlank()) }
     BotanicalEntryFrame(if (entry.editing) "Ubah isian" else "Catat kegiatan", 1, busy, cancel, review,
-        "Simpan membuka Ringkasan dulu. Data belum tersimpan sebelum Anda menekan Simpan di sana.", "botanical-activity") {
+        "Simpan membuka Ringkasan dulu. Data belum tersimpan sebelum Anda menekan Simpan di sana.", "botanical-activity", showErrors = errors.isNotEmpty()) {
         if (errors.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().background(c.errorContainer, RoundedCornerShape(16.dp)).padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Glyph.Alert.Draw(20, c.error)
-                Text("Belum bisa disimpan. Periksa isian yang ditandai merah.", style = Type.label, color = c.error)
+                Text("Belum bisa disimpan. Periksa ${errors.size} isian yang ditandai merah.", style = Type.label, color = c.error,
+                    modifier = Modifier.testTag("entry-validation").semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
         message?.let { com.inofarm.jogja.feature.Notice(it, true) }

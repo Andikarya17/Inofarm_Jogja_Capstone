@@ -417,4 +417,19 @@ class ManagerVisualTest {
         assertEquals("1,8", entry.measurements.single().ec)
         assertEquals(true, reviewed)
     }
+    @Test fun botanicalActivityValidation() {
+        val entry = com.inofarm.jogja.feature.activities.domain.EntryDraft("entry-error", "gh", "m",
+            date = "2026-12-13", time = "09:15")
+        var errors by mutableStateOf(emptyMap<String, String>())
+        show {
+            com.inofarm.jogja.feature.activities.BotanicalActivityContent(entry, errors, null, false, "GH1 · Sweet Hami",
+                "Musim 4 · semai 11 Des", "HSS 7 · dicatat 11 Des", {}, { errors = entry.validation() }, {}, {}, {})
+        }
+        rule.onNodeWithTag("finance-review").performClick()
+        capture("015", "botanical-activity")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("015-dark", "botanical-activity")
+        rule.onNodeWithTag("entry-validation").assertTextContains("Periksa 2 isian", substring = true)
+        rule.onNodeWithText("Pilih HSS atau HST.").assertExists()
+    }
 }
