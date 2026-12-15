@@ -262,4 +262,20 @@ class ManagerVisualTest {
         rule.onNodeWithTag("danger-confirm").performClick()
         assertEquals(true, confirmed)
     }
+    @Test fun materialUsed() {
+        var deactivate = false
+        show {
+            Box(Modifier.fillMaxSize().testTag("used-screen")) {
+                BotanicalMasterList(AdminResource.MATERIAL, "semua GH", AdminState(AdminResource.MATERIAL, "gh", materials, listChecked = true),
+                    {}, {}, {}, {}, {}, controls = { MaterialControls(true, true, true, {}, {}) })
+                DangerOverlay("Hapus AB Mix?", emptyList(), false, DeleteOutcome.InUse(listOf(InUseReason("activity_materials", 18))),
+                    {}, {}, { deactivate = true })
+            }
+        }
+        capture("088", "used-screen")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("088-dark", "used-screen")
+        rule.onNodeWithTag("danger-deactivate").performClick()
+        assertEquals(true, deactivate)
+    }
 }

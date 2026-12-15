@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -61,9 +62,16 @@ internal fun DangerOverlay(
                 Text("Tidak bisa dibatalkan.", style = type.body, color = c.muted)
                 failure?.let { Text(it, Modifier.testTag("danger-failure"), style = type.body, color = c.error) }
             } else {
-                outcome.reasons.forEach { Text(it.label(), style = type.body, color = c.muted) }
-                Text(outcome.advice() + if (onDeactivateInstead != null) " Nonaktifkan saja supaya tidak muncul di form." else "",
-                    style = type.body, color = c.muted)
+                val name = title.removePrefix("Hapus ").removeSuffix("?")
+                val materialInUse = outcome.reasons.isNotEmpty() && outcome.reasons.all { it.kind == "activity_materials" }
+                val usage = outcome.reasons.joinToString(", ") { it.label() }
+                val reason = if (usage.isBlank()) "$name tidak bisa dihapus permanen."
+                    else "$name dipakai di $usage, jadi tidak bisa dihapus permanen."
+                val advice = if (onDeactivateInstead != null && materialInUse)
+                    "Nonaktifkan supaya tidak muncul di pilihan baru."
+                else outcome.advice() + if (onDeactivateInstead != null) " Nonaktifkan saja supaya tidak muncul di form." else ""
+                Text("$reason $advice", style = if (materialInUse) type.body.copy(fontSize = 14.5.sp, lineHeight = 20.sp) else type.body,
+                    color = c.muted)
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
