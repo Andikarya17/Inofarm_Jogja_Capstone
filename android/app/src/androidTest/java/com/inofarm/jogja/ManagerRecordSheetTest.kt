@@ -45,6 +45,7 @@ class ManagerRecordSheetTest {
         rule.onNodeWithTag("record-greenhouse-option-1").assertIsSelected()
         rule.onNodeWithTag("record-greenhouse-option-2").assertIsNotEnabled()
         capture(mode.stored)
+        if (mode == ThemeMode.DARK) capture("013")
         rule.onNodeWithTag("record-greenhouse-option-3").performScrollTo().performClick()
         rule.onNodeWithText("Musim 5 · stok 2 kg").assertExists()
         for (tag in listOf("record-activity", "record-harvest", "money-out-variable", "money-out-asset", "record-sale")) {

@@ -158,8 +158,8 @@ internal fun ManagerRecordSheet(
                 })
             }
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth().heightIn(min = 70.dp).clip(RoundedCornerShape(22.dp)).background(c.background)
-                .action("record-sale", moneyEnabled) { current?.let { onPick(RecordChoice.SALE, it) } }
+            Row(Modifier.fillMaxWidth().heightIn(min = 70.dp).clip(RoundedCornerShape(22.dp))
+                .action("record-sale", moneyEnabled) { current?.let { onPick(RecordChoice.SALE, it) } }.background(c.background)
                 .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BotanicalGlyph(BotanicalIcon.Receipt, 28, c.ink, c.duo)
