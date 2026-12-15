@@ -106,4 +106,9 @@ class ManagerVisualTest {
         rule.onNodeWithTag("home-retry").performScrollTo().performClick()
         assertEquals(true, retried)
     }
+
+    @Test fun homePending() = home("008", 2) {
+        BotanicalShortcuts({}, {}, {}, {})
+        HomeTasks(exampleTasks())
+    }
 }

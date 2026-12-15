@@ -1301,7 +1301,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onReviewInbox = { reviewActivity = null; tab = 1 },
                         overviewHeader = {
                             BotanicalGreeting(session.name, java.time.ZonedDateTime.now(ActivityDraft.WIB), unsent, sessionExpired,
-                                account = { profile = true }, queue = { queueFocus = null; showOutbox = true })
+                                account = { profile = true }, queue = { queueFocus = null; showOutbox = true },
+                                queueReady = activity.queueLoaded, queueFailed = activity.queueLoadError != null)
                         },
                         onExpense = { expenseSheet = true },
                         onAddGreenhouse = onAddGreenhouse,

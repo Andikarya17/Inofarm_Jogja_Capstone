@@ -74,7 +74,7 @@ internal fun ManagerNavigation(selected: Int, pick: (Int) -> Unit, record: () ->
 
 @Composable
 internal fun BotanicalGreeting(name: String, now: ZonedDateTime, pending: Int, expired: Boolean,
-    account: () -> Unit, queue: () -> Unit) {
+    account: () -> Unit, queue: () -> Unit, queueReady: Boolean = true, queueFailed: Boolean = false) {
     val c = botanical
     val theme = LocalFarmTheme.current
     val large = LocalDensity.current.fontScale > 1.15f
@@ -102,15 +102,17 @@ internal fun BotanicalGreeting(name: String, now: ZonedDateTime, pending: Int, e
             Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.forLanguageTag("id-ID"))),
                 Modifier.padding(top = 8.dp), style = Type.chip, fontWeight = FontWeight.Normal, color = c.muted)
             Spacer(Modifier.height(10.dp))
-            val ink = if (pending > 0) c.onHoney else if (expired) c.error else c.success
-            Row(Modifier.clip(CircleShape).background(if (pending > 0) c.honey else c.surface)
-                .then(if (pending > 0) Modifier.testTag("finance-unsent").clickable(role = Role.Button, onClick = queue)
+            val ink = if (pending > 0 || !queueReady) c.onHoney else if (expired) c.error else c.success
+            Row(Modifier.clip(CircleShape).background(if (pending > 0 || !queueReady) c.honey else c.surface)
+                .then(if (pending > 0 || queueFailed) Modifier.testTag("finance-unsent").clickable(role = Role.Button, onClick = queue)
                     else if (expired) Modifier.clickable(role = Role.Button, onClick = account) else Modifier)
                 .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (if (pending > 0) Glyph.Send else if (expired) Glyph.Alert else Glyph.Check).Draw(18, ink)
+                (if (pending > 0) Glyph.Send else if (expired || queueFailed) Glyph.Alert else if (!queueReady) Glyph.Clock else Glyph.Check).Draw(18, ink)
                 Text(when {
                     pending > 0 -> "$pending catatan belum terkirim · Kirim"
+                    queueFailed -> "Antrean belum bisa dibaca"
+                    !queueReady -> "Memeriksa antrean…"
                     expired -> "Sesi berakhir"
                     else -> "Semua catatan terkirim"
                 }, style = Type.label, color = ink)
