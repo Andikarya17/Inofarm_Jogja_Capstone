@@ -327,4 +327,29 @@ class ManagerVisualTest {
         rule.onNodeWithTag("admin-delete").performScrollTo().performClick()
         assertEquals(true, deleted)
     }
+    @Test fun copyMaterialsSheet() {
+        val target = listOf(org.json.JSONObject().put("name", " ab mix ").put("dimension", "volume").put("active", false))
+        val source = listOf("AB Mix", "Kalium nitrat", "Mankozeb", "Tidak aktif").mapIndexed { i, name ->
+            org.json.JSONObject().put("name", name).put("dimension", if (i == 0) "volume" else "mass").put("active", i < 3)
+        }
+        val rows = materialCopyRows(source, target)
+        assertEquals(listOf(true, false, false), rows.map { it.alreadyExists })
+        val greenhouses = listOf(org.json.JSONObject().put("id", "3").put("name", "GH3 · Yellow Hami"))
+        var copied = false
+        show {
+            Box(Modifier.fillMaxSize().testTag("copy-material")) {
+                BotanicalMasterList(AdminResource.MATERIAL, "semua GH", AdminState(AdminResource.MATERIAL, "gh", materials, listChecked = true),
+                    {}, {}, {}, {}, {}, controls = { MaterialControls(true, true, true, {}, {}) })
+                Box(Modifier.matchParentSize().background(botanical.scrim))
+                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth()) {
+                    MaterialCopyBody(greenhouses, "3", {}, rows, null, {}, {}, { copied = true })
+                }
+            }
+        }
+        capture("091", "copy-material")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("091-dark", "copy-material")
+        rule.onNodeWithTag("admin-copy-confirm").performScrollTo().performClick()
+        assertEquals(true, copied)
+    }
 }

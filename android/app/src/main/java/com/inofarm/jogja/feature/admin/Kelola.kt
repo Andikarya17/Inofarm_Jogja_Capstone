@@ -415,7 +415,11 @@ internal fun ColumnScope.MasterListPage(
             delete = { vm.askDelete(resource, rows.filter { it.optString("id") in picked }, "Hapus ${picked.size} bahan?",
                 listOf(rows.filter { it.optString("id") in picked }.joinToString(", ") { it.optString("name") } +
                     ". Hanya bahan yang belum dipakai di catatan yang akan dihapus permanen.")) })
-        CopyMastersFlow(state, copyOpen, { copyOpen = false }, onCopy)
+        if (copyOpen) MaterialCopySheet(state.options["greenhouses"].orEmpty().filter { it.optString("id") != greenhouse },
+            { copyOpen = false }, vm::previewMaterialCopy) { source ->
+                copyOpen = false
+                onCopy(source)
+            }
         return
     }
     val title = masterListTitle(resource)

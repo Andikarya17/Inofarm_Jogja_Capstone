@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlinx.coroutines.async
 import java.time.OffsetDateTime
 import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 
@@ -183,6 +184,13 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
     }
     private fun rowName(resource:AdminResource,row:JSONObject)=row.optString("name").takeIf {it.isNotBlank()} ?: masterRowTitle(resource,row)
     /** Fills the selected greenhouse's master lists from [source]; the caller has already asked the manager. */
+    internal suspend fun previewMaterialCopy(source: String): List<MaterialCopyRow> = kotlinx.coroutines.coroutineScope {
+        val target = checkNotNull(state.value.greenhouse) { "Pilih greenhouse tujuan." }
+        val from = async { repository.options(session, ticket, AdminResource.MATERIAL.path, source) }
+        val to = async { repository.options(session, ticket, AdminResource.MATERIAL.path, target) }
+        materialCopyRows(from.await(), to.await())
+    }
+
     fun copyMasters(source:String,onAccepted:()->Unit) {
         val target=state.value.greenhouse ?: return
         if(state.value.busy) return
