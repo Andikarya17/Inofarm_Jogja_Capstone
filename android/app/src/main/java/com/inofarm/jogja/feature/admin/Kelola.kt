@@ -401,6 +401,16 @@ internal fun ColumnScope.MasterListPage(
     var picking by rememberSaveable(resource, greenhouse) { mutableStateOf(false) }
     var picked by rememberSaveable(resource, greenhouse) { mutableStateOf(listOf<String>()) }
     LaunchedEffect(rows) { picked = picked.filter { id -> rows.any { it.optString("id") == id } } }
+    if (canPick && !picking) {
+        BotanicalMasterList(resource, greenhouseName,
+            if (loaded) state else AdminState(resource, greenhouse, busy = true), back, resume, onAdd, onOpen,
+            more = { vm.reload(state.cursor != null && state.listChecked) },
+            controls = { MaterialControls(!state.busy, rows.isNotEmpty(),
+                state.options["greenhouses"].orEmpty().any { it.optString("id") != greenhouse },
+                { copyOpen = true }, { picking = true }) })
+        CopyMastersFlow(state, copyOpen, { copyOpen = false }, onCopy)
+        return
+    }
     val title = masterListTitle(resource)
     val (onLabel, offLabel) = masterFilterLabels(resource)
     val on = rows.count { masterRowOn(resource, it) }

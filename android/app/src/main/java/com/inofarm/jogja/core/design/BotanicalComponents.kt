@@ -65,7 +65,7 @@ internal fun BotanicalMedal(icon: Glyph, bg: Color = botanical.sage, ink: Color 
 }
 
 @Composable
-internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<Glyph> = emptyList(), pick: (Int) -> Unit) {
+internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<Glyph> = emptyList(), tags: List<String> = emptyList(), pick: (Int) -> Unit) {
     val c = botanical
     Row(Modifier.fillMaxWidth().selectableGroup().background(c.variant, RoundedCornerShape(16.dp)).padding(4.dp)
         .height(IntrinsicSize.Min)) {
@@ -75,7 +75,7 @@ internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<
             val shape = RoundedCornerShape(12.dp)
             Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
                 .then(if (active) Modifier.shadow(2.dp, shape).background(c.surface, shape) else Modifier)
-                .clip(shape).selectable(active, role = Role.RadioButton) { pick(index) }.padding(horizontal = 6.dp),
+                .clip(shape).then(tags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier).selectable(active, role = Role.RadioButton) { pick(index) }.padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 icons.getOrNull(index)?.Draw(18, ink)
                 Text(label, style = Type.chip, color = ink, textAlign = TextAlign.Center,

@@ -210,4 +210,26 @@ class ManagerVisualTest {
         rule.onNodeWithTag("admin-new").performClick()
         assertEquals("new", result)
     }
+
+    private val materials = listOf("AB Mix", "Kalsium", "Abamektin", "Pupuk daun").mapIndexed { i, name ->
+        org.json.JSONObject().put("id", "$i").put("name", name).put("description", listOf("Nutrisi · L · dipakai 18 catatan",
+            "Nutrisi tambahan · gram · dipakai 3 catatan", "Penyemprotan · mL · dipakai 9 catatan", "Nutrisi tambahan · mL · belum dipakai")[i])
+    }
+
+    @Test fun materials() {
+        var action = ""
+        show {
+            BotanicalMasterList(AdminResource.MATERIAL, "semua GH", AdminState(AdminResource.MATERIAL, "gh", materials, listChecked = true),
+                {}, {}, {}, { action = it.getString("name") }, {}, controls = {
+                    MaterialControls(true, true, true, { action = "copy" }, { action = "select" })
+                })
+        }
+        capture("086", "master-page")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("086-dark", "master-page")
+        rule.onNodeWithTag("admin-copy-masters-list").performScrollTo().performClick()
+        assertEquals("copy", action)
+        rule.onNodeWithTag("admin-select").performScrollTo().performClick()
+        assertEquals("select", action)
+    }
 }

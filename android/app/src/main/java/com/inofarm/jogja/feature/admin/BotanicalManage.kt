@@ -80,7 +80,7 @@ internal fun ManageLine(title: String, subtitle: String?, glyph: Glyph, tag: Str
         BotanicalMedal(glyph, background, ink)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = Type.action, color = c.ink)
-            if (subtitle != null) Text(subtitle, style = Type.saleDetail, color = c.muted)
+            if (subtitle != null) Text(subtitle, style = Type.saleDetail.copy(lineHeight = 20.5.sp), color = c.muted)
         }
         if (hint != null && LocalDensity.current.fontScale < 1.4f) Text(hint, style = Type.saleDetail, color = c.muted)
         if (trailing == null) Glyph.Next.Draw(20) else trailing()

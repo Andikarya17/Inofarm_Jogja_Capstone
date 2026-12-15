@@ -63,7 +63,7 @@ internal fun BotanicalMasterList(resource: AdminResource, name: String, state: A
             if (state.message != null && !state.listChecked && !state.busy) TextButton(onClick = more) { Text("Coba lagi") }
             if (rows.size > 6) com.inofarm.jogja.feature.FinanceField("Cari ${title.lowercase()}", search, { search = it }, "admin-search")
             if (active < rows.size || inactive) {
-                BotanicalSegments(listOf("Aktif · $active", "Nonaktif · ${rows.size - active}"), if (inactive) 1 else 0) { inactive = it == 1 }
+                BotanicalSegments(listOf("Aktif · $active", "Nonaktif · ${rows.size - active}"), if (inactive) 1 else 0, tags = listOf("admin-filter-on", "admin-filter-off")) { inactive = it == 1 }
                 Spacer(Modifier.height(12.dp))
             }
             controls()
@@ -73,7 +73,9 @@ internal fun BotanicalMasterList(resource: AdminResource, name: String, state: A
                 visible.forEachIndexed { index, row ->
                     if (index > 0) HorizontalDivider(color = c.outline)
                     val id = row.getString("id")
-                    val detail = masterRowDetail(resource, row) ?: row.optString("description").takeUnless { row.isNull("description") || it.isBlank() }
+                    val detail = listOfNotNull(masterRowDetail(resource, row),
+                        row.optString("description").takeUnless { row.isNull("description") || it.isBlank() })
+                        .joinToString(" · ").ifBlank { null }
                     ManageLine(masterRowTitle(resource, row), detail, icon, "admin-row-$id", !state.busy, c.sky, c.onSky) { open(row) }
                 }
             }
@@ -85,6 +87,21 @@ internal fun BotanicalMasterList(resource: AdminResource, name: String, state: A
             if (bottom != null) bottom()
             else BotanicalButton(masterAddLabel(resource), "admin-new", !state.busy && state.greenhouse != null,
                 Modifier.fillMaxWidth(), icon = Glyph.Plus, click = add)
+        }
+    }
+}
+
+@Composable
+internal fun MaterialControls(enabled: Boolean, hasRows: Boolean, canCopy: Boolean, copy: () -> Unit, select: () -> Unit) {
+    if (canCopy) {
+        BotanicalButton("Salin daftar dari GH lain", if (hasRows) "admin-copy-masters-list" else "admin-copy-masters",
+            enabled, Modifier.fillMaxWidth(), Glyph.Doc, outline = true, compact = true, click = copy)
+        Spacer(Modifier.height(12.dp))
+    }
+    if (hasRows) Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.heightIn(min = 44.dp).testTag("admin-select").clickable(enabled = enabled, role = Role.Button, onClick = select)
+            .padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text("Pilih untuk dihapus", style = Type.action, color = botanical.ink, textDecoration = TextDecoration.Underline)
         }
     }
 }
