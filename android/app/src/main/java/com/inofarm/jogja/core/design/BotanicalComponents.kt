@@ -51,7 +51,7 @@ internal fun BotanicalTop(title: String, back: (() -> Unit)? = null, tag: String
 internal fun BotanicalPanel(modifier: Modifier = Modifier, color: Color = botanical.surface,
     onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(22.dp)
-    Column(modifier.fillMaxWidth().shadow(if (LocalFarmTheme.current.dark) 0.dp else 4.dp, shape)
+    Column(modifier.fillMaxWidth().shadow(if (LocalFarmTheme.current.dark) 6.dp else 4.dp, shape)
         .clip(shape).background(color).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
         content = content)
 }

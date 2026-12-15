@@ -202,7 +202,8 @@ internal fun HomeTasks(tasks: List<HomeTask>) {
                 val inline = !primary && !large && task.link.length <= 8
                 val clickable = if (task.link.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClick = task.action)
                 Row(Modifier.fillMaxWidth().then(if (review) Modifier.testTag("manager-attention-review") else Modifier)
-                    .then(clickable).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    .then(clickable).padding(horizontal = 16.dp, vertical = if (task.icon == Glyph.Check) 16.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = if (primary) Alignment.Top else Alignment.CenterVertically) {
                     when {
                         primary -> BotanicalMedal(task.icon, c.terra, c.onTerra)
                         review || task.icon == Glyph.Check -> BotanicalMedal(task.icon)
