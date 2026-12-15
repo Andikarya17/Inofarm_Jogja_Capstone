@@ -23,6 +23,18 @@ internal class BotanicalPalette(dark: Boolean) {
     val honey = if (dark) Color(0xFF3A3020) else Color(0xFFF4E6C4)
     val onHoney = if (dark) Color(0xFFF1D48E) else Color(0xFF6B4A12)
     val onTerra = if (dark) Color(0xFFF0A882) else Color(0xFF8E3F1F)
+    val primary = if (dark) Color(0xFFB9D38A) else ink
+    val onPrimary = if (dark) Color(0xFF12210F) else surface
+    val pill = if (dark) Color(0xFF2E4A33) else Color(0xFFD7E4B4)
+    val leaf = if (dark) Color(0xFF8DB35A) else Color(0xFF9CBF6B)
+    val sky = if (dark) Color(0xFF1F3036) else Color(0xFFDCE7EA)
+    val onSky = if (dark) Color(0xFF9CC3CF) else Color(0xFF365B66)
+    val terra = if (dark) Color(0xFF3B2419) else Color(0xFFF6E2D6)
+    val error = if (dark) Color(0xFFF2B8B5) else Color(0xFFB3261E)
+    val errorContainer = if (dark) Color(0xFF3A1D1A) else Color(0xFFFBE4E0)
+    val success = if (dark) Color(0xFFA8D59A) else Color(0xFF2F6A35)
+    val successContainer = if (dark) Color(0xFF22352A) else Color(0xFFE1EDD5)
+    val cash = if (dark) Color(0xFF22352A) else ink
     val scrim = if (dark) Color.Black.copy(alpha = .6f) else Color(0x80142119)
 }
 
@@ -32,17 +44,28 @@ internal val botanical: BotanicalPalette
     @Composable get() = if (LocalFarmTheme.current.dark) night else day
 
 @OptIn(ExperimentalTextApi::class)
-private fun fraunces(size: Int) = FontFamily(Font(R.font.fraunces_variable, FontWeight.SemiBold,
-    variationSettings = FontVariation.Settings(FontVariation.weight(600), FontVariation.Setting("opsz", size.toFloat()),
+private fun fraunces(size: Int, weight: Int) = FontFamily(Font(R.font.fraunces_variable, FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.Setting("opsz", size.toFloat()),
         FontVariation.Setting("SOFT", 0f), FontVariation.Setting("WONK", 0f))))
 
 internal object BotanicalType {
     private fun style(size: Double, weight: Int, height: Double = size * 1.4, serif: Boolean = false) =
-        TextStyle(fontFamily = if (serif) fraunces(size.toInt()) else FarmFamily,
+        TextStyle(fontFamily = if (serif) fraunces(size.toInt(), weight) else FarmFamily,
             fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = height.sp,
-            letterSpacing = (if (!serif) 0.0 else if (size == 24.0) -.48 else -.27).sp,
+            letterSpacing = (if (!serif) 0.0 else if (size == 24.0) -.48 else -.015 * size).sp,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+    val greeting = style(30.0, 500, 33.0, true)
+    val brand = style(19.0, 600, serif = true)
+    val page = style(22.0, 600, serif = true)
+    val heading = style(20.0, 600, serif = true)
+    val name = style(20.0, 700, serif = true)
+    val body = style(15.0, 400)
+    val field = style(16.0, 400)
+    val fieldLabel = style(13.5, 700)
+    val hint = style(12.5, 400)
+    val cardTitle = style(16.0, 700)
+    val amount = style(21.0, 700).copy(fontFeatureSettings = "tnum")
     val sheetTitle = style(24.0, 600, serif = true)
     val section = style(18.0, 600, 25.0, serif = true)
     val activity = style(18.0, 600, 20.7, true)

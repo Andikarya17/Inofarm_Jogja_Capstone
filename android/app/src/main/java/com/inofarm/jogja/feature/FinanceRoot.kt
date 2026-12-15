@@ -1571,6 +1571,9 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
 ) {
     var accountOpen by rememberSaveable { mutableStateOf(false) }
     val manager = session.role == UserRole.MANAGER
+    if (manager && accountOpen) {
+        ManagerAccount(session.name, writing, { accountOpen = false }, { accountOpen = false; onLogout() })
+    }
     val largeFont = LocalDensity.current.fontScale > 1.3f
     val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
     val allSent = rememberAllSent(unsent, haptics::confirm)
@@ -1655,7 +1658,7 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = FarmColors.Ink)
                 }
             }
-            DropdownMenu(expanded = accountOpen, onDismissRequest = { accountOpen = false },
+            DropdownMenu(expanded = !manager && accountOpen, onDismissRequest = { accountOpen = false },
                 containerColor = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.widthIn(max = 248.dp).padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small)) {
                     Text(session.name, style = MaterialTheme.typography.titleMedium)
