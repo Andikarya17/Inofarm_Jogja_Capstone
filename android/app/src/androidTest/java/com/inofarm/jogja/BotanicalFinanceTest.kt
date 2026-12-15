@@ -14,7 +14,7 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDate
 
-/** Screens 044, 045 and 111: the Keuangan page. */
+/** Screens 044, 045, 111 (Keuangan), 061 and 062 (Biaya standar). */
 class BotanicalFinanceTest : BotanicalScreens() {
     private var action by mutableStateOf("")
     private val actions = FinanceActions({ action = "spend" }, { action = "sell" }, { action = "season $it" }, { action = "chart $it" }, { action = "standard" }, { action = "sales" }, { action = "buyers" },
@@ -53,5 +53,26 @@ class BotanicalFinanceTest : BotanicalScreens() {
         rule.onNodeWithText("7-11 Des · Rp10.500.000 · 4 transaksi").assertExists()
         rule.onNodeWithTag("finance-week-w1").performScrollTo().performClick()
         rule.onNodeWithText("1-6 Des · Rp12.385.000 · 5 transaksi").assertExists()
+    }
+
+    private val sheet = CostSheet("sheet", null, 1, listOf(CostLine("a", "Sewa tanah", "FC", n(1500000), true, 0), CostLine("b", "Upah tenaga kerja", "FC", n(1500000), true, 1), CostLine("c", "Penyusutan peralatan", "FC", n(500000), true, 2)), 2,
+        farmSeasonId = "m4", farmSeasonName = "Musim 4", copiedFromName = "Musim 2")
+
+    @Test fun standardCost() {
+        screen("061", 910) { Column(Modifier.fillMaxSize().background(botanical.background)) { BotanicalTop("Biaya standar", {}); CostPage(sheet, costs, null) { action = "edit" } } }
+        rule.onNodeWithTag("cost-edit").performClick(); assertEquals("edit", action)
+    }
+
+    @Test fun standardCostForm() {
+        var draft by mutableStateOf(CostDraft.of(sheet))
+        screen("062", 852) { CostForm("Musim 4", draft, emptyMap(), null, false, {}, { action = "review" }) { draft = it } }
+        assertEquals(0, n(3500000).compareTo(draft.total))
+        rule.onNodeWithTag("cost-add").performScrollTo().performClick()
+        assertEquals(setOf("name.${draft.entries.last().id}"), draft.errors().keys)
+        rule.onNodeWithTag("cost-name-${draft.entries.last().id}").performScrollTo().performTextInput("Listrik")
+        rule.onNodeWithTag("cost-line-${draft.entries.last().id}").performScrollTo().performTextInput("250000")
+        assertEquals(0, n(3750000).compareTo(draft.total))
+        assertEquals(listOf("Sewa tanah", "Upah tenaga kerja", "Penyusutan peralatan", "Listrik"), draft.applyTo(sheet).lines.map { it.name })
+        rule.onNodeWithTag("cost-review").performClick(); assertEquals("review", action)
     }
 }

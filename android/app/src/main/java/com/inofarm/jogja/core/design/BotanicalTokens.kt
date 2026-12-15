@@ -84,6 +84,7 @@ internal object BotanicalType {
     val linkDetail = style(13.0, 400, 21.0)
     val trailTime = style(12.0, 400, 21.0)
     val error = style(13.0, 600)
+    val noteStrong = style(13.0, 700).copy(fontFeatureSettings = "tnum")
     val banner = style(14.0, 400)
     val step = style(12.5, 600)
     val tag = style(12.0, 700)

@@ -117,9 +117,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES }
     // The root shows the sale detail over this screen, so the page stays where it is and Back returns to the list.
     val openSale: ((String) -> Unit)? = onOpenSale
     when (page) {
-        FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, farmSeasonId = overview?.selected?.farmSeasonId) {
-            page = FinancePage.OVERVIEW; reload++
-        }
+        FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, overview?.selected?.farmSeasonId, { page = FinancePage.OVERVIEW; reload++ }, overview?.selected?.costs)
         FinancePage.LEDGER -> ledger { page = ledgerReturn }
         FinancePage.CUSTOMERS -> com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customers) { page = FinancePage.OVERVIEW }
         FinancePage.SALES -> SeasonSalesScreen(overview?.selected, overview?.totals(overview?.selected?.farmSeasonId)?.greenhouseCount,
