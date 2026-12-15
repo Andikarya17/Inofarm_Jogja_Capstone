@@ -365,8 +365,6 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var financeFarmSeason by rememberSaveable(session.scope.key) { mutableStateOf<String?>(null) }
     var financeFarmSeasonRequest by rememberSaveable(session.scope.key) { mutableIntStateOf(0) }
     var moneyPick by rememberSaveable { mutableStateOf<String?>(null) }
-    // Catat → Uang keluar: the greenhouse and season picked in the sheet, kept while the spend/asset choice is open.
-    var moneyOut by remember { mutableStateOf<Pair<String, String>?>(null) }
     /** The greenhouse marked in the "Pilih greenhouse" picker: the one chosen in the Catat sheet, if any. */
     var moneyPickFrom by rememberSaveable { mutableStateOf("") }
     var historyChip by rememberSaveable { mutableStateOf("activity") }
@@ -975,10 +973,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         val target = pickedGreenhouse ?: gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull()?.optString("id")
         when (choice) {
             RecordChoice.ACTIVITY, RecordChoice.MEASUREMENT, RecordChoice.HARVEST -> recordManagerIn(target, choice)
-            // Uang keluar opens Catat belanja (Fase 1): the greenhouse from the sheet or the page when it is in a running
-            // season, else the form asks; the older payment form stays for assets in Alat keuangan.
-            // Fase 2: Uang keluar asks first whether it is a spend or an asset purchase.
-            RecordChoice.EXPENSE -> moneyOut = (target.orEmpty()) to farmSeasonId.orEmpty()
+            RecordChoice.EXPENSE -> vcVm.new(target.orEmpty(), farmSeasonId.orEmpty())
             RecordChoice.SALE -> {
                 // Fase 4: a sale belongs to a running farm season (the one picked in the sheet, else the newest); its lines may
                 // come from any member greenhouse. Before the season list is read the older one-greenhouse sale form opens.
@@ -989,12 +984,6 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 else { moneyPickFrom = ""; moneyPick = "sale" }
             }
         }
-    }
-    moneyOut?.let { (target, season) ->
-        MoneyOutSheet(
-            onVariable = { moneyOut = null; vcVm.new(target, season) },
-            onAsset = { moneyOut = null; startBuy(target.ifBlank { null }, season) },
-            onDismiss = { moneyOut = null })
     }
     moneyPick?.let { kind ->
         FarmPicker(
@@ -1031,23 +1020,30 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         vm.entryNames = Pair({ id: String -> context.materials.find { it.optString("id") == id }?.optString("name") },
             { id: String -> context.units.find { it.optString("id") == id }?.optString("name") })
     }
-    if (recordSheet) RecordSheet(::startRecord,
-        { recordSheet = false }, if (manager) managerRecordChoices() else WorkerRecordChoices,
+    if (recordSheet && manager) {
+        val farms = farmSeasons?.list?.seasons
+        val houses = remember(context, farms, workerToday) { recordHouses(context, farms, workerToday) }
+        ManagerRecordSheet(houses, gh ?: lastGreenhouse, recordFarmSeason,
+            onDismiss = { recordSheet = false },
+            onPick = { choice, house -> startRecord(choice, house.id, house.seasonId) },
+            onAsset = { house ->
+                recordSheet = false
+                recordFarmSeason = house.seasonId
+                startBuy(house.id, house.seasonId.orEmpty())
+            },
+            onOpenSeason = { id ->
+                recordSheet = false
+                tab = 0
+                gh = null
+                onFarmSeasonNav(if (id == null) farmSeasonNav.startCreate() else farmSeasonNav.openSeason(id))
+            },
+            onSow = { id -> recordSheet = false; onStartPlanting(id) })
+    } else if (recordSheet) RecordSheet(::startRecord, { recordSheet = false }, WorkerRecordChoices,
         worker = WorkerRecordTarget(
             context.greenhouses.filter { it.optBoolean("active", true) }, gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull { it.optBoolean("active", true) }?.optString("id"),
-            caption = { id -> context.recordingTarget(id, workerToday).caption(manager) },
-            // The greenhouse picked in the sheet applies to every choice, money included, so it is never asked twice.
-            onPick = { choice, id -> startRecord(choice, id, recordFarmSeason) },
-            onNutritionRun = if (!manager && nutritionRunTargets(context, workerToday).first.isNotEmpty()) ({ runStart() }) else null,
-            notPlanted = { id -> context.recordingTarget(id, workerToday) is com.inofarm.jogja.feature.context.RecordingTarget.NotPlanted },
-            onStartPlanting = if (manager) ({ id -> recordSheet = false; onStartPlanting(id) }) else null,
-            workerDetails = !manager,
-            // Manager: season first, then its greenhouses (Fase 4). Null until the farm season list is read, so the sheet
-            // then offers every greenhouse as before instead of claiming no season runs.
-            seasons = if (manager) farmSeasons?.list?.seasons else null,
-            lastSeason = recordFarmSeason,
-            onSeason = { recordFarmSeason = it },
-            onCreateSeason = if (manager) ({ recordSheet = false; onFarmSeasonNav(farmSeasonNav.startCreate()) }) else null))
+            caption = { id -> context.recordingTarget(id, workerToday).caption(false) },
+            onPick = { choice, id -> startRecord(choice, id) },
+            onNutritionRun = if (nutritionRunTargets(context, workerToday).first.isNotEmpty()) ({ runStart() }) else null))
     if (showOutbox) ModalBottomSheet(
         onDismissRequest = { showOutbox = false; queueFocus = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

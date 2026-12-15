@@ -1658,55 +1658,34 @@ class FinanceEntryUiTest {
             rule.onNodeWithTag("finance-season").assertDoesNotExist()
             rule.runOnIdle { worker.discard() }
 
-            // Manager: the same greenhouse choice, plus "Mulai tanam" for the unplanted greenhouse.
+            // Manager: unsown greenhouses are visible but unavailable in the recording grid.
             managerLogin()
             readyNode("finance-record-fab").performClick()
-            readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
-            readyNode("record-start-planting").assertIsDisplayed()
+            readyNode("record-greenhouse-option-$gh3").assertIsNotEnabled()
             captureInternal("catat-manager-unplanted-light")
             rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.DARK) }
-            readyNode("record-start-planting").assertIsDisplayed()
+            readyNode("record-greenhouse-option-$gh3").assertIsNotEnabled()
             captureInternal("catat-manager-unplanted-dark")
-            rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
             readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
-            readyNode("record-greenhouse-caption").assertTextContains("Musim UI sintetis", substring = true)
+            readyNode("record-activity").assertIsEnabled()
             rule.onNodeWithTag("record-start-planting").assertDoesNotExist()
-            readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
-            readyNode("record-start-planting").performClick()
-            // Musim kebun: Mulai semai never creates a season; outside every running season it says so first.
-            readyNode("wizard-outside-season").assertExists()
-            readyText("Greenhouse ini belum masuk musim").assertExists()
-            rule.onNodeWithTag("wizard-variety-0").assertDoesNotExist()
-            rule.onNodeWithTag("wizard-name").assertDoesNotExist()
-            readyNode("wizard-step").assertTextContains("GH belum tanam")
-            captureInternal("catat-manager-start-planting")
         } finally {
             rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
         }
     }
 
-    /** Inofarm 20 Nov 2026: a manager picking Kegiatan on a greenhouse not yet sown is asked to start sowing first. */
-    @Test fun managerPickingActivityOnUnsownGreenhouseAsksToStartSowing() {
+    @Test fun managerCannotSwitchRecordingToAnUnsownGreenhouse() {
         managerWalkthroughFixture.set(true)
         secondGreenhouse.set(true)
         unplantedGreenhouse.set(true)
         managerLogin()
         readyNode("finance-record-fab").performClick()
-        readyNode("record-greenhouse-option-$gh3").performScrollTo().performClick()
-        readyNode("record-activity").performClick()
-        readyNode("start-sowing-dialog").assertIsDisplayed()
-        readyText("Greenhouse belum dimulai semai").assertIsDisplayed()
-        readyText("Apakah mau mulai semai?").assertIsDisplayed()
-        captureInternal("catat-manager-start-sowing-dialog")
-        readyNode("start-sowing-no").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag("start-sowing-dialog").fetchSemanticsNodes().isEmpty() }
-        readyNode("record-greenhouse-caption").assertExists()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-greenhouse-option-$gh3").assertIsNotEnabled()
+        readyNode("record-greenhouse-option-$gh").assertIsSelected()
+        rule.onNodeWithTag("start-sowing-dialog").assertDoesNotExist()
         val activity = ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.activities.ActivityViewModel::class.java]
         assertEquals(null, activity.state.value.entry)
-        readyNode("record-activity").performClick()
-        readyNode("start-sowing-continue").performClick()
-        readyNode("wizard-outside-season").assertExists()
-        readyText("Mulai semai").assertExists()
     }
 
     /** F2: two steps, one or two varieties planted together, each saved as a group named after it, and no worker step. */
@@ -2367,8 +2346,8 @@ class FinanceEntryUiTest {
     }
 
     private fun openAssetBuy() {
-        readyNode("finance-record-fab").performClick();readyNode("record-expense").performScrollTo().performClick()
-        readyNode("money-out-asset").performClick();readyNode("asset-buy-name")
+        readyNode("finance-record-fab").performClick()
+        readyNode("money-out-asset").performScrollTo().performClick();readyNode("asset-buy-name")
         if(rule.onAllNodesWithTag("asset-buy-gh-option-$gh").fetchSemanticsNodes().isNotEmpty()) choose("asset-buy-gh",gh)
     }
     /** The old asset and depreciation forms (manual, Fase 2 keeps their API), opened directly: no screen offers them now. */
