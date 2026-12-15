@@ -59,6 +59,8 @@ internal object BotanicalType {
     val brand = style(19.0, 600, serif = true)
     val page = style(22.0, 600, serif = true)
     val heading = style(20.0, 600, serif = true)
+    val headingMedium = style(20.0, 500, serif = true)
+    val seasonTotal = style(32.0, 600, serif = true).copy(letterSpacing = 0.sp, fontFeatureSettings = "tnum")
     val name = style(20.0, 700, serif = true)
     val body = style(15.0, 400)
     val field = style(16.0, 400)

@@ -76,7 +76,7 @@ internal fun RecordPageView(page: RecordPage, actions: RecordPageActions, busy: 
             BotanicalOverline("Tindakan")
             BotanicalPanel(Modifier.testTag("record-actions")) {
                 if (page.editable) {
-                    BotanicalLinkRow(page.editLabel, "Membuat revisi baru. Catatan lama tetap jadi jejak.", Glyph.Pencil, c.sage, c.ink, "finance-edit", !busy, actions.edit)
+                    BotanicalLinkRow(page.editLabel, "Membuat revisi baru. Catatan lama tetap jadi jejak.", Glyph.Pencil, c.sage, c.ink, "finance-edit", !busy, click = actions.edit)
                     if (actions.house != null) HorizontalDivider(color = c.outline)
                 }
                 actions.house?.let { BotanicalLinkRow("Buka ${page.house}", "Lihat kondisi greenhouse ini", Glyph.Gh, c.sky, c.onSky, "record-open-house", click = it) }

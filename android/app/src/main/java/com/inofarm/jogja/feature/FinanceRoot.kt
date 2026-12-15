@@ -521,6 +521,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         }
     }
     val homeSnapshot = managerHome.snapshot
+    // Keuangan shows the month over every greenhouse, also while one greenhouse is open on Beranda.
+    var farmCash by remember(session.scope.key) { mutableStateOf<com.inofarm.jogja.feature.financehome.FinanceCash?>(null) }
+    LaunchedEffect(homeSnapshot, gh) { if (gh == null && homeSnapshot != null) farmCash = com.inofarm.jogja.feature.financehome.FinanceDeviceData.cash(homeSnapshot.cash) }
     val runningGroup = homeSnapshot?.period?.text("group_id")
     val runningVersion = homeSnapshot?.selected?.getLong("version")
     val canRecordFromHome = gh != null && runningGroup != null && runningVersion != null && !session.expired()
@@ -1124,7 +1127,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         }
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
         tab == 5 -> ManagerBar("Riwayat", null, null, theme = true)
-        tab == 4 -> ManagerBar("Keuangan", null, null)
+        tab == 4 -> ManagerBar("Keuangan", null, null, theme = true)
         tab == 6 -> ManagerBar("Kelola", null, null)
         tab == 1 -> ManagerBar("Cek catatan", null, { if (reviewActivity != null) reviewActivity = null else tab = 0 },
             if (reviewActivity != null) "Kembali ke daftar" else "Kembali ke Beranda")
@@ -1241,7 +1244,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 context.groups.filter { it.optString("season_id") in open && it.optBoolean("active", true) }.sortedBy { it.optString("sowing_date") }
                     .mapNotNull { com.inofarm.jogja.feature.harvest.varietyName(context, it) }.distinct().joinToString(" dan ").ifBlank { null }
             },
-            com.inofarm.jogja.feature.history.LocalRecordLinks provides remember(session.scope.key) { com.inofarm.jogja.feature.history.RecordLinks(
+            com.inofarm.jogja.feature.history.LocalRecordLinks provides remember(session.scope.key, context) { com.inofarm.jogja.feature.history.RecordLinks(
                 house = { id, section ->
                     val from = tab
                     historyVm.close(); harvestHistoryVm.close(); expenseHistoryVm.close(); saleHistoryVm.close(); asset.historyVm.close()
@@ -1541,6 +1544,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             financeLink++
                             saleHistoryVm.select(id) {}
                         },
+                        cash = farmCash, paid = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.paid(context, it) },
+                        stock = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.stock(context, saleStock(context), it) },
+                        houses = context.greenhouses.associate { it.optString("id") to com.inofarm.jogja.feature.history.sownNow(context, it.optString("id")) },
+                        onSpend = { expenseSheet = true }, onDepreciation = { financeKind = OperationalKind.DEPRECIATION.wire; financeLink++; tab = 4 },
                         onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot,
                         onLedgerKind = { kind -> financeKind = kind; financeLink++ },
                         initialFarmSeason = financeFarmSeason, initialRequest = financeFarmSeasonRequest,
