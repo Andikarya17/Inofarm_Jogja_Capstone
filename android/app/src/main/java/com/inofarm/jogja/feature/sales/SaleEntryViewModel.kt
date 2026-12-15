@@ -28,12 +28,12 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
         scope=session?.scope?.key;pauseAutosave();mutable.value=SaleEntryState()
     }
     private val entry=EntryOrigin<SaleDraft>()
-    fun new(gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    fun new(gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
     /**
      * A sale of farm season [farmSeasonId] (Fase 4): lines may come from any of its greenhouses. [gh] is the greenhouse
      * picked in the Catat sheet, offered first.
      */
-    fun newFarm(farmSeasonId:String,gh:String) {pauseAutosave();mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    fun newFarm(farmSeasonId:String,gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
     /** "Ganti musim": the lines belong to the old season's stock, so a new sale starts; buyer, payment and notes are kept. */
     fun changeFarmSeason(farmSeasonId:String) {
         val draft=state.value.draft ?: return
@@ -80,7 +80,7 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
     }
     /** [stock] maps lines of drafts saved before sale lines existed (a harvest item) to their fruit and grade. */
     fun open(record:LocalRecord,replaceRejected:Boolean=false,stock:SaleStock=SaleStock.EMPTY) {
-        pauseAutosave();require(record.kind=="sale")
+        pauseAutosave();checked=null;require(record.kind=="sale")
         val draft=SaleDraft.from(record.id,record.greenhouseId,record.body,record.baseVersion ?: record.serverVersion,stock)
         // A rejected send comes back with the server's reasons on each line (field errors, or the kg a line still has).
         val rejected=SaleErrors.fromServer(record.error,draft.items)
@@ -89,12 +89,25 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
     }
     fun edit(change:(SaleDraft)->SaleDraft) {
         val draft=state.value.draft ?: return;val updated=change(draft);entry.touched=true
-        mutable.value=state.value.copy(draft=updated,saved=false,reviewing=false,errors=emptyMap())
+        mutable.value=state.value.copy(draft=updated,saved=false,reviewing=false,errors=if(checked!=null) updated.validation(reasonRequired)+checked!!(updated) else emptyMap())
         pauseAutosave();saveJob=viewModelScope.launch {delay(350);save(updated,false,false)}
+    }
+    /** What the screen adds to the draft's own checks (stock, payment method), kept after a Simpan that found problems. */
+    private var checked:((SaleDraft)->Map<String,String>)?=null
+    /** A choice the form makes for itself, such as the first line of a new sale: not a change of the manager. */
+    fun settle(change:(SaleDraft)->SaleDraft) {
+        val draft=state.value.draft ?: return;val updated=change(draft)
+        if(updated==draft) return
+        if(entry.touched) return edit {updated}
+        mutable.value=state.value.copy(draft=updated);entry.start(null,updated)
     }
     fun pauseAutosave() {saveJob?.cancel();saveJob=null}
     /** [stockErrors]: lines asking more kg than the harvests hold, from the stock the screen shows. */
-    fun review(stockErrors:Map<String,String> = emptyMap()) {val draft=state.value.draft ?: return;val errors=draft.validation(reasonRequired)+stockErrors;mutable.value=state.value.copy(errors=errors,reviewing=errors.isEmpty())}
+    fun review(extra:(SaleDraft)->Map<String,String> = {emptyMap()}) {
+        val draft=state.value.draft ?: return;val errors=draft.validation(reasonRequired)+extra(draft)
+        checked=extra.takeIf {errors.isNotEmpty()}
+        mutable.value=state.value.copy(errors=errors,reviewing=errors.isEmpty())
+    }
     fun backToForm() {mutable.value=state.value.copy(reviewing=false)}
     fun saveAndClose() {val draft=state.value.draft ?: return;pauseAutosave();viewModelScope.launch {save(draft,false,true)}}
     fun queue() {val draft=state.value.draft ?: return;val errors=draft.validation(reasonRequired);if(errors.isNotEmpty()) {mutable.value=state.value.copy(errors=errors,reviewing=false);return};pauseAutosave();viewModelScope.launch {save(draft,true,true)}}

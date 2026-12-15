@@ -1264,9 +1264,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     typedAge = com.inofarm.jogja.feature.activities.lastTypedAge(activity.records, harvest.draft.greenhouseId))
                 session.role==UserRole.MANAGER && sale.draft!=null -> if(sale.reviewing) FarmReviewEntrance { SaleReview(sale.draft,context,sale.busy,saleVm::backToForm,saleVm::queue,sale.credit) } else SaleForm(sale,context,saleVm,
                     buyerSearch = { type, q -> customerRepository.search(session, ticket, type, q) },
-                    buyerSave = { type, id, name, whatsapp -> customerRepository.addOne(session, ticket, type, id, name, whatsapp) },
                     consumerPrices = { consumerPriceRepository.list(session, ticket).map { org.json.JSONObject().put("variety_name", it.varietyName).put("quality", it.quality).put("price_per_kg", it.pricePerKg) } },
-                    pastSales = { runtime.sales.pastSales(session, ticket) })
+                    pastSales = { runtime.sales.pastSales(session, ticket) },
+                    onHarvest = { val house = sale.draft.greenhouseId; saleVm.cancel(); startRecord(RecordChoice.HARVEST, house.ifBlank { null }) })
                 session.role==UserRole.MANAGER && saleHistory.selected!=null -> HistoryScreen(session,context,saleHistory,saleHistoryVm,activity.queue,onEdit={record,replace -> saleVm.open(record,replace,saleStock(context));saleHistoryVm.close()},kind=OperationalKind.SALE,returnToQueue=tab==1)
                 session.role==UserRole.MANAGER && financial.draft!=null -> if(financial.reviewing) FarmReviewEntrance { FinancialReview(financial.draft,context,financial.busy,financialVm::backToForm,financialVm::queue) } else FinancialForm(financial,context,financialVm)
                 session.role==UserRole.MANAGER && spend.draft!=null -> if(spend.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.expenses.SpendReview(spend,farmSeasons?.list?.seasons,context.greenhouses,spendVm::backToForm,spendVm::queue) }

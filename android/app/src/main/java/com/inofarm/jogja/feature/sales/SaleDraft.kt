@@ -25,6 +25,8 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
     val buyerType:String="",val buyerId:String="",val buyerWhatsapp:String="",val buyerExisting:Boolean=false,
     /** "cash", "transfer" or "qris"; blank = not recorded, and an update then keeps what the server has. */
     val paymentMethod:String="",
+    /** Reference number of a QRIS or transfer payment; optional, never set for cash. */
+    val paymentReference:String="",
     /** Farm season of a new sale (Fase 4). Blank with a [seasonId] = a sale recorded before musim kebun, corrected as it was. */
     val farmSeasonId:String="", val downPayment:String="") {
     fun deposit(): BigDecimal? = downPayment.trim().replace(',', '.')
@@ -103,6 +105,7 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
             .apply {if(baseVersion!=null && reason.isNotBlank()) put("reason",reason)}
             .apply {
                 if (paymentMethod.isNotBlank()) put("payment_method", paymentMethod)
+                    .put("payment_reference", paymentReference.trim().takeIf { it.isNotBlank() && paymentMethod != "cash" } ?: JSONObject.NULL)
                 if (!paid) put("down_payment", requireNotNull(deposit()).toPlainString())
             }
             .apply {
@@ -116,7 +119,7 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
     fun localJson():JSONObject {
         val form=JSONObject().put("season_id",seasonId).put("farm_season_id",farmSeasonId).put("date",date).put("time",time).put("paid",paid).put("down_payment",downPayment).put("customer_name",customer).put("notes",notes).put("reason",reason)
             .put("locked_season",lockedSeason).put("locked_sources",JSONArray(lockedSources.toList())).put("replace_validation_rejected",replaceValidationRejected)
-            .put("buyer_type",buyerType).put("buyer_id",buyerId).put("buyer_whatsapp",buyerWhatsapp).put("buyer_existing",buyerExisting).put("payment_method",paymentMethod)
+            .put("buyer_type",buyerType).put("buyer_id",buyerId).put("buyer_whatsapp",buyerWhatsapp).put("buyer_existing",buyerExisting).put("payment_method",paymentMethod).put("payment_reference",paymentReference)
             .put("lines",JSONArray().also {rows -> items.forEach {rows.put(JSONObject().put("id",it.id).put("group_id",it.groupId).put("grade_id",it.gradeId).put("buyer_grade",it.buyerGrade).put("quantity",it.quantity).put("fruit_count",it.fruitCount).put("price",it.price).put("greenhouse_id",it.greenhouseId))}})
         return JSONObject().put("season_id",seasonId).apply {if(farmSeasonId.isNotBlank()) put("farm_season_id",farmSeasonId)}.put("paid_at",runCatching {paidAt()}.getOrNull() ?: JSONObject.NULL).put("customer_name",customer).put("notes",notes).put("completeness","draft").put("_local_form",form)
     }
@@ -143,6 +146,7 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
                 buyerWhatsapp=local?.optString("buyer_whatsapp").orEmpty(),
                 buyerExisting=local?.optBoolean("buyer_existing") ?: !body.isNull("customer_id"),
                 downPayment=if(raw.isNull("down_payment")) "" else if(local!=null) raw.getString("down_payment") else com.inofarm.jogja.core.design.FarmFormat.input(raw.getString("down_payment")),
+                paymentReference=if(raw.isNull("payment_reference")) "" else raw.optString("payment_reference"),
                 paymentMethod=local?.optString("payment_method") ?: body.optString("payment_method").takeIf {!body.isNull("payment_method")}.orEmpty(),
                 farmSeasonId=raw.optString("farm_season_id").takeIf {!raw.isNull("farm_season_id")}.orEmpty())
         }
