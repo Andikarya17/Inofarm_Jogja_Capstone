@@ -35,7 +35,7 @@ internal object FinanceChart {
     val CostTrack = Color(0xFFECEFE2)
 }
 
-private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COMPARE, DEPRECIATION }
+internal enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COMPARE, DEPRECIATION }
 
 /**
  * Manager Keuangan tab per Musim ke-n (25 Nov 2026, artboard KeuanganMusim): the season's standard cost (TC, FC, VC),
@@ -69,20 +69,25 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COMP
     initialFarmSeason: String? = null,
     /** Grows with each request to open [initialFarmSeason], so asking again for the same season still switches to it. */
     initialRequest: Int = 0,
+    /** The page that request opens on: the cost sheet or the sales of that season. */
+    initialPage: FinancePage = FinancePage.OVERVIEW,
+    /** Leaves a page opened by that request for where it came from; null stays on the overview. */
+    onRequestBack: (() -> Unit)? = null,
     /** Laporan musim (Fase 3): the list of closed farm seasons on the Beranda tab. */
     onSeasonReports: () -> Unit,
     /** Kelayakan kebun (Fase 4): a page of its own on the Keuangan tab. */
     onFarmFeasibility: () -> Unit,
     ledger: @Composable (onBack: () -> Unit) -> Unit,
 ) {
-    var page by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
+    var page by rememberSaveable { mutableStateOf(if (initialRequest > 0) initialPage else FinancePage.OVERVIEW) }
     var ledgerReturn by rememberSaveable { mutableStateOf(FinancePage.OVERVIEW) }
     /** The farm season the manager picked; null lets the server pick the running one that started last (shown from the response). */
     var farmSeason by rememberSaveable(session.scope.key) { mutableStateOf(initialFarmSeason) }
     // Only a new request switches season; coming back to this screen (e.g. from a sale detail) keeps the page and season.
+    var requested by rememberSaveable(session.scope.key) { mutableStateOf(initialRequest > 0 && initialPage != FinancePage.OVERVIEW) }
     var seenRequest by rememberSaveable(session.scope.key) { mutableIntStateOf(initialRequest) }
     LaunchedEffect(initialRequest) {
-        if (initialRequest != seenRequest) { seenRequest = initialRequest; if (initialFarmSeason != null) farmSeason = initialFarmSeason; page = FinancePage.OVERVIEW }
+        if (initialRequest != seenRequest) { seenRequest = initialRequest; if (initialFarmSeason != null) farmSeason = initialFarmSeason; page = initialPage; requested = initialPage != FinancePage.OVERVIEW }
     }
     var salesFilter by remember(session.scope.key) { mutableStateOf(SalesFilter()) }
     var buyersFromSales by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +119,7 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COMP
     // Skips the first composition, so opening the tab never resets a page restored after rotation.
     var seenRoot by rememberSaveable { mutableIntStateOf(rootRequest) }
     LaunchedEffect(rootRequest) { if (rootRequest != seenRoot) { seenRoot = rootRequest; page = FinancePage.OVERVIEW } }
-    BackHandler(page != FinancePage.OVERVIEW) { page = if (page == FinancePage.LEDGER) ledgerReturn else FinancePage.OVERVIEW }
+    BackHandler(page != FinancePage.OVERVIEW) { if (page == FinancePage.LEDGER) page = ledgerReturn else if (requested && page != FinancePage.CUSTOMERS) { requested = false; page = FinancePage.OVERVIEW; onRequestBack?.invoke() } else page = FinancePage.OVERVIEW }
     val fullScreen = page in setOf(FinancePage.COSTS, FinancePage.CUSTOMERS, FinancePage.SALES, FinancePage.COMPARE, FinancePage.DEPRECIATION)
     DisposableEffect(fullScreen) {
         onFullScreen(fullScreen)
@@ -124,11 +129,12 @@ private enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COMP
     suspend fun seasonList() = farmSeasons?.let { seasons -> runCatching { seasons.list(session, ticket) }.getOrNull() ?: seasons.cached(session, ticket) }?.seasons.orEmpty()
     // The root shows the sale detail over this screen, so the page stays where it is and Back returns to the list.
     val openSale: ((String) -> Unit)? = onOpenSale
+    fun leave() { val back = onRequestBack.takeIf { requested }; requested = false; page = FinancePage.OVERVIEW; back?.invoke() }
     when (page) {
-        FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, overview?.selected?.farmSeasonId, { page = FinancePage.OVERVIEW; reload++ }, overview?.selected?.costs)
+        FinancePage.COSTS -> StandardCostScreen(session, ticket, repository, farmSeason ?: overview?.selected?.farmSeasonId, { reload++; leave() }, overview?.selected?.costs)
         FinancePage.LEDGER -> ledger { page = ledgerReturn }
         FinancePage.CUSTOMERS -> com.inofarm.jogja.feature.customers.CustomerListScreen(session, ticket, customers) { page = if (buyersFromSales) FinancePage.SALES else FinancePage.OVERVIEW; buyersFromSales = false }
-        FinancePage.SALES -> SeasonSalesScreen(overview?.selected, loadSales, { page = FinancePage.OVERVIEW; salesFilter = SalesFilter() }, openSale, { buyersFromSales = true; page = FinancePage.CUSTOMERS }, { onRecordSale(overview?.selected?.farmSeasonId.orEmpty()) }, stockText,
+        FinancePage.SALES -> SeasonSalesScreen(overview?.selected, loadSales, { salesFilter = SalesFilter(); leave() }, openSale, { buyersFromSales = true; page = FinancePage.CUSTOMERS }, { onRecordSale(overview?.selected?.farmSeasonId.orEmpty()) }, stockText,
             salesFilter, { salesFilter = it }, refresh, error.takeIf { overview == null }, { customers.count(session, ticket) }) { reload++ }
         FinancePage.COMPARE -> SeasonCompareScreen(overview?.seasons.orEmpty(), { requireNotNull(farmSeasons).harvestSummary(session, ticket, it) }, { id -> paid(id).fold(BigDecimal.ZERO) { sum, row -> sum + row.amount } }) { page = FinancePage.OVERVIEW }
         FinancePage.DEPRECIATION -> DepreciationScreen({ depreciation(seasonList()) }, refresh) { page = FinancePage.OVERVIEW }

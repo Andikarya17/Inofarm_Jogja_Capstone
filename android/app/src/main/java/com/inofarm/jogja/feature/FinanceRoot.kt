@@ -382,6 +382,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     // Halaman musim → Keuangan musim: the farm season Keuangan opens on (Fase 4); the counter repeats a request for the same one.
     var financeFarmSeason by rememberSaveable(session.scope.key) { mutableStateOf<String?>(null) }
     var financeFarmSeasonRequest by rememberSaveable(session.scope.key) { mutableIntStateOf(0) }
+    var financeFarmSeasonPage by rememberSaveable(session.scope.key) { mutableStateOf(com.inofarm.jogja.feature.financehome.FinancePage.OVERVIEW) }
     var moneyPick by rememberSaveable { mutableStateOf<String?>(null) }
     /** The greenhouse marked in the "Pilih greenhouse" picker: the one chosen in the Catat sheet, if any. */
     var moneyPickFrom by rememberSaveable { mutableStateOf("") }
@@ -1338,8 +1339,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onBack = { onFarmSeasonNav(farmSeasonNav.back()) },
                         // Fase 4: the season's own Ringkasan panen opens over the season page.
                         onOpenHarvestSummary = { id -> onFarmSeasonNav(farmSeasonNav.openHarvest(id)) },
-                        // Keuangan opens on this farm season's chip.
-                        onOpenFinance = { id -> financeFarmSeason = id; financeFarmSeasonRequest++; tab = 4 },
+                        // Keuangan opens on this farm season, on its cost sheet or its sales.
+                        onOpenCosts = { id -> financeFarmSeason = id; financeFarmSeasonPage = com.inofarm.jogja.feature.financehome.FinancePage.COSTS; financeFarmSeasonRequest++; tab = 4 },
+                        onOpenSales = { id -> financeFarmSeason = id; financeFarmSeasonPage = com.inofarm.jogja.feature.financehome.FinancePage.SALES; financeFarmSeasonRequest++; tab = 4 },
+                        onOpenRecap = { harvestRecapList = true; harvestProgressGreenhouse = null; harvestProgressGroup = null; harvestProgressOpen = true },
+                        finance = financeHomeRepository, exports = runtime.seasonExports, pendingChecks = reviewCount,
                         onStartPlanting = onStartPlanting,
                         onOpenGreenhouse = { id -> onFarmSeasonNav(farmSeasonNav.openGreenhouse()); gh = id; periodReview = false },
                         onOpenArchive = { id -> onFarmSeasonNav(farmSeasonNav.openArchive(id)) },
@@ -1552,7 +1556,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         depreciation = { seasons -> com.inofarm.jogja.feature.financehome.FinanceDeviceData.depreciation(context, runtime.assets.allocations(session), seasons, LocalDate.now(java.time.ZoneId.of("Asia/Jakarta"))) },
                         onFullScreen = { financeFullScreen = it }, rootRequest = financeRoot,
                         onLedgerKind = { kind -> financeKind = kind; financeLink++ },
-                        initialFarmSeason = financeFarmSeason, initialRequest = financeFarmSeasonRequest,
+                        initialFarmSeason = financeFarmSeason, initialRequest = financeFarmSeasonRequest, initialPage = financeFarmSeasonPage, onRequestBack = { tab = 0 },
                         onSeasonReports = { onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav().openReports()); gh = null; tab = 0 },
                         onFarmFeasibility = { feasibilityOpen = true }) { onBack ->
                         Column(Modifier.fillMaxSize()) {
