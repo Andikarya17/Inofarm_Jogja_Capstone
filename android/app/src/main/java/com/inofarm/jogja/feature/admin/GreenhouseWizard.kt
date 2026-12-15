@@ -2,36 +2,19 @@ package com.inofarm.jogja.feature.admin
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.draw.alpha
-import com.inofarm.jogja.feature.FarmFormBar
-import com.inofarm.jogja.feature.FarmFormSection
-import com.inofarm.jogja.feature.FarmInfoCard
-import com.inofarm.jogja.feature.FarmStepIndicator
-import com.inofarm.jogja.feature.LocalCanopyForm
-import com.inofarm.jogja.feature.FinanceDateField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import com.inofarm.jogja.core.contracts.UserRole
 import com.inofarm.jogja.core.design.*
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
 import com.inofarm.jogja.core.network.FinanceApiFailure
 import com.inofarm.jogja.core.session.FinanceSession
-import com.inofarm.jogja.feature.FinanceField
-import com.inofarm.jogja.feature.Notice
 import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 import com.inofarm.jogja.feature.auth.userMessage
 import kotlinx.coroutines.CancellationException
@@ -44,8 +27,6 @@ import java.util.UUID
 import com.inofarm.jogja.feature.farmseason.FarmSeason
 import com.inofarm.jogja.feature.farmseason.FarmSeasonErrors
 import com.inofarm.jogja.feature.farmseason.FarmSeasonRepository
-import com.inofarm.jogja.core.design.FarmFormat
-import com.inofarm.jogja.feature.FarmContextStrip
 
 /** A join failure already worded for the manager. */
 private class JoinFailure(val text: String) : Exception(text)
@@ -146,7 +127,7 @@ fun GreenhouseWizardHost(
     var seasonTouched by rememberSaveable { mutableStateOf(false) }
     var seasonRow by rememberSaveable { mutableStateOf(plantIn?.seasonId) }
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val plants = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
+    val plants = rememberSaveable(saver = listSaver<SnapshotStateMap<String, String>, String>(
         save = { map -> map.flatMap { listOf(it.key, it.value) } },
         restore = { flat -> mutableStateMapOf<String, String>().also { map -> flat.chunked(2).forEach { map[it[0]] = it[1] } } })) { mutableStateMapOf() }
     var sowing by rememberSaveable { mutableStateOf(today) }
@@ -235,22 +216,22 @@ fun GreenhouseWizardHost(
     }
 
     val changed = if (plantIn == null) name.isNotBlank() else picked.isNotEmpty() || transplant.isNotBlank() || sowing != today
-    val picks = running?.map { SeasonPick(it.id, it.name, com.inofarm.jogja.core.design.dayMonthLabel(it.startDate)) }
+    val picks = running?.map { SeasonPick(it.id, it.name, dayMonthLabel(it.startDate)) }
     FarmFullScreenDialog(onDismissRequest = {}) {
         val cancel = com.inofarm.jogja.feature.rememberEntryCancel(busy, { changed && !reviewing }, onClose)
         BackHandler(reviewing) { if (!busy) reviewing = false }
-        Box(Modifier.fillMaxSize().background(com.inofarm.jogja.core.design.botanical.background)
+        Box(Modifier.fillMaxSize().background(botanical.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding()) {
             if (plantIn != null) {
                 val draft = SowDraft(name, season, picked, plants.toMap(), sowing, transplant)
                 val needsSeason = seasonRow == null
                 val heading = if (needsSeason) "$name · kosong" to "Mulai tanam baru" else "$name · ${plantIn.seasonName.ifBlank { "musim berjalan" }}" to
-                    (runCatching { "Musim berjalan sejak ${com.inofarm.jogja.core.design.dayMonthLabel(LocalDate.parse(plantIn.seasonStart))}" }.getOrDefault("Mulai tanam baru"))
+                    (runCatching { "Musim berjalan sejak ${dayMonthLabel(LocalDate.parse(plantIn.seasonStart))}" }.getOrDefault("Mulai tanam baru"))
                 val known = varieties.filter { it.optBoolean("active", true) }.map { it.optString("name").trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
                 val problems = if (checked) draft.errors(if (needsSeason) picks.orEmpty() else null) else emptyMap()
                 if (reviewing) BotanicalSowReview(draft, heading, if (needsSeason) picks.orEmpty().firstOrNull { it.id == season }?.name.orEmpty() else plantIn.seasonName, busy, error, { reviewing = false }, ::saveSowing)
-                else if (needsSeason && picks == null) com.inofarm.jogja.core.design.FarmSkeleton("Memuat musim berjalan…", Modifier.padding(20.dp), tag = "wizard-seasons-loading") {
-                    com.inofarm.jogja.core.design.SkeletonRows(4, 96.dp) }
+                else if (needsSeason && picks == null) FarmSkeleton("Memuat musim berjalan…", Modifier.padding(20.dp), tag = "wizard-seasons-loading") {
+                    SkeletonRows(4, 96.dp) }
                 else BotanicalSowForm(draft, heading, if (needsSeason) picks else null, known, problems, error, busy, cancel, {
                     checked = true
                     if (draft.errors(if (needsSeason) picks.orEmpty() else null).isEmpty()) { error = null; reviewing = true }
@@ -265,13 +246,14 @@ fun GreenhouseWizardHost(
                 val heading = "Greenhouse baru" to if (onGreenhouseSaved == null) "Nama dan musim" else "Langsung dipilih untuk musim ini"
                 val target = picks.orEmpty().firstOrNull { it.id == season }
                 if (reviewing) BotanicalHouseReview("Tambah greenhouse", heading, buildList {
-                    add(com.inofarm.jogja.core.design.KvRow("Nama", name.trim()))
-                    if (onGreenhouseSaved == null) add(com.inofarm.jogja.core.design.KvRow("Musim", target?.let { "Masuk ${it.name}, belum semai" } ?: "Belum ikut musim"))
-                    add(com.inofarm.jogja.core.design.KvRow("Varietas", "Dipilih saat mulai semai"))
+                    add(KvRow("Nama", name.trim()))
+                    if (onGreenhouseSaved == null) add(KvRow("Musim", target?.let { "Masuk ${it.name}, belum semai" } ?: "Belum ikut musim"))
+                    add(KvRow("Varietas", "Dipilih saat mulai semai"))
                 }, busy, error, { reviewing = false }, ::saveHouse)
-                else BotanicalHouseForm("Tambah greenhouse", heading, name, problem.takeIf { checked }, error, busy, if (onGreenhouseSaved != null) null else picks.orEmpty(), season, cancel, {
+                else BotanicalHouseForm("Tambah greenhouse", heading, name, problem.takeIf { checked || name.isNotBlank() }, error, busy, if (onGreenhouseSaved != null) null else picks, season, cancel, {
                     checked = true
-                    if (problem == null) { error = null; reviewing = true }
+                    if (onGreenhouseSaved == null && picks == null) error = "Daftar musim masih dibaca. Tunggu sebentar, lalu tekan Simpan lagi."
+                    else if (problem == null) { error = null; reviewing = true }
                 }, { name = it }, { season = it; seasonTouched = true })
             }
         }

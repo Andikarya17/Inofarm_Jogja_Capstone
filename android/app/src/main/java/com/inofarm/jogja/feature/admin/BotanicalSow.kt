@@ -7,7 +7,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,11 +51,11 @@ private fun VarietyChip(label: String, on: Boolean, enabled: Boolean, invalid: B
     val c = botanical
     val shape = RoundedCornerShape(14.dp)
     Row(Modifier.heightIn(min = 44.dp).clip(shape).background(if (on) c.sage else c.surface)
-        .then(if (enabled || on) Modifier.border(if (on) 2.dp else 1.5.dp, if (on) c.ink else if (invalid) c.error else c.outline, shape) else Modifier.dashedEdge(c.outline))
-        .testTag("wizard-variety-$label").toggleable(on, enabled = enabled || on, role = Role.Checkbox) { toggle() }.padding(horizontal = 14.dp, vertical = 8.dp),
+        .border(if (on) 2.dp else 1.5.dp, if (on) c.ink else if (invalid) c.error else c.outline, shape)
+        .testTag("wizard-variety-$label").toggleable(on, enabled = enabled, role = Role.Checkbox) { toggle() }.padding(horizontal = if (on) 16.dp else 15.5.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (on) Glyph.Check.Draw(18, c.ink, line = true)
-        Text(label, style = Type.chip, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (enabled || on) c.ink else c.muted)
+        Text(label, style = Type.chip, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = c.ink)
     }
 }
 
@@ -66,6 +66,7 @@ internal fun BotanicalSowForm(draft: SowDraft, scope: Pair<String, String>, seas
     message: String?, busy: Boolean, cancel: () -> Unit, review: () -> Unit, createSeason: (() -> Unit)?, edit: ((SowDraft) -> SowDraft) -> Unit) {
     val c = botanical
     val stuck = seasons != null && seasons.isEmpty()
+    var full by remember { mutableStateOf(false) }
     BotanicalForm("Mulai semai ${draft.house}", 1, busy, cancel, review, "botanical-sow", errors = errors, message = message, scrollKey = "sow-${draft.house}",
         closeTag = "wizard-close", backTag = "wizard-back", saveTag = "wizard-next", saveEnabled = !stuck) {
         BotanicalScope(scope.first, scope.second)
@@ -79,7 +80,7 @@ internal fun BotanicalSowForm(draft: SowDraft, scope: Pair<String, String>, seas
                 BotanicalHint("Hanya musim yang berjalan yang bisa dipilih.")
             }
         }
-        BotanicalFormCard(invalid = errors.keys.any { it.startsWith("variety") || it.startsWith("plants") }) {
+        BotanicalFormCard(invalid = errors.keys.any { it.startsWith("variety") }) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Varietas yang disemai", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
@@ -91,12 +92,13 @@ internal fun BotanicalSowForm(draft: SowDraft, scope: Pair<String, String>, seas
                 else FlowRow(Modifier.farmErrorAnchor(errors["variety"]), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     choices.forEach { name ->
                         val on = name in draft.picked
-                        VarietyChip(name, on, !busy && (on || draft.picked.size < MAX_SOWN), errors["variety"] != null) {
-                            edit { d -> d.copy(picked = if (on) d.picked - name else choices.filter { it in d.picked || it == name }) }
+                        VarietyChip(name, on, !busy, errors["variety"] != null) {
+                            full = !on && draft.picked.size >= MAX_SOWN
+                            if (!full) edit { d -> d.copy(picked = if (on) d.picked - name else choices.filter { it in d.picked || it == name }) }
                         }
                     }
                 }
-                if (choices.isNotEmpty()) errors["variety"]?.let { BotanicalError(it) }
+                if (choices.isNotEmpty()) (errors["variety"] ?: "Paling banyak dua varietas dalam satu greenhouse.".takeIf { full })?.let { BotanicalError(it) }
             }
             draft.picked.filter { it.isNotBlank() }.forEach { name ->
                 BotanicalField("Populasi $name", draft.plants[name].orEmpty(), { value -> edit { it.copy(plants = it.plants + (name to value.filter(Char::isDigit).take(6))) } },
@@ -142,7 +144,7 @@ internal fun BotanicalSowReview(draft: SowDraft, scope: Pair<String, String>, se
 internal fun BotanicalHouseForm(title: String, scope: Pair<String, String>, name: String, error: String?, message: String?, busy: Boolean, seasons: List<SeasonPick>?, season: String?,
     cancel: () -> Unit, review: () -> Unit, rename: (String) -> Unit, pick: (String?) -> Unit, seasonNote: String? = null) {
     val c = botanical
-    BotanicalForm(title, 1, busy, cancel, review, "botanical-house-form", errors = if (error == null) emptyMap() else mapOf("name" to error), message = message, scrollKey = null,
+    BotanicalForm(title, 1, busy, cancel, review, "botanical-house-form", errors = if (error == null) emptyMap() else mapOf("name" to error), message = message, scrollKey = null, liveErrors = true,
         closeTag = "wizard-close", backTag = "wizard-back", saveTag = "wizard-next") {
         BotanicalScope(scope.first, scope.second)
         BotanicalFormCard(invalid = error != null) {

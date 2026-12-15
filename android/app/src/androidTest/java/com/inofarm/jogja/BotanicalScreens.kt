@@ -16,7 +16,7 @@ import java.io.File
 
 /**
  * Draws one manager screen at the height of its reference in docs/design/claude-inofarm and, with the instrumentation
- * argument `capture=true`, saves it light and dark as cache/catat-<id>.png. Full-height captures need a tall display
+ * argument `capture=true`, saves it light and dark as cache/catat-<id>.png. Dark references are phone height (852). Full-height captures need a tall display
  * (`adb shell wm size 786x4400`, density 320); without it the assertions still run.
  */
 abstract class BotanicalScreens {
@@ -26,7 +26,7 @@ abstract class BotanicalScreens {
     protected fun show(height: Int, content: @Composable () -> Unit) {
         rule.setContent {
             InofarmTheme(FarmThemeControl(theme) { theme = it }) {
-                BotanicalTheme { Box(Modifier.fillMaxWidth().height(height.dp).testTag("shot")) { content() } }
+                BotanicalTheme { Box(Modifier.fillMaxWidth().height((if (theme == ThemeMode.DARK) minOf(height, 852) else height).dp).testTag("shot")) { content() } }
             }
         }
     }

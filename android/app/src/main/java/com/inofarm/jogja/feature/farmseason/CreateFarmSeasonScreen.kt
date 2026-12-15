@@ -119,6 +119,7 @@ internal fun CreateFarmSeasonScreen(
     if (adding && admin != null) {
         com.inofarm.jogja.feature.admin.GreenhouseWizardHost(session, admin, onGreenhousesChanged,
             onOpenGreenhouse = {}, onRecord = {}, onClose = { adding = false },
+            houseNames = available.map { it.optString("name") },
             onGreenhouseSaved = { gh, label ->
                 created = created + JSONObject().put("id", gh).put("name", label).toString()
                 selected = selected + gh

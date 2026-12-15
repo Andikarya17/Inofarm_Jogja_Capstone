@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -101,7 +102,7 @@ internal fun BotanicalChip(label: String, tag: String, selected: Boolean, enable
         .then(if (enabled || selected) Modifier.border(if (selected) 2.dp else 1.5.dp, if (selected) c.ink else if (invalid) c.error else c.outline, shape)
             else Modifier.dashedEdge(c.outline))
         .testTag(tag).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = pick)
-        .padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
+        .padding(horizontal = if (selected) 16.dp else 15.5.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
         Text(label, style = Type.chip, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             color = if (enabled) c.ink else c.muted)
         if (detail != null) Text(detail, style = Type.chipDetail, color = c.muted)
@@ -133,7 +134,7 @@ internal fun BotanicalChoices(label: String?, selected: String?, options: List<P
 
 @Composable
 internal fun BotanicalLabel(label: String, optional: Boolean = false) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = Type.fieldLabel, color = botanical.ink)
         if (optional) Text("opsional", style = Type.optional, color = botanical.muted)
     }
@@ -304,7 +305,7 @@ internal fun BotanicalForm(
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(own).padding(horizontal = 20.dp)
                 .padding(top = top, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (problems.isNotEmpty() && (attempted || !liveErrors)) BotanicalBanner("Periksa ${problems.size} isian yang ditandai merah.",
-                    BannerTone.Bad, lead = "Belum bisa disimpan.", modifier = Modifier.testTag(errorTag).clickable { focus.request() })
+                    BannerTone.Bad, lead = "Belum bisa disimpan.", modifier = Modifier.hugScope().testTag(errorTag).clickable { focus.request() })
                 message?.let { BotanicalBanner(it, BannerTone.Bad) }
                 body()
             }
@@ -312,6 +313,12 @@ internal fun BotanicalForm(
             BotanicalFormBar(if (busy) "Menyimpan…" else saveLabel, saveTag, backLabel, backTag, busy, saveEnabled, step == 2, danger, back) { attempted = true; save() }
         }
     }
+}
+
+/** The problem banner sits 2.5 higher and 8 (not 12) above the dark strip. */
+private fun Modifier.hugScope(): Modifier = layout { item, limits ->
+    val placed = item.measure(limits)
+    layout(placed.width, placed.height - 6.5.dp.roundToPx()) { placed.place(0, -2.5.dp.roundToPx()) }
 }
 
 @Composable
