@@ -1020,6 +1020,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
         vm.entryNames = Pair({ id: String -> context.materials.find { it.optString("id") == id }?.optString("name") },
             { id: String -> context.units.find { it.optString("id") == id }?.optString("name") })
     }
+    var expenseSheet by rememberSaveable(session.scope.key) { mutableStateOf(false) }
+    if (expenseSheet && manager) {
+        val farm = seasonPick.default(buySeasons, recordFarmSeason)
+        val target = seasonPick.keepGreenhouse(farm, lastGreenhouse)
+            ?: seasonPick.greenhouses(farm, context.greenhouses).singleOrNull()?.optString("id")
+        ExpenseShortcutSheet(
+            close = { expenseSheet = false },
+            supplies = { expenseSheet = false; vcVm.new(target.orEmpty(), farm?.id.orEmpty()) },
+            asset = { expenseSheet = false; startBuy(target, farm?.id.orEmpty()) })
+    }
     if (recordSheet && manager) {
         val farms = farmSeasons?.list?.seasons
         val houses = remember(context, farms, workerToday) { recordHouses(context, farms, workerToday) }
@@ -1284,6 +1294,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         },
                         reviewCount = reviewCount,
                         onReviewInbox = { reviewActivity = null; tab = 1 },
+                        onExpense = { expenseSheet = true },
                         onAddGreenhouse = onAddGreenhouse,
                         onAdminFor = { resource, edit -> onAdmin(resource); onAdminGreenhouse(gh, edit) },
                         onHarvestProgress = {

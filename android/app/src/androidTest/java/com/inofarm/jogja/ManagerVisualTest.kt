@@ -42,4 +42,16 @@ class ManagerVisualTest {
         rule.onNodeWithTag("manager-back").performClick()
         assertEquals("back", action)
     }
+
+    @Test fun expense() {
+        var action = ""
+        show { ExpenseShortcutSheet({ action = "close" }, { action = "supplies" }, { action = "asset" }) }
+        capture("012", "expense-shortcut")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("012-dark", "expense-shortcut")
+        for (key in listOf("supplies", "asset", "close")) {
+            rule.onNodeWithTag("expense-$key").performScrollTo().performClick()
+            assertEquals(key, action)
+        }
+    }
 }

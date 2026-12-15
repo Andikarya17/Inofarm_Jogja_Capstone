@@ -72,6 +72,7 @@ internal fun ManagerHomeScreen(
     seasonActions: @Composable (JSONObject) -> Unit,
     onDesignate: suspend (String?, String) -> Unit,
     reviewCount: Int? = null,
+    onExpense: () -> Unit = {},
     onReviewInbox: () -> Unit = {},
     onAddGreenhouse: () -> Unit = {},
     onAdminFor: (AdminResource, Boolean) -> Unit = { _, _ -> },
@@ -196,7 +197,7 @@ internal fun ManagerHomeScreen(
         }
         if (selection == null) {
             attention()
-            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onAddGreenhouse, onHarvestProgress, onSeasonReport) }}
+            item("shortcuts") { HomeItem(trailing) { HomeShortcuts(reviewCount, onReviewInbox, onExpense, onHarvestProgress, onSeasonReport) }}
             if (snapshot != null) item("cash-hero") { HomeItem(trailing) {
                 CashHero(snapshot, when {
                     state.cached -> "Data tersimpan · ${timeLabel(snapshot.asOf.toString())}"
