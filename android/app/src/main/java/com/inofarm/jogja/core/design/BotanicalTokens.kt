@@ -78,6 +78,9 @@ internal object BotanicalType {
     val detail = style(12.0, 600, 14.0)
     val saleDetail = style(13.0, 400, 18.0)
     val note = style(13.0, 400)
+    /** The second line of a `.row`: 13 inside a 21 line. */
+    val linkDetail = style(13.0, 400, 21.0)
+    val trailTime = style(12.0, 400, 21.0)
     val error = style(13.0, 600)
     val banner = style(14.0, 400)
     val step = style(12.5, 600)

@@ -19,7 +19,9 @@ data class AttachmentUiState(val parent:LocalRecord?=null,val rows:List<LocalRec
     val pending:List<QueuedOperation> = emptyList(),val hasMore:Boolean=false,val loading:Boolean=false,val busy:Boolean=false,
     val policy:JSONObject?=null,val policyCached:Boolean=true,val message:String?=null,val reviewing:Boolean=false,val parentReview:JSONObject?=null,
     val cancelEditing:Boolean=false,val reason:String="",val reasonSaved:Boolean=true,val audit:JSONObject?=null,val auditCached:Boolean=false,
-    val preview:Intent?=null,val changed:Long=0)
+    val preview:Intent?=null,val changed:Long=0,
+    /** Shown inside the record's own page; the shell then keeps that page instead of opening the attachment page. */
+    val inline:Boolean=false)
 data class AttachmentFormSnapshot(val id:String,val reason:String)
 
 class AttachmentViewModel(private val repository:AttachmentRepository,private val viewer:AttachmentViewer):ViewModel() {
@@ -32,8 +34,27 @@ class AttachmentViewModel(private val repository:AttachmentRepository,private va
         if(bound==session?.scope?.key && role==session?.role?.wire) return
         bound=session?.scope?.key;role=session?.role?.wire;selection++;query?.cancel();policyJob?.cancel();pauseAutosave();mutable.value=AttachmentUiState();count=50
     }
-    fun open(parent:LocalRecord) {selection++;pauseAutosave();count=50;mutable.value=state.value.copy(parent=parent,selected=null,rows=emptyList(),pending=emptyList(),policy=null,reviewing=false,parentReview=null,cancelEditing=false,reason="",audit=null,message=null);reload();refreshPolicy()}
+    fun open(parent:LocalRecord)=open(parent,false)
+    fun open(parent:LocalRecord,inline:Boolean) {selection++;pauseAutosave();count=50;mutable.value=state.value.copy(parent=parent,inline=inline,selected=null,rows=emptyList(),pending=emptyList(),policy=null,reviewing=false,parentReview=null,cancelEditing=false,reason="",audit=null,message=null);reload();refreshPolicy()}
     fun more() {count+=50;reload()}
+    /** The record page closed; an attachment page opened from it ([expand]) stays. */
+    fun leaveInline(parentId:String) {
+        if(!state.value.inline || state.value.parent?.id!=parentId) return
+        selection++;pauseAutosave();policyJob?.cancel();mutable.value=state.value.copy(parent=null,inline=false,rows=emptyList(),selected=null,pending=emptyList(),cancelEditing=false,reason="",message=null)
+    }
+    fun expand(id:String) {mutable.value=state.value.copy(inline=false);select(id)}
+    fun pickerTarget():Pair<String,Long>? = vault.current?.let {it.scope.key to vault.generation}
+    fun askCancel(id:String) {mutate(false) {session,ticket ->
+        val detail=repository.detail(session,id) ?: error("Lampiran tidak ditemukan.");val form=repository.form(session,id)
+        current(session,ticket);selection++
+        mutable.value=state.value.copy(selected=detail.record,pending=detail.pending,reviewing=false,parentReview=null,cancelEditing=true,reason=form?.optString("reason").orEmpty(),reasonSaved=true,message=null)
+    }}
+    fun openFile(id:String) {mutate(false) {session,ticket ->
+        val record=repository.detail(session,id)?.record ?: error("Lampiran tidak ditemukan.")
+        val blob=repository.localCopy(session,record) ?: repository.download(session,ticket,record)
+        val intent=withContext(Dispatchers.IO) {viewer.prepare(session,record,blob)}
+        if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(preview=intent)
+    }}
     fun reload() {
         val session=vault.current ?: return;val ticket=vault.generation;val parent=state.value.parent ?: return;val currentSelection=selection
         query?.cancel();query=viewModelScope.launch {

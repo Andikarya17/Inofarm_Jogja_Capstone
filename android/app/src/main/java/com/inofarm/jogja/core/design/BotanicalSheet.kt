@@ -21,6 +21,7 @@ import com.inofarm.jogja.feature.farmErrorAnchor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -40,10 +41,14 @@ internal fun BotanicalSheet(busy: Boolean, dismiss: () -> Unit, content: @Compos
 
 @Composable
 internal fun BotanicalSheetBody(title: String, tag: String, closeTag: String, enabled: Boolean, dismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit) {
+    /** Buttons that stay at the bottom while the rest scrolls; the sheet then keeps 8% of the page visible above it. */
+    footer: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = botanical
-    Column(Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-        .testTag(tag).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.fillMaxWidth().then(if (footer == null) Modifier else Modifier.layout { item, limits ->
+        val placed = item.measure(if (limits.hasBoundedHeight) limits.copy(minHeight = 0, maxHeight = (limits.maxHeight * .92f).toInt()) else limits)
+        layout(placed.width, placed.height) { placed.place(0, 0) }
+    }).background(c.surface, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).testTag(tag)) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = if (footer == null) 24.dp else 8.dp)) {
         Box(Modifier.fillMaxWidth().height(24.dp).padding(top = 10.dp), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.size(40.dp, 4.dp).background(c.outline, RoundedCornerShape(100)))
         }
@@ -54,6 +59,9 @@ internal fun BotanicalSheetBody(title: String, tag: String, closeTag: String, en
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    }
+    if (footer != null) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = footer)
     }
 }
 

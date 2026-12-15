@@ -155,6 +155,16 @@ internal fun saleLine(record: LocalRecord, context: CultivationUiState): RecordL
         amount = total?.let { FarmFormat.money(it) }, cancelled = listOf(record).cancelled())
 }
 
+/** A variable cost payment of one greenhouse: what it was for and the amount. */
+internal fun costLine(record: LocalRecord, context: CultivationUiState): RecordLine {
+    val form = record.body.optJSONObject("_local_form")
+    val name = record.body.filled("cost_line_name") ?: form?.filled("name") ?: "Belanja bahan"
+    val amount = (record.body.filled("amount") ?: form?.filled("amount"))?.replace(',', '.')?.toBigDecimalOrNull()
+    val (status, tone) = recordStatus(listOf(record), emptyMap())
+    return RecordLine(record.id, name, record.body.filled("notes") ?: "Biaya variabel", house(listOf(record), context), record.body.filled("recorded_by_name"),
+        record.body.moment(), status, tone, RowMark.Expense, amount = amount?.let { FarmFormat.money(it) }, cancelled = listOf(record).cancelled(), batch = record.body.filled("entry_batch_id"))
+}
+
 @Composable
 internal fun RowTone.colors(): Pair<Color, Color> = botanical.run { when (this@colors) {
     RowTone.Plain -> variant to muted
@@ -184,14 +194,14 @@ internal fun BotanicalRecordRow(line: RecordLine, meta: String, open: () -> Unit
     Row(Modifier.fillMaxWidth().testTag("finance-record-${line.id}").clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         BotanicalMedal(icon, bg, ink)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(line.title, style = Type.action, color = c.ink, textDecoration = struck)
             Text(line.detail, style = Type.note, color = c.muted)
-            Text(meta, style = Type.caption, color = c.muted)
+            Text(meta, style = Type.trailTime, color = c.muted)
             if (large) { line.amount?.let { Text(it, style = Type.action, color = c.ink, textDecoration = struck) }; BotanicalTag(line.status, tagBg, tagInk) }
         }
         if (!large) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            line.amount?.let { Text(it, style = Type.action, color = if (line.cancelled) c.muted else c.ink, textDecoration = struck) }
+            line.amount?.let { Text(it, style = Type.action.copy(fontFeatureSettings = "tnum"), color = if (line.cancelled) c.muted else c.ink, textDecoration = struck) }
             BotanicalTag(line.status, tagBg, tagInk)
         }
         Glyph.Next.Draw(if (line.amount == null) 18 else 20, c.ink, line = true)

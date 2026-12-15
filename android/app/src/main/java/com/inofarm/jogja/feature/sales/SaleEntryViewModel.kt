@@ -87,6 +87,11 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
         mutable.value=state.value.copy(credit=SaleStock.creditOf(record.serverBody),draft=draft.copy(replaceValidationRejected=replaceRejected,lockedSeason=draft.lockedSeason || record.serverVersion!=null || record.latestOperationId!=null,lockedSources=draft.lockedSources+((record.serverBody?.let {it.optJSONArray("lines") ?: it.optJSONArray("items")})?.let {rows -> (0 until rows.length()).map {rows.getJSONObject(it).getString("id")}} ?: emptyList())),errors=rejected,reviewing=false,saved=true,message=null)
         entry.start(record,state.value.draft)
     }
+    /** "Catat pelunasan": the sale's own form, already set to paid today; Ringkasan and Simpan follow as usual. */
+    fun settle(record:LocalRecord,stock:SaleStock) {
+        open(record,false,stock)
+        edit {it.copy(paid=true,downPayment="",paymentReference="",date=java.time.LocalDate.now(com.inofarm.jogja.core.cultivation.ManualTime.WIB).toString())}
+    }
     fun edit(change:(SaleDraft)->SaleDraft) {
         val draft=state.value.draft ?: return;val updated=change(draft);entry.touched=true
         mutable.value=state.value.copy(draft=updated,saved=false,reviewing=false,errors=if(checked!=null) updated.validation(reasonRequired)+checked!!(updated) else emptyMap())

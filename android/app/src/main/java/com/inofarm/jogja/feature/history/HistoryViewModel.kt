@@ -57,6 +57,16 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
         val next=HistorySeason.refreshed(picked?.let {setOf(it)} ?: running,current.filter.memberSeasons,current.filter.memberGroups,seasons,groups) ?: return
         filter(state.value.filter.copy(memberSeasons=next.first,memberGroups=next.second),state.value.filterSeason)
     }
+    private var pick:Any?=null;private var keeps:((LocalRecord,Map<String,String>)->Boolean)?=null
+    /**
+     * Pengelola's Filter riwayat: [filter] is the part the device query answers, [keep] what only the record body can.
+     * [key] names the choice, so the same choice does not read the list again.
+     */
+    internal fun applyPick(key:Any?,filter:LocalHistoryFilter,keep:((LocalRecord,Map<String,String>)->Boolean)?) {
+        if(key==pick && state.value.filter==filter) {keeps=keep;return}
+        pick=key;keeps=keep;filter(filter,null)
+    }
+    suspend fun reviewReason(record:LocalRecord):String? = vault.current?.let {repository.reviewReason(it,record)}
     fun mine(on:Boolean) {
         count=50
         mutable.value=state.value.copy(mine=on,records=emptyList(),hasMore=false,loaded=false,loadError=null)
@@ -69,10 +79,12 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
         query?.cancel();query=viewModelScope.launch {
             mutable.value=state.value.copy(loading=true)
             try {
-                val rows=repository.records(session,state.value.filter,count+1,state.value.mine)
                 // Both roles read the cached decisions: the row label for a worker's record is the same on every screen
                 // (QA 28 Nov 2026: pengelola saw "Belum dicek" here for records Cek catatan showed as "Sesuai").
                 val checks=repository.checks(session)
+                val keep=keeps
+                val rows=if(keep==null) repository.records(session,state.value.filter,count+1,state.value.mine)
+                    else repository.records(session,state.value.filter,5000,state.value.mine).filter {keep(it,checks)}.take(count+1)
                 val detail=selectedId?.let {repository.detail(session,it)}
                 val selected=detail?.record;val pending=detail?.pending ?: emptyList();val archives=detail?.archives ?: emptyList()
                 if(vault.matches(ticket,session.scope)) {
@@ -121,18 +133,19 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
     suspend fun entryOf(batchId:String):List<LocalRecord> = vault.current?.let {repository.entryOf(it,batchId)}.orEmpty()
     fun compare() {mutable.value=state.value.copy(comparison=state.value.selected,message=null)}
     fun closeComparison() {mutable.value=state.value.copy(comparison=null)}
-    fun audit(more:Boolean=false) {
+    /** [quiet]: the record page reads the trail by itself, so being offline is not worth a message. */
+    fun audit(more:Boolean=false,quiet:Boolean=false) {
         val session=vault.current ?: return;val ticket=vault.generation;val selected=state.value.selected ?: return
         if(state.value.auditLoading) return
         auditJob=viewModelScope.launch {
-            mutable.value=state.value.copy(auditLoading=true,message=null)
+            mutable.value=state.value.copy(auditLoading=true,message=if(quiet) state.value.message else null)
             try {
                 if(!more) repository.cachedAudit(session,selected.id)?.let {if(vault.matches(ticket,session.scope) && state.value.selected?.id==selected.id) mutable.value=state.value.copy(audit=it)}
                 val previous=if(more) state.value.audit else null
                 val page=repository.audit(session,ticket,selected,previous?.cursor,previous)
                 if(vault.matches(ticket,session.scope) && state.value.selected?.id==selected.id) mutable.value=state.value.copy(audit=page)
             } catch(cancelled:CancellationException) {throw cancelled}
-            catch(error:Exception) {if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(message="Riwayat perubahan belum bisa dimuat. ${userMessage(error)}")}
+            catch(error:Exception) {if(!quiet && vault.matches(ticket,session.scope)) mutable.value=state.value.copy(message="Riwayat perubahan belum bisa dimuat. ${userMessage(error)}")}
             finally {if(vault.matches(ticket,session.scope)) mutable.value=state.value.copy(auditLoading=false)}
         }
     }

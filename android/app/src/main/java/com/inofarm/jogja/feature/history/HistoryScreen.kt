@@ -77,9 +77,9 @@ import java.util.Locale
     androidx.compose.runtime.LaunchedEffect(Unit) { fadeIn.animateTo(1f, androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State)) }
     val fade = { fadeIn.value }
     when {
+        state.comparison!=null && session.role==UserRole.MANAGER -> RecordConflictScreen(state.comparison,context,kind,state.busy,state.message,vm::resolve,vm::closeComparison)
         state.comparison!=null -> ConflictReview(state.comparison,session,context,state.busy,state.message,vm::resolve,vm::closeComparison,kind)
-        state.selected!=null && state.entryBatch!=null && onEditEntry!=null -> com.inofarm.jogja.feature.activities.EntryDetailPage(
-            state.entryBatch,context,state.changed,state.busy,state.message,vm::entryOf,vm::close,{onEditEntry(state.entryBatch)}) {records,reason -> vm.cancelBatch(records,reason)}
+        state.selected!=null && session.role==UserRole.MANAGER -> RecordDetailScreen(state.selected,session,context,state,vm,kind,returnToQueue,onEdit,onEditEntry)
         state.selected!=null -> HistoryDetail(state.selected,session,context,state,vm,queue,onEdit,kind,returnToQueue)
         else -> FarmMenuList(Modifier.testTag("finance-history-list")) {
             // A worker picks "Pengukuran" with a chip but other kinds in the filter sheet, so only the chip's type is left out of "filtered".

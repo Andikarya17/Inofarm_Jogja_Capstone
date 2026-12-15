@@ -155,7 +155,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val expenseHistory:HistoryViewModel=viewModel(key="expense-history",factory=remember(runtime){factory {HistoryViewModel(runtime.expenseHistory)}})
     val allocationHistory:HistoryViewModel=viewModel(key="allocation-history",factory=remember(runtime){factory {HistoryViewModel(runtime.allocationHistory)}})
     val attachments:AttachmentViewModel=viewModel(factory=remember(runtime){factory {AttachmentViewModel(runtime.attachments,runtime.viewer)}})
-    val attachmentState by attachments.state.collectAsStateWithLifecycle()
+    val attachmentFiles by attachments.state.collectAsStateWithLifecycle()
+    // Files shown inside a record's page are that page's business; the shell only sees the full attachment page.
+    val attachmentState = if (attachmentFiles.inline) com.inofarm.jogja.feature.attachments.AttachmentUiState(changed = attachmentFiles.changed) else attachmentFiles
     val sales:SaleEntryViewModel=viewModel(factory=remember(runtime){factory {SaleEntryViewModel(runtime.sales)}})
     val saleHistory:HistoryViewModel=viewModel(key="sale-history",factory=remember(runtime){factory {HistoryViewModel(runtime.saleHistory)}})
     val investments:InvestmentViewModel=viewModel(factory=remember(runtime){factory {InvestmentViewModel(runtime.investments)}})
@@ -184,7 +186,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { runtime.viewer.clearViews();if(authState.session!=null) context.refresh() }
     LaunchedEffect(authState.session?.scope?.key,authState.session?.role) {attachments.bind(authState.session)}
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {attachments.pauseAutosave();val snapshot=attachments.formSnapshot();val session=auth.state.value.session;val ticket=runtime.vault.generation;if(snapshot!=null && session!=null) attachments.persistForm(session,ticket,snapshot)}
-    LaunchedEffect(contextState.lastSyncedAt) {if(attachmentState.parent!=null) attachments.reload()}
+    LaunchedEffect(contextState.lastSyncedAt) {if(attachmentFiles.parent!=null) attachments.reload()}
     LaunchedEffect(attachmentState.changed) {if(attachmentState.changed>0) {activities.reload();context.refresh()}}
     LaunchedEffect(authState.session?.scope?.key,authState.session?.role) { context.bind(authState.session);activities.bind(authState.session);history.bind(authState.session);harvest.bind(authState.session);harvestHistory.bind(authState.session) }
     LaunchedEffect(authState.session?.scope?.key,authState.session?.role) {val manager=authState.session?.takeIf {it.role==UserRole.MANAGER};financial.bind(manager);spend.bind(manager);buy.bind(manager);assetBatch.bind(manager?.scope?.key);expenseHistory.bind(manager);allocationHistory.bind(manager);sales.bind(manager);saleHistory.bind(manager);assets.bind(manager);assetHistory.bind(manager);depreciationHistory.bind(manager);reports.bind(manager);investments.bind(manager)}
@@ -278,7 +280,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         val live = runCatching { runtime.attachments.policy(session, runtime.vault.generation, record) }.getOrNull()
                         (live ?: runCatching { runtime.attachments.cachedPolicy(session, record) }.getOrNull())?.optBoolean("configured") == true
                     }
-                    CompositionLocalProvider(LocalAttachmentAction provides attachments::open, LocalAddMaster provides addMaster,
+                    CompositionLocalProvider(LocalAttachmentAction provides { record -> attachments.open(record) }, com.inofarm.jogja.feature.attachments.LocalAttachmentHost provides attachments, LocalAddMaster provides addMaster,
                         com.inofarm.jogja.feature.attachments.LocalAttachmentConfigured provides attachmentConfigured) {
                         com.inofarm.jogja.feature.exports.ReportExportHost(session, runtime.reportExports) {
                             com.inofarm.jogja.feature.recovery.RecoveryHost(session, runtime.recovery, activities::reload) {
@@ -384,6 +386,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     /** The greenhouse marked in the "Pilih greenhouse" picker: the one chosen in the Catat sheet, if any. */
     var moneyPickFrom by rememberSaveable { mutableStateOf("") }
     var historyChip by rememberSaveable { mutableStateOf("activity") }
+    var historyPick by rememberSaveable(stateSaver = com.inofarm.jogja.feature.history.HistoryPick.Saver) { mutableStateOf(com.inofarm.jogja.feature.history.HistoryPick()) }
     var historyChipFade by remember { mutableStateOf(false) }
     val chipHaptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
     var lastGreenhouse by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1121,7 +1124,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 badge = badge(view)) }
         }
         tab == 0 -> ManagerBar(greetingForWib(wibNow.hour, wibNow.minute), dateLabel(wibNow.toLocalDate()), null)
-        tab == 5 -> ManagerBar("Riwayat", null, null)
+        tab == 5 -> ManagerBar("Riwayat", null, null, theme = true)
         tab == 4 -> ManagerBar("Keuangan", null, null)
         tab == 6 -> ManagerBar("Kelola", null, null)
         tab == 1 -> ManagerBar("Cek catatan", null, { if (reviewActivity != null) reviewActivity = null else tab = 0 },
@@ -1205,14 +1208,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     queueFocus = null
                     val target = internalTabs[index]
                     if (target != tab) { showOutbox = false; reviewActivity = null }
-                    // Revisi 11 Des 2026: Riwayat from the dock always starts unfiltered; a filter left by another
-                    // page (Perlu perhatian, Lihat semua) no longer sticks. The season choice stays.
-                    if (manager && target == 5) {
-                        fun plain(f: com.inofarm.jogja.core.database.LocalHistoryFilter) =
-                            com.inofarm.jogja.core.database.LocalHistoryFilter(memberSeasons = f.memberSeasons, memberGroups = f.memberGroups)
-                        if (history.filter != plain(history.filter)) historyVm.filter(plain(history.filter), null)
-                        if (harvestHistory.filter != plain(harvestHistory.filter)) harvestHistoryVm.filter(plain(harvestHistory.filter), null)
-                    }
+                    // Riwayat from the dock always starts unfiltered, so an old filter never hides today's records.
+                    if (manager && target == 5) historyPick = com.inofarm.jogja.feature.history.HistoryPick()
                     // Tapping the tab you are on returns it to its first page (UI audit 28 Nov 2026, U1).
                     else if (manager) when (target) {
                         0 -> { gh = null; periodReview = false; onFarmSeasonNav(com.inofarm.jogja.feature.farmseason.FarmSeasonNav()) }
@@ -1245,6 +1242,18 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 context.groups.filter { it.optString("season_id") in open && it.optBoolean("active", true) }.sortedBy { it.optString("sowing_date") }
                     .mapNotNull { com.inofarm.jogja.feature.harvest.varietyName(context, it) }.distinct().joinToString(" dan ").ifBlank { null }
             },
+            com.inofarm.jogja.feature.history.LocalRecordLinks provides remember(session.scope.key) { com.inofarm.jogja.feature.history.RecordLinks(
+                house = { id, section ->
+                    val from = tab
+                    historyVm.close(); harvestHistoryVm.close(); expenseHistoryVm.close(); saleHistoryVm.close(); asset.historyVm.close()
+                    houseOpens = id to section; tab = 0; gh = id; houseFrom = from.takeIf { it != 0 && it != 1 }; periodReview = false
+                },
+                review = { record ->
+                    val kind = if (record.kind == "harvest") ReviewKind.HARVEST else ReviewKind.ACTIVITY
+                    historyVm.close(); harvestHistoryVm.close()
+                    reviewKind = kind; reviewActivity = record.id; tab = 1
+                },
+                settle = { record -> saleVm.settle(record, saleStock(context)); saleHistoryVm.close() }) },
             LocalShellInset provides if (manager && !homeOverview && !manageOverview) FarmSpace.Page else 0.dp) {
         // Built when the run or its records change, not on every recomposition of the shell.
         val runItems = remember(runSaved, activity.records, context.greenhouses) {
@@ -1568,6 +1577,19 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         onMaster = { resource, id -> onAdmin(resource); onAdminGreenhouse(id, false) },
                         onInactive = onInactive, onBuyers = { manageBuyers = true }, onAccount = { profile = true })
                 }
+                tab==5 && manager -> tabState.SaveableStateProvider("history-$historyChip") {
+                    FarmPullRefresh(context.loading, onSync) {
+                        val kind = com.inofarm.jogja.feature.history.HistoryKind.of(historyChip)
+                        com.inofarm.jogja.feature.history.ManagerHistory(session, context, farmSeasons?.list?.seasons, kind, historyPick,
+                            mapOf(OperationalKind.ACTIVITY to historyVm, OperationalKind.HARVEST to harvestHistoryVm, OperationalKind.EXPENSE to expenseHistoryVm, OperationalKind.SALE to saleHistoryVm),
+                            mapOf(OperationalKind.ACTIVITY to history, OperationalKind.HARVEST to harvestHistory, OperationalKind.EXPENSE to expenseHistory, OperationalKind.SALE to saleHistory),
+                            onKind = { picked -> if (picked.id != historyChip) chipHaptics.segmentTick(); historyChip = picked.id }, onPick = { historyPick = it },
+                            onTrend = { measurementFocus = null; measurementFromList = true; measurementOpen = true },
+                            onRecap = { harvestRecapList = true; harvestProgressGreenhouse = null; harvestProgressGroup = null; harvestProgressOpen = true },
+                            onPayments = { financeKind = OperationalKind.EXPENSE.wire; financeLink++; tab = 4 },
+                            onAssets = { financeKind = OperationalKind.ASSET.wire; financeLink++; tab = 4 })
+                    }
+                }
                 tab==5 -> tabState.SaveableStateProvider("history-$historyChip") {
                     FarmPullRefresh(context.loading, onSync) {
                     val isActivity = historyChip != "harvest"
@@ -1575,38 +1597,18 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     val chipFade = historyChipFade
                     if (chipFade) SideEffect { historyChipFade = false }
                     val choose: (String) -> Unit = { id ->
-                        if (id in setOf("activity", "measurement", "harvest", "vc", "sale") && id != historyChip) { historyChipFade = true; chipHaptics.segmentTick() }
+                        if (id in setOf("activity", "measurement", "harvest") && id != historyChip) { historyChipFade = true; chipHaptics.segmentTick() }
                         when (id) {
                             "mine" -> { historyVm.mine(!history.mine); harvestHistoryVm.mine(!history.mine) }
                             "activity", "measurement" -> {
                                 historyChip = id
                                 historyVm.filter(history.filter.copy(type = if (id == "measurement") ActivityType.MEASUREMENT.wire else null), history.filterSeason)
                             }
-                            "harvest", "vc", "sale" -> historyChip = id
-                            else -> {
-                                financeKind = when (id) { "expense" -> OperationalKind.EXPENSE.wire; else -> OperationalKind.ASSET.wire }
-                                financeLink++
-                                tab = 4
-                            }
+                            "harvest" -> historyChip = id
                         }
                     }
                     val kindPicker: @Composable () -> Unit = {
-                            if (manager) Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                                val seasonList = farmSeasons?.list?.seasons.orEmpty()
-                                // Revisi 11 Des 2026: Riwayat lists running seasons only (null until the season list has loaded).
-                                val running = farmSeasons?.list?.let { list -> list.seasons.filter { it.open }.map { it.id }.toSet() }
-                                // A planting group synced after the chip was tapped joins its season's list without another tap.
-                                LaunchedEffect(context.seasons, context.groups, running) {
-                                    historyVm.refreshSeason(running, context.seasons, context.groups)
-                                    harvestHistoryVm.refreshSeason(running, context.seasons, context.groups)
-                                }
-                                com.inofarm.jogja.feature.history.CanopyTypeChips(historyChip, choose)
-                                if (historyChip != "sale" && historyChip != "vc") com.inofarm.jogja.feature.history.HistorySeasonChips(seasonList, history.farmSeason) { picked ->
-                                    historyVm.applySeason(picked, running, context.seasons, context.groups)
-                                    harvestHistoryVm.applySeason(picked, running, context.seasons, context.groups)
-                                }
-                            }
-                            else Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                                 RecordTypeChips(historyChip, manager, history.mine, choose)
                                 com.inofarm.jogja.feature.history.WorkerGreenhouseChips(context, history.filter.greenhouseId) { picked ->
                                     historyVm.filter(history.filter.copy(greenhouseId = picked), history.filterSeason)
@@ -1614,47 +1616,17 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                 }
                             }
                         }
-                    // Revisi 11 Des 2026: "Biaya GH" lists the VC payments of running seasons per greenhouse.
-                    if (manager && historyChip == "sale") {
-                        HistoryScreen(session, context, saleHistory, saleHistoryVm, activity.queue,
-                            onEdit = { record, replace -> saleVm.open(record, replace, saleStock(context)); saleHistoryVm.close() },
-                            kind = OperationalKind.SALE, canopy = true, onSync = onSync,
-                            contentFade = chipFade, historyKindPicker = kindPicker, financeLinks = choose)
-                    } else if (manager && historyChip == "vc") {
-                        val openSeasons = farmSeasons?.list?.seasons?.filter { it.open }
-                        com.inofarm.jogja.feature.history.VcHistoryList(session, runtime.expenseHistory,
-                            listOf(expenseHistory.changed, vc.changed, context.lastSyncedAt, expenseHistory.selected == null),
-                            openSeasons?.map { it.id }?.toSet(),
-                            openSeasons.orEmpty().flatMap { season -> season.members.filter { it.open && it.greenhouseActive }.map { it.greenhouseId to season.id } }.toMap(),
-                            { id -> context.greenhouses.find { it.optString("id") == id }?.optString("name") ?: "Greenhouse" },
-                            onOpen = { id -> expenseHistoryVm.select(id) }, onAdd = { gh, season -> vcVm.new(gh, season) }, header = kindPicker)
-                    } else HistoryScreen(session,context,if (isActivity) history else harvestHistory,
+                    HistoryScreen(session,context,if (isActivity) history else harvestHistory,
                         if (isActivity) historyVm else harvestHistoryVm,activity.queue,
                         onEdit={record,replace ->
                             if (isActivity) { vm.open(record,replace);historyVm.close() }
                             else { harvestVm.open(record,replace);harvestHistoryVm.close() }
                         },
                         kind=if (isActivity) OperationalKind.ACTIVITY else OperationalKind.HARVEST,
-                        onEditEntry=if (manager && isActivity) {batch -> vm.reopenEntry(batch,{id -> context.materials.find {it.optString("id")==id}?.optString("name")},{id -> context.units.find {it.optString("id")==id}?.optString("name")})} else null,
-                        recordScope=if (manager && canRecordFromHome) listOfNotNull(homeSnapshot?.selected?.text("name"),homeSnapshot?.period?.text("season_name")).joinToString(" · ")
-                        else null,
                         onSync=onSync, canopy = true, contentFade = chipFade,
-                        historyKindPicker = kindPicker, financeLinks = if (manager) choose else null,
+                        historyKindPicker = kindPicker,
                         header = {
-                            if (manager && historyChip == "measurement") item("measurement-trend-link") {
-                                com.inofarm.jogja.feature.managerhome.HarvestRow("Tren pengukuran", "EC sebelum dan sesudah inject per greenhouse", null,
-                                    tag = "measurement-trend-open") { measurementFocus = null; measurementFromList = true; measurementOpen = true }
-                            }
-                            if (manager && !isActivity) item("harvest-progress-link") {
-                                com.inofarm.jogja.feature.managerhome.HarvestRow("Rekap panen", "Target dan hasil kelompok tanam", null,
-                                    tag = "harvest-progress-open") {
-                                    harvestRecapList = false
-                                    harvestProgressGreenhouse = gh
-                                    harvestProgressGroup = runningGroup
-                                    harvestProgressOpen = true
-                                }
-                            }
-                            if (!manager && !isActivity) item("worker-harvest-progress-link") {
+                            if (!isActivity) item("worker-harvest-progress-link") {
                                 FarmActionRow("Progres panen", "Lihat target dan hasil kelompok tanam", FarmIcon.Report,
                                     Modifier.testTag("worker-harvest-progress-open"), onClick = ::openWorkerHarvestProgress)
                             }
@@ -1674,7 +1646,9 @@ internal class ManagerBar(val title: String, val subtitle: String?, val onBack: 
     /** A state chip at the right of the title, such as "Aktif" on a greenhouse (mockup GHDetail). */
     val badge: Pair<String, FarmTone>? = null,
     /** One icon action at the right of the title, such as "Ubah" on a farm season page (mockup DetailMusim). */
-    val action: BarAction? = null)
+    val action: BarAction? = null,
+    /** The sun or moon stands at the right instead of the account. */
+    val theme: Boolean = false)
 
 /** An icon button in the shell bar; [label] is what TalkBack reads. */
 internal class BarAction(val icon: FarmIcon, val label: String, val tag: String, val onClick: () -> Unit)
@@ -1705,7 +1679,8 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
             if (unsent > 0) IconButton(onClick = onUnsent, modifier = Modifier.testTag("finance-unsent").semantics { contentDescription = "$unsent belum terkirim" }) {
                 Box { BotanicalIcon.Cloudoff.Draw(22, botanical.onHoney); BotanicalTag("$unsent", botanical.honey, botanical.onHoney, Modifier.align(Alignment.TopEnd).offset(10.dp, (-8).dp)) }
             }
-            if (bar.onBack == null) BotanicalAvatar(session.name) { accountOpen = true }
+            if (bar.theme) com.inofarm.jogja.feature.history.BotanicalThemeButton()
+            else if (bar.onBack == null) BotanicalAvatar(session.name) { accountOpen = true }
         }
         return
     }
