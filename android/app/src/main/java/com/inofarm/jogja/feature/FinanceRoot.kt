@@ -260,14 +260,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val loginContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(authState.session?.scope?.key) {
         val accepted = pendingLoginEmail
-        if (authState.session != null && accepted != null) { LastLoginEmail.save(loginContext, accepted); pendingLoginEmail = null }
+        if (authState.session != null && accepted != null) { LastLoginEmail.save(loginContext, accepted, authState.session?.name.orEmpty()); pendingLoginEmail = null }
     }
     BotanicalTheme(authState.session?.role == UserRole.MANAGER) {
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
         if(authState.session==null) {
             val configured = runtime.configuredLoginEndpoint.value
             val endpoint = remember(configured) { runCatching { runtime.api.validateBase(configured) }.getOrNull() }
-            FinanceLogin(authState, endpoint) { base, email, password -> pendingLoginEmail = email; canopyHandoff = true; auth.login(base, email, password) }
+            BotanicalTheme { FinanceLogin(authState, endpoint) { base, email, password -> pendingLoginEmail = email; canopyHandoff = true; auth.login(base, email, password) } }
         }
         else if(authState.loading) Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),verticalArrangement=Arrangement.Center) {CircularProgressIndicator();Spacer(Modifier.height(16.dp));Text("Menyimpan isian terakhir sebelum keluar…")}
         else {
@@ -901,49 +901,51 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             else -> null
         }, onSelect = ::setWorkerContext, onClose = { contextSheet = null }, onContinue = { recordWorker(destination) }, onSync = onSync)
     }
+    val queueReview: (com.inofarm.jogja.core.database.QueuedOperation) -> Unit = { op ->
+        queueReviewError = null
+        queueReviewOperation = op.id
+        // Leaving the dashboard and the rekap list first, or they would cover where the item opens.
+        measurementOpen = false; measurementFocus = null; harvestRecapList = false
+        val kind = op.envelope.optString("entity_type")
+        val destination = queueHistory[kind]
+        if (manager) showOutbox = false
+        when {
+            destination != null -> {
+                queueOpening = true
+                destination.select(op.entityId) { error ->
+                    queueOpening = false
+                    queueReviewError = error
+                    // A worker's sheet stays open on failure so the reason is visible, and returns after the detail closes.
+                    if (!manager && error == null) { showOutbox = false; detailFromOutbox = true }
+                }
+            }
+            manager && kind in investmentQueueKinds -> investments.vm.select(op.entityId,fromQueue=true)
+            manager && kind == "season_report" -> reports.vm.select(op.entityId)
+            manager && kind == "planting_groups" -> {
+                val parent = context.groups.find { it.optString("id") == op.entityId }
+                harvestProgressGroup = parent?.optString("id")
+                harvestProgressGreenhouse = context.seasons.find {
+                    it.optString("id") == parent?.optString("season_id")
+                }?.optString("greenhouse_id")
+                historyChip = "harvest"
+                tab = 5
+                harvestProgressOpen = true
+            }
+            manager && kind in setOf("activity_review", "harvest_review") -> {
+                reviewKind = ReviewKind.entries.first { it.operationKind == kind }
+                reviewActivity = op.envelope.getJSONObject("payload").getString(reviewKind.parentKey)
+                tab = 1
+            }
+        }
+    }
+    val queueCanReview: (com.inofarm.jogja.core.database.QueuedOperation) -> Boolean = { op ->
+        val kind = op.envelope.optString("entity_type")
+        kind in queueHistory || manager && (kind in investmentQueueKinds || kind in setOf("season_report", "activity_review", "harvest_review", "planting_groups"))
+    }
     val queueScreen: @Composable () -> Unit = {
         QueueScreen(activity, context, sessionExpired, queueReviewOperation, queueReviewError, queueOpening, vm::reload,
-            onReview = { op ->
-                queueReviewError = null
-                queueReviewOperation = op.id
-                // Leaving the dashboard and the rekap list first, or they would cover where the item opens.
-                measurementOpen = false; measurementFocus = null; harvestRecapList = false
-                val kind = op.envelope.optString("entity_type")
-                val destination = queueHistory[kind]
-                if (manager) showOutbox = false
-                when {
-                    destination != null -> {
-                        queueOpening = true
-                        destination.select(op.entityId) { error ->
-                            queueOpening = false
-                            queueReviewError = error
-                            // A worker's sheet stays open on failure so the reason is visible, and returns after the detail closes.
-                            if (!manager && error == null) { showOutbox = false; detailFromOutbox = true }
-                        }
-                    }
-                    manager && kind in investmentQueueKinds -> investments.vm.select(op.entityId,fromQueue=true)
-                    manager && kind == "season_report" -> reports.vm.select(op.entityId)
-                    manager && kind == "planting_groups" -> {
-                        val parent = context.groups.find { it.optString("id") == op.entityId }
-                        harvestProgressGroup = parent?.optString("id")
-                        harvestProgressGreenhouse = context.seasons.find {
-                            it.optString("id") == parent?.optString("season_id")
-                        }?.optString("greenhouse_id")
-                        historyChip = "harvest"
-                        tab = 5
-                        harvestProgressOpen = true
-                    }
-                    manager && kind in setOf("activity_review", "harvest_review") -> {
-                        reviewKind = ReviewKind.entries.first { it.operationKind == kind }
-                        reviewActivity = op.envelope.getJSONObject("payload").getString(reviewKind.parentKey)
-                        tab = 1
-                    }
-                }
-            },
-            canReview = { op ->
-                val kind = op.envelope.optString("entity_type")
-                kind in queueHistory || manager && (kind in investmentQueueKinds || kind in setOf("season_report", "activity_review", "harvest_review", "planting_groups"))
-            }, focusOperation = queueFocus,
+            onReview = queueReview,
+            canReview = queueCanReview, focusOperation = queueFocus,
             onSendNow = onSync,
             title = "Belum terkirim", worker = !manager)
     }
@@ -1100,7 +1102,16 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             caption = { id -> context.recordingTarget(id, workerToday).caption(false) },
             onPick = { choice, id -> startRecord(choice, id) },
             onNutritionRun = if (nutritionRunTargets(context, workerToday).first.isNotEmpty()) ({ runStart() }) else null))
-    if (showOutbox) ModalBottomSheet(
+    if (showOutbox && manager) {
+        val byId = remember(activity.records) { activity.records.associateBy { it.id } }
+        QueueSheet(activity.queue, byId::get, activity.queueLoaded, activity.queueLoadError, context, sessionExpired, queueOpening, queueReviewError, { showOutbox = false; queueFocus = null; queueReviewError = null }, vm::reload, onSync, queueCanReview, queueReview) { op ->
+            val ticketNow = runtime.vault.generation
+            val record = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runtime.store.record(session.scope.key, op.entityId) }
+            check(runtime.vault.matches(ticketNow, session.scope)) { "Akun berubah. Coba lagi." }
+            if (record != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runtime.store.discardRejected(session.scope.key, record.id, record.revision) }
+            vm.reload()
+        }
+    } else if (showOutbox) ModalBottomSheet(
         onDismissRequest = { showOutbox = false; queueFocus = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,

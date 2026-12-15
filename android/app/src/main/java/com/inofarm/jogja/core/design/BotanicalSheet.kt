@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,9 @@ internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, prefix: String? = null, visual: VisualTransformation = VisualTransformation.None, suffix: String? = null, singleLine: Boolean = true, invalid: Boolean = error != null,
     /** Words after the label in the lighter style, such as "per tahun". */
     labelNote: String? = null,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    /** What a password manager may fill in here. */
+    content: androidx.compose.ui.autofill.ContentType? = null,
     hint: String? = null, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val c = botanical
     var focused by remember { mutableStateOf(false) }
@@ -81,9 +85,9 @@ internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit
         }, style = BotanicalType.fieldLabel, color = c.ink)
         else if (label.isNotEmpty()) BotanicalLabel(label, optional)
         BasicTextField(value, edit, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag(tag)
-            .semantics { contentDescription = label; if (error != null) error(error) },
+            .semantics { contentDescription = label; if (error != null) error(error); if (content != null) contentType = content },
             enabled = enabled, singleLine = singleLine, textStyle = BotanicalType.field.copy(color = if (enabled) c.ink else c.muted),
-            keyboardOptions = keyboardOptions, visualTransformation = visual, cursorBrush = SolidColor(c.ink), decorationBox = { inner ->
+            keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visual, cursorBrush = SolidColor(c.ink), decorationBox = { inner ->
                 Row(Modifier.fillMaxWidth().heightIn(min = if (singleLine) 52.dp else 88.dp)
                     .drawBehind {
                         val w = (if (invalid) 2.dp else 3.dp).toPx()
