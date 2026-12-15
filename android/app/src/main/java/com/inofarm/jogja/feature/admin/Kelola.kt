@@ -413,7 +413,8 @@ internal fun ColumnScope.MasterListPage(
             picked = picked.takeIf { picking },
             toggle = { id -> picked = if (id in picked) picked - id else picked + id },
             delete = { vm.askDelete(resource, rows.filter { it.optString("id") in picked }, "Hapus ${picked.size} bahan?",
-                listOf("Bahan yang masih dipakai di catatan dilewati.")) })
+                listOf(rows.filter { it.optString("id") in picked }.joinToString(", ") { it.optString("name") } +
+                    ". Hanya bahan yang belum dipakai di catatan yang akan dihapus permanen.")) })
         CopyMastersFlow(state, copyOpen, { copyOpen = false }, onCopy)
         return
     }

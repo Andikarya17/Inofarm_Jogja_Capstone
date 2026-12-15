@@ -246,4 +246,20 @@ class ManagerVisualTest {
         rule.onNodeWithTag("admin-select-cancel").performClick()
         rule.runOnIdle { assertEquals(0, picked.size) }
     }
+    @Test fun bulkConfirm() {
+        var confirmed = false
+        show {
+            Box(Modifier.fillMaxSize().testTag("confirm-screen")) {
+                BotanicalMasterList(AdminResource.MATERIAL, "semua GH", AdminState(AdminResource.MATERIAL, "gh", materials, listChecked = true),
+                    {}, {}, {}, {}, {}, picked = listOf("1", "3"))
+                DangerOverlay("Hapus 2 bahan?", listOf("Kalsium, Pupuk daun. Hanya bahan yang belum dipakai di catatan yang akan dihapus permanen."), false, null,
+                    { confirmed = true }, {}, null)
+            }
+        }
+        capture("127", "confirm-screen")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("127-dark", "confirm-screen")
+        rule.onNodeWithTag("danger-confirm").performClick()
+        assertEquals(true, confirmed)
+    }
 }
