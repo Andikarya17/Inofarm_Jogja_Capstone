@@ -52,7 +52,7 @@ internal fun BotanicalSheetBody(title: String, tag: String, closeTag: String, en
 @Composable
 internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit, tag: String,
     optional: Boolean = false, placeholder: String = "", enabled: Boolean = true, error: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default, prefix: String? = null, visual: VisualTransformation = VisualTransformation.None) {
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default, prefix: String? = null, visual: VisualTransformation = VisualTransformation.None, suffix: String? = null, singleLine: Boolean = true) {
     val c = botanical
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -60,7 +60,7 @@ internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit
             if (optional) Text("opsional", style = BotanicalType.saleDetail, color = c.muted)
         }
         BasicTextField(value, edit, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
-            enabled = enabled, singleLine = true, textStyle = BotanicalType.field.copy(color = c.ink),
+            enabled = enabled, singleLine = singleLine, textStyle = BotanicalType.field.copy(color = c.ink),
             keyboardOptions = keyboardOptions, visualTransformation = visual, cursorBrush = SolidColor(c.ink), decorationBox = { inner ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 50.dp)
                     .border(1.5.dp, if (error == null) c.outline else c.error, RoundedCornerShape(14.dp))
@@ -71,6 +71,7 @@ internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit
                         if (value.isEmpty()) Text(placeholder, style = BotanicalType.field, color = c.muted)
                         inner()
                     }
+                    if (suffix != null) Text(suffix, style = BotanicalType.hint, color = c.muted)
                 }
             })
         if (error != null) Text(error, style = BotanicalType.label, color = c.error)

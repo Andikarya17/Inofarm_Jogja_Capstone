@@ -397,4 +397,24 @@ class ManagerVisualTest {
         assertEquals("saleable", quality)
         assertEquals(true, reviewed)
     }
+    @Test fun botanicalActivity() {
+        var entry by mutableStateOf(com.inofarm.jogja.feature.activities.domain.EntryDraft("entry", "gh", "m",
+            date = "2026-12-13", time = "09:15", measurements = listOf(com.inofarm.jogja.feature.activities.domain.MeasurementDraft("before_injection"))))
+        var reviewed = false
+        show {
+            com.inofarm.jogja.feature.activities.BotanicalActivityContent(entry, emptyMap(), null, false, "GH1 · Sweet Hami",
+                "Musim 4 · semai 11 Des", "HSS 7 · dicatat 11 Des", {}, { reviewed = true }, { update -> entry = update(entry) }, {}, {})
+        }
+        capture("014", "botanical-activity")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("014-dark", "botanical-activity")
+        rule.onNodeWithTag("entry-age-basis-option-hss").performScrollTo().performClick()
+        rule.onNodeWithTag("entry-age-day").performScrollTo().performTextInput("9")
+        rule.onNodeWithTag("entry-ec").performScrollTo().performTextReplacement("1,8")
+        rule.onNodeWithTag("finance-review").performClick()
+        assertEquals("hss", entry.ageBasis)
+        assertEquals("9", entry.ageDay)
+        assertEquals("1,8", entry.measurements.single().ec)
+        assertEquals(true, reviewed)
+    }
 }
