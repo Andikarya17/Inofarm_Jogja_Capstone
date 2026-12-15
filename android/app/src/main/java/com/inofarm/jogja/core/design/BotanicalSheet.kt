@@ -69,12 +69,17 @@ internal fun BotanicalSheetBody(title: String, tag: String, closeTag: String, en
 internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit, tag: String,
     optional: Boolean = false, placeholder: String = "", enabled: Boolean = true, error: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, prefix: String? = null, visual: VisualTransformation = VisualTransformation.None, suffix: String? = null, singleLine: Boolean = true, invalid: Boolean = error != null,
+    /** Words after the label in the lighter style, such as "per tahun". */
+    labelNote: String? = null,
     hint: String? = null, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val c = botanical
     var focused by remember { mutableStateOf(false) }
     val ring = if (invalid) c.errorContainer else if (focused) c.pill else Color.Transparent
     Column(Modifier.fillMaxWidth().farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (label.isNotEmpty()) BotanicalLabel(label, optional)
+        if (labelNote != null) Text(androidx.compose.ui.text.buildAnnotatedString {
+            append("$label "); pushStyle(BotanicalType.optional.toSpanStyle().copy(color = c.muted)); append(labelNote)
+        }, style = BotanicalType.fieldLabel, color = c.ink)
+        else if (label.isNotEmpty()) BotanicalLabel(label, optional)
         BasicTextField(value, edit, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag(tag)
             .semantics { contentDescription = label; if (error != null) error(error) },
             enabled = enabled, singleLine = singleLine, textStyle = BotanicalType.field.copy(color = if (enabled) c.ink else c.muted),
