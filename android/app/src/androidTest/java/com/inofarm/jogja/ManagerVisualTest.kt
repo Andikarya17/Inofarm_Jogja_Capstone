@@ -232,4 +232,18 @@ class ManagerVisualTest {
         rule.onNodeWithTag("admin-select").performScrollTo().performClick()
         assertEquals("select", action)
     }
+    @Test fun materialPick() {
+        var picked by mutableStateOf(emptyList<String>())
+        show {
+            BotanicalMasterList(AdminResource.MATERIAL, "semua GH", AdminState(AdminResource.MATERIAL, "gh", materials, listChecked = true),
+                { picked = emptyList() }, {}, {}, {}, {}, picked = picked, toggle = { picked = picked + it })
+        }
+        for (id in listOf("1","3")) rule.onNodeWithTag("admin-row-$id").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(700)
+        capture("126", "master-page")
+        rule.runOnIdle { theme = ThemeMode.DARK }
+        capture("126-dark", "master-page")
+        rule.onNodeWithTag("admin-select-cancel").performClick()
+        rule.runOnIdle { assertEquals(0, picked.size) }
+    }
 }

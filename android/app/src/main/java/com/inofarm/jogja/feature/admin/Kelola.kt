@@ -401,13 +401,19 @@ internal fun ColumnScope.MasterListPage(
     var picking by rememberSaveable(resource, greenhouse) { mutableStateOf(false) }
     var picked by rememberSaveable(resource, greenhouse) { mutableStateOf(listOf<String>()) }
     LaunchedEffect(rows) { picked = picked.filter { id -> rows.any { it.optString("id") == id } } }
-    if (canPick && !picking) {
+    if (canPick) {
+        val cancel = { picking = false; picked = emptyList<String>() }
+        androidx.activity.compose.BackHandler(picking && state.deleting == null) { if (!state.busy) cancel() }
         BotanicalMasterList(resource, greenhouseName,
-            if (loaded) state else AdminState(resource, greenhouse, busy = true), back, resume, onAdd, onOpen,
+            if (loaded) state else AdminState(resource, greenhouse, busy = true), if (picking) cancel else back, resume, onAdd, onOpen,
             more = { vm.reload(state.cursor != null && state.listChecked) },
             controls = { MaterialControls(!state.busy, rows.isNotEmpty(),
                 state.options["greenhouses"].orEmpty().any { it.optString("id") != greenhouse },
-                { copyOpen = true }, { picking = true }) })
+                { copyOpen = true }, { picking = true }) },
+            picked = picked.takeIf { picking },
+            toggle = { id -> picked = if (id in picked) picked - id else picked + id },
+            delete = { vm.askDelete(resource, rows.filter { it.optString("id") in picked }, "Hapus ${picked.size} bahan?",
+                listOf("Bahan yang masih dipakai di catatan dilewati.")) })
         CopyMastersFlow(state, copyOpen, { copyOpen = false }, onCopy)
         return
     }
@@ -438,19 +444,6 @@ internal fun ColumnScope.MasterListPage(
                 leadingIcon = null)
             if (rows.isNotEmpty()) FarmSegmentedTabs(listOf("on" to "$onLabel · $on", "off" to "$offLabel · ${rows.size - on}"), filter,
                 { filter = it }, tagPrefix = "admin-filter-", separate = true)
-            if (canPick && rows.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (picking) "${picked.size} dipilih" else "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (picking) {
-                    TextButton(onClick = { picking = false; picked = emptyList() }, enabled = !state.busy,
-                        modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-select-cancel")) { Text("Batal") }
-                    Button(onClick = { vm.askDelete(resource, rows.filter { it.optString("id") in picked }, "Hapus ${picked.size} bahan?",
-                        listOf("Bahan yang masih dipakai di catatan dilewati.")) }, enabled = !state.busy && picked.isNotEmpty(), shape = FarmShape.Control,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                        modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-delete-selected")) { Text("Hapus (${picked.size})", fontWeight = FontWeight.Bold) }
-                } else TextButton(onClick = { picking = true }, enabled = !state.busy,
-                    modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("admin-select")) { Text("Pilih untuk dihapus") }
-            }
         }
     }
     KelolaPageList("admin-list") {
@@ -477,9 +470,7 @@ internal fun ColumnScope.MasterListPage(
                 visible.forEachIndexed { index, row ->
                     if (index > 0) FarmRowDivider(FarmSpace.Large)
                     val id = row.optString("id")
-                    if (picking) PickRow(masterRowTitle(resource, row), masterRowDetail(resource, row), id in picked, !state.busy,
-                        Modifier.testTag("admin-row-$id")) { picked = if (id in picked) picked - id else picked + id }
-                    else KelolaRow(masterRowTitle(resource, row), masterRowDetail(resource, row), Modifier.testTag("admin-row-$id"), !state.busy,
+                    KelolaRow(masterRowTitle(resource, row), masterRowDetail(resource, row), Modifier.testTag("admin-row-$id"), !state.busy,
                         tile = resourceTile(resource, row)) { onOpen(row) }
                 }
             }
@@ -743,18 +734,6 @@ internal fun ColumnScope.DeactivatePage(id: String, state: AdminState, vm: Admin
 }
 
 /** A list row in pick mode: the whole row toggles its checkbox. */
-@Composable private fun PickRow(label: String, detail: String?, checked: Boolean, enabled: Boolean, modifier: Modifier, onToggle: () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 52.dp).farmRowFocus().toggleable(checked, enabled = enabled, role = Role.Checkbox) { onToggle() }
-        .padding(horizontal = FarmSpace.Large, vertical = FarmSpace.Small),
-        horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onCheckedChange = null, enabled = enabled)
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
-
 /** Mockup Nonaktifkan: each condition a section edged in brand when met and in red when not, its tile in the same mood. */
 @Composable private fun Condition(done: Boolean, title: String, detail: String, action: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
