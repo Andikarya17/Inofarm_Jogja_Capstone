@@ -32,15 +32,19 @@ class ManagerRecordSheetTest {
         rule.waitForIdle()
     }
 
+    private fun capture(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("capture") == "true") {
+            val image = rule.onNodeWithTag("manager-record-sheet").captureToImage().asAndroidBitmap()
+            val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+            File(cache, "catat-$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     private fun snapshot(mode: ThemeMode) {
         open(mode)
         rule.onNodeWithTag("record-greenhouse-option-1").assertIsSelected()
         rule.onNodeWithTag("record-greenhouse-option-2").assertIsNotEnabled()
-        if (InstrumentationRegistry.getArguments().getString("capture") == "true") {
-            val image = rule.onNodeWithTag("manager-record-sheet").captureToImage().asAndroidBitmap()
-            val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
-            File(cache, "catat-${mode.stored}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
+        capture(mode.stored)
         rule.onNodeWithTag("record-greenhouse-option-3").performScrollTo().performClick()
         rule.onNodeWithText("Musim 5 · stok 2 kg").assertExists()
         for (tag in listOf("record-activity", "record-harvest", "money-out-variable", "money-out-asset", "record-sale")) {
@@ -54,7 +58,9 @@ class ManagerRecordSheetTest {
     @Test fun dark() = snapshot(ThemeMode.DARK)
 
     @Test fun closedSeasonLocksRecording() {
-        open(ThemeMode.LIGHT, listOf(houses.first().copy(warning = "Musim 4 sudah ditutup.")))
+        val closed = houses.map { it.copy(warning = "Musim 4 sudah ditutup. Buka kembali musim atau buat musim baru untuk mencatat.") }
+        open(ThemeMode.LIGHT, closed)
+        capture("060")
         for (tag in listOf("record-activity", "record-harvest", "money-out-variable", "money-out-asset", "record-sale")) {
             rule.onNodeWithTag(tag).assertIsNotEnabled()
         }

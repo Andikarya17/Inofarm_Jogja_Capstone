@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextDecoration
 import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.design.BotanicalType as Type
 import com.inofarm.jogja.feature.context.*
@@ -53,6 +55,9 @@ internal fun recordHouses(context: CultivationUiState, farms: List<FarmSeason>?,
         val farm = farms?.filter { f -> f.members.any { it.greenhouseId == id && (it.open || !f.open) } }
             ?.maxWithOrNull(compareBy<FarmSeason> { it.open }.thenBy { it.startDate })
         val ready = target as? RecordingTarget.Ready
+        val member = farm?.members?.find { it.greenhouseId == id }
+        val closedVariety = member?.takeIf { farm.open.not() }?.groups?.map { it.varietyName }
+            ?.distinct()?.joinToString(", ")?.takeIf { it.isNotBlank() }
         val cached = when (target) {
             is RecordingTarget.Ready -> target.season
             is RecordingTarget.NotPlanted -> target.season
@@ -64,10 +69,10 @@ internal fun recordHouses(context: CultivationUiState, farms: List<FarmSeason>?,
             target is RecordingTarget.NotSown -> target.caption(true)
             else -> null
         }
-        RecordHouse(id, gh.optString("name"), ready?.varieties?.joinToString(", ") ?: "Belum semai",
+        RecordHouse(id, gh.optString("name"), ready?.varieties?.joinToString(", ") ?: closedVariety ?: "Belum semai",
             farm?.id ?: cached?.optString("farm_season_id"),
-            details[farm?.id] ?: cached?.optString("farm_season_name")?.takeIf { it.isNotBlank() } ?: "Stok belum diketahui",
-            ready != null, warning)
+            details[farm?.id] ?: farm?.let { "${it.name} · stok belum diketahui" } ?: cached?.optString("farm_season_name")?.takeIf { it.isNotBlank() } ?: "Stok belum diketahui",
+            ready != null || closedVariety != null, warning)
     }.sortedByDescending { it.planted }
 }
 
@@ -107,13 +112,17 @@ internal fun ManagerRecordSheet(
             }
             if (!enabled) {
                 val sow = current?.takeIf { it.warning == null && it.seasonId != null }
-                Column(Modifier.padding(top = 10.dp).fillMaxWidth().background(c.honey, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                Row(Modifier.padding(top = 10.dp).fillMaxWidth().background(c.honey, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BotanicalGlyph(BotanicalIcon.Musim, 20, c.onHoney, Color.Transparent)
                     Text(current?.warning ?: if (sow != null) "Mulai semai dulu untuk mencatat." else "Belum ada musim berjalan",
-                        style = Type.label, color = c.onHoney)
-                    TextButton(onClick = { if (sow != null) onSow(sow.id) else onOpenSeason(current?.seasonId) },
-                        modifier = Modifier.testTag(if (sow != null) "record-start-planting" else "record-open-season")) {
-                        Text(if (sow != null) "Mulai semai" else if (current?.seasonId == null) "Buat musim" else "Buka", color = c.onHoney)
-                    }
+                        Modifier.weight(1f), style = Type.chip, fontWeight = FontWeight.Normal, color = c.onHoney)
+                    Text(if (sow != null) "Mulai semai" else if (current?.seasonId == null) "Buat musim" else "Buka",
+                        Modifier.widthIn(max = if (large) 100.dp else 90.dp)
+                            .testTag(if (sow != null) "record-start-planting" else "record-open-season")
+                            .clickable(role = Role.Button) { if (sow != null) onSow(sow.id) else onOpenSeason(current?.seasonId) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        style = Type.action, color = c.onHoney, textDecoration = TextDecoration.Underline)
                 }
             }
             Text("Greenhouse untuk kegiatan dan panen", Modifier.padding(top = 12.dp, bottom = 8.dp),
