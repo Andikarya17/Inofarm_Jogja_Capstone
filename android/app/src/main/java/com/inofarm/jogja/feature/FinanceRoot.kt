@@ -575,7 +575,6 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     // Dasbor pengukuran: a null focus lists every greenhouse, an id shows that one.
     var measurementOpen by rememberSaveable { mutableStateOf(false) }
     var measurementFocus by rememberSaveable { mutableStateOf<String?>(null) }
-    var measurementFromList by rememberSaveable { mutableStateOf(false) }
     var correctionsOpen by rememberSaveable { mutableStateOf(false) }
     // Nutrition run: 0 off, 1 filling a greenhouse, 2 saving it, 3 reviewing all, 4 sending. Ids are kept as text so the run survives recreation.
     var runPhase by rememberSaveable { mutableIntStateOf(0) }
@@ -676,7 +675,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             history.selected!=null -> historyVm.close()
             harvestHistory.comparison!=null -> harvestHistoryVm.closeComparison()
             harvestHistory.selected!=null -> harvestHistoryVm.close()
-            measurementOpen -> if (measurementFocus != null && measurementFromList) measurementFocus = null else { measurementOpen = false; measurementFocus = null }
+            measurementOpen -> { measurementOpen = false; measurementFocus = null }
             harvestProgressOpen -> if (manager && harvestRecapList && harvestProgressGroup != null) harvestProgressGroup = null
                 else { harvestProgressOpen = false; harvestRecapList = false }
             correctionsOpen -> correctionsOpen = false
@@ -1318,8 +1317,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 harvestHistory.selected!=null -> HistoryScreen(session,context,harvestHistory,harvestHistoryVm,activity.queue,onEdit={record,replace -> harvestVm.open(record,replace);harvestHistoryVm.close()},kind=OperationalKind.HARVEST,returnToQueue=tab==1 || detailFromOutbox)
                 manager && measurementOpen -> com.inofarm.jogja.feature.activities.MeasurementTrendScreen(session, ticket, runtime.measurementTrend,
                     com.inofarm.jogja.feature.activities.trendCards(context), context.targets, syncUpdates, measurementFocus,
-                    onFocus = { measurementFocus = it }, onBack = { measurementOpen = false; measurementFocus = null },
-                    focusFromList = measurementFromList)
+                    onFocus = { measurementFocus = it }, onOpen = { historyVm.select(it) }, onBack = { measurementOpen = false; measurementFocus = null })
                 tab == 0 && manager && !harvestProgressOpen && farmSeasonNav.archive != null ->
                     com.inofarm.jogja.feature.farmseason.FarmSeasonArchiveScreen(session, ticket, runtime.farmSeasons, farmSeasonNav.archive,
                         onBack = { onFarmSeasonNav(farmSeasonNav.back()) },
@@ -1386,7 +1384,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             harvestProgressGroup = if (gh == null) null else runningGroup
                             harvestProgressOpen = true
                         },
-                        onMeasurementTrend = { measurementFocus = gh; measurementFromList = false; measurementOpen = true },
+                        onMeasurementTrend = { measurementFocus = gh; measurementOpen = true },
                         onRecordFor = { id -> lastGreenhouse = id; recordSheet = true },
                         onSeasonReport = { onFarmSeasonNav(farmSeasonNav.openReports()) },
                         opening = greenhouseOpening,
@@ -1407,7 +1405,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                 if (managerHome.cached) "Belum bisa memperbarui. Yang tampil adalah data tersimpan." else managerHome.message,
                                 com.inofarm.jogja.feature.managerhome.HouseActions(
                                     back = {}, switchPlanting = { periodReview = true }, sow = { if (member) onStartPlanting(id) else addToSeason = id },
-                                    measure = { startRecord(RecordChoice.MEASUREMENT, id) }, trend = { measurementFocus = id; measurementFromList = false; measurementOpen = true },
+                                    measure = { startRecord(RecordChoice.MEASUREMENT, id) }, trend = { measurementFocus = id; measurementOpen = true },
                                     record = { startRecord(RecordChoice.ACTIVITY, id) },
                                     group = { group -> harvestRecapList = false; harvestProgressGreenhouse = id; harvestProgressGroup = group; harvestProgressOpen = true },
                                     recap = { harvestRecapList = true; harvestProgressGreenhouse = null; harvestProgressGroup = null; harvestProgressOpen = true },
@@ -1584,7 +1582,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             mapOf(OperationalKind.ACTIVITY to historyVm, OperationalKind.HARVEST to harvestHistoryVm, OperationalKind.EXPENSE to expenseHistoryVm, OperationalKind.SALE to saleHistoryVm),
                             mapOf(OperationalKind.ACTIVITY to history, OperationalKind.HARVEST to harvestHistory, OperationalKind.EXPENSE to expenseHistory, OperationalKind.SALE to saleHistory),
                             onKind = { picked -> if (picked.id != historyChip) chipHaptics.segmentTick(); historyChip = picked.id }, onPick = { historyPick = it },
-                            onTrend = { measurementFocus = null; measurementFromList = true; measurementOpen = true },
+                            onTrend = { measurementFocus = null; measurementOpen = true },
                             onRecap = { harvestRecapList = true; harvestProgressGreenhouse = null; harvestProgressGroup = null; harvestProgressOpen = true },
                             onPayments = { financeKind = OperationalKind.EXPENSE.wire; financeLink++; tab = 4 },
                             onAssets = { financeKind = OperationalKind.ASSET.wire; financeLink++; tab = 4 })
