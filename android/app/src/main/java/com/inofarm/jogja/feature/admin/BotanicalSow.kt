@@ -87,8 +87,12 @@ internal fun BotanicalSowForm(draft: SowDraft, scope: Pair<String, String>, seas
                     Text("Boleh lebih dari satu. Semuanya disemai pada tanggal yang sama.", style = Type.note, color = c.muted)
                 }
                 val choices = varieties + draft.picked.filter { name -> varieties.none { it.equals(name, ignoreCase = true) } }
-                if (choices.isEmpty()) BotanicalField("Nama varietas", draft.picked.firstOrNull().orEmpty(), { name -> edit { it.copy(picked = listOf(name.take(150))) } },
-                    "wizard-variety-name", placeholder = "Contoh: Sweet Hami", error = errors["variety"])
+                // Without a known variety the name is typed. The field must not give way to a chip of the first letter.
+                if (varieties.isEmpty()) BotanicalField("Nama varietas", draft.picked.firstOrNull().orEmpty(), { typed -> edit { d ->
+                    val name = typed.take(150)
+                    val count = d.plants[d.picked.firstOrNull().orEmpty()].orEmpty()
+                    d.copy(picked = listOf(name).filter { it.isNotBlank() }, plants = d.plants + (name to count))
+                } }, "wizard-variety-name", placeholder = "Contoh: Sweet Hami", error = errors["variety"])
                 else FlowRow(Modifier.farmErrorAnchor(errors["variety"]), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     choices.forEach { name ->
                         val on = name in draft.picked
@@ -98,7 +102,7 @@ internal fun BotanicalSowForm(draft: SowDraft, scope: Pair<String, String>, seas
                         }
                     }
                 }
-                if (choices.isNotEmpty()) (errors["variety"] ?: "Paling banyak dua varietas dalam satu greenhouse.".takeIf { full })?.let { BotanicalError(it) }
+                if (varieties.isNotEmpty()) (errors["variety"] ?: "Paling banyak dua varietas dalam satu greenhouse.".takeIf { full })?.let { BotanicalError(it) }
             }
             draft.picked.filter { it.isNotBlank() }.forEach { name ->
                 BotanicalField("Populasi $name", draft.plants[name].orEmpty(), { value -> edit { it.copy(plants = it.plants + (name to value.filter(Char::isDigit).take(6))) } },
