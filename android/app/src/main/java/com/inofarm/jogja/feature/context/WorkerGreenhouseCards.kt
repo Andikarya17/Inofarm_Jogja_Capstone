@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -40,6 +39,7 @@ import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 import com.inofarm.jogja.feature.activities.domain.ActivityType
 import com.inofarm.jogja.feature.activities.domain.ManualMeasurement
 import com.inofarm.jogja.feature.harvest.varietyName
+import com.inofarm.jogja.feature.managerhome.BotanicalHomeLandscape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -48,6 +48,7 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -159,32 +160,49 @@ internal fun rememberWorkerHome(
 
 private fun clock(instant: Instant) = instant.atZone(ActivityDraft.WIB).format(clockFormat)
 
-/** Forest summary: how many of today's jobs are done across every greenhouse the worker can see. */
+@Composable
+internal fun WorkerHomeGreeting(name: String, now: ZonedDateTime, modifier: Modifier = Modifier) {
+    val colors = botanical
+    BotanicalHomeLandscape(modifier, 215.dp) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 96.dp)) {
+            Text("${greetingForWib(now.hour, now.minute)},\n${name.trim().substringBefore(' ')}",
+                Modifier.testTag("worker-home-greeting").semantics { heading() },
+                style = BotanicalType.greeting, color = colors.ink)
+            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.forLanguageTag("id-ID"))),
+                Modifier.padding(top = 8.dp), style = BotanicalType.chip, color = colors.muted)
+        }
+    }
+}
+
+/** Completed tasks for today across greenhouses visible to the worker. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkerSummaryCard(state: WorkerHomeState, data: CultivationUiState) {
+    val colors = botanical
     val active = state.days?.filter { it.active }.orEmpty()
     val total = active.sumOf { it.tasks.size }
     val done = active.sumOf { day -> day.tasks.count { it.done } }
-    FarmHeroCard(Modifier.testTag("worker-home-summary").farmStaggerEntrance(0, "worker-summary")) {
-        Text("Pekerjaan hari ini · ${active.size} greenhouse", Modifier.semantics { heading() },
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        when {
-            state.days == null -> Text(if (state.failed) "Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi." else "Memuat data perangkat…",
-                style = MaterialTheme.typography.bodyLarge)
-            total == 0 -> Text("Belum ada jadwal hari ini. Kegiatan tetap bisa dicatat lewat Catat.", style = MaterialTheme.typography.bodyLarge)
-            else -> {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("$done", style = FarmType.HeroNumber.copy(fontSize = 44.sp, lineHeight = 48.sp))
-                    Text("dari $total tugas", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
-                }
-                Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, FarmShape.Chip)
-                    .semantics { contentDescription = "$done dari $total tugas selesai" }) {
-                    Box(Modifier.fillMaxWidth(done.toFloat() / total).fillMaxHeight().background(FarmColors.Sage, FarmShape.Chip))
+    BotanicalPanel(Modifier.testTag("worker-home-summary").farmStaggerEntrance(0, "worker-summary")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BotanicalCardHead("Pekerjaan hari ini · ${active.size} greenhouse", BotanicalIcon.Cal)
+            when {
+                state.days == null -> Text(if (state.failed) "Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi." else "Memuat data perangkat…",
+                    style = MaterialTheme.typography.bodyLarge)
+                total == 0 -> Text("Belum ada jadwal hari ini. Kegiatan tetap bisa dicatat lewat Catat.", style = MaterialTheme.typography.bodyLarge)
+                else -> {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("$done", Modifier.alignByBaseline(), style = BotanicalType.page, color = colors.ink)
+                        Text("dari $total tugas", Modifier.alignByBaseline(), style = BotanicalType.cardTitle, color = colors.ink)
+                    }
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(colors.variant, FarmShape.Chip)
+                        .semantics { contentDescription = "$done dari $total tugas selesai" }) {
+                        Box(Modifier.fillMaxWidth(done.toFloat() / total).fillMaxHeight().background(colors.leaf, FarmShape.Chip))
+                    }
                 }
             }
+            Text(data.lastSyncedAt?.let { "Diperbarui ${clock(Instant.ofEpochMilli(it))} WIB dari perangkat" } ?: "Belum ada data tersimpan.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(data.lastSyncedAt?.let { "Diperbarui ${clock(Instant.ofEpochMilli(it))} WIB dari perangkat" } ?: "Belum ada data tersimpan.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -193,14 +211,14 @@ internal fun WorkerSummaryCard(state: WorkerHomeState, data: CultivationUiState)
 internal fun WorkerGreenhouseList(state: WorkerHomeState, data: CultivationUiState, onSelect: (JSONObject) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FarmSectionHeading("Greenhouse")
+            Text("Greenhouse", Modifier.semantics { heading() }, style = BotanicalType.heading, color = botanical.ink)
             if (!state.days.isNullOrEmpty()) Text("Urut dari yang belum selesai", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val days = state.days
         when {
             data.greenhouses.isEmpty() -> Text(
-                if (data.check == ContextCheck.CHECKED) "Belum ada greenhouse dalam penugasan. Hubungi pengelola."
+                if (data.check == ContextCheck.CHECKED) "Belum ada greenhouse aktif. Hubungi pengelola."
                 else data.greenhouseAvailability() ?: "Memuat data perangkat…", style = MaterialTheme.typography.bodyMedium)
             days == null && state.failed -> Text("Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi.",
                 style = MaterialTheme.typography.bodyMedium)
@@ -262,10 +280,10 @@ private fun WorkerGreenhousePlaceholder() {
 @Composable
 private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
     val stacked = LocalDensity.current.fontScale > 1.3f
-    val body: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+    val modifier = Modifier.testTag("worker-greenhouse-${day.id}").farmStaggerEntrance(index.coerceAtMost(6), "worker-gh-${day.id}")
+    BotanicalPanel(modifier, onClick = onOpen.takeIf { day.active }) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val title: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(day.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -286,20 +304,15 @@ private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> U
                     Text(day.ageUnit, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
             }
-            if (stacked) {
-                title(Modifier.fillMaxWidth())
-                age()
-            } else Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.Top) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                BotanicalMedal(BotanicalIcon.Gh)
                 title(Modifier.weight(1f))
-                age()
+                if (!stacked) age()
+                if (day.active) BotanicalIcon.Next.Draw(18)
             }
+            if (stacked) age()
             if (day.active && !day.hasGroup && !day.unreadable) {
-                val (container, content) = farmToneColors(FarmTone.Amber)
-                Row(Modifier.fillMaxWidth().background(container, FarmShape.Tile).padding(FarmSpace.Medium),
-                    horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small), verticalAlignment = Alignment.CenterVertically) {
-                    CompositionLocalProvider(LocalContentColor provides content) { FarmControlIcon(FarmIcon.AlertTriangle, null) }
-                    Text("Tanam saat ini belum dipilih pengelola", style = MaterialTheme.typography.bodyMedium, color = content)
-                }
+                BotanicalBanner("Tanam saat ini belum dipilih pengelola", BannerTone.Warn)
             }
             if (day.active && day.hasGroup) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
@@ -325,10 +338,6 @@ private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> U
             }
         }
     }
-    val modifier = Modifier.fillMaxWidth().testTag("worker-greenhouse-${day.id}").farmStaggerEntrance(index.coerceAtMost(6), "worker-gh-${day.id}")
-    if (day.active) Surface(onClick = onOpen, modifier = modifier.farmCardShadow().farmPressable(interaction), shape = FarmShape.Card, color = colors.surface,
-        border = farmCardEdge(), interactionSource = interaction, content = body)
-    else Surface(modifier = modifier.farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge(), content = body)
 }
 
 /** Own records the manager sent back, across every greenhouse and group, read from the device cache. */
@@ -352,16 +361,15 @@ internal fun rememberWorkerCorrections(runtime: FinanceRuntime, session: Finance
 @Composable
 internal fun WorkerCorrectionsCard(count: Int, onOpen: () -> Unit) {
     if (count == 0) return
-    val (container, content) = farmToneColors(FarmTone.Error)
-    Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("worker-corrections-card"), shape = FarmShape.Card,
-        color = container, contentColor = content) {
-        Row(Modifier.padding(FarmSpace.Large), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically) {
-            FarmControlIcon(FarmIcon.AlertTriangle, null)
+    val colors = botanical
+    BotanicalPanel(Modifier.testTag("worker-corrections-card"), onClick = onOpen) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BotanicalMedal(BotanicalIcon.Alert, colors.terra, colors.onTerra)
             Column(Modifier.weight(1f)) {
-                Text("$count catatan perlu diperbaiki", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Ada alasan dari pengelola", style = MaterialTheme.typography.bodyMedium)
+                Text("$count catatan perlu diperbaiki", style = BotanicalType.cardTitle, color = colors.ink)
+                Text("Ada alasan dari pengelola", style = BotanicalType.note, color = colors.muted)
             }
-            FarmControlIcon(FarmIcon.ChevronRight, null)
+            BotanicalIcon.Next.Draw(18)
         }
     }
 }

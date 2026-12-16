@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import com.inofarm.jogja.core.design.*
 import androidx.compose.ui.Alignment
@@ -95,6 +96,7 @@ import kotlinx.coroutines.flow.first
 import com.inofarm.jogja.feature.context.WorkerGreenhouseHero
 import com.inofarm.jogja.feature.context.WorkerGreenhouseList
 import com.inofarm.jogja.feature.context.WorkerGroupChips
+import com.inofarm.jogja.feature.context.WorkerHomeGreeting
 import com.inofarm.jogja.feature.context.WorkerSummaryCard
 import com.inofarm.jogja.feature.context.rememberWorkerHome
 import com.inofarm.jogja.feature.context.workerAge
@@ -1200,14 +1202,24 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     }
     val manageOverview = manager && tab == 6 && showNavigation
     val homeOverview = manager && tab == 0 && gh == null && showNavigation && !measurementOpen
+    val workerOverview = !manager && tab == 0 && selectedGreenhouse == null && !correctionsOpen && showNavigation
+    val pageInset = when {
+        homeOverview || manageOverview -> 0.dp
+        workerOverview -> 20.dp
+        else -> FarmSpace.Page
+    }
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
     Scaffold(
-        containerColor = if (manager) botanical.background else MaterialTheme.colorScheme.background,
+        containerColor = if (manager || workerOverview) botanical.background else MaterialTheme.colorScheme.background,
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
-                .background(if (homeOverview) botanical.variant else if (manageOverview) botanical.background else MaterialTheme.colorScheme.background)
+                .background(when {
+                    homeOverview || workerOverview -> botanical.variant
+                    manageOverview || (!manager && showNavigation) -> botanical.background
+                    else -> MaterialTheme.colorScheme.background
+                })
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(horizontal = if (manageOverview) 0.dp else FarmSpace.Page)
         ) {
@@ -1217,7 +1229,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(if(attachment.parent!=null) "Lampiran" else if(investments.state.active) "Investasi" else if(reports.state.draft!=null) "Evaluasi" else if(asset.entry.draft!=null) "Aset" else if(sale.draft!=null) "Penjualan" else if(financial.draft!=null && LocalDensity.current.fontScale>1.5f) "Isian" else if(financial.draft!=null) "Catat ${financial.draft.kind.label}" else if(harvest.draft!=null) "Catat panen" else "Catat kegiatan",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);TextButton(onClick={keyboard?.hide();if(attachment.parent!=null) {if(attachment.selected!=null) attachmentVm.closeSelected() else attachmentVm.close()} else if(investments.state.active) investments.vm.back() else if(reports.state.draft!=null) reports.vm.back() else if(asset.entry.draft!=null) asset.vm.saveAndClose() else if(sale.draft!=null) saleVm.saveAndClose() else if(financial.draft!=null) financialVm.saveAndClose() else if(harvest.draft!=null) harvestVm.saveAndClose() else vm.saveAndClose()},enabled=!writing) {Text(if(attachment.parent!=null) "Kembali" else if(manager) "Batal" else "Simpan draf")} }
         } else {
             FinanceToolbar(session, context.loading, writing, sessionExpired, onSync, onLogout, onAdmin,
-                unsent = unsent, onUnsent = { queueFocus = null; showOutbox = true }, bar = managerBar)
+                unsent = unsent, onUnsent = { queueFocus = null; showOutbox = true }, bar = managerBar,
+                workerBotanical = !manager && showNavigation, workerOverview = workerOverview)
         }
     } },bottomBar={
         if (showNavigation) {
@@ -1239,9 +1252,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 }
             }
             if (manager) ManagerNavigation(navIndex(tab), selectTab, { recordSheet = true }, !writing)
-            else FarmDockNavigation(navIndex(tab), WorkerDestinations.map { it.label to it.icon }, selectTab,
-                onRecord = { recordSheet = true }, recordEnabled = !writing,
-                modifier = Modifier.padding(horizontal = 12.dp).navigationBarsPadding())
+            else WorkerNavigation(navIndex(tab), selectTab, { recordSheet = true }, !writing)
         }
     }) { padding ->
         val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -1251,7 +1262,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 top = padding.calculateTopPadding(), bottom = systemBottom)
         } else if (managerFormOpen) PaddingValues(top = padding.calculateTopPadding()) else padding
         // A manager form paints its own bar behind the system navigation, so it keeps the bottom inset.
-        Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(if (managerFormOpen) contentPadding else padding).imePadding().padding(horizontal = if (homeOverview || manageOverview) 0.dp else FarmSpace.Page),
+        Box(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(if (managerFormOpen) contentPadding else padding).imePadding().padding(horizontal = pageInset),
             contentAlignment = Alignment.TopCenter) {
         // The Catat button grows with the font, so a worker's list keeps more room behind it at large sizes.
         val recordInset = 8.dp
@@ -1452,19 +1463,22 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 })
                 tab==0 && !harvestProgressOpen -> tabState.SaveableStateProvider("worker-home-${selectedGreenhouse?.optString("id").orEmpty()}") {
                 // Pull to refresh runs the same sync as the toolbar button, which stays for TalkBack and keyboards.
-                FarmPullRefresh(context.loading, onSync) {
+                BotanicalTheme(enabled = workerOverview) { FarmPullRefresh(context.loading, onSync) {
                 val homeState = if (selectedGreenhouse == null) rememberWorkerHome(runtime, session, context, workerToday,
                     Triple(activity.records, harvest.records, activity.queue), syncUpdates) else null
                 LazyColumn(
                     modifier=Modifier.fillMaxSize().testTag("finance-home-list"),
                     verticalArrangement=Arrangement.spacedBy(FarmSpace.Medium),
                     contentPadding=PaddingValues(
-                        top = 12.dp,
+                        top = if (workerOverview) 0.dp else 12.dp,
                         bottom = FarmSpace.Large + LocalFarmListBottomInset.current + if (translucentNavigation) {
                             (padding.calculateBottomPadding() - systemBottom).coerceAtLeast(0.dp)
                         } else 0.dp
                     )
                 ) {
+                    if (workerOverview) item("greeting") {
+                        WorkerHomeGreeting(session.name, wibNow, Modifier.fullBleed(pageInset))
+                    }
                     if (homeState != null) item("summary") { WorkerSummaryCard(homeState, context) }
                     if (selectedGreenhouse != null) item("context") {
                         Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
@@ -1522,7 +1536,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             Text("Catat di luar jadwal")
                         }
                     }
-                }  }}
+                }  }}}
                 harvestProgressOpen && manager && harvestProgressGroup == null ->
                     // Kept across a visit to a group's rekap, so its tab and greenhouse filter are still set on return.
                     tabState.SaveableStateProvider("harvest-recap") {
@@ -1685,7 +1699,9 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     onAdmin: (AdminResource) -> Unit,
     unsent: Int = 0,
     onUnsent: () -> Unit = {},
-    bar: ManagerBar? = null
+    bar: ManagerBar? = null,
+    workerBotanical: Boolean = false,
+    workerOverview: Boolean = false,
 ) {
     var accountOpen by rememberSaveable { mutableStateOf(false) }
     val manager = session.role == UserRole.MANAGER
@@ -1711,21 +1727,25 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     val allSent = rememberAllSent(unsent, haptics::confirm)
     // The worker's greeting needs the full row, so the unsent button always sits on its own row below it.
     val stackUnsent = (largeFont || !manager) && unsent > 0
-    val amber = farmToneColors(FarmTone.Amber).second
+    val amber = if (workerBotanical) botanical.onHoney else farmToneColors(FarmTone.Amber).second
     val unsentButton: @Composable () -> Unit = {
         // A filled amber chip with the upload mark (mockup `.chip.warn`): it asks for attention without shouting.
-        val (amberSurface, _) = farmToneColors(FarmTone.Amber)
+        val amberSurface = if (workerBotanical) botanical.honey else farmToneColors(FarmTone.Amber).first
         Button(onClick = onUnsent, shape = FarmShape.Chip,
             colors = ButtonDefaults.buttonColors(containerColor = amberSurface, contentColor = amber),
             contentPadding = PaddingValues(horizontal = 10.dp),
-            modifier = Modifier.heightIn(min = FarmSpace.Touch).padding(vertical = 6.dp).testTag("finance-unsent")
+            modifier = (if (workerBotanical) Modifier.padding(vertical = 6.dp).heightIn(min = FarmSpace.Touch)
+                else Modifier.heightIn(min = FarmSpace.Touch).padding(vertical = 6.dp)).testTag("finance-unsent")
                 .semantics { liveRegion = LiveRegionMode.Polite }) {
-            Box(Modifier.size(15.dp)) { FarmControlIcon(FarmIcon.Upload, null) }
+            if (workerBotanical) BotanicalIcon.Send.Draw(18, amber, line = true)
+            else Box(Modifier.size(15.dp)) { FarmControlIcon(FarmIcon.Upload, null) }
             Spacer(Modifier.width(4.dp))
             // The count changes by crossfade, never by counting up or down.
             androidx.compose.animation.AnimatedContent(unsent, transitionSpec = {
                 androidx.compose.animation.fadeIn(tween(FarmMotion.State)) togetherWith androidx.compose.animation.fadeOut(tween(FarmMotion.State))
-            }, label = "Jumlah belum terkirim") { count -> Text("$count belum terkirim", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            }, label = "Jumlah belum terkirim") { count -> Text("$count belum terkirim",
+                style = if (workerBotanical) BotanicalType.hint else MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                fontWeight = FontWeight.Bold) }
         }
     }
     val allSentChip: @Composable () -> Unit = {
@@ -1741,23 +1761,30 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
         }
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch),
+        Modifier.fillMaxWidth().heightIn(min = if (workerBotanical) 64.dp else FarmSpace.Touch),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (bar != null) {
+        if (workerOverview) {
+            BotanicalIcon.Leaf.Draw(28)
+            Spacer(Modifier.width(8.dp))
+            FontCap { FitText("inofarm", BotanicalType.brand, botanical.ink, Modifier.weight(1f)) }
+        } else if (bar != null) {
             bar.onBack?.let { back ->
                 IconButton(onClick = back, modifier = Modifier.testTag(bar.backTag).semantics { contentDescription = bar.backLabel }) {
-                    Box(Modifier.graphicsLayer { rotationZ = 180f }) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+                    if (workerBotanical) BotanicalIcon.Back.Draw()
+                    else Box(Modifier.graphicsLayer { rotationZ = 180f }) { FarmControlIcon(FarmIcon.ChevronRight, null) }
                 }
             }
             // Tab pages carry a large title (25/700) and the date (14); inner pages a 20/700 title beside the back arrow (mockup `.top`).
             val root = bar.onBack == null
             Column(Modifier.weight(1f).padding(top = if (root) FarmSpace.Medium else FarmSpace.Small, bottom = if (root) 6.dp else FarmSpace.Small)) {
-                Text(bar.title, Modifier.semantics { heading() }, maxLines = if (!manager && largeFont) 2 else 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = if (root) MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
-                        else MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                if (workerBotanical) FontCap {
+                    Text(bar.title, Modifier.semantics { heading() }, style = BotanicalType.page, color = botanical.ink)
+                } else Text(bar.title, Modifier.semantics { heading() }, maxLines = if (!manager && largeFont) 2 else 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = if (root) MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
+                            else MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
+                        fontWeight = FontWeight.Bold)
                 bar.subtitle?.let { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (root) 14.sp else 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -1769,25 +1796,40 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
             style = MaterialTheme.typography.titleLarge)
         if (unsent > 0) { if (!stackUnsent) unsentButton() }
         else if (allSent) { if (!largeFont && manager) allSentChip() }
-        else if (syncing && (manager || !largeFont)) Text("Memperbarui",
+        else if (syncing && !workerBotanical && (manager || !largeFont)) Text("Memperbarui",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelMedium)
         // The worker has no manual refresh on Beranda, so the toolbar keeps its button.
         if (!manager) IconButton(onClick = onSync, enabled = !syncing, modifier = Modifier.testTag("finance-sync")) {
             // The icon turns only while a sync is really running.
-            Box(if (syncing) Modifier.farmSpinning() else Modifier) { FarmControlIcon(FarmIcon.Sync, if (syncing) "Memperbarui" else "Perbarui") }
+            Box(if (syncing) Modifier.farmSpinning() else Modifier) {
+                CompositionLocalProvider(LocalContentColor provides if (workerBotanical) botanical.ink else LocalContentColor.current) {
+                    FarmControlIcon(FarmIcon.Sync, if (syncing) "Memperbarui" else "Perbarui")
+                }
+            }
         }
         // Revisi pengguna 11 Des 2026: one button next to the account switches light and dark; the icon shows what a tap gives.
         val theme = LocalFarmTheme.current
-        IconButton(onClick = { theme.select(if (theme.dark) ThemeMode.LIGHT else ThemeMode.DARK) }, modifier = Modifier.testTag("theme-toggle")) {
-            FarmControlIcon(if (theme.dark) FarmIcon.Sun else FarmIcon.Moon, if (theme.dark) "Ganti ke tampilan terang" else "Ganti ke tampilan gelap")
+        val themeLabel = if (theme.dark) "Ganti ke tampilan terang" else "Ganti ke tampilan gelap"
+        IconButton(onClick = { theme.select(if (theme.dark) ThemeMode.LIGHT else ThemeMode.DARK) },
+            modifier = Modifier.testTag("theme-toggle").then(if (workerBotanical) Modifier.semantics {
+                contentDescription = themeLabel
+            } else Modifier)) {
+            if (workerBotanical) (if (theme.dark) BotanicalIcon.Sun else BotanicalIcon.Moon).Draw(20)
+            else FarmControlIcon(if (theme.dark) FarmIcon.Sun else FarmIcon.Moon, themeLabel)
         }
         Box {
             Box(Modifier.size(FarmSpace.Touch).clickable(role = androidx.compose.ui.semantics.Role.Button) { accountOpen = true }
                 .semantics { contentDescription = if (sessionExpired) "Menu akun. Sesi berakhir." else "Menu akun" }
                 .testTag("finance-account"), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(44.dp).background(FarmColors.Sage, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                    Text(initialsOf(session.name), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = FarmColors.Ink)
+                val circle = androidx.compose.foundation.shape.CircleShape
+                Box(Modifier.size(44.dp).background(if (workerBotanical) botanical.surface else FarmColors.Sage, circle)
+                    .then(if (workerBotanical) Modifier.border(1.5.dp, botanical.ink, circle) else Modifier),
+                    contentAlignment = Alignment.Center) {
+                    FontCap(if (workerBotanical) 1.3f else LocalDensity.current.fontScale) {
+                        Text(initialsOf(session.name), Modifier.clearAndSetSemantics {},
+                            style = if (workerBotanical) BotanicalType.action else MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold, color = if (workerBotanical) botanical.ink else FarmColors.Ink)
+                    }
                 }
             }
             DropdownMenu(expanded = !manager && accountOpen, onDismissRequest = { accountOpen = false },

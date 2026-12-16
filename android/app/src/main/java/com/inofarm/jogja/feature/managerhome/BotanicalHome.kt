@@ -33,21 +33,35 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.inofarm.jogja.R
 import com.inofarm.jogja.feature.ManagerDestinations
+import com.inofarm.jogja.feature.WorkerDestinations
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
 internal fun ManagerNavigation(selected: Int, pick: (Int) -> Unit, record: () -> Unit, enabled: Boolean) {
+    BotanicalNavigation(ManagerDestinations.map { it.label }, listOf(Glyph.Home, Glyph.Hist, Glyph.Wallet, Glyph.Kelola),
+        selected, pick, record, enabled)
+}
+
+@Composable
+internal fun WorkerNavigation(selected: Int, pick: (Int) -> Unit, record: () -> Unit, enabled: Boolean) {
+    BotanicalNavigation(WorkerDestinations.map { it.label }, listOf(Glyph.Home, Glyph.Hist),
+        selected, pick, record, enabled, fitLabels = false)
+}
+
+@Composable
+private fun BotanicalNavigation(labels: List<String>, icons: List<Glyph>, selected: Int, pick: (Int) -> Unit,
+    record: () -> Unit, enabled: Boolean, fitLabels: Boolean = true) {
     val c = botanical
-    val icons = listOf(Glyph.Home, Glyph.Hist, Glyph.Wallet, Glyph.Kelola)
+    val centerSlot = labels.size / 2
     Box(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding()) {
         HorizontalDivider(color = c.outline)
         Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).selectableGroup().padding(top = 18.dp, bottom = 10.dp),
             verticalAlignment = Alignment.Top) {
-            repeat(5) { slot ->
-                val index = if (slot < 2) slot else slot - 1
-                val center = slot == 2
+            repeat(labels.size + 1) { slot ->
+                val index = if (slot < centerSlot) slot else slot - 1
+                val center = slot == centerSlot
                 val active = selected == index && !center
                 val color = if (active || center) c.ink else c.muted
                 val tap = if (center) Modifier.testTag("finance-record-fab").clickable(enabled, role = Role.Button, onClick = record)
@@ -59,8 +73,10 @@ internal fun ManagerNavigation(selected: Int, pick: (Int) -> Unit, record: () ->
                         if (!center) icons[index].Draw(24, color, line = !active, width = if (active) 2.4f else 1.8f)
                     }
                     Spacer(Modifier.height(3.dp))
-                    FontCap { FitText(if (center) "Catat" else ManagerDestinations[index].label,
-                        Type.hint.copy(fontWeight = if (active || center) FontWeight.Bold else FontWeight.Medium), color) }
+                    val label = if (center) "Catat" else labels[index]
+                    val style = Type.hint.copy(fontWeight = if (active || center) FontWeight.Bold else FontWeight.Medium)
+                    if (fitLabels) FontCap { FitText(label, style, color) }
+                    else Text(label, style = style, color = color, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -77,9 +93,7 @@ internal fun BotanicalGreeting(name: String, now: ZonedDateTime, pending: Int, e
     val c = botanical
     val theme = LocalFarmTheme.current
     val large = LocalDensity.current.fontScale > 1.15f
-    Box(Modifier.fillMaxWidth().heightIn(min = 292.dp).background(c.variant)) {
-        Image(painterResource(if (theme.dark) R.drawable.botanical_beranda_lanskap_gelap else R.drawable.botanical_beranda_lanskap_terang),
-            null, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(292.dp), contentScale = ContentScale.FillBounds)
+    BotanicalHomeLandscape(Modifier, 292.dp) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = if (large) 88.dp else 70.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph.Leaf.Draw(28)
@@ -117,6 +131,15 @@ internal fun BotanicalGreeting(name: String, now: ZonedDateTime, pending: Int, e
                 }, style = Type.label, color = ink)
             }
         }
+    }
+}
+
+@Composable
+internal fun BotanicalHomeLandscape(modifier: Modifier, height: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth().heightIn(min = height).background(botanical.variant)) {
+        Image(painterResource(if (LocalFarmTheme.current.dark) R.drawable.botanical_beranda_lanskap_gelap else R.drawable.botanical_beranda_lanskap_terang),
+            null, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height), contentScale = ContentScale.FillBounds)
+        content()
     }
 }
 
