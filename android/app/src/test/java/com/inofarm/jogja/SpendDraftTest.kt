@@ -55,7 +55,7 @@ class SpendDraftTest {
             assertEquals("Isi nominal rupiah lebih dari nol, maksimal 2 angka di belakang koma.", draft().copy(amount = bad).validation()["amount"])
             assertThrows(IllegalArgumentException::class.java) { draft().copy(amount = bad).payload() }
         }
-        assertEquals("Tanggal belanja tidak boleh sesudah hari ini.", draft().copy(date = "2999-01-01").validation()["paid_at"])
+        assertFalse(draft().copy(date = "2999-01-01").validation().containsKey("paid_at"))
     }
 
     @Test fun from_server_row_round_trips() {

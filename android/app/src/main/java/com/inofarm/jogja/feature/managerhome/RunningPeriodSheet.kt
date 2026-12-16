@@ -80,112 +80,56 @@ internal fun RunningPeriodSheet(
         }
         Unit
     }
-    val colors = MaterialTheme.colorScheme
-    val seasons = snapshot.detail?.rows("seasons").orEmpty()
-    val running = seasons.find { it.getString("id") == snapshot.period?.text("season_id") }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onVisible(false) },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface,
-        contentWindowInsets = { WindowInsets.safeDrawing }) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = 18.dp)) {
-        FarmSheetHeading("Tanam saat ini", { onVisible(false) }, enabled = !busy)
-        Text(listOfNotNull(greenhouse.getString("name"), running?.getString("name")).joinToString(" · "), Modifier.padding(bottom = FarmSpace.Small),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
-        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).imePadding().testTag("manager-period-list"),
-            contentPadding = PaddingValues(bottom = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("title") {
-                Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    Text("Kelompok yang dipakai catatan baru di greenhouse ini. Catatan lama tidak berpindah.",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp), color = colors.onSurfaceVariant)
-                    if (state.cached) Caption("Perlu internet untuk mengganti tanam saat ini.")
-                    if (error != null) Notice(error!!, true)
-                }
-            }
-            if (pending != null) item("pending") {
-                FarmPanel(title = "Belum terkirim") {
-                    pending.optString("reason").takeIf { it.isNotBlank() }?.let { Caption(it) }
-                    Button(onClick = submit, enabled = !busy && !state.cached, modifier = Modifier.heightIn(min = FarmSpace.Touch)) {
-                        Text("Kirim ulang")
+    val open = snapshot.detail?.rows("seasons").orEmpty().filter { it.text("status") == "open" }.map { it.getString("id") }.toSet()
+    // Plantings of a closed season stay in history; only the running season's can be tended now.
+    val shown = candidates.filter { it.getString("group_id") == current || it.text("season_id") in open }
+    val options = shown.map { row ->
+        val id = row.getString("group_id")
+        val day = row.text("sowing_date")?.let { date -> runCatching { java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("id-ID"))) }.getOrNull() }
+        PeriodOption(id, row.getString("variety"), listOfNotNull(row.text("population")?.let { "$it tanaman" }, day?.let { "semai $it" },
+            if (id == current) "sekarang" else null).joinToString(" · "), (row.optBoolean("eligible") || id == current) && greenhouse.optBoolean("active") && pending == null)
+    }
+    com.inofarm.jogja.core.design.BotanicalSheet(busy, { onVisible(false) }) {
+        PeriodSheetBody(greenhouse.getString("name"), options, choice, reason, busy, when {
+            error != null -> error
+            state.cached -> "Perlu internet untuk mengganti tanam saat ini."
+            pending != null -> "Pilihan sebelumnya belum terkirim. Kirim ulang untuk menyelesaikannya."
+            else -> null
+        }, canSave = if (pending != null) !busy && !state.cached else canSave, save = if (pending != null) "Kirim ulang" else "Simpan tanam saat ini",
+            pick = { choice = it }, note = { reason = it }, close = { onVisible(false) }, submit = submit)
+    }
+}
+
+internal class PeriodOption(val id: String, val name: String, val detail: String, val enabled: Boolean)
+
+/** The sheet under "Ganti tanam saat ini": the season's plantings, an optional note, one save. */
+@Composable
+internal fun PeriodSheetBody(house: String, options: List<PeriodOption>, selected: String?, reason: String, busy: Boolean, message: String?, canSave: Boolean,
+    save: String, pick: (String) -> Unit, note: (String) -> Unit, close: () -> Unit, submit: () -> Unit) {
+    val c = com.inofarm.jogja.core.design.botanical
+    val type = com.inofarm.jogja.core.design.BotanicalType
+    com.inofarm.jogja.core.design.BotanicalSheetBody("Tanam saat ini", "manager-period-sheet", "manager-period-cancel", !busy, close) {
+        Text("Pilih kelompok tanam yang sedang dirawat di $house. Kegiatan dan panen berikutnya tercatat untuk kelompok ini.", Modifier.padding(top = 0.dp), style = type.note, color = c.muted)
+        message?.let { com.inofarm.jogja.core.design.BotanicalBanner(it, com.inofarm.jogja.core.design.BannerTone.Warn) }
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+        if (options.isEmpty()) Text("Belum ada kelompok tanam di musim ini.", style = type.body, color = c.muted)
+        else Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, c.outline, shape)) {
+            options.forEachIndexed { index, option ->
+                if (index > 0) HorizontalDivider(color = c.outline)
+                val on = option.id == selected
+                Row(Modifier.fillMaxWidth().testTag("manager-period-option-${option.id}")
+                    .selectable(on, enabled = option.enabled && !busy, role = androidx.compose.ui.semantics.Role.RadioButton) { pick(option.id) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    com.inofarm.jogja.core.design.BotanicalMedal(if (on) com.inofarm.jogja.core.design.BotanicalIcon.Check else com.inofarm.jogja.core.design.BotanicalIcon.Tunas,
+                        if (on) c.sage else c.variant)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(option.name, style = type.action, color = if (option.enabled) c.ink else c.muted)
+                        Text(if (option.enabled) option.detail else "${option.detail} · belum bisa dipilih", style = type.saleDetail, color = c.muted)
                     }
-                }
-            }
-            if (candidates.isEmpty()) item("empty") { Caption("Belum ada kelompok tanam di greenhouse ini.") }
-            val manySeasons = candidates.map { it.text("season_id") }.distinct().size > 1
-            items(candidates, key = { "group-${it.getString("group_id")}" }) { candidate ->
-                val id = candidate.getString("group_id")
-                val on = id == choice
-                val choosable = (candidate.optBoolean("eligible") || id == current) && greenhouse.optBoolean("active") && pending == null
-                val groupLabel = candidate.text("group_name")?.let { "Kelompok $it" } ?: candidate.getString("variety")
-                val detail = listOfNotNull(candidate.getString("variety"), candidate.text("season_name")?.takeIf { manySeasons },
-                    "semai ${dateLabel(candidate.getString("sowing_date"))}").joinToString(" · ")
-                val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
-                Row(Modifier.fillMaxWidth().clip(shape)
-                    .background(if (on) farmToneColors(FarmTone.Good).first else colors.surfaceVariant)
-                    .then(if (on) Modifier.border(1.5.dp, colors.primary, shape) else Modifier)
-                    .selectable(on, enabled = choosable && !state.cached && !busy, role = androidx.compose.ui.semantics.Role.RadioButton) { choice = id }
-                    .testTag("manager-period-option-$id")
-                    .padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(22.dp).border(2.dp, if (on) colors.primary else colors.outline, androidx.compose.foundation.shape.CircleShape),
-                        contentAlignment = Alignment.Center) {
-                        if (on) Box(Modifier.size(10.dp).background(colors.primary, androidx.compose.foundation.shape.CircleShape))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(groupLabel, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
-                        Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = if (on) colors.primary else colors.onSurfaceVariant)
-                        if (!choosable && id != current) Text("Belum bisa dipilih", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    }
-                    if (id == current) Text("Sekarang", Modifier.background(colors.surface, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.primary)
-                }
-            }
-            if (current != null && pending == null) item("end") {
-                TextButton(onClick = { choice = null }, enabled = !state.cached && !busy && choice != null,
-                    modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("manager-period-clear")) {
-                    Text(if (choice == null) "Tanam saat ini akan dikosongkan" else "Kosongkan tanam saat ini")
-                }
-            }
-            if (pending == null) item("reason") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Catatan (opsional)", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp), fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(reason, { reason = it }, placeholder = { Text("Misalnya alasan ganti kelompok") }, enabled = !busy,
-                        shape = com.inofarm.jogja.feature.CanopyFieldShape, minLines = 2,
-                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.outlineVariant, focusedBorderColor = colors.primary),
-                        modifier = Modifier.fillMaxWidth().testTag("manager-period-reason"))
-                }
-            }
-            // Season tools stay reachable under the choice: history per season, close/open, and the master data.
-            items(seasons, key = { "season-${it.getString("id")}" }) { season ->
-                val seasonId = season.getString("id")
-                val seasonGroups = candidates.filter { it.text("season_id") == seasonId }
-                Column(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(season.getString("name"), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant)
-                    Caption("Mulai ${dateLabel(season.getString("start_date"))} · ${if (season.text("status") == "open") "Terbuka untuk transaksi" else "Ditutup"}")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        val filter = LocalHistoryFilter(greenhouseId = gh, groups = seasonGroups.map { it.getString("group_id") }.toSet())
-                        TextButton(onClick = { onVisible(false); onOpen(HomeDestination(OperationalKind.ACTIVITY, filter, seasonLabelId = seasonId)) },
-                            modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Lihat kegiatan") }
-                        TextButton(onClick = { onVisible(false); onOpen(HomeDestination(OperationalKind.HARVEST, filter, seasonLabelId = seasonId)) },
-                            modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Lihat panen") }
-                    }
-                    if (greenhouse.optBoolean("active") && !state.cached && seasonId != snapshot.period?.text("season_id")) seasonActions(season)
-                }
-            }
-            if (seasons.isEmpty()) item("no-season") { Caption("Belum ada musim di greenhouse ini.") }
-            item("admin") {
-                TextButton(onClick = { onVisible(false); onAdmin() }, enabled = !busy, modifier = Modifier.heightIn(min = FarmSpace.Touch)) {
-                    Text("Kelola musim dan kelompok")
                 }
             }
         }
-        if (pending == null) Row(Modifier.fillMaxWidth().padding(top = FarmSpace.Small), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton({ onVisible(false) }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("manager-period-cancel"), enabled = !busy,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline)) {
-                Text("Batal", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-            }
-            Button(submit, Modifier.weight(1.4f).heightIn(min = 52.dp).testTag("manager-period-confirm"), enabled = canSave,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
-                com.inofarm.jogja.core.design.FarmButtonLabel("Simpan", busy)
-            }
-        }
-        }
+        com.inofarm.jogja.core.design.BotanicalField("Catatan", reason, { note(it.take(1000)) }, "manager-period-reason", optional = true, placeholder = "Contoh: kelompok uji dipindah ke depan", enabled = !busy)
+        com.inofarm.jogja.core.design.BotanicalButton(if (busy) "Menyimpan…" else save, "manager-period-confirm", canSave, Modifier.fillMaxWidth(), compact = true, click = submit)
     }
 }

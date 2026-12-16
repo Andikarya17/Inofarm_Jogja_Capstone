@@ -40,6 +40,8 @@ class GreenhouseWizardRulesTest {
         assertEquals("Isi nama greenhouse.", WizardRules.greenhouseNameError("  "))
         assertEquals("Nama maksimal 150 karakter.", WizardRules.greenhouseNameError("x".repeat(151)))
         assertNull(WizardRules.greenhouseNameError("GH Utara"))
+        assertEquals("Nama greenhouse harus memuat huruf, tidak boleh hanya angka atau simbol.", WizardRules.greenhouseNameError("12"))
+        assertEquals("Nama ini mirip dengan GH1 yang sudah ada. Pakai nama lain.", WizardRules.greenhouseNameError("gh 1", listOf("GH1")))
     }
 
     @Test fun completePlantingWithOneOrTwoVarietiesHasNoErrors() {

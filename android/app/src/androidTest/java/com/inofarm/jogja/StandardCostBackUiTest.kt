@@ -65,7 +65,7 @@ class StandardCostBackUiTest {
         rule.setContent { com.inofarm.jogja.core.design.InofarmTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.padding(horizontal = 16.dp)) { StandardCostScreen(session, vault.generation, FinanceHomeRepository(vault, api), farm, onBack) }
         } } }
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("cost-line-${lineId(1)}").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("cost-edit").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun shot(file: String) {
@@ -90,6 +90,7 @@ class StandardCostBackUiTest {
         rule.onNodeWithTag("cost-copied-from").assertExists()
         rule.onNodeWithText("Disalin dari Musim 1. Periksa angkanya sebelum dipakai.").assertIsDisplayed()
         shot("standard-cost-copied")
+        rule.onNodeWithTag("cost-edit").performClick()
         rule.onNodeWithTag("cost-line-${lineId(1)}").performTextReplacement("300000")
         Espresso.closeSoftKeyboard()
 
@@ -106,19 +107,22 @@ class StandardCostBackUiTest {
         rule.onNodeWithTag("cost-close").performClick()
         rule.onNodeWithTag("entry-discard-confirm").performClick()
         rule.waitForIdle()
-        assertEquals(1, closed)
+        rule.onNodeWithTag("cost-page").assertExists()
+        assertEquals("Buang kembali ke halaman Biaya standar", 0, closed)
         assertTrue(calls.none { it.startsWith("PATCH") })
     }
 
     @Test fun batalAfterTypingAsksFirst() {
         var closed = 0
         show(copied = false) { closed++ }
-        rule.onNodeWithTag("cost-line-${lineId(6)}").performTextReplacement("")
+        rule.onNodeWithTag("cost-edit").performClick()
+        rule.onNodeWithTag("cost-line-${lineId(2)}").performScrollTo().performTextReplacement("")
         Espresso.closeSoftKeyboard()
         rule.onNodeWithTag("cost-cancel").performClick()
         rule.onNodeWithText("Buang isian ini?").assertIsDisplayed()
         rule.onNodeWithTag("entry-discard-confirm").performClick()
         rule.waitForIdle()
-        assertEquals(1, closed)
+        rule.onNodeWithTag("cost-page").assertExists()
+        assertEquals(0, closed)
     }
 }

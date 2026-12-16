@@ -79,6 +79,7 @@ final class SpendService
         $seasons = isset($p['split']) ? $this->batchSeasons($gh, array_keys($parts)) : [$gh => $this->singleSeason($gh)];
         $farmSeasonId = $seasons[$gh]->farm_season_id;
         [$lineId, $name, $class] = $this->line($p, $this->sheets->ensureForFarmSeason($farmSeasonId, $current));
+        $this->validateDate($p['paid_at'], $class);
         $shares = SpendSplit::shares($amount, array_keys($seasons));
         if (in_array('0.00', $shares, true)) {
             throw ValidationException::withMessages(['amount' => 'Nominal terlalu kecil untuk dibagi ke semua greenhouse.']);
@@ -144,6 +145,7 @@ final class SpendService
         [$lineId, $name, $class] = $keep ? [$row->cost_line_id, $row->cost_line_name, $row->cost_class]
             : $this->line($p, array_key_exists('cost_line_id', $p) ? $this->sheets->ensureForFarmSeason($row->farm_season_id, $current) : null);
 
+        $this->validateDate($p['paid_at'], $class);
         $now = now();
         DB::table('expenses')->where('id', $row->id)->update(['cost_line_id' => $lineId, 'cost_line_name' => $name, 'cost_class' => $class,
             'amount' => $amount, 'allocated_amount' => $amount, 'paid_at' => CarbonImmutable::parse($p['paid_at'])->utc()->format('Y-m-d H:i:s.u'),
@@ -384,5 +386,12 @@ final class SpendService
         }
 
         return [$line->id, $line->name, $line->cost_class];
+    }
+
+    private function validateDate(string $at, string $class): void
+    {
+        if ($class !== 'VC' && CarbonImmutable::parse($at)->greaterThanOrEqualTo(CarbonImmutable::tomorrow('Asia/Jakarta'))) {
+            throw ValidationException::withMessages(['paid_at' => 'Tanggal pembayaran tidak boleh sesudah hari ini.']);
+        }
     }
 }

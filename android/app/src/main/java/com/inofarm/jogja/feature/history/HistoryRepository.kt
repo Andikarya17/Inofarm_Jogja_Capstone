@@ -42,6 +42,12 @@ class HistoryRepository(val vault:FinanceSessionVault,private val store:LocalFin
         val review=when(kind) {OperationalKind.ACTIVITY -> "activity";OperationalKind.HARVEST -> "harvest";else -> return@withContext emptyMap()}
         store.cachedAll(session.scope.key,"${review}_review").associate {"${it.optString("${review}_id")}#${it.optLong("${review}_version")}" to it.optString("decision")}
     }
+    /** The manager's note on the decision about this revision. */
+    suspend fun reviewReason(session:FinanceSession,record:LocalRecord):String? = withContext(Dispatchers.IO) {
+        val review=when(kind) {OperationalKind.ACTIVITY -> "activity";OperationalKind.HARVEST -> "harvest";else -> return@withContext null}
+        store.cachedAll(session.scope.key,"${review}_review").lastOrNull {it.optString("${review}_id")==record.id && it.optLong("${review}_version")==record.serverVersion}
+            ?.let {row -> row.optString("reason").takeUnless {row.isNull("reason") || it.isBlank()}}
+    }
     suspend fun detail(session:FinanceSession,id:String)=withContext(Dispatchers.IO) {store.detail(session.scope.key,id)?.takeIf {it.record.kind==kind.wire}}
     suspend fun cachedAudit(session:FinanceSession,id:String)=withContext(Dispatchers.IO) {
         store.cachedOne(session.scope.key,"${kind.wire}_audit",id)?.let {parseAudit(it,true)}
@@ -112,6 +118,10 @@ class HistoryRepository(val vault:FinanceSessionVault,private val store:LocalFin
         val action=if(reviewed.getString("status")=="open") "close" else "reopen"
         val old=store.record(session.scope.key,id)
         store.queueAction(session.scope.key,id,gh,"seasons",reviewed,JSONObject().apply {if(reason.isNotBlank()) put("reason",reason)},action,reviewed.getLong("version"),old?.revision)
+    }
+    suspend fun discardDraft(session:FinanceSession,ticket:Long,record:LocalRecord)=withContext(Dispatchers.IO) {
+        check(session,ticket);require(record.kind==kind.wire && record.serverVersion==null) {"Hanya draf yang belum dikirim yang bisa dibuang."}
+        store.restoreDraft(session.scope.key,record.id,null)
     }
     suspend fun discardRejected(session:FinanceSession,ticket:Long,record:LocalRecord)=withContext(Dispatchers.IO) {
         check(session,ticket);require(record.kind==kind.wire)

@@ -53,7 +53,6 @@ data class SpendDraft(
         else if (batch && splitIds.size >= 2 && SpendOptions.shares(total, splitIds.keys.toList()).values.any { it.signum() == 0 })
             put("amount", "Nominal terlalu kecil untuk dibagi ke semua greenhouse.")
         if (runCatching { paidAt() }.isFailure) put("paid_at", "Pilih tanggal dan jam belanja dari kalender dan jam.")
-        else if (ManualTime.afterToday(paidAt())) put("paid_at", "Tanggal belanja tidak boleh sesudah hari ini.")
         if (notes.length > 2000) put("notes", "Keterangan maksimal 2.000 karakter.")
         if (reasonRequired && baseVersion != null && reason.isBlank()) put("reason", "Isi alasan koreksi.")
         if (reason.length > 1000) put("reason", "Catatan maksimal 1.000 karakter.")

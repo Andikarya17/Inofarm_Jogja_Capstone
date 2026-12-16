@@ -26323,7 +26323,7 @@
             "format": "date-time"
           },
           "payment_status": {
-            "const": "paid"
+            "enum": ["paid", "unpaid"]
           },
           "customer_name": {
             "type": "string",
@@ -26409,6 +26409,12 @@
           },
           "rounding": {
             "const": "HALF_UP_TRANSACTION"
+          },
+          "down_payment": {
+            "anyOf": [
+              {"type": "string", "pattern": "^[0-9]{1,18}(\\.[0-9]{1,2})?$"},
+              {"type": "null"}
+            ]
           },
           "payment_method": {
             "anyOf": [

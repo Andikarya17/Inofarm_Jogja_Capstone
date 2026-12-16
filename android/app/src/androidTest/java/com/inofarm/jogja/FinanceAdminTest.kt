@@ -34,7 +34,7 @@ class FinanceAdminTest {
     }
     private fun repository()=AdminRepository(context,vault,store,api,AndroidPayloadCipher(),name+"-admin")
     @Before fun setup() {
-        assertTrue(context.packageName.endsWith(".finance"))
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         helper=FinanceDatabase(context,name+".db");store=LocalFinanceStore(helper,AndroidPayloadCipher())
         vault=FinanceSessionVault(context,AndroidPayloadCipher(),name+"-session")
         session=FinanceSession(AccountScope("http://fixture.invalid/api/v2/",UUID.randomUUID().toString()),"synthetic-token",Instant.now().plusSeconds(3600).toString(),"Pengelola",UserRole.MANAGER)

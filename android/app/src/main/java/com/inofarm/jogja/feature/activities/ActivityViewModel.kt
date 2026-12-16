@@ -11,6 +11,7 @@ import com.inofarm.jogja.feature.activities.domain.EntryDraft
 import com.inofarm.jogja.feature.auth.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import com.inofarm.jogja.feature.activities.domain.EntryRules
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +91,7 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
             scheduleId=schedule?.optString("id").orEmpty(),scheduleType=type,scheduleGroup=schedule?.optString("planting_group_id").orEmpty(),
             sprayOpen=type=="spray",sprayGroups=if(type=="spray") setOfNotNull(schedule?.optString("planting_group_id")?.takeIf(String::isNotBlank)) else emptySet()),
             errors=emptyMap(),saved=false,reviewing=false,message=null)
+        entryChecked=false
         entryOrigin.start(null,state.value.entry)
         joinDayEntry(state.value.entry!!.id,season)
     }
@@ -147,12 +149,16 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
     fun entryChanged()=entryOrigin.changed(state.value.entry)
     fun editEntry(change:(EntryDraft)->EntryDraft) {
         val entry=state.value.entry ?: return;entryOrigin.touched=true
-        val updated=change(entry);mutable.value=state.value.copy(entry=updated,saved=false,reviewing=false,errors=emptyMap())
+        val updated=change(entry);mutable.value=state.value.copy(entry=updated,saved=false,reviewing=false,
+            errors=if(reasonRequired) emptyMap() else if(entryChecked) checkEntry(updated) else EntryRules.formats(updated))
         saveJob?.cancel();saveJob=viewModelScope.launch { delay(350);saveEntry(updated,queue=false,close=false) }
     }
-    fun reviewEntry() { val entry=state.value.entry ?: return;val errors=entry.validation();mutable.value=state.value.copy(errors=errors,reviewing=errors.isEmpty()) }
+    /** A manager form keeps its errors current after the first Simpan; before that only wrong formats show while typing. */
+    private var entryChecked=false
+    private fun checkEntry(entry:EntryDraft):Map<String,String> =if(reasonRequired) entry.validation() else EntryRules.check(entry)
+    fun reviewEntry() { val entry=state.value.entry ?: return;val errors=checkEntry(entry);entryChecked=errors.isNotEmpty();mutable.value=state.value.copy(errors=errors,reviewing=errors.isEmpty()) }
     fun queueEntry() {
-        val entry=state.value.entry ?: return;val errors=entry.validation()
+        val entry=state.value.entry ?: return;val errors=checkEntry(entry)
         if(errors.isNotEmpty()) { mutable.value=state.value.copy(errors=errors,reviewing=false);return }
         saveJob?.cancel();viewModelScope.launch { saveEntry(entry,queue=true,close=true) }
     }

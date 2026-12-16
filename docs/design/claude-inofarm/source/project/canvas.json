@@ -1,0 +1,1672 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-13T09:00:00Z"
+ },
+ "title": "Inofarm Tahap 1: tiga arah Beranda dan Catat",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "eksplorasi",
+   "name": "Tahap 1 · Eksplorasi"
+  },
+  {
+   "id": "ia",
+   "name": "Tahap 2 · Arsitektur informasi"
+  },
+  {
+   "id": "layar",
+   "name": "Tahap 3 · Layar"
+  },
+  {
+   "id": "prototipe",
+   "name": "Tahap 4 · Prototipe"
+  },
+  {
+   "id": "review",
+   "name": "Tahap 5 · Review UX"
+  },
+  {
+   "id": "serah",
+   "name": "Tahap 6 · Serah terima"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 393,
+   "h": 1720,
+   "title": "A · Botanical Premium · Beranda",
+   "page": "eksplorasi"
+  },
+  "B-Beranda.dc.html": {
+   "x": 473,
+   "y": 0,
+   "w": 393,
+   "h": 1800,
+   "title": "B · Field Friendly · Beranda",
+   "page": "eksplorasi"
+  },
+  "C-Beranda.dc.html": {
+   "x": 946,
+   "y": 0,
+   "w": 393,
+   "h": 1330,
+   "title": "C · Buku Kebun · Beranda",
+   "page": "eksplorasi"
+  },
+  "A-Catat.dc.html": {
+   "x": 0,
+   "y": 2140,
+   "w": 393,
+   "h": 852,
+   "title": "A · Botanical Premium · Catat",
+   "page": "eksplorasi"
+  },
+  "B-Catat.dc.html": {
+   "x": 473,
+   "y": 2140,
+   "w": 393,
+   "h": 852,
+   "title": "B · Field Friendly · Catat",
+   "page": "eksplorasi"
+  },
+  "C-Catat.dc.html": {
+   "x": 946,
+   "y": 2140,
+   "w": 393,
+   "h": 852,
+   "title": "C · Buku Kebun · Catat",
+   "page": "eksplorasi"
+  },
+  "IA.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 2712,
+   "title": "Arsitektur informasi",
+   "page": "ia"
+  },
+  "Prototipe.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 827,
+   "h": 1792,
+   "title": "Prototipe interaktif pengelola",
+   "page": "prototipe",
+   "is_interactive": true
+  },
+  "L-login.dc.html": {
+   "x": 0,
+   "y": 223,
+   "w": 393,
+   "h": 852,
+   "title": "Masuk",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-login-salah.dc.html": {
+   "x": 473,
+   "y": 223,
+   "w": 393,
+   "h": 852,
+   "title": "Masuk · password salah",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-login-luring.dc.html": {
+   "x": 946,
+   "y": 223,
+   "w": 393,
+   "h": 852,
+   "title": "Masuk · luring",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-login-sesi.dc.html": {
+   "x": 1419,
+   "y": 223,
+   "w": 393,
+   "h": 852,
+   "title": "Masuk · sesi berakhir",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-beranda.dc.html": {
+   "x": 0,
+   "y": 1438,
+   "w": 393,
+   "h": 1889,
+   "title": "Beranda · gulir penuh",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-beranda-memuat.dc.html": {
+   "x": 473,
+   "y": 1438,
+   "w": 393,
+   "h": 852,
+   "title": "Beranda · memuat",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-beranda-gagal.dc.html": {
+   "x": 946,
+   "y": 1438,
+   "w": 393,
+   "h": 852,
+   "title": "Beranda · gagal memuat",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-beranda-luring.dc.html": {
+   "x": 1419,
+   "y": 1438,
+   "w": 393,
+   "h": 852,
+   "title": "Beranda · belum terkirim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-beranda-beres.dc.html": {
+   "x": 1892,
+   "y": 1438,
+   "w": 393,
+   "h": 1837,
+   "title": "Beranda · semua beres",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-beranda-gelap.dc.html": {
+   "x": 2365,
+   "y": 1438,
+   "w": 393,
+   "h": 1889,
+   "title": "Beranda · tema gelap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-catat.dc.html": {
+   "x": 0,
+   "y": 3690,
+   "w": 393,
+   "h": 852,
+   "title": "Catat terbuka",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-pengeluaran.dc.html": {
+   "x": 473,
+   "y": 3690,
+   "w": 393,
+   "h": 852,
+   "title": "Pengeluaran · tanpa gaji dan sewa",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-catat-gelap.dc.html": {
+   "x": 946,
+   "y": 3690,
+   "w": 393,
+   "h": 852,
+   "title": "Catat · tema gelap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-ukur.dc.html": {
+   "x": 0,
+   "y": 4905,
+   "w": 393,
+   "h": 1545,
+   "title": "Kegiatan · isi data",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-galat.dc.html": {
+   "x": 473,
+   "y": 4905,
+   "w": 393,
+   "h": 852,
+   "title": "Kegiatan · validasi",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-ringkasan.dc.html": {
+   "x": 946,
+   "y": 4905,
+   "w": 393,
+   "h": 852,
+   "title": "Kegiatan · Ringkasan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-buang.dc.html": {
+   "x": 1892,
+   "y": 4905,
+   "w": 393,
+   "h": 852,
+   "title": "Buang isian ini?",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-ukur-gelap.dc.html": {
+   "x": 2365,
+   "y": 4905,
+   "w": 393,
+   "h": 1545,
+   "title": "Kegiatan · tema gelap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-panen.dc.html": {
+   "x": 0,
+   "y": 7305,
+   "w": 393,
+   "h": 852,
+   "title": "Panen",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-belanja.dc.html": {
+   "x": 473,
+   "y": 7305,
+   "w": 393,
+   "h": 852,
+   "title": "Belanja bahan (Variabel Cost)",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-belanja-ringkasan.dc.html": {
+   "x": 946,
+   "y": 7305,
+   "w": 393,
+   "h": 852,
+   "title": "Belanja bahan · Ringkasan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-aset.dc.html": {
+   "x": 1419,
+   "y": 7305,
+   "w": 393,
+   "h": 852,
+   "title": "Beli aset · satu aset",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jual-kosong.dc.html": {
+   "x": 2365,
+   "y": 7305,
+   "w": 393,
+   "h": 852,
+   "title": "Penjualan · stok kosong",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jual-isi.dc.html": {
+   "x": 2838,
+   "y": 7305,
+   "w": 393,
+   "h": 2627,
+   "title": "Penjualan · banyak baris",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-gh.dc.html": {
+   "x": 0,
+   "y": 10295,
+   "w": 393,
+   "h": 963,
+   "title": "Detail GH1 · Ringkasan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-gh-pengaturan.dc.html": {
+   "x": 473,
+   "y": 10295,
+   "w": 393,
+   "h": 1335,
+   "title": "Detail GH1 · Pengaturan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-gh-kosong.dc.html": {
+   "x": 946,
+   "y": 10295,
+   "w": 393,
+   "h": 852,
+   "title": "Detail GH2 · kosong",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-semai.dc.html": {
+   "x": 1419,
+   "y": 10295,
+   "w": 393,
+   "h": 852,
+   "title": "Mulai semai GH2",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-varietas.dc.html": {
+   "x": 1892,
+   "y": 10295,
+   "w": 393,
+   "h": 852,
+   "title": "Varietas · data master",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat.dc.html": {
+   "x": 0,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Riwayat · kegiatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-pengukuran.dc.html": {
+   "x": 473,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Riwayat · pengukuran",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-filter.dc.html": {
+   "x": 946,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Filter riwayat",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-tren.dc.html": {
+   "x": 1419,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Tren pengukuran",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-rekap.dc.html": {
+   "x": 1892,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Rekap panen",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-keuangan.dc.html": {
+   "x": 0,
+   "y": 13956,
+   "w": 393,
+   "h": 2250,
+   "title": "Keuangan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-keuangan-gelap.dc.html": {
+   "x": 473,
+   "y": 13956,
+   "w": 393,
+   "h": 2250,
+   "title": "Keuangan · tema gelap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-laporan.dc.html": {
+   "x": 946,
+   "y": 13956,
+   "w": 393,
+   "h": 852,
+   "title": "Laporan musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-laporan-detail.dc.html": {
+   "x": 1419,
+   "y": 13956,
+   "w": 393,
+   "h": 1351,
+   "title": "Laporan Musim 2",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-unduh.dc.html": {
+   "x": 1892,
+   "y": 13956,
+   "w": 393,
+   "h": 852,
+   "title": "Unduh PDF",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kelola.dc.html": {
+   "x": 0,
+   "y": 16569,
+   "w": 393,
+   "h": 1644,
+   "title": "Kelola · dengan Musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun.dc.html": {
+   "x": 473,
+   "y": 16569,
+   "w": 393,
+   "h": 852,
+   "title": "Akun saya",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-cek.dc.html": {
+   "x": 946,
+   "y": 16569,
+   "w": 393,
+   "h": 852,
+   "title": "Cek catatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-cek-detail.dc.html": {
+   "x": 1419,
+   "y": 16569,
+   "w": 393,
+   "h": 852,
+   "title": "Cek catatan · detail",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-cek-kosong.dc.html": {
+   "x": 1892,
+   "y": 16569,
+   "w": 393,
+   "h": 852,
+   "title": "Cek catatan · semua beres",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "Review.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1630,
+   "title": "Review UX perancang",
+   "page": "review"
+  },
+  "Spesifikasi.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 5260,
+   "title": "Spesifikasi serah terima",
+   "page": "serah"
+  },
+  "L-riwayat-detail.dc.html": {
+   "x": 3311,
+   "y": 11993,
+   "w": 393,
+   "h": 1407,
+   "title": "Detail kegiatan pekerja",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-detail-ukur.dc.html": {
+   "x": 3784,
+   "y": 11993,
+   "w": 393,
+   "h": 1475,
+   "title": "Detail pengukuran",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-detail-panen.dc.html": {
+   "x": 4257,
+   "y": 11993,
+   "w": 393,
+   "h": 1370,
+   "title": "Detail panen",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-batal.dc.html": {
+   "x": 4730,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Batalkan catatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim.dc.html": {
+   "x": 0,
+   "y": 18576,
+   "w": 393,
+   "h": 1317,
+   "title": "Halaman musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-buat.dc.html": {
+   "x": 473,
+   "y": 18576,
+   "w": 393,
+   "h": 852,
+   "title": "Buat musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-tutup.dc.html": {
+   "x": 1892,
+   "y": 18576,
+   "w": 393,
+   "h": 979,
+   "title": "Tutup musim · periksa",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-selesai.dc.html": {
+   "x": 2365,
+   "y": 18576,
+   "w": 393,
+   "h": 1117,
+   "title": "Musim selesai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-catat-tutup.dc.html": {
+   "x": 2838,
+   "y": 18576,
+   "w": 393,
+   "h": 852,
+   "title": "Catat saat musim ditutup",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-biaya-std.dc.html": {
+   "x": 3311,
+   "y": 18576,
+   "w": 393,
+   "h": 914,
+   "title": "Biaya standar",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-biaya-std-ubah.dc.html": {
+   "x": 3784,
+   "y": 18576,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah biaya standar",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-penjualan-isi.dc.html": {
+   "x": 0,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Penjualan musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-pembeli.dc.html": {
+   "x": 473,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Pembeli",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-pembeli-tambah.dc.html": {
+   "x": 946,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Tambah pembeli",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-pembeli-impor.dc.html": {
+   "x": 2365,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Impor pembeli",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kelayakan-isi.dc.html": {
+   "x": 2838,
+   "y": 20256,
+   "w": 393,
+   "h": 1192,
+   "title": "Kelayakan kebun",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-susut.dc.html": {
+   "x": 3311,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Penyusutan aset",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-tanam.dc.html": {
+   "x": 3784,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Ganti tanam saat ini",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-antrean.dc.html": {
+   "x": 4257,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Antrean belum terkirim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-lampiran.dc.html": {
+   "x": 4730,
+   "y": 20256,
+   "w": 393,
+   "h": 1651,
+   "title": "Lampiran catatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-panen-2.dc.html": {
+   "x": 0,
+   "y": 22270,
+   "w": 393,
+   "h": 1246,
+   "title": "Panen dua varietas",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-wizard-1.dc.html": {
+   "x": 473,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Tambah GH · satu langkah",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun-list.dc.html": {
+   "x": 946,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Pekerja dan akun",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun-detail.dc.html": {
+   "x": 1419,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Detail akun",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun-reset.dc.html": {
+   "x": 1892,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Reset password",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun-baru.dc.html": {
+   "x": 2365,
+   "y": 22270,
+   "w": 393,
+   "h": 866,
+   "title": "Buat akun",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-nonaktif-gh1.dc.html": {
+   "x": 3784,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Nonaktifkan GH1 · ditolak",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-nonaktif-gh2.dc.html": {
+   "x": 4257,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Nonaktifkan GH2 · aman",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kelola-nonaktif.dc.html": {
+   "x": 4730,
+   "y": 22270,
+   "w": 393,
+   "h": 1664,
+   "title": "Kelola · GH nonaktif",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-hapus-gh.dc.html": {
+   "x": 5203,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Hapus GH permanen",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-master-bahan.dc.html": {
+   "x": 0,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Data master · bahan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-master-item.dc.html": {
+   "x": 473,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah bahan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-master-inuse.dc.html": {
+   "x": 946,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Hapus ditolak · masih dipakai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-salin.dc.html": {
+   "x": 2365,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Salin dari GH lain",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jadwal.dc.html": {
+   "x": 2838,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Jadwal kegiatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jadwal-tambah.dc.html": {
+   "x": 3311,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Tambah jadwal",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-target.dc.html": {
+   "x": 4257,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Target EC, PPM, pH",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-tren-target.dc.html": {
+   "x": 4730,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Tren dengan target",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-rekap-isi.dc.html": {
+   "x": 5203,
+   "y": 24297,
+   "w": 393,
+   "h": 1308,
+   "title": "Rekap dan pola panen",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-excel.dc.html": {
+   "x": 5676,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Unduh Excel per musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-banding.dc.html": {
+   "x": 6149,
+   "y": 24297,
+   "w": 393,
+   "h": 1029,
+   "title": "Bandingkan musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-semprot.dc.html": {
+   "x": 1419,
+   "y": 4905,
+   "w": 393,
+   "h": 2037,
+   "title": "Kegiatan · penyemprotan banyak bahan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-aset-banyak.dc.html": {
+   "x": 1892,
+   "y": 7305,
+   "w": 393,
+   "h": 1551,
+   "title": "Beli aset · banyak aset",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jual-dp.dc.html": {
+   "x": 3311,
+   "y": 7305,
+   "w": 393,
+   "h": 1868,
+   "title": "Penjualan · DP dan sisa",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-dp.dc.html": {
+   "x": 2365,
+   "y": 11993,
+   "w": 393,
+   "h": 852,
+   "title": "Riwayat · penjualan dan pembayaran",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-penjualan-dp.dc.html": {
+   "x": 2838,
+   "y": 11993,
+   "w": 393,
+   "h": 1600,
+   "title": "Detail penjualan · catat pelunasan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-ubah.dc.html": {
+   "x": 946,
+   "y": 18576,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-hapus.dc.html": {
+   "x": 1419,
+   "y": 18576,
+   "w": 393,
+   "h": 852,
+   "title": "Hapus musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-pembeli-ubah.dc.html": {
+   "x": 1419,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah pembeli",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-pembeli-inuse.dc.html": {
+   "x": 1892,
+   "y": 20256,
+   "w": 393,
+   "h": 852,
+   "title": "Hapus pembeli · masih dipakai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun-hapus.dc.html": {
+   "x": 2838,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Hapus akun · masih dipakai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-gh-ubah.dc.html": {
+   "x": 3311,
+   "y": 22270,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah nama dan lokasi GH",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-varietas-ubah.dc.html": {
+   "x": 1419,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah varietas",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-harga.dc.html": {
+   "x": 1892,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Harga pembeli perorangan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jadwal-ubah.dc.html": {
+   "x": 3784,
+   "y": 24297,
+   "w": 393,
+   "h": 852,
+   "title": "Ubah atau hapus jadwal",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-rekap-selesai.dc.html": {
+   "x": 0,
+   "y": 25968,
+   "w": 393,
+   "h": 1083,
+   "title": "Rekap panen · sudah selesai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kel-detail.dc.html": {
+   "x": 473,
+   "y": 25968,
+   "w": 393,
+   "h": 967,
+   "title": "Kelompok tanam · target dan progres",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-target-panen.dc.html": {
+   "x": 946,
+   "y": 25968,
+   "w": 393,
+   "h": 852,
+   "title": "Atur target panen",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-panen-selesai.dc.html": {
+   "x": 1419,
+   "y": 25968,
+   "w": 393,
+   "h": 852,
+   "title": "Tandai panen selesai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kel-selesai.dc.html": {
+   "x": 1892,
+   "y": 25968,
+   "w": 393,
+   "h": 982,
+   "title": "Panen selesai · buka kembali",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-tanggal.dc.html": {
+   "x": 0,
+   "y": 27414,
+   "w": 393,
+   "h": 852,
+   "title": "Filter Riwayat lengkap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-riwayat-musim2.dc.html": {
+   "x": 473,
+   "y": 27414,
+   "w": 393,
+   "h": 852,
+   "title": "Riwayat Musim 2",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-cek-filter.dc.html": {
+   "x": 946,
+   "y": 27414,
+   "w": 393,
+   "h": 852,
+   "title": "Filter cek catatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-tren-isi.dc.html": {
+   "x": 1419,
+   "y": 27414,
+   "w": 393,
+   "h": 1217,
+   "title": "Tren EC · sebelum dan sesudah inject",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-tren-ppm.dc.html": {
+   "x": 1892,
+   "y": 27414,
+   "w": 393,
+   "h": 977,
+   "title": "Tren PPM",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-tren-isi-gelap.dc.html": {
+   "x": 2365,
+   "y": 27414,
+   "w": 393,
+   "h": 1217,
+   "title": "Tren EC · tema gelap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-keuangan-musim2.dc.html": {
+   "x": 2838,
+   "y": 27414,
+   "w": 393,
+   "h": 2572,
+   "title": "Keuangan · grafik dan penjualan per GH",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-penjualan-cari.dc.html": {
+   "x": 3311,
+   "y": 27414,
+   "w": 393,
+   "h": 852,
+   "title": "Penjualan musim · cari dan filter",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-masuk.dc.html": {
+   "x": 0,
+   "y": 30349,
+   "w": 393,
+   "h": 852,
+   "title": "Masukkan beberapa GH",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-musim-keluar.dc.html": {
+   "x": 473,
+   "y": 30349,
+   "w": 393,
+   "h": 852,
+   "title": "Keluarkan GH dari musim",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-antrean-ditolak.dc.html": {
+   "x": 946,
+   "y": 30349,
+   "w": 393,
+   "h": 852,
+   "title": "Antrean · ada yang ditolak",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-konflik.dc.html": {
+   "x": 1419,
+   "y": 30349,
+   "w": 393,
+   "h": 852,
+   "title": "Konflik data · bandingkan isian",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-isian-gabungan.dc.html": {
+   "x": 1892,
+   "y": 30349,
+   "w": 393,
+   "h": 1554,
+   "title": "Satu isian, beberapa catatan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-batal-semua.dc.html": {
+   "x": 2365,
+   "y": 30349,
+   "w": 393,
+   "h": 852,
+   "title": "Batalkan seluruh isian",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-biaya-semua-gh.dc.html": {
+   "x": 2838,
+   "y": 30349,
+   "w": 393,
+   "h": 1436,
+   "title": "Belanja semua GH · pilihan batal",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-cadangan.dc.html": {
+   "x": 3311,
+   "y": 30349,
+   "w": 393,
+   "h": 1057,
+   "title": "Cadangan data",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "Ikon.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 866,
+   "title": "Ikon aplikasi: rilis dan uji",
+   "page": "serah"
+  },
+  "L-ringkas-panen.dc.html": {
+   "x": 0,
+   "y": 32266,
+   "w": 393,
+   "h": 852,
+   "title": "Ringkasan panen · musim berjalan",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-ringkas-panen-m1.dc.html": {
+   "x": 473,
+   "y": 32266,
+   "w": 393,
+   "h": 852,
+   "title": "Ringkasan panen · ada yang belum dinilai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jual-pembeli.dc.html": {
+   "x": 946,
+   "y": 32266,
+   "w": 393,
+   "h": 1871,
+   "title": "Penjualan · cari pembeli",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jual-pembeli-baru.dc.html": {
+   "x": 1419,
+   "y": 32266,
+   "w": 393,
+   "h": 1882,
+   "title": "Penjualan · pembeli baru, nomor sudah dipakai",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-jual-retail.dc.html": {
+   "x": 1892,
+   "y": 32266,
+   "w": 393,
+   "h": 1959,
+   "title": "Penjualan Retail · harga terakhir",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-bahan-pilih.dc.html": {
+   "x": 2365,
+   "y": 32266,
+   "w": 393,
+   "h": 852,
+   "title": "Bahan · pilih untuk dihapus",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-bahan-hapus.dc.html": {
+   "x": 2838,
+   "y": 32266,
+   "w": 393,
+   "h": 852,
+   "title": "Bahan · yang dipakai dilewati",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-semai-pindah.dc.html": {
+   "x": 3311,
+   "y": 32266,
+   "w": 393,
+   "h": 1075,
+   "title": "Mulai semai · tanggal pindah tanam",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-semai-musim.dc.html": {
+   "x": 0,
+   "y": 34588,
+   "w": 393,
+   "h": 1062,
+   "title": "Mulai semai · musim sudah ada, 2 varietas",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-semai-galat.dc.html": {
+   "x": 473,
+   "y": 34588,
+   "w": 393,
+   "h": 1155,
+   "title": "Mulai semai · populasi belum lengkap",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-panen-gh2.dc.html": {
+   "x": 946,
+   "y": 34588,
+   "w": 393,
+   "h": 1226,
+   "title": "Panen GH2 · dua varietas",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-nutrisi.dc.html": {
+   "x": 1419,
+   "y": 34588,
+   "w": 393,
+   "h": 1968,
+   "title": "Kegiatan · label dalam Liter",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-kegiatan-batas.dc.html": {
+   "x": 1892,
+   "y": 34588,
+   "w": 393,
+   "h": 1593,
+   "title": "Kegiatan · angka di luar batas",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-akun-galat.dc.html": {
+   "x": 2365,
+   "y": 34588,
+   "w": 393,
+   "h": 890,
+   "title": "Buat akun · nama memakai angka",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-gh-galat.dc.html": {
+   "x": 2838,
+   "y": 34588,
+   "w": 393,
+   "h": 852,
+   "title": "Tambah GH · nama hanya angka",
+   "page": "layar",
+   "is_interactive": true
+  },
+  "L-harga-ubah.dc.html": {
+   "x": 3311,
+   "y": 34588,
+   "w": 393,
+   "h": 852,
+   "title": "Tambah harga · pilih varietas dan kualitas",
+   "page": "layar",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "B-Beranda.dc.html",
+  "C-Beranda.dc.html",
+  "A-Catat.dc.html",
+  "B-Catat.dc.html",
+  "C-Catat.dc.html",
+  "IA.dc.html",
+  "Prototipe.dc.html",
+  "L-login.dc.html",
+  "L-login-salah.dc.html",
+  "L-login-luring.dc.html",
+  "L-login-sesi.dc.html",
+  "L-beranda.dc.html",
+  "L-beranda-memuat.dc.html",
+  "L-beranda-gagal.dc.html",
+  "L-beranda-luring.dc.html",
+  "L-beranda-beres.dc.html",
+  "L-beranda-gelap.dc.html",
+  "L-catat.dc.html",
+  "L-pengeluaran.dc.html",
+  "L-catat-gelap.dc.html",
+  "L-kegiatan-ukur.dc.html",
+  "L-kegiatan-galat.dc.html",
+  "L-kegiatan-ringkasan.dc.html",
+  "L-kegiatan-semprot.dc.html",
+  "L-buang.dc.html",
+  "L-kegiatan-ukur-gelap.dc.html",
+  "L-panen.dc.html",
+  "L-belanja.dc.html",
+  "L-belanja-ringkasan.dc.html",
+  "L-aset.dc.html",
+  "L-aset-banyak.dc.html",
+  "L-jual-kosong.dc.html",
+  "L-jual-isi.dc.html",
+  "L-jual-dp.dc.html",
+  "L-gh.dc.html",
+  "L-gh-pengaturan.dc.html",
+  "L-gh-kosong.dc.html",
+  "L-semai.dc.html",
+  "L-varietas.dc.html",
+  "L-riwayat.dc.html",
+  "L-riwayat-pengukuran.dc.html",
+  "L-riwayat-filter.dc.html",
+  "L-tren.dc.html",
+  "L-rekap.dc.html",
+  "L-penjualan-dp.dc.html",
+  "L-riwayat-dp.dc.html",
+  "L-keuangan.dc.html",
+  "L-keuangan-gelap.dc.html",
+  "L-laporan.dc.html",
+  "L-laporan-detail.dc.html",
+  "L-unduh.dc.html",
+  "L-kelola.dc.html",
+  "L-akun.dc.html",
+  "L-cek.dc.html",
+  "L-cek-detail.dc.html",
+  "L-cek-kosong.dc.html",
+  "Review.dc.html",
+  "Spesifikasi.dc.html",
+  "L-riwayat-detail.dc.html",
+  "L-riwayat-detail-ukur.dc.html",
+  "L-riwayat-detail-panen.dc.html",
+  "L-riwayat-batal.dc.html",
+  "L-musim.dc.html",
+  "L-musim-buat.dc.html",
+  "L-musim-hapus.dc.html",
+  "L-musim-ubah.dc.html",
+  "L-musim-tutup.dc.html",
+  "L-musim-selesai.dc.html",
+  "L-catat-tutup.dc.html",
+  "L-biaya-std.dc.html",
+  "L-biaya-std-ubah.dc.html",
+  "L-penjualan-isi.dc.html",
+  "L-pembeli.dc.html",
+  "L-pembeli-tambah.dc.html",
+  "L-pembeli-inuse.dc.html",
+  "L-pembeli-ubah.dc.html",
+  "L-pembeli-impor.dc.html",
+  "L-kelayakan-isi.dc.html",
+  "L-susut.dc.html",
+  "L-tanam.dc.html",
+  "L-antrean.dc.html",
+  "L-lampiran.dc.html",
+  "L-panen-2.dc.html",
+  "L-wizard-1.dc.html",
+  "L-akun-list.dc.html",
+  "L-akun-detail.dc.html",
+  "L-akun-reset.dc.html",
+  "L-akun-baru.dc.html",
+  "L-gh-ubah.dc.html",
+  "L-akun-hapus.dc.html",
+  "L-nonaktif-gh1.dc.html",
+  "L-nonaktif-gh2.dc.html",
+  "L-kelola-nonaktif.dc.html",
+  "L-hapus-gh.dc.html",
+  "L-master-bahan.dc.html",
+  "L-master-item.dc.html",
+  "L-master-inuse.dc.html",
+  "L-harga.dc.html",
+  "L-varietas-ubah.dc.html",
+  "L-salin.dc.html",
+  "L-jadwal.dc.html",
+  "L-jadwal-tambah.dc.html",
+  "L-jadwal-ubah.dc.html",
+  "L-target.dc.html",
+  "L-tren-target.dc.html",
+  "L-rekap-isi.dc.html",
+  "L-excel.dc.html",
+  "L-banding.dc.html",
+  "L-rekap-selesai.dc.html",
+  "L-kel-detail.dc.html",
+  "L-target-panen.dc.html",
+  "L-panen-selesai.dc.html",
+  "L-kel-selesai.dc.html",
+  "L-riwayat-tanggal.dc.html",
+  "L-riwayat-musim2.dc.html",
+  "L-cek-filter.dc.html",
+  "L-tren-isi.dc.html",
+  "L-tren-ppm.dc.html",
+  "L-tren-isi-gelap.dc.html",
+  "L-keuangan-musim2.dc.html",
+  "L-penjualan-cari.dc.html",
+  "L-musim-masuk.dc.html",
+  "L-musim-keluar.dc.html",
+  "L-antrean-ditolak.dc.html",
+  "L-konflik.dc.html",
+  "L-isian-gabungan.dc.html",
+  "L-batal-semua.dc.html",
+  "L-biaya-semua-gh.dc.html",
+  "L-cadangan.dc.html",
+  "Ikon.dc.html",
+  "L-ringkas-panen.dc.html",
+  "L-ringkas-panen-m1.dc.html",
+  "L-jual-pembeli.dc.html",
+  "L-jual-pembeli-baru.dc.html",
+  "L-jual-retail.dc.html",
+  "L-bahan-pilih.dc.html",
+  "L-bahan-hapus.dc.html",
+  "L-semai-pindah.dc.html",
+  "L-semai-musim.dc.html",
+  "L-semai-galat.dc.html",
+  "L-panen-gh2.dc.html",
+  "L-kegiatan-nutrisi.dc.html",
+  "L-kegiatan-batas.dc.html",
+  "L-akun-galat.dc.html",
+  "L-gh-galat.dc.html",
+  "L-harga-ubah.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Beranda · A, B, C",
+   "kind": "title1",
+   "maxW": 1339,
+   "page": "eksplorasi"
+  },
+  "t2": {
+   "x": 0,
+   "y": 1880,
+   "text": "Catat terbuka · A, B, C",
+   "kind": "title1",
+   "maxW": 1339,
+   "page": "eksplorasi"
+  },
+  "pp": {
+   "x": 907,
+   "y": 0,
+   "w": 360,
+   "text": "Tekan Play pada artboard untuk mencoba.\nPanel kanan: 23 skenario, layar tambahan 14 dan 15 Des, tema gelap, simulasi luring, sesi berakhir dan mulai ulang data.\nData simulasi, tidak terhubung ke database.",
+   "page": "prototipe",
+   "fill": "green"
+  },
+  "l0": {
+   "x": 0,
+   "y": 0,
+   "text": "Masuk",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l1": {
+   "x": 0,
+   "y": 1215,
+   "text": "Beranda",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l2": {
+   "x": 0,
+   "y": 3467,
+   "text": "Catat",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l3": {
+   "x": 0,
+   "y": 4682,
+   "text": "Kegiatan dan pengukuran",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l4": {
+   "x": 0,
+   "y": 7082,
+   "text": "Panen, pengeluaran dan penjualan",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l5": {
+   "x": 0,
+   "y": 10072,
+   "text": "Detail greenhouse",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l6": {
+   "x": 0,
+   "y": 11770,
+   "text": "Riwayat",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l7": {
+   "x": 0,
+   "y": 13733,
+   "text": "Keuangan dan laporan",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "l8": {
+   "x": 0,
+   "y": 16346,
+   "text": "Kelola dan cek catatan",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "ln0": {
+   "x": 0,
+   "y": 18353,
+   "text": "Musim dan biaya standar",
+   "kind": "title1",
+   "maxW": 5400,
+   "page": "layar"
+  },
+  "ln1": {
+   "x": 0,
+   "y": 20033,
+   "text": "Penjualan, kelayakan dan lainnya",
+   "kind": "title1",
+   "maxW": 5400,
+   "page": "layar"
+  },
+  "lm0": {
+   "x": 0,
+   "y": 22047,
+   "text": "Varietas, greenhouse dan akun",
+   "kind": "title1",
+   "maxW": 5400,
+   "page": "layar"
+  },
+  "lm1": {
+   "x": 0,
+   "y": 24074,
+   "text": "Data master, jadwal dan evaluasi",
+   "kind": "title1",
+   "maxW": 5400,
+   "page": "layar"
+  },
+  "lp0": {
+   "x": 0,
+   "y": 25745,
+   "text": "Panen: target, progres dan selesai",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "lp1": {
+   "x": 0,
+   "y": 27191,
+   "text": "Filter, tren dan grafik penjualan",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "lp2": {
+   "x": 0,
+   "y": 30126,
+   "text": "Anggota musim, catatan ditolak dan cadangan",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "lp3": {
+   "x": 0,
+   "y": 32043,
+   "text": "Ringkasan musim, pembeli, harga terakhir, bahan dan pindah tanam",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  },
+  "lp4": {
+   "x": 0,
+   "y": 34365,
+   "text": "Revisi terakhir 15 Des: semai, label Liter dan batas isian",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "layar"
+  }
+ },
+ "designSystems": []
+}

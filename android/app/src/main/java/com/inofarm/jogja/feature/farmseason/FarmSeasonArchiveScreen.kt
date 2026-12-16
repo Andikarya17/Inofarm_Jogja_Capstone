@@ -1,32 +1,17 @@
 package com.inofarm.jogja.feature.farmseason
 
+import com.inofarm.jogja.core.design.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.network.ExportFile
 import com.inofarm.jogja.core.network.SeasonExportTransport
 import com.inofarm.jogja.core.session.FinanceSession
-import com.inofarm.jogja.feature.FarmInfoNote
-import com.inofarm.jogja.feature.Notice
 import com.inofarm.jogja.feature.auth.userMessage
 import com.inofarm.jogja.feature.financehome.writeExportFile
 import com.inofarm.jogja.feature.rememberShellBar
@@ -67,10 +52,14 @@ internal data class ArchiveView(
     val copyNumber: Int,
     /** Uang keluar nyata; null on a copy written before Fase 3, which then shows no card. */
     val spending: ArchiveSpending?,
+    /** Greenhouses of the season, and the season's own totals as the report page shows them. */
+    val houses: List<String> = emptyList(),
+    val saleable: BigDecimal = BigDecimal.ZERO, val defective: BigDecimal = BigDecimal.ZERO, val unknown: BigDecimal = BigDecimal.ZERO,
+    val saleFacts: List<ArchiveLine> = emptyList(), val costFacts: List<ArchiveLine> = emptyList(),
 ) {
     companion object {
         private val ACTIVITY_LABELS = linkedMapOf("measurement" to "Pengukuran EC/PPM", "nutrition" to "Nutrisi", "spray" to "Penyemprotan",
-            "stage" to "Stadia/Fase", "general" to "Pekerjaan umum")
+            "stage" to "Stadia atau fase", "general" to "Pekerjaan umum")
 
         fun from(archive: JSONObject): ArchiveView {
             val snapshot = archive.getJSONObject("snapshot")
@@ -120,6 +109,10 @@ internal data class ArchiveView(
                     warnings?.optJSONArray("unsold").objects().map { UnsoldStock.from(it).let { stock -> "${stock.name} · ${stock.text()} buah belum terjual" } },
                 closeNotes = if (snapshot.isNull("close_notes")) null else snapshot.optString("close_notes").takeIf { it.isNotBlank() },
                 copyNumber = archive.optInt("copy_number", 1),
+                houses = snapshot.optJSONArray("greenhouses").objects().map { it.optString("name") }.filter { it.isNotBlank() }.ifEmpty { byGreenhouse.map { it.optString("name") } },
+                saleable = decimal(totals, "saleable_kg"), defective = decimal(totals, "defective_kg"), unknown = unknown,
+                saleFacts = listOf(ArchiveLine("Total penjualan lunas", FarmFormat.money(sales.optString("amount"))), ArchiveLine("Buah terjual", FarmFormat.kg(sales.optString("kg"))), ArchiveLine("Transaksi", sales.optInt("count").toString())),
+                costFacts = listOf(ArchiveLine("Biaya tetap", money(farm, "fc")), ArchiveLine("Biaya variabel", money(farm, "vc")), ArchiveLine("Total biaya musim", money(farm, "tc"))),
                 spending = snapshot.optJSONObject("spending")?.let { spent ->
                     val sums = spent.getJSONObject("totals")
                     ArchiveSpending(
@@ -206,109 +199,15 @@ internal fun FarmSeasonArchiveScreen(session: FinanceSession, ticket: Long, repo
         }
     }
 
-    // The copy number before the date: the shell bar keeps one line, and the date is also in the report itself.
-    val subtitle = view?.let { "${it.seasonName} · Salinan ke-${it.copyNumber} · ${it.closedAt}" }
-    val inBar = rememberShellBar("Laporan musim", subtitle, backLabel, "farm-season-archive-back", onBack = onBack)
-    Column(Modifier.fillMaxWidth().testTag("farm-season-archive-screen")) {
-        if (!inBar) Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).padding(horizontal = FarmSpace.Tiny), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack, Modifier.testTag("farm-season-archive-back")) { FarmControlIcon(FarmIcon.ChevronLeft, backLabel) }
-            Column(Modifier.weight(1f).padding(vertical = FarmSpace.Small)) {
-                Text("Laporan musim", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp), fontWeight = FontWeight.Bold)
-                subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            }
-        }
-        // Inside the shell the content area already has the page gutter.
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (inBar) 0.dp else FarmSpace.Page)
-            .padding(top = FarmSpace.Tiny, bottom = FarmSpace.Section),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val shown = view
-            when {
-                shown != null -> {
-                    FarmInfoNote("Angka di halaman ini disimpan saat musim ditutup dan tidak berubah, walaupun musim dibuka kembali dan dikoreksi.")
-                    // The only way back to a closed season's page once it was left: Buka kembali lives there.
-                    if (onOpenSeason != null && shown.farmSeasonId.isNotBlank()) FarmRecordCard(Modifier.testTag("farm-season-archive-open-season")) {
-                        FarmActionRow("Buka halaman musim", "Lihat musim ini atau buka kembali untuk koreksi", FarmIcon.Calendar) { onOpenSeason(shown.farmSeasonId) }
-                    }
-                    FrozenCard("Panen", shown.harvest, shown.harvestTotal, "farm-season-archive-harvest")
-                    FrozenCard("Penjualan", shown.sales, shown.salesTotal, "farm-season-archive-sales")
-                    FrozenCard("Biaya standar", shown.costs, shown.costTotal, "farm-season-archive-costs")
-                    shown.spending?.let {
-                        FrozenCard("Uang keluar nyata", it.lines, it.total, "farm-season-archive-spending",
-                            note = "Pembanding saja. Angka resmi musim memakai biaya standar di atas.", besides = it.besides)
-                    }
-                    FrozenCard("Kegiatan tercatat", shown.activities.ifEmpty { listOf(ArchiveLine("Belum ada kegiatan tercatat", "0")) }, null, "farm-season-archive-activities")
-                    ClosingNote(shown)
-                    downloadFailure?.let { Notice(it, true) }
-                    DownloadButton("Unduh PDF laporan", downloading, "pdf", "farm-season-archive-download-pdf", ::download)
-                    DownloadButton("Unduh Excel", downloading, "xlsx", "farm-season-archive-download", ::download)
-                }
-                failure != null -> FarmEmptyState(FarmIcon.Report, "Salinan belum bisa dibuka", failure.orEmpty(), tone = FarmTone.Amber,
-                    action = "Coba lagi" to { failure = null; attempt++ }, actionTag = "farm-season-archive-retry")
-                else -> Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "Memuat salinan" }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    repeat(3) { Box(Modifier.fillMaxWidth().height(140.dp).background(MaterialTheme.colorScheme.surfaceVariant, FarmShape.Card)) }
-                }
-            }
-        }
+    rememberShellBar(view?.let { "Laporan ${it.seasonName}" } ?: "Laporan musim", null, backLabel, "farm-season-archive-back", onBack = onBack)
+    val shown = view
+    when {
+        shown != null -> ReportPage(shown, downloading, downloadFailure, ::download, onOpenSeason?.takeIf { shown.farmSeasonId.isNotBlank() }?.let { open -> { open(shown.farmSeasonId) } })
+        failure != null -> Column { BotanicalBanner(failure.orEmpty(), BannerTone.Bad, title = "Salinan belum bisa dibuka"); BotanicalLink("Coba lagi", "farm-season-archive-retry") { failure = null; attempt++ } }
+        else -> FarmSkeleton("Memuat salinan…", tag = "farm-season-archive-loading") { repeat(3) { SkeletonBlock(160.dp) } }
     }
     result?.let { (kind, text) ->
-        AlertDialog(onDismissRequest = { result = null }, containerColor = MaterialTheme.colorScheme.surface, title = { Text("Unduh $kind") },
-            text = { Text(text, Modifier.testTag("farm-season-archive-result")) },
-            confirmButton = { TextButton({ result = null }, Modifier.heightIn(min = FarmSpace.Touch)) { Text("Tutup") } })
-    }
-}
-
-/** The archive's outlined download button; while any file is being fetched both wait, and the pressed one says so. */
-@Composable
-private fun DownloadButton(label: String, downloading: String?, format: String, tag: String, onClick: (String) -> Unit) {
-    OutlinedButton({ onClick(format) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag), enabled = downloading == null,
-        shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-        if (downloading != format) { Box(Modifier.size(18.dp)) { FarmControlIcon(FarmIcon.Download, null) }; Spacer(Modifier.width(8.dp)) }
-        Text(if (downloading == format) "Menyiapkan…" else label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-/** Mockup `.card.cp`: title, an optional muted note, muted label rows, a divider and the bold total, then rows outside the total. */
-@Composable
-private fun FrozenCard(title: String, lines: List<ArchiveLine>, total: ArchiveLine?, tag: String, note: String? = null,
-                       besides: List<ArchiveLine> = emptyList()) {
-    val colors = MaterialTheme.colorScheme
-    Surface(Modifier.farmCardShadow().fillMaxWidth().testTag(tag), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
-        Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.Bold)
-            note?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant) }
-            lines.forEach { LineRow(it, colors.onSurfaceVariant, bold = false) }
-            total?.let {
-                HorizontalDivider(color = colors.surfaceVariant)
-                LineRow(it, colors.onSurface, bold = true)
-            }
-            // Figures shown next to the total but not summed into it.
-            if (besides.isNotEmpty()) HorizontalDivider(color = colors.surfaceVariant)
-            besides.forEach { LineRow(it, colors.onSurfaceVariant, bold = false) }
-        }
-    }
-}
-
-@Composable
-private fun LineRow(line: ArchiveLine, labelColor: androidx.compose.ui.graphics.Color, bold: Boolean) {
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        Text(line.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), color = labelColor)
-        Text(line.value, style = (if (bold) MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp) else MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp))
-            .copy(fontFeatureSettings = "tnum"), fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Bold)
-    }
-}
-
-/** Mockup `.note.warn`: what the close-check warned about when the season closed, and the closing note. */
-@Composable
-private fun ClosingNote(view: ArchiveView) {
-    if (view.warnings.isEmpty() && view.closeNotes == null) return
-    val (surface, ink) = if (view.warnings.isEmpty()) MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurface else farmToneColors(FarmTone.Amber)
-    Column(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
-        .testTag("farm-season-archive-warnings").semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (view.warnings.isEmpty()) "Catatan penutupan" else "Peringatan saat ditutup", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-            fontWeight = FontWeight.Bold, color = ink)
-        view.warnings.forEach { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp), color = ink) }
-        view.closeNotes?.let { Text(if (view.warnings.isEmpty()) it else "Catatan: $it", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp), color = ink) }
+        val file = text.substringAfter(" tersimpan: ", "").ifBlank { null }
+        BotanicalSheet(false, { result = null }) { DownloadBody(kind, file, if (file == null) text else "Tersimpan di lokasi yang Anda pilih", { result = null }) }
     }
 }

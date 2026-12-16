@@ -1,291 +1,310 @@
 package com.inofarm.jogja.feature.customers
 
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.design.*
+import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
+import com.inofarm.jogja.core.design.BotanicalType as Type
 import com.inofarm.jogja.core.session.FinanceSession
-import com.inofarm.jogja.feature.FarmFormBar
-import com.inofarm.jogja.feature.FinanceField
-import com.inofarm.jogja.feature.Notice
+import com.inofarm.jogja.feature.ShellBleed
+import com.inofarm.jogja.feature.admin.DeleteOutcome
 import com.inofarm.jogja.feature.auth.userMessage
+import com.inofarm.jogja.feature.financehome.ButtonPair
+import com.inofarm.jogja.feature.history.BotanicalLinkRow
+import com.inofarm.jogja.feature.history.BotanicalOverline
+import com.inofarm.jogja.feature.sales.BuyerTypes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
-/** Buyer list with per-buyer totals (the accumulation Inofarm asked for) and the Excel import entry point. */
+internal val BuyerKinds = listOf("consumer", "retail", "partner")
+
+@Composable
+private fun kindLook(type: String) = botanical.run { when (type) { "consumer" -> Triple(Glyph.User, sky, onSky); "retail" -> Triple(Glyph.Receipt, honey, onHoney); else -> Triple(Glyph.Orang, sage, ink) } }
+
+internal fun Customer.note() = listOf(whatsappDisplay ?: "Tanpa WhatsApp", if (purchases == 0) "belum ada transaksi" else "$purchases transaksi").joinToString(" · ")
+
+/** Pembeli (064): every buyer by type, found by name or number. */
+@Composable
+internal fun BuyerPage(rows: List<Customer>?, query: String, error: String?, search: (String) -> Unit, add: () -> Unit, import: () -> Unit, open: (Customer) -> Unit, retry: () -> Unit) {
+    val c = botanical
+    Column(Modifier.fillMaxSize().testTag("customers-page").verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        ButtonPair({ BotanicalButton("Tambah", "customers-add", modifier = it, icon = Glyph.Plus, compact = true, click = add) }, { BotanicalButton("Impor Excel", "customers-import", modifier = it, icon = Glyph.Down, outline = true, compact = true, click = import) })
+        Spacer(Modifier.height(14.dp))
+        BotanicalField("Cari pembeli", query, search, "customers-search", placeholder = "Nama atau nomor WhatsApp")
+        error?.let { Spacer(Modifier.height(12.dp)); BotanicalBanner(it, BannerTone.Bad); BotanicalLink("Coba lagi", "customers-retry", click = retry) }
+        when {
+            rows == null && error == null -> FarmSkeleton("Memuat pembeli…", Modifier.padding(top = 18.dp), tag = "customers-loading") { SkeletonRows(4, 72.dp) }
+            rows.orEmpty().isEmpty() && error == null -> { Spacer(Modifier.height(12.dp)); BotanicalPanel {
+                if (query.isBlank()) BotanicalEmpty(Glyph.Orang, "Belum ada pembeli", "Tambah satu per satu, impor dari Excel, atau catat penjualan dengan pembeli baru.", bg = c.honey, ink = c.onHoney)
+                else BotanicalEmpty(Glyph.Orang, "Tidak ada pembeli yang cocok", "Periksa ejaan nama atau nomornya, atau tambah sebagai pembeli baru.", bg = c.honey, ink = c.onHoney) } }
+        }
+        BuyerKinds.forEach { type ->
+            val own = rows.orEmpty().filter { it.type == type }
+            if (own.isNotEmpty()) {
+                val (icon, bg, ink) = kindLook(type)
+                BotanicalOverline(BuyerTypes.label(type))
+                BotanicalPanel { own.forEachIndexed { i, buyer -> if (i > 0) HorizontalDivider(color = c.outline)
+                    BotanicalLinkRow(buyer.name, buyer.note(), icon, bg, ink, "customer-row-${buyer.id}", badge = "Nonaktif".takeUnless { buyer.active }) { open(buyer) } } }
+            }
+        }
+        BotanicalHint("Ketuk pembeli untuk mengubah, menonaktifkan atau menghapus. Perorangan memakai harga tetap dari Kelola. Retail menawar per transaksi. Mitra memakai grade A, B atau C.", Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp))
+    }
+}
+
+/** A buyer while it is typed; [id] is null for a new one. */
+internal data class BuyerDraft(val id: String?, val name: String, val whatsapp: String, val type: String)
+
+internal object BuyerRules {
+    private val allowed = setOf(' ', '.', ',', '&', '(', ')', '\'', '-')
+    /** Names of people and shops carry no digits (revisi pemilik 15 Des 2026). */
+    fun nameError(name: String): String? = when {
+        name.isBlank() -> "Isi nama pembeli."
+        name.any(Char::isDigit) -> "Nama tidak boleh memakai angka."
+        name.any { !it.isLetter() && it !in allowed } -> "Nama hanya boleh huruf, spasi dan tanda baca biasa."
+        name.count(Char::isLetter) < 2 -> "Nama minimal 2 huruf."
+        name.trim().length > 200 -> "Nama maksimal 200 karakter."
+        else -> null
+    }
+    /** Digits counted with 62: 0812, +62 812 and 62812 are the same number. */
+    fun digits(raw: String): String = raw.filter(Char::isDigit).let { if (it.startsWith("0")) "62" + it.drop(1) else it }
+    fun phoneError(raw: String): String? = when {
+        raw.isBlank() -> null
+        raw.any { !it.isDigit() && it !in "+ -" } -> "Nomor hanya boleh angka, spasi, tanda + dan tanda hubung."
+        digits(raw).length !in 10..14 -> "Nomor WhatsApp 10 sampai 14 angka."
+        com.inofarm.jogja.feature.sales.WhatsappNumber.normalize(raw) == null -> "Nomor WhatsApp mulai dengan 08 atau 62."
+        else -> null
+    }
+}
+
+/** Tambah pembeli and Ubah pembeli (065, 066), with the same fields read back before anything is sent. */
+@Composable
+internal fun BuyerSheetBody(draft: BuyerDraft, stored: Customer?, reviewing: Boolean, checked: Boolean, busy: Boolean, message: String?, close: () -> Unit, edit: (BuyerDraft) -> Unit, review: () -> Unit, back: () -> Unit, save: () -> Unit,
+    toggle: () -> Unit = {}, delete: () -> Unit = {}) {
+    val c = botanical
+    val title = if (draft.id == null) "Tambah pembeli" else "Ubah pembeli"
+    BotanicalSheetBody(if (reviewing) "Ringkasan pembeli" else title, "customer-sheet", "customer-close", !busy, close) {
+        message?.let { BotanicalBanner(it, BannerTone.Bad) }
+        if (reviewing) {
+            BotanicalKv(listOf(KvRow("Nama", draft.name.trim()), KvRow("Nomor WhatsApp", draft.whatsapp.trim().ifBlank { "Tidak diisi" }), KvRow("Jenis", BuyerTypes.label(draft.type))))
+            ButtonPair({ BotanicalButton("Ubah", "customer-edit", !busy, it, outline = true, compact = true, click = back) }, { BotanicalButton(if (busy) "Menyimpan…" else "Simpan", "customer-confirm", !busy, it, Glyph.Check, compact = true, click = save) })
+            return@BotanicalSheetBody
+        }
+        // Digits in a name show at once; an empty name waits for Simpan.
+        val nameError = BuyerRules.nameError(draft.name)?.takeIf { checked || draft.name.any(Char::isDigit) && draft.name != stored?.name }
+        val phoneError = BuyerRules.phoneError(draft.whatsapp)?.takeIf { checked }
+        BotanicalField("Nama pembeli", draft.name, { edit(draft.copy(name = it.take(200))) }, "customer-name", placeholder = "Contoh: Toko Buah D", enabled = !busy, error = nameError)
+        BotanicalField("Nomor WhatsApp", draft.whatsapp, { edit(draft.copy(whatsapp = it.take(40))) }, "customer-whatsapp", optional = true, placeholder = "0812-3456-7890", enabled = !busy, error = phoneError, hint = "Hanya terlihat oleh pengelola.",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BotanicalLabel("Jenis")
+            val chips: @Composable (Modifier) -> Unit = { m -> BuyerKinds.forEach { type -> BotanicalChip(BuyerTypes.label(type), "customer-type-$type", draft.type == type, !busy, modifier = m) { edit(draft.copy(type = type)) } } }
+            if (LocalDensity.current.fontScale > 1.3f) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips(Modifier.fillMaxWidth()) }
+            else Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips(Modifier.weight(1f)) }
+            if (stored != null && stored.purchases > 0) BotanicalHint("Sudah ada ${stored.purchases} transaksi. Nama baru ikut tampil di transaksi lama.", Modifier.padding(top = 4.dp))
+        }
+        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BotanicalButton("Simpan pembeli", "customer-save", !busy, Modifier.fillMaxWidth(), compact = true, click = review)
+            if (stored != null) ButtonPair({ BotanicalButton(if (stored.active) "Nonaktifkan" else "Aktifkan lagi", "customer-toggle", !busy, it, outline = true, compact = true, click = toggle) },
+                { BotanicalButton("Hapus permanen", "customer-delete", !busy, it, outline = true, danger = true, compact = true, click = delete) })
+        }
+    }
+}
+
+/** One row of the import preview: [state] is "baru", "sudah ada" or the server's reason. */
+internal class ImportLine(val name: String, val whatsapp: String?, val type: String, val state: String, val reason: String = "")
+
+/** Impor pembeli (068): pick a file, see what the server makes of it, then import the new rows. */
+@Composable
+internal fun ImportSheetBody(file: String?, lines: List<ImportLine>?, needsType: Boolean, type: String, busy: Boolean, message: String?, close: () -> Unit, pick: () -> Unit, pickType: (String) -> Unit, run: () -> Unit) {
+    val c = botanical
+    BotanicalSheetBody("Impor pembeli", "customer-import-sheet", "import-close", !busy, close) {
+        message?.let { BotanicalBanner(it, BannerTone.Bad) }
+        if (file == null || lines == null) {
+            Text("Berkas .xlsx atau .csv dengan kolom Nama, Jenis (Perorangan, Retail, Mitra) dan WhatsApp. WhatsApp boleh kosong. Baris yang nomornya sudah ada dilewati.", style = Type.note, color = c.muted)
+            BotanicalButton(if (busy) "Membaca berkas…" else "Pilih berkas", "import-pick", !busy, Modifier.fillMaxWidth(), Glyph.Doc, compact = true, click = pick)
+            return@BotanicalSheetBody
+        }
+        if (needsType) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BotanicalLabel("Jenis untuk semua baris")
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { BuyerKinds.forEach { BotanicalChip(BuyerTypes.label(it), "import-type-$it", it == type, !busy) { pickType(it) } } }
+            BotanicalHint("Berkas ini tidak punya kolom Jenis.")
+        }
+        val fresh = lines.count { it.state == "baru" }; val known = lines.count { it.state == "sudah ada" }; val wrong = lines.size - fresh - known
+        val shape = RoundedCornerShape(22.dp)
+        Column(Modifier.fillMaxWidth().border(1.dp, c.outline, shape).padding(17.dp)) {
+            Text(file, style = Type.action, color = c.ink)
+            Text(listOfNotNull("${lines.size} baris", "$fresh baru", "$known sudah ada", "$wrong perlu diperbaiki".takeIf { wrong > 0 }).joinToString(" · "), Modifier.padding(top = 2.dp, bottom = 8.dp), style = Type.note, color = c.muted)
+            // New rows first, then what will not be imported; a long file shows its first rows.
+            val shown = lines.sortedBy { when (it.state) { "baru" -> 1; "sudah ada" -> 2; else -> 0 } }.take(30)
+            shown.forEachIndexed { i, line -> if (i > 0) HorizontalDivider(color = c.outline)
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val good = line.state == "baru"
+                    Column(Modifier.weight(1f)) {
+                        Text(line.name.ifBlank { "Tanpa nama" }, style = Type.kv, color = if (good) c.ink else c.muted)
+                        if (line.state != "sudah ada") Text(if (good) line.whatsapp ?: "Tanpa WhatsApp" else line.reason, style = Type.caption, color = if (good) c.muted else c.error)
+                    }
+                    Text(if (good) "${BuyerTypes.label(line.type)} · baru" else if (line.state == "sudah ada") "dilewati, sudah ada" else "tidak diimpor", style = Type.kvValue, color = if (good) c.ink else c.muted, textAlign = TextAlign.End)
+                }
+            }
+            if (lines.size > shown.size) BotanicalHint("${lines.size - shown.size} baris lain tidak ditampilkan.")
+        }
+        BotanicalButton(if (busy) "Mengimpor…" else if (fresh == 0) "Tidak ada pembeli baru" else "Impor $fresh pembeli", "import-run", !busy && fresh > 0, Modifier.fillMaxWidth(), compact = true, click = run)
+    }
+}
+
+/** The manager's buyers, wired to the server: buyers are farm-wide and need a connection. */
 @Composable internal fun CustomerListScreen(session: FinanceSession, ticket: Long, repository: CustomerRepository, onBack: () -> Unit) {
-    var type by rememberSaveable { mutableStateOf("consumer") }
+    val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var rows by remember { mutableStateOf<List<Customer>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var importing by rememberSaveable { mutableStateOf(false) }
-    var reload by remember { mutableStateOf(0) }
-    var showInactive by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Customer?>(null) }
-    if (importing) { CustomerImportScreen(session, ticket, repository, type) { importing = false; reload++ }; return }
-    LaunchedEffect(type, query, reload, showInactive) {
-        delay(250); rows = null
-        runCatching { repository.search(session, ticket, type, query, 100, includeInactive = showInactive) }.onSuccess { rows = it; error = null }.onFailure { rows = emptyList(); error = userMessage(it) }
-    }
-    editing?.let { customer -> CustomerEditSheet(session, ticket, repository, customer, onDone = { editing = null; reload++ }, onDismiss = { editing = null }) }
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize()) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = FarmSpace.Small, bottom = FarmSpace.Medium),
-        verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        // Mockup Pembeli: back chevron, title with "Dipilih di form penjualan", the buyer types as a cream segmented control.
-        Row(Modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("customers-back")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali ke Keuangan") }
-            Column(Modifier.weight(1f)) {
-                Text("Daftar pembeli", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
-                Text("Dipilih di form penjualan", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant)
-            }
-        }
-        FarmSegmentedTabs(listOf("consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra"), type, { type = it }, tagPrefix = "customers-type-",
-            equalWidth = true, lifted = true)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().farmShadow(RoundedCornerShape(13.dp), listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)), colors.surface)
-            .testTag("customers-search"), singleLine = true, placeholder = { Text("Cari nama atau nomor WhatsApp") },
-            leadingIcon = { FarmControlIcon(FarmIcon.Search, null) }, shape = RoundedCornerShape(13.dp),
-            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface, focusedContainerColor = colors.surface,
-                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = colors.primary))
-        // Deactivated buyers leave the sale picker; the list can still show them to turn them back on.
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(showInactive, role = Role.Switch) { showInactive = it }
-            .heightIn(min = FarmSpace.Touch).testTag("customers-show-inactive"), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tampilkan nonaktif", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            Switch(showInactive, onCheckedChange = null)
-        }
-        error?.let { Notice("Daftar pembeli butuh koneksi. $it", true) }
-        when (val list = rows) {
-            null -> com.inofarm.jogja.core.design.FarmSkeleton("Memuat pembeli…", tag = "customers-loading") {
-                com.inofarm.jogja.core.design.SkeletonBlock(64.dp * 4)
-            }
-            else -> if (list.isEmpty()) Text(if (query.isBlank()) "Belum ada pembeli. Impor dari Excel, atau catat penjualan dengan pembeli baru." else "Tidak ada pembeli yang cocok.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            else Surface(Modifier.fillMaxWidth().farmCardShadow(), shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
-                Column {
-                    val (tileIcon, tileTone) = when (type) { "partner" -> FarmIcon.Truck to FarmTone.Sales; "retail" -> FarmIcon.Store to FarmTone.Info
-                        else -> FarmIcon.Account to FarmTone.Amber }
-                    list.forEachIndexed { index, c ->
-                        if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Ubah pembeli") { editing = c }
-                            .semantics(mergeDescendants = true) {}.testTag("customer-row-${c.id}").padding(horizontal = FarmSpace.Large, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            FarmIconTile(tileIcon, tone = tileTone)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(c.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
-                                Text(listOf(c.whatsappDisplay ?: "Tanpa WhatsApp", if (c.purchases == 0) (if (c.source == "import") "dari impor, belum ada transaksi" else "belum ada transaksi")
-                                    else "${c.purchases} transaksi").joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant)
-                            }
-                            if (!c.active) FarmStatusChip("Nonaktif", tone = FarmTone.Muted)
-                            if (c.purchases > 0) Text(com.inofarm.jogja.feature.financehome.kg(java.math.BigDecimal(c.totalKg)),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    // Buyers are added from the sale form; this page imports a list. The import is the bar's one action.
-    val dark = LocalFarmTheme.current.dark
-    Surface(Modifier.layout { measurable, constraints ->
-        val bleed = FarmSpace.Page.roundToPx()
-        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed * 2, minWidth = constraints.maxWidth + bleed * 2))
-        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
-    }.then(if (dark) Modifier else Modifier.farmShadow(androidx.compose.ui.graphics.RectangleShape, listOf(FarmShadowLayer((-6).dp, 18.dp, 0.08f)), colors.surface)),
-        color = colors.surface) {
-        Button({ importing = true }, Modifier.fillMaxWidth().padding(start = FarmSpace.Page, end = FarmSpace.Page, top = 12.dp, bottom = 18.dp)
-            .heightIn(min = 52.dp).testTag("customers-import"), shape = RoundedCornerShape(16.dp)) {
-            FarmControlIcon(FarmIcon.Upload, null); Spacer(Modifier.width(8.dp)); Text("Impor dari Excel", fontWeight = FontWeight.Bold)
-        }
-    }
-    }
-}
-
-/**
- * Ubah pembeli (2 Dec 2026): name, WhatsApp and type with Simpan; Nonaktifkan / Aktifkan lagi; Hapus for a buyer no sale
- * names. Every action waits for the server; a refused delete says the buyer is on a sale and leaves Nonaktifkan.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun CustomerEditSheet(session: FinanceSession, ticket: Long, repository: CustomerRepository, customer: Customer,
-                                          onDone: () -> Unit, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var name by rememberSaveable(customer.id) { mutableStateOf(customer.name) }
-    var whatsapp by rememberSaveable(customer.id) { mutableStateOf(customer.whatsappDisplay.orEmpty()) }
-    var type by rememberSaveable(customer.id) { mutableStateOf(customer.type) }
+    var reload by remember { mutableIntStateOf(0) }
+    var draft by remember { mutableStateOf<BuyerDraft?>(null) }
+    var stored by remember { mutableStateOf<Customer?>(null) }
+    var reviewing by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var askDelete by remember { mutableStateOf(false) }
-    var refusal by remember { mutableStateOf<com.inofarm.jogja.feature.admin.DeleteOutcome.InUse?>(null) }
-    var deleteFailure by remember { mutableStateOf<String?>(null) }
-    fun save(active: Boolean) {
+    var message by remember { mutableStateOf<String?>(null) }
+    var ask by remember { mutableStateOf("") }
+    var usedBy by remember { mutableIntStateOf(0) }
+    var importing by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onBack)
+    LaunchedEffect(query, reload) {
+        if (query.isNotBlank()) delay(250)
+        try {
+            rows = coroutineScope { BuyerKinds.map { type -> async { repository.search(session, ticket, type, query, 100, includeInactive = true) } }.awaitAll() }.flatten().sortedBy { !it.active }
+            error = null
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) { error = "Daftar pembeli butuh koneksi. ${userMessage(failure)}" }
+    }
+    fun start(buyer: Customer?) { stored = buyer; draft = BuyerDraft(buyer?.id, buyer?.name.orEmpty(), buyer?.whatsappDisplay.orEmpty(), buyer?.type ?: "retail"); reviewing = false; checked = false; message = null }
+    fun close() { draft = null; stored = null; ask = "" }
+    fun act(work: suspend () -> Unit) {
         if (busy) return
-        busy = true; error = null
+        busy = true; message = null
         scope.launch {
-            try { repository.update(session, ticket, customer, name, whatsapp, type, active); onDone() }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (failure: Exception) { error = userMessage(failure) }
+            try { work() } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { message = if (failure is java.io.IOException) "Tidak ada koneksi. Isian tetap di layar; coba lagi." else userMessage(failure); reviewing = false }
             finally { busy = false }
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface, shape = FarmShape.Sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large)
-            .testTag("customer-sheet"), verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Text("Ubah pembeli", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), fontWeight = FontWeight.Bold)
-            error?.let { Notice(it, true) }
-            FinanceField("Nama", name, { name = it }, "customer-name", enabled = !busy)
-            FinanceField("Nomor WhatsApp", whatsapp, { whatsapp = it }, "customer-whatsapp", keyboard = androidx.compose.ui.text.input.KeyboardType.Phone,
-                hint = "Kosongkan bila tidak ada", enabled = !busy)
-            FarmSegmentedTabs(listOf("consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra"), type, { if (!busy) type = it },
-                tagPrefix = "customer-type-", equalWidth = true)
-            Button(onClick = { save(customer.active) }, enabled = !busy && name.isNotBlank(), shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customer-save")) {
-                com.inofarm.jogja.core.design.FarmButtonLabel("Simpan", busy)
-            }
-            OutlinedButton(onClick = { save(!customer.active) }, enabled = !busy, shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("customer-toggle")) {
-                Text(if (customer.active) "Nonaktifkan" else "Aktifkan lagi", color = MaterialTheme.colorScheme.onSurface)
-            }
-            if (customer.active) Text("Pembeli nonaktif tidak muncul di form penjualan baru, tetapi tetap ada di penjualan lama.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { refusal = null; deleteFailure = null; askDelete = true }, enabled = !busy,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("customer-delete")) {
-                FarmControlIcon(FarmIcon.Trash, null); Spacer(Modifier.width(FarmSpace.Small)); Text("Hapus pembeli", fontWeight = FontWeight.SemiBold)
-            }
+    // One id per open form, so saving again after a lost answer does not add the buyer twice.
+    val newId = remember(draft == null) { UUID.randomUUID().toString() }
+    Column(with(ShellBleed) { Modifier.bleed(LocalShellInset.current) }.fillMaxSize()) {
+        BotanicalTop("Pembeli", onBack, "customers-back")
+        done?.let { BotanicalBanner(it, BannerTone.Ok, Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp)) }
+        BuyerPage(rows, query, error, { query = it }, { done = null; start(null) }, { done = null; importing = true }, { done = null; start(it) }, { reload++ })
+    }
+    draft?.let { typed ->
+        val old = stored
+        BotanicalSheet(busy, ::close) { BuyerSheetBody(typed, old, reviewing, checked, busy, message, ::close, { draft = it }, {
+            checked = true
+            if ((BuyerRules.nameError(typed.name) == null || typed.name == old?.name) && BuyerRules.phoneError(typed.whatsapp) == null) { message = null; reviewing = true }
+        }, { reviewing = false }, { act {
+            if (old == null) {
+                val saved = repository.addOne(session, ticket, typed.type, newId, typed.name, typed.whatsapp)
+                if (saved != newId) throw IllegalArgumentException("Nomor WhatsApp ini sudah dipakai pembeli lain di jenis yang sama.")
+            } else repository.update(session, ticket, old, typed.name, typed.whatsapp, typed.type, old.active)
+            done = "${typed.name.trim()} tersimpan."; close(); reload++
+        } }, { act { val buyer = old!!; repository.update(session, ticket, buyer, buyer.name, buyer.whatsappDisplay, buyer.type, !buyer.active); done = "${buyer.name} ${if (buyer.active) "dinonaktifkan" else "aktif lagi"}."; close(); reload++ } },
+            { ask = if (old!!.purchases > 0) { usedBy = old.purchases; "used" } else "delete" }) }
+        val buyer = old
+        if (buyer != null) when (ask) {
+            "used" -> BuyerInUseDialog(buyer, usedBy, busy, { ask = ""; act { repository.update(session, ticket, buyer, buyer.name, buyer.whatsappDisplay, buyer.type, false); done = "${buyer.name} dinonaktifkan."; close(); reload++ } }) { ask = "" }
+            "delete" -> BotanicalDialog("Hapus ${buyer.name}?", "Pembeli ini belum pernah dipakai di penjualan. Penghapusan tidak bisa dibatalkan.", "Hapus", "Kembali", { act {
+                when (val outcome = repository.delete(session, ticket, buyer)) {
+                    DeleteOutcome.Deleted -> { done = "${buyer.name} dihapus."; close(); reload++ }
+                    is DeleteOutcome.InUse -> { usedBy = outcome.reasons.sumOf { it.count }; ask = "used" }
+                    is DeleteOutcome.Failed -> { ask = ""; message = outcome.message }
+                }
+            } }, { ask = "" }, "customer-delete-dialog", "customer-delete-confirm", bg = botanical.terra, ink = botanical.onTerra, busy = busy)
         }
     }
-    if (askDelete) FarmDangerDialog("Hapus ${customer.name}?", emptyList(), busy, refusal,
-        onConfirm = {
-            if (!busy) {
-                busy = true; deleteFailure = null
-                scope.launch {
-                    try {
-                        when (val outcome = repository.delete(session, ticket, customer)) {
-                            com.inofarm.jogja.feature.admin.DeleteOutcome.Deleted -> { askDelete = false; onDone() }
-                            is com.inofarm.jogja.feature.admin.DeleteOutcome.InUse -> refusal = outcome
-                            is com.inofarm.jogja.feature.admin.DeleteOutcome.Failed -> deleteFailure = outcome.message
-                        }
-                    } finally { busy = false }
-                }
-            }
-        },
-        onDismiss = { if (!busy) askDelete = false },
-        onDeactivateInstead = if (customer.active) { { askDelete = false; save(false) } } else null, failure = deleteFailure)
+    if (importing) CustomerImport(session, ticket, repository, { importing = false }) { done = it; importing = false; reload++ }
 }
 
-/** Pick an .xlsx or .csv, match columns, check on the server (dry run), then import. Duplicate numbers are skipped. */
-@Composable private fun CustomerImportScreen(session: FinanceSession, ticket: Long, repository: CustomerRepository, type: String, onDone: () -> Unit) {
+/** Hapus pembeli refused (067): what uses the buyer, with Nonaktifkan in its place. */
+@Composable
+internal fun BuyerInUseDialog(buyer: Customer, used: Int, busy: Boolean, deactivate: () -> Unit, close: () -> Unit) =
+    BotanicalDialog("Masih dipakai", usedText(buyer, used), if (buyer.active) "Nonaktifkan" else "Mengerti", "Kembali", if (buyer.active) deactivate else close, close, "customer-in-use", "customer-deactivate-instead",
+        bg = botanical.terra, ink = botanical.onTerra, danger = false, busy = busy)
+
+internal fun usedText(buyer: Customer, used: Int) = "${buyer.name} sudah punya $used transaksi, jadi tidak bisa dihapus permanen." + if (buyer.active) " Nonaktifkan supaya tidak muncul di form penjualan." else " Pembeli ini sudah nonaktif."
+
+@Composable
+private fun CustomerImport(session: FinanceSession, ticket: Long, repository: CustomerRepository, close: () -> Unit, imported: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var fileName by remember { mutableStateOf<String?>(null) }
+    var file by remember { mutableStateOf<String?>(null) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
-    var nameColumn by remember { mutableStateOf<Int?>(null) }
-    var phoneColumn by remember { mutableStateOf<Int?>(null) }
-    var check by remember { mutableStateOf<ImportOutcome?>(null) }
-    var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var lines by remember { mutableStateOf<List<ImportLine>?>(null) }
+    var type by remember { mutableStateOf("retail") }
     var busy by remember { mutableStateOf(false) }
-    // One id per sheet row for as long as this file is open, so pressing Impor again reports rows as already there.
-    val rowIds = remember(sheet) { sheet?.rows?.associate { it.number to java.util.UUID.randomUUID().toString() }.orEmpty() }
-    fun rows(): List<ImportRow> {
-        val s = sheet ?: return emptyList()
-        val n = nameColumn ?: return emptyList()
-        return s.rows.map { ImportRow(it.number, it.cells.getOrElse(n) { "" }, phoneColumn?.let { p -> it.cells.getOrElse(p) { "" }.ifBlank { null } }, rowIds.getValue(it.number)) }
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            busy = true; check = null; message = null
-            runCatching {
-                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "pembeli.xlsx"
-                val type0 = context.contentResolver.getType(uri).orEmpty()
-                val effective = if (type0.contains("csv") || name.endsWith(".csv", true)) "pembeli.csv" else "pembeli.xlsx"
-                name to withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)!!.use { SpreadsheetReader.read(effective, it) } }
-            }.onSuccess { (name, read) ->
-                fileName = name; sheet = read
-                SpreadsheetReader.guessColumns(read.headers).let { (n, p) -> nameColumn = n; phoneColumn = p }
-            }.onFailure { message = (it.message ?: "File belum bisa dibaca.") to true }
-            busy = false
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = FarmSpace.Medium),
-            verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onDone, Modifier.size(FarmSpace.Touch).testTag("import-close")) { FarmControlIcon(FarmIcon.Close, "Batal") }
-                Column(Modifier.weight(1f)) {
-                    Text("Impor pembeli", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    Text(com.inofarm.jogja.feature.sales.BuyerTypes.label(type), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            message?.let { (text, error) -> Notice(text, error) }
-            OutlinedButton({ picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "text/plain")) },
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("import-pick"), shape = RoundedCornerShape(14.dp), enabled = !busy) {
-                Text(fileName?.let { "Ganti file ($it)" } ?: "Pilih file Excel (.xlsx) atau .csv")
-            }
-            val s = sheet
-            if (s != null) {
-                Text("${s.rows.size} baris dibaca. Kolom nama wajib; WhatsApp boleh kosong.", style = MaterialTheme.typography.bodyMedium)
-                val options = s.headers.mapIndexed { i, h -> org.json.JSONObject().put("id", i.toString()).put("name", h.ifBlank { "Kolom ${i + 1}" }) }
-                FarmChoiceChips("Kolom nama", nameColumn?.toString(), options, "import-name-column", scroll = true) { nameColumn = it.toInt(); check = null }
-                FarmChoiceChips("Kolom WhatsApp", phoneColumn?.toString() ?: "none", options + org.json.JSONObject().put("id", "none").put("name", "Tidak ada"),
-                    "import-phone-column", scroll = true) { phoneColumn = it.toIntOrNull(); check = null }
-                check?.let { o ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        Count("${o.created}", "Pembeli baru", Modifier.weight(1f), FarmTone.Brand)
-                        Count("${o.existing}", "Sudah ada, dilewati", Modifier.weight(1f), FarmTone.Neutral)
-                        Count("${o.invalid}", "Perlu dicek", Modifier.weight(1f), FarmTone.Amber)
-                    }
-                    o.problems.take(20).forEach { (row, reason) -> Text("Baris $row: $reason", style = MaterialTheme.typography.bodySmall, color = FarmColors.Warning) }
-                    if (o.invalid > 0) Text("Baris yang perlu dicek tidak diimpor. Perbaiki di Excel lalu impor lagi; pembeli yang sudah ada tidak akan dobel.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    var message by remember { mutableStateOf<String?>(null) }
+    // One id per row while this file is open: a second Impor reports the rows as already there.
+    val ids = remember(sheet) { sheet?.rows?.associate { it.number to UUID.randomUUID().toString() }.orEmpty() }
+    fun typeColumn() = sheet?.headers?.indexOfFirst { h -> listOf("jenis", "tipe", "type").any { h.lowercase().contains(it) } }?.takeIf { it >= 0 }
+    fun rowType(cells: List<String>): String? = typeColumn()?.let { i -> cells.getOrElse(i) { "" }.trim().lowercase().let { v -> when { v.startsWith("perorang") || v == "consumer" -> "consumer"; v.startsWith("retail") || v.startsWith("toko") -> "retail"; v.startsWith("mitra") || v == "partner" -> "partner"; else -> null } } } ?: type.takeIf { typeColumn() == null }
+    suspend fun send(read: Sheet, dry: Boolean): List<ImportLine> {
+        val (name, phone) = SpreadsheetReader.guessColumns(read.headers)
+        requireNotNull(name) { "Kolom Nama tidak ditemukan. Beri judul kolom \"Nama\" di baris pertama." }
+        val typed = read.rows.map { row -> Triple(row, ImportRow(row.number, row.cells.getOrElse(name) { "" }, phone?.let { p -> row.cells.getOrElse(p) { "" }.ifBlank { null } }, ids[row.number] ?: UUID.randomUUID().toString()), rowType(row.cells)) }
+        val result = typed.filter { it.third == null }.map { (_, row, _) -> ImportLine(row.name, row.whatsapp, "", "invalid", "Jenis harus Perorangan, Retail atau Mitra.") }.toMutableList()
+        BuyerKinds.forEach { kind ->
+            // Names with digits follow the form's own rule, so a file cannot bring in what the form refuses.
+            val (good, bad) = typed.filter { it.third == kind }.map { it.second }.partition { BuyerRules.nameError(it.name) == null }
+            result += bad.map { ImportLine(it.name, it.whatsapp, kind, "invalid", BuyerRules.nameError(it.name).orEmpty()) }
+            if (good.isNotEmpty()) {
+                val answers = repository.importAnswers(session, ticket, kind, good, dry)
+                result += good.map { row -> val answer = answers[row.row]; ImportLine(row.name, row.whatsapp, kind, when (answer?.first) { "created" -> "baru"; "existing" -> "sudah ada"; else -> "invalid" }, answer?.second.orEmpty()) }
             }
         }
-        if (sheet != null) FarmFormBar(saveTag = "import-cancel", onSave = onDone, mainTag = if (check == null) "import-check" else "import-run",
-            mainLabel = if (check == null) "Periksa" else "Impor ${check!!.created} pembeli", saveLabel = "Batal", busy = busy,
-            enabled = !busy && nameColumn != null, mainEnabled = !busy && nameColumn != null && (check == null || check!!.created > 0),
-            onMain = {
-                busy = true
-                scope.launch {
-                    val dry = check == null
-                    runCatching { repository.importRows(session, ticket, type, rows(), dryRun = dry) }
-                        .onSuccess { if (dry) check = it else { message = "${it.created} pembeli diimpor; ${it.existing} sudah ada." to false; onDone() } }
-                        .onFailure { message = userMessage(it) to true }
-                    busy = false
-                }
-            })
+        return result
     }
-}
-
-@Composable private fun Count(value: String, label: String, modifier: Modifier, tone: FarmTone) {
-    Column(modifier.background(if (tone == FarmTone.Brand) MaterialTheme.colorScheme.primaryContainer else if (tone == FarmTone.Amber) FarmColors.WarningSurface
-        else MaterialTheme.colorScheme.surfaceVariant, FarmShape.Tile).padding(FarmSpace.Medium)) {
-        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
-        Text(label, style = MaterialTheme.typography.labelSmall)
+    fun work(block: suspend () -> Unit) { if (busy) return; busy = true; message = null
+        scope.launch { try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) { message = if (failure is java.io.IOException) "Tidak ada koneksi. Coba lagi saat online." else failure.message ?: userMessage(failure) } finally { busy = false } } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let { work {
+        val (name, read) = withContext(Dispatchers.IO) {
+            val shown = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "pembeli.xlsx"
+            val csv = context.contentResolver.getType(uri).orEmpty().contains("csv") || shown.endsWith(".csv", true)
+            shown to context.contentResolver.openInputStream(uri)!!.use { SpreadsheetReader.read(if (csv) "pembeli.csv" else "pembeli.xlsx", it) }
+        }
+        lines = null; sheet = read; file = name
+        lines = send(read, true)
+    } } }
+    BotanicalSheet(busy, close) {
+        ImportSheetBody(file, lines, typeColumn() == null, type, busy, message, close,
+            { picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "text/plain")) },
+            { type = it; sheet?.let { read -> work { lines = send(read, true) } } }) { sheet?.let { read -> work { val saved = send(read, false); imported("${saved.count { it.state == "baru" }} pembeli diimpor, ${saved.count { it.state == "sudah ada" }} dilewati karena sudah ada.") } } }
     }
 }

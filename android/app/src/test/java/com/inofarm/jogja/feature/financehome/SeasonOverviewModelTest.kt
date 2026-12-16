@@ -69,6 +69,14 @@ class SeasonOverviewModelTest {
         assertTrue(overview.compareBars().isEmpty())
     }
 
+    @Test fun weekCountsItsSalesFromTheBuyerTypes() {
+        val types = JSONObject().put("consumer", slot("210000.00", "9.000000", 2)).put("partner", slot("50000.00", "2.000000", 1))
+        val week = JSONObject().put("key", "2026-12-14").put("label", "14 Des").put("amount", "260000.00").put("kg", "11.000000").put("by_type", types)
+        val total = SeasonOverview.from(body(emptyList(), Triple(null, null, null), listOf(week))).selected!!.weekly.single().sales.total
+        assertEquals(3, total.count)
+        assertEquals(BigDecimal("260000.00"), total.amount)
+    }
+
     @Test fun weeklyBarsStackFourTypes() {
         val overview = SeasonOverview.from(body(emptyList(), Triple(null, null, null),
             listOf(week("2026-11-17", "17 Nov", "100.00", "200.00", "300.00", "50.00"), week("2026-11-24", "24 Nov", "0.00", "0.00", "0.00"))))

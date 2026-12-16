@@ -17,10 +17,14 @@ import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.feature.activities.domain.ActivityDraft
+import org.json.JSONObject
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** A payment that bought an asset. The server sends 1 or 0, which optBoolean reads as false. */
+internal fun JSONObject.assetPurchase(): Boolean = opt("asset_purchase").let { it == true || (it as? Number)?.toInt() == 1 }
 
 /**
  * Riwayat biaya variabel per GH (revisi 11 Des 2026): the VC payments of running seasons, grouped by greenhouse.
@@ -35,7 +39,7 @@ object VcHistory {
     fun counts(record: LocalRecord, running: Set<String>?): Boolean {
         val body = record.body
         if (body.optString("record_state", "active") != "active") return false
-        if (body.optBoolean("asset_purchase", false)) return false
+        if (body.assetPurchase()) return false
         if (body.optString("cost_class") != "VC") return false
         val season = body.optString("farm_season_id").takeUnless { body.isNull("farm_season_id") || it.isBlank() }
         return running == null || season in running

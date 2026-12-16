@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Tahap 5, review UX perancang</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.rv h2{font-family:Fraunces,serif;font-weight:600;font-size:28px;letter-spacing:-0.02em;margin:0 0 12px}
+.rv .col{background:#FFFCF3;border-radius:22px;padding:20px;box-shadow:0 1px 2px rgba(30,59,44,.08),0 8px 22px -12px rgba(30,59,44,.2)}
+.rv table{width:100%;border-collapse:collapse}
+.rv th{text-align:left;font-size:12.5px;color:#4E5F53;padding:8px 10px;font-weight:600}
+.rv td{border-top:1px solid #E4DDC8;padding:9px 10px;font-size:14px;vertical-align:top}
+.rv td.n{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.rv li{margin:6px 0;font-size:14.5px}
+</style>
+</helmet>
+<div class="rv" style="width:1440px;box-sizing:border-box;padding:56px 64px 64px;background:#F6F1E4;font-family:'Plus Jakarta Sans',sans-serif;color:#1E3B2C">
+<h1 style="margin:0;font-family:Fraunces,serif;font-weight:500;font-size:52px;letter-spacing:-0.03em">Review UX</h1>
+<p style="margin:12px 0 0;font-size:17px;max-width:960px;color:#4E5F53">Penilaian perancang atas prototipe Konsep A, 13 Desember 2026. <b style="color:#1E3B2C">Ini bukan hasil uji pengguna.</b> Skor perkiraan baru sah setelah staf Inofarm menjalankan tugas di ponsel fisik.</p>
+
+<div style="margin-top:36px;display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start">
+<div class="col"><h2>Sepuluh heuristik Nielsen</h2>
+<table><thead><tr><th>Heuristik</th><th>Audit</th><th>Perkiraan</th><th>Dasar di prototipe</th></tr></thead><tbody>
+<tr><td>Status sistem terlihat</td><td class="n">3</td><td class="n">4</td><td>Chip "Semua catatan terkirim" atau "N belum terkirim · Kirim", banner luring di Ringkasan, langkah 1 dan 2 di setiap form</td></tr>
+<tr><td>Sesuai dunia pengguna</td><td class="n">2</td><td class="n">3</td><td>Belanja bahan (Variabel Cost), Total biaya musim. Biaya standar masih perlu dijelaskan dengan banner</td></tr>
+<tr><td>Kendali dan kebebasan</td><td class="n">3</td><td class="n">4</td><td>Buang isian ini? dengan Lanjut mengisi, Ubah dari Ringkasan, Kembali di semua halaman dalam</td></tr>
+<tr><td>Konsistensi dan standar</td><td class="n">1</td><td class="n">3</td><td>Satu label umur, satu alur Simpan → Ringkasan, satu ikon per tujuan. Tautan teks dan tombol garis masih bercampur</td></tr>
+<tr><td>Pencegahan kesalahan</td><td class="n">2</td><td class="n">4</td><td>Pemilih GH menyebut varietas, GH kosong nonaktif, stok dicek sebelum form jual, nama GH mirip ditolak, Nonaktifkan dicegah saat musim berjalan</td></tr>
+<tr><td>Mengenali tanpa mengingat</td><td class="n">2</td><td class="n">3</td><td>Semua ikon berlabel, akses cepat di atas Perlu perhatian, Tambah musim juga di Kelola</td></tr>
+<tr><td>Fleksibilitas dan efisiensi</td><td class="n">2</td><td class="n">3</td><td>Tindakan langsung dari Perlu perhatian (1 ketukan). Belum ada pencatatan beberapa GH sekaligus</td></tr>
+<tr><td>Estetika dan kesederhanaan</td><td class="n">3</td><td class="n">3</td><td>Beranda lebih tenang. Keuangan masih panjang, lima bagian dalam satu gulir</td></tr>
+<tr><td>Mengenali dan memperbaiki kesalahan</td><td class="n">3</td><td class="n">3</td><td>Banner "Periksa N isian", gulir ke isian pertama, pesan per isian. Konflik data dan catatan yang ditolak server punya layar sendiri (15 Des)</td></tr>
+<tr><td>Bantuan dan dokumentasi</td><td class="n">2</td><td class="n">3</td><td>Petunjuk di tempat: "Isi minimal satu bagian", "EC wajib bila mengukur", penjelasan penyusutan dan harga perorangan</td></tr>
+<tr><td class="n">Total</td><td class="n">23</td><td class="n">33</td><td>Target 34 belum tercapai di atas kertas. Titik terlemah: Keuangan yang panjang. Skor tidak dinaikkan setelah tambahan 15 Des karena belum diuji pengguna</td></tr></tbody></table></div>
+
+<div style="display:flex;flex-direction:column;gap:16px">
+<div class="col"><h2>Menemukan fitur</h2>
+<table><thead><tr><th>Tugas</th><th>Dulu</th><th>Sekarang</th></tr></thead><tbody>
+<tr><td>Catat pengukuran GH1</td><td>Catat → musim → GH → Kegiatan</td><td class="n">1 ketukan</td></tr>
+<tr><td>Catat pelunasan DP</td><td>Belum ada di prototipe lama</td><td class="n">3 ketukan</td></tr>
+<tr><td>Tambah varietas</td><td>GH → geser tab → Pengaturan → Pengaturan GH → Varietas</td><td class="n">Kelola → Varietas, 2 ketukan</td></tr>
+<tr><td>Mulai semai GH kosong</td><td>Beranda "Masukkan" lalu Kelola "Mulai semai"</td><td class="n">1 ketukan</td></tr>
+<tr><td>Unduh laporan</td><td>Gulir ke akhir laporan</td><td class="n">Atas dan bawah</td></tr>
+<tr><td>Panen di Riwayat</td><td>Chip berpindah 271 px</td><td class="n">Posisi tetap</td></tr></tbody></table></div>
+<div class="col"><h2>Keterbacaan</h2>
+<table><thead><tr><th>Pasangan warna</th><th>Rasio</th></tr></thead><tbody>
+<tr><td>Teks utama di kartu, terang</td><td class="n">11,9 : 1</td></tr><tr><td>Teks sekunder di latar, terang</td><td class="n">6,0 : 1</td></tr><tr><td>Galat di latar galat</td><td class="n">5,4 : 1</td></tr><tr><td>Sukses di latar sukses</td><td class="n">5,3 : 1</td></tr><tr><td>Teks sekunder, gelap</td><td class="n">8,2 : 1</td></tr><tr><td>Tombol utama, gelap</td><td class="n">10,2 : 1</td></tr></tbody></table>
+<p style="margin:10px 0 0;font-size:13px;color:#4E5F53">Dihitung dari HEX token dengan rumus WCAG. Semua pasangan teks lulus AA 4,5 : 1. Teks terkecil 11 sp di label tab detail GH.</p></div>
+</div>
+</div>
+
+<div style="margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start">
+<div class="col"><h2>Satu tangan dan sentuhan</h2><ul style="margin:0;padding-left:18px">
+<li>Sasaran sentuh minimal 44 px, tombol form 52 px, Catat 62 px di tengah bawah.</li>
+<li>Simpan dan Batal di bilah bawah, dalam jangkauan ibu jari.</li>
+<li>Tombol Kembali tetap kiri atas, perlu jangkauan kedua tangan. Gestur kembali Android menutupi kekurangan ini.</li>
+<li>Tindakan berisiko di kartu merah terpisah, 40 px di bawah daftar pengaturan.</li></ul></div>
+<div class="col"><h2>Istilah</h2><ul style="margin:0;padding-left:18px">
+<li>TC, FC, VC diganti Total biaya musim, Biaya tetap, Biaya variabel.</li>
+<li>"Masukkan" diganti satu alur Mulai semai yang menjelaskan langkah masuk musim.</li>
+<li>Tenaga kerja menjadi Upah pekerja. Biaya nyata menjadi Uang yang sudah dibayar dan aset.</li>
+<li>Gaji dan sewa hanya ada di biaya standar sebagai biaya tetap (revisi 14 Des). Label "Belanja bahan (Variabel Cost)" dipilih pemilik.</li></ul></div>
+<div class="col"><h2>Batas review ini</h2><ul style="margin:0;padding-left:18px">
+<li>Interaksi diuji otomatis dengan runtime tiruan lokal. Seluruh 23 skenario dan alur tambahan 14 dan 15 Des lulus, tanpa galat template.</li>
+<li>Runtime asli Claude Design belum dibuka oleh perancang di kanvas. Periksa dengan tombol Play.</li>
+<li>Belum diuji: TalkBack, huruf 200%, layar 360 dp di perangkat, ponsel fisik, pengguna nyata.</li>
+<li>Bandingkan musim dan Kelayakan kebun tidak dirancang ulang, hanya diberi pintu masuk.</li></ul></div>
+</div>
+
+<div class="col" style="margin-top:16px"><h2>Rencana uji bersama staf</h2>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;font-size:14.5px">
+<div><b>Peserta</b><br>Satu pemula, satu pengguna lapangan satu tangan, satu pengelola budidaya.</div>
+<div><b>Tugas</b><br>Sepuluh tugas audit Astra tanpa menyebut nama menu, di ponsel fisik, di greenhouse dengan cahaya nyata.</div>
+<div><b>Ukuran</b><br>Ketukan pertama, waktu ke tujuan, salah layar, bantuan yang diminta, salah GH atau salah nominal.</div>
+<div><b>Lulus bila</b><br>Tidak ada salah GH atau nominal, pelunasan DP dan Tambah musim ditemukan tanpa petunjuk, skor heuristik ulang ≥ 34.</div>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1630}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

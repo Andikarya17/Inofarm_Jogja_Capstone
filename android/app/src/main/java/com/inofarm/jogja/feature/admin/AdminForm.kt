@@ -107,7 +107,7 @@ data class AdminForm(val resource:AdminResource,val id:String=UUID.randomUUID().
             val weight = remove("target_weight_kg")
             val basis = remove("target_basis")
             if (count != JSONObject.NULL || weight != JSONObject.NULL || basis != JSONObject.NULL) {
-                require(count is Int && count > 0 && basis is String && basis.isNotBlank()) { "Isi target buah lebih dari nol dan dasar penetapan." }
+                require((count != JSONObject.NULL || weight != JSONObject.NULL) && (count == JSONObject.NULL || count is Int && count > 0) && basis is String && basis.isNotBlank()) { "Isi target berat atau buah lebih dari nol beserta dasarnya." }
                 put("harvest_target", JSONObject().put("fruit_count", count).put("weight_kg", weight).put("basis", basis))
             } else put("harvest_target", JSONObject.NULL)
         }

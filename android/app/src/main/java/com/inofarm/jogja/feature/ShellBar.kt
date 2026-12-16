@@ -35,14 +35,14 @@ internal val LocalShellBars = staticCompositionLocalOf<ShellBars?> { null }
  */
 @Composable
 internal fun rememberShellBar(title: String, subtitle: String? = null, backLabel: String, backTag: String = "manager-back",
-                              action: BarAction? = null, onBack: () -> Unit): Boolean {
+                              action: BarAction? = null, badge: Pair<String, com.inofarm.jogja.core.design.FarmTone>? = null, onBack: () -> Unit): Boolean {
     val bars = LocalShellBars.current ?: return false
     val back by rememberUpdatedState(onBack)
     val act by rememberUpdatedState(action)
     val owner = remember { Any() }
-    DisposableEffect(bars, title, subtitle, backLabel, backTag, action?.icon, action?.label, action?.tag) {
+    DisposableEffect(bars, title, subtitle, backLabel, backTag, action?.icon, action?.label, action?.tag, badge) {
         val shown = act?.let { BarAction(it.icon, it.label, it.tag) { act?.onClick?.invoke() } }
-        bars.put(owner, ManagerBar(title, subtitle, { back() }, backLabel, backTag, action = shown))
+        bars.put(owner, ManagerBar(title, subtitle, { back() }, backLabel, backTag, badge, shown))
         onDispose { bars.remove(owner) }
     }
     return true

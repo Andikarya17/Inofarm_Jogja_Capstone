@@ -43,9 +43,9 @@ class FarmFeasibilityViewTest {
         assertEquals(listOf("NPV", "IRR", "Waktu balik modal (PP)", "Waktu balik modal terdiskonto (DPP)"), view.metrics.map { it.label })
         assertEquals(listOf("−Rp1.245.121,81", "0%", "3 tahun", "Belum bisa dihitung"), view.metrics.map { it.value })
         // A reason is only for a number that is missing.
-        assertEquals(listOf(null, null, null, "Modal belum kembali dalam jumlah tahun ini. Coba tambah jumlah tahun."), view.metrics.map { it.reason })
+        assertEquals(listOf(null, null, null, "Modal belum kembali dalam tahun yang dihitung."), view.metrics.map { it.reason })
         assertEquals(
-            "Dengan bunga 6% per tahun, kas kebun belum menutup modal awal (NPV ${FarmFormat.money(BigDecimal("-1245121.81"))}). Belum layak dilihat dari NPV.",
+            "Dengan bunga 6% per tahun, kas kebun belum menutup modal dan bunganya dalam 3 tahun yang dihitung.",
             view.conclusion
         )
         assertTrue(FarmFeasibilityView.from(example(rate = "6.5")).conclusion!!.startsWith("Dengan bunga 6,5% per tahun,"))
@@ -53,8 +53,8 @@ class FarmFeasibilityViewTest {
 
     @Test fun everyServerReasonHasItsSentence() {
         val rate = "Isi bunga per tahun dulu."
-        val cash = "Ada tahun yang kasnya belum diketahui. Lihat Arus kas per tahun."
-        val outlay = "Belum ada modal awal. Catat aset lewat Catat → Uang keluar → Beli aset."
+        val cash = "Ada tahun yang kasnya belum diketahui. Isi proyeksi atau lengkapi biaya musimnya."
+        val outlay = "Belum ada modal awal."
         mapOf(
             "Diskonto belum dipilih." to rate,
             "DPP memerlukan diskonto yang diketahui dan faktor1+r positif." to rate,
@@ -69,7 +69,7 @@ class FarmFeasibilityViewTest {
                 "IRR hanya bisa dihitung bila kas setiap tahun tidak minus dan ada yang plus.",
             "Solver tidak memperoleh akar dalam batas bracket/iterasi; indikator lain tetap independen." to
                 "IRR tidak ditemukan untuk arus kas ini. Indikator lain tetap berlaku.",
-            "Modal belum kembali dalam jumlah tahun skenario." to "Modal belum kembali dalam jumlah tahun ini. Coba tambah jumlah tahun.",
+            "Modal belum kembali dalam jumlah tahun skenario." to "Modal belum kembali dalam tahun yang dihitung.",
         ).forEach { (server, shown) -> assertEquals(server, shown, feasibilityReason(server)) }
         // Review Focus 2: a reason the table does not know never reaches the screen as written.
         assertEquals("Belum bisa dihitung dari data yang ada.", feasibilityReason("Faktor1+r harus positif."))
@@ -78,7 +78,7 @@ class FarmFeasibilityViewTest {
 
     @Test fun positiveNpvIsLayak() {
         assertEquals(
-            "Dengan bunga 5,5% per tahun, kas kebun menutup modal awal (NPV ${FarmFormat.money(BigDecimal("250000.00"))}). Layak dilihat dari NPV.",
+            "Dengan bunga 5,5% per tahun, kas kebun menutup modal dan bunganya dalam 3 tahun yang dihitung.",
             FarmFeasibilityView.from(example(npv = "250000.00", rate = "5.5")).conclusion
         )
     }
@@ -90,7 +90,7 @@ class FarmFeasibilityViewTest {
 
     @Test fun provisionalNpvSaysSo() {
         assertTrue(FarmFeasibilityView.from(example(npvStatus = "provisional")).conclusion!!
-            .endsWith("Belum layak dilihat dari NPV. Hasil sementara karena ada data yang belum lengkap."))
+            .endsWith("3 tahun yang dihitung. Hasil sementara karena ada data yang belum lengkap."))
     }
 
     @Test fun missingNpvHasNoConclusionAndNoAssetsExplainsWhy() {
@@ -114,6 +114,9 @@ class FarmFeasibilityViewTest {
         assertEquals("Penjualan Rp9.000.000 − biaya musim Rp7.000.000 − aset Rp0", view.years[0].breakdown)
         assertEquals("Musim 1", view.years[0].seasons)
         assertNull(view.years[2].breakdown)
+        assertEquals(listOf("2025 · aktual", "2026 · aktual", "2027 · proyeksi"), view.years.map { it.heading })
+        assertEquals("Masuk Rp12.000.000, keluar Rp9.000.000", view.years[1].detail)
+        assertEquals(false, view.covers)
         assertNull(view.years[2].seasons)
     }
 

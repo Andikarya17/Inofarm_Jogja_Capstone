@@ -144,6 +144,5 @@ internal fun AddToSeasonFlow(
             }
         }
     }
-    AddGreenhouseSheet(season, remember(greenhouses, seasons, season) { FarmSeasonRules.choices(greenhouses, seasons, season) },
-        busy, error, onDismiss = { if (!busy) onDismiss() }, initial = setOf(greenhouseId), onSave = { ids -> addTo(ids) })
+    JoinSheet(season.name, remember(greenhouses, seasons, season) { FarmSeasonRules.choices(greenhouses, seasons, season).filter { it.enabled }.map { it.id to it.name } }, setOf(greenhouseId), busy, error, { if (!busy) onDismiss() }) { ids -> addTo(ids.toSet()) }
 }

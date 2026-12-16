@@ -47,7 +47,7 @@ class FinanceSeasonReportTest {
         .put("data",rows).put("next_cursor","fixture").put("has_more",false)
     private fun row(kind:String,id:String,data:JSONObject)=JSONObject().put("entity_type",kind).put("entity_id",id).put("greenhouse_id",gh).put("version",1).put("tombstone",false).put("data",data)
     @Before fun setup() {
-        assertTrue(context.packageName.endsWith(".finance"))
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         fixture=JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("season-report-public.json").bufferedReader().use {it.readText()})
         preview=fixture.getJSONObject("preview");gh=preview.getString("greenhouse_id");season=preview.getString("season_id")
         server.dispatcher=object:Dispatcher() {override fun dispatch(request:RecordedRequest):MockResponse {
@@ -125,7 +125,7 @@ class FinanceSeasonReportTest {
         assertTrue(repository.preview(session,vault.generation,reviewed().copy(pending="")).pending.isBlank())
     }
     @Test fun largeTextFormRetainsRawInputAfterNetworkFailureAndBatalDiscardsIt() {
-        click("report-new");choose("report-season",season);choose("report-costs","complete");choose("report-sales","complete");choose("report-state","provisional")
+        rule.onNodeWithTag("report-new").performClick();choose("report-season",season);choose("report-costs","complete");choose("report-sales","complete");choose("report-state","provisional")
         scroll("report-pending");assertEquals("",vm.state.value.draft!!.pending)
         scroll("report-note");rule.onNodeWithTag("report-note").performTextReplacement("  Tinjauan α\nbaris kedua  ");Espresso.closeSoftKeyboard()
         responseStatus.set(503);click("report-preview");rule.waitUntil(10000) {!vm.state.value.busy && vm.state.value.message!=null}

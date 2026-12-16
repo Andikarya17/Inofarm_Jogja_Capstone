@@ -1,5 +1,9 @@
 # Instruksi agen Inofarm: baseline aktif29 Oktober 2026
 
+## Preferensi perangkat untuk revisi (13 Desember 2026)
+
+Setiap selesai revisi aplikasi, langsung terapkan dan buka hasilnya di AVD `Inofarm_Botanical_API30` (Inofarm Botanical API 30). Verifikasi nama AVD dan API sebelum memilih serial. Perbarui aplikasi utama `com.inofarm.jogja.finance` di tempat, pertahankan data dan sesi pengguna, lalu cek aplikasi berjalan. Gunakan Run atau installDebug sesuai kebutuhan. Tidak perlu membuat atau menyerahkan APK terpisah kecuali diminta. Pengujian di paket terisolasi tidak menggantikan pembaruan aplikasi utama.
+
 Status terbaru 17 November 2026: baca `CLAUDE.md` lalu [serah terima 17 November](docs/context/HANDOFF_20261117.md). Bagian bertanggal di bawah adalah histori bila bertentangan dengan keduanya.
 
 Baseline setelah remediasi10 November2026 mengikuti [bukti penyelesaian](docs/context/AUDIT_REMEDIATION_20261110.md). Database aplikasi lokal sudah migration19, parity route OpenAPI lengkap, filter latest mengikuti review dan cache konteks membaca seluruh halaman. Status audit lama di bawah harus dibaca sebagai checkpoint sebelum perbaikan. QA/keputusan produksi tetap mengikuti gate yang tercatat.

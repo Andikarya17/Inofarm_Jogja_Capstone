@@ -20,7 +20,7 @@ class FinanceAssetBackendDeviceTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
     private val context get()=InstrumentationRegistry.getInstrumentation().targetContext
     private fun file(name:String)=File(context.getExternalFilesDir(null),name)
-    private fun fixture():JSONObject { assertTrue(context.packageName.endsWith(".finance"));return JSONObject(file("finance-asset-fixture.json").readText()).also {assertEquals("inofarm_test",it.getString("database"))} }
+    private fun fixture():JSONObject { assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});return JSONObject(file("finance-asset-fixture.json").readText()).also {assertEquals("inofarm_test",it.getString("database"))} }
     private fun login(f:JSONObject,role:String) {
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("finance-account").fetchSemanticsNodes().isNotEmpty()}
         if(rule.onAllNodesWithTag("finance-account").fetchSemanticsNodes().isNotEmpty()) rule.logoutFromAccount()

@@ -1,5 +1,10 @@
 package com.inofarm.jogja.feature.assets
 
+import com.inofarm.jogja.core.design.*
+import com.inofarm.jogja.feature.expenses.ALL_HOUSES
+import com.inofarm.jogja.feature.expenses.EligibleGh
+import com.inofarm.jogja.feature.expenses.HouseChoice
+import com.inofarm.jogja.feature.expenses.LocalHouseVariety
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,103 +16,67 @@ import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.feature.*
 import org.json.JSONObject
 
-private const val ALL = "all"
-private fun option(id: String, name: String) = JSONObject().put("id", id).put("name", name)
-
 /**
  * Catat aset (Fase 2, spec "Yang dilihat pengelola"): greenhouse or Semua GH, name, price, life, residual and when it was
  * bought. Step 1 of 2; Simpan opens the Ringkasan. A correction of an asset with depreciation keeps price, residual, life
  * and date as they are.
  */
-@Composable fun AssetBuyForm(state: AssetBuyState, vm: AssetBuyViewModel, greenhouses: List<JSONObject>) {
+@Composable fun AssetBuyForm(state: AssetBuyState, vm: AssetBuyViewModel, greenhouses: List<JSONObject>,
+                             season: com.inofarm.jogja.feature.farmseason.FarmSeason? = null) {
     val draft = state.draft ?: return
     val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
     val eligible = remember(greenhouses) { AssetBuyOptions.eligible(greenhouses) }
     val correcting = state.locked
-    // A new form with one active greenhouse takes it; a Semua GH split follows the active greenhouses.
-    LaunchedEffect(eligible, correcting) {
-        if (correcting) return@LaunchedEffect
+    // A Semua GH split follows the active greenhouses of the season.
+    LaunchedEffect(eligible, correcting, season?.id, draft.id) {
+        if (correcting || eligible.isEmpty()) return@LaunchedEffect
+        if (season != null && draft.farmSeasonId.isBlank()) vm.settle { it.copy(farmSeasonId = season.id) }
         if (draft.greenhouseId.isBlank() || (!draft.allGreenhouses && eligible.none { it.first == draft.greenhouseId }))
             vm.settle { AssetBuyOptions.pickGreenhouse(it, eligible.singleOrNull()?.first.orEmpty()) }
-        else AssetBuyOptions.refreshSplit(draft, eligible)?.let { refreshed -> vm.edit { refreshed } }
+        else AssetBuyOptions.refreshSplit(draft, eligible)?.let { refreshed -> vm.edit { refreshed.copy(farmSeasonId = it.farmSeasonId) } }
     }
-    val empty = !correcting && eligible.isEmpty()
-    val locked = draft.lockedValues
-    val count = if (draft.allGreenhouses && draft.baseVersion == null) draft.splitIds.size.coerceAtLeast(1) else 1
-
-    FarmFormFrame(errors = state.errors, order = AssetBuyErrorOrder, scrollKey = "asset-buy-${draft.id}", header = {
-        Column {
-            FarmFormHeader(if (draft.baseVersion == null) "Catat aset" else "Koreksi aset", state.saved, "asset-buy-draft-status", "asset-buy-close", cancel,
-                !state.busy, showDraftStatus = false, closeLabel = "Batal")
-            Text("Alat atau bangunan yang dipakai beberapa musim. Penyusutannya dibagi otomatis saat musim ditutup.",
-                Modifier.padding(start = 56.dp, end = FarmSpace.Small).testTag("asset-buy-about"),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!empty) Spacer(Modifier.height(FarmSpace.Medium))
-            if (!empty) FarmEntrySteps(1)
-        }
-    }, bar = {
-        if (!empty) FarmFormBar("asset-buy-cancel", cancel, "asset-buy-review", "Simpan", { vm.review(reviewProblems(draft, eligible, correcting)) },
-            enabled = !state.busy, busy = state.busy, saveLabel = "Batal")
-    }) {
-        if (empty) {
-            FarmEmptyState(FarmIcon.Greenhouse, "Belum ada greenhouse aktif", "Aset dicatat untuk greenhouse aktif. Aktifkan atau tambah greenhouse dulu di Kelola.",
-                Modifier.testTag("asset-buy-no-greenhouse"), tone = FarmTone.Amber)
-            return@FarmFormFrame
-        }
-
-        FarmFormSection("Greenhouse", sectionStatus(listOf("greenhouse"), state.errors, draft.greenhouseId.isNotBlank()), FarmIcon.Greenhouse, FarmTone.Neutral, "Wajib") {
-            if (correcting) {
-                val name = greenhouses.firstOrNull { it.optString("id") == draft.greenhouseId }?.optString("name")?.ifBlank { null } ?: "Greenhouse"
-                FarmFact("Greenhouse", name, Modifier.testTag("asset-buy-gh-fixed"))
-                Text("Greenhouse tidak bisa diganti. Untuk greenhouse lain, batalkan aset ini lalu catat ulang.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.errors["greenhouse"]?.let { FieldError(it) }
-            } else GreenhousePicker(if (draft.allGreenhouses) ALL else draft.greenhouseId.ifBlank { null },
-                eligible.map { (id, name) -> option(id, name) } + (if (AssetBuyOptions.canPickAll(eligible)) listOf(option(ALL, "Semua GH")) else emptyList()),
-                "asset-buy-gh", error = state.errors["greenhouse"], showLabel = false) { id ->
-                if (id == ALL) vm.edit { AssetBuyOptions.pickAll(it, eligible) } else vm.edit { AssetBuyOptions.pickGreenhouse(it, id) }
-            }
-            if (draft.allGreenhouses && !correcting) Text(AssetBuyOptions.splitNote(draft, eligible),
-                Modifier.testTag("asset-buy-split-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        FarmFormSection("Aset", sectionStatus(listOf("name", "cost", "life", "residual"), state.errors,
-            draft.name.isNotBlank() && draft.cost.isNotBlank() && draft.lifeYears.isNotBlank() && draft.residual.isNotBlank()), FarmIcon.Asset, FarmTone.Neutral, "Wajib") {
-            FinanceField("Nama aset", draft.name, { value -> vm.edit { it.copy(name = value.take(150)) } }, "asset-buy-name", state.errors["name"],
-                hint = "Misalnya mesin diesel, tandon atau sewa bangunan.")
-            state.depreciatedIn?.takeIf { locked }?.let {
-                Notice("Sudah disusutkan di $it. Untuk mengubah harga, nilai sisa, usia atau tanggal beli, buka kembali musim itu.")
-            }
-            FinanceField(if (count > 1) "Harga total" else "Harga", draft.cost, { value -> vm.edit { it.copy(cost = value) } }, "asset-buy-cost", state.errors["cost"],
-                KeyboardType.Decimal, enabled = !locked, prominent = true, visual = IdrGrouping,
-                leadingIcon = { Text("Rp", color = MaterialTheme.colorScheme.onSurfaceVariant) })
-            FarmFieldPair({
-                FinanceField("Usia pakai", draft.lifeYears, { value -> vm.edit { it.copy(lifeYears = value.filter(Char::isDigit).take(3)) } }, "asset-buy-life",
-                    state.errors["life"], KeyboardType.Number, enabled = !locked, suffix = "tahun")
-            }, {
-                FinanceField(if (count > 1) "Nilai sisa total" else "Nilai sisa", draft.residual, { value -> vm.edit { it.copy(residual = value) } }, "asset-buy-residual",
-                    state.errors["residual"], KeyboardType.Decimal, hint = "Nilai jual perkiraan saat usia pakai habis. Boleh 0.", enabled = !locked,
-                    visual = IdrGrouping, leadingIcon = { Text("Rp", color = MaterialTheme.colorScheme.onSurfaceVariant) })
-            }, minPairWidth = 360.dp)
-            AssetBuyOptions.perSeason(draft.cost, draft.residual, draft.lifeYears, count)?.let { estimate ->
-                Text("Penyusutan kira-kira ${FarmFormat.money(estimate)} per musim${if (count > 1) " per greenhouse" else ""}.",
-                    Modifier.testTag("asset-buy-estimate"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        FarmFormSection("Waktu beli", sectionStatus(listOf("paid_at", "notes", "reason"), state.errors, draft.date.isNotBlank()), FarmIcon.Calendar, FarmTone.Neutral, "Wajib") {
-            FarmFieldPair({ FinanceDateField("Tanggal beli", draft.date, { value -> vm.edit { it.copy(date = value) } }, "asset-buy-date", state.errors["paid_at"],
-                hint = "Juga tanggal mulai dipakai.", enabled = !locked) },
-                { FinanceTimeField("Jam (WIB)", draft.time, { value -> vm.edit { it.copy(time = value) } }, "asset-buy-time", enabled = !locked) }, minPairWidth = 320.dp)
-            FinanceField("Catatan (opsional)", draft.notes, { value -> vm.edit { it.copy(notes = value) } }, "asset-buy-notes", state.errors["notes"], singleLine = false)
-            if (draft.baseVersion != null) FinanceField("Alasan koreksi (opsional)", draft.reason, { value -> vm.edit { it.copy(reason = value) } },
-                "asset-buy-reason", state.errors["reason"], singleLine = false)
-        }
-
-        state.errors.filterKeys { it !in AssetBuyErrorOrder.dropLast(1) }.values.distinct().forEach { Notice(it, true) }
-        state.errors["form"]?.let { Notice(it, true) }
-        state.message?.let { Notice(it, true) }
+    val variety = LocalHouseVariety.current
+    val houses = eligible.map { (id, name) -> HouseChoice(id, name, variety(id)) } +
+        (if (AssetBuyOptions.canPickAll(eligible)) listOf(HouseChoice(ALL_HOUSES, "Semua GH", eligible.joinToString(", ") { it.second })) else emptyList())
+    BotanicalForm(if (draft.baseVersion == null) "Beli aset" else "Koreksi aset", 1, state.busy, cancel,
+        { vm.review(reviewProblems(draft, eligible, correcting)) }, "botanical-asset", errors = state.errors, message = state.message,
+        scrollKey = "asset-buy-${draft.id}", closeTag = "asset-buy-close", backTag = "asset-buy-cancel", saveTag = "asset-buy-review") {
+        if (draft.baseVersion != null) BotanicalBanner("Mengoreksi ${draft.name.ifBlank { "aset ini" }}. Catatan lama tetap tersimpan sebagai jejak.", BannerTone.Info, icon = BotanicalIcon.Pencil)
+        BotanicalScope("Aset kebun", season?.name ?: "Alat atau bangunan yang dipakai beberapa musim", BotanicalIcon.Asset)
+        BotanicalAssetCard(draft, "Aset", houses, state.errors.filterKeys { it != "form" }, "asset-buy-", null, { id ->
+            if (id == ALL_HOUSES) vm.edit { AssetBuyOptions.pickAll(it, eligible) } else vm.edit { AssetBuyOptions.pickGreenhouse(it, id) }
+        }, fixedHouse = if (correcting) greenhouses.firstOrNull { it.optString("id") == draft.greenhouseId }?.optString("name")?.ifBlank { null } ?: "Greenhouse" else null,
+            depreciatedIn = state.depreciatedIn) { change -> vm.edit(change) }
+        state.errors["form"]?.let { BotanicalBanner(it, BannerTone.Bad) }
     }
+}
+
+/** A new purchase of one to five assets (Fase 2, spec "Yang dilihat pengelola"; several at once since 14 Dec 2026). */
+@Composable internal fun AssetBatchForm(state: AssetBatchState, vm: AssetBatchViewModel, eligible: List<EligibleGh>) {
+    val items = state.items ?: return
+    val variety = LocalHouseVariety.current
+    val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
+    LaunchedEffect(eligible) { eligible.singleOrNull()?.let(vm::settle) }
+    // Semua GH: the greenhouses of one running season, the one the first asset is in when it has two or more.
+    val together = remember(eligible, items.first().farmSeasonId) {
+        eligible.groupBy { it.farmSeasonId }.let { it[items.first().farmSeasonId]?.takeIf { rows -> rows.size >= 2 } ?: it.values.firstOrNull { rows -> rows.size >= 2 } }.orEmpty()
+    }
+    val houses = eligible.map { HouseChoice(it.id, it.name, variety(it.id)) } +
+        (if (together.isEmpty()) emptyList() else listOf(HouseChoice(ALL_HOUSES, "Semua GH", together.joinToString(", ") { it.name })))
+    BotanicalAssetsContent(items, state.errors, state.message, state.busy, houses, eligible.isEmpty(), cancel, vm::review, { draft, house ->
+        vm.edit { all -> all.map { row ->
+            if (row.id != draft) row
+            else if (house == ALL_HOUSES) AssetBuyOptions.pickAll(row, together.map { it.id to it.name }).copy(farmSeasonId = together.first().farmSeasonId)
+            else AssetBuyOptions.pickGreenhouse(row, house).copy(farmSeasonId = eligible.first { it.id == house }.farmSeasonId)
+        } }
+    }, vm::edit)
+}
+
+@Composable internal fun AssetBatchReview(state: AssetBatchState, vm: AssetBatchViewModel, eligible: List<EligibleGh>) {
+    val items = state.items ?: return
+    val names = eligible.associate { it.id to it.name }
+    BotanicalAssetsReview(items, { draft -> if (draft.allGreenhouses) draft.splitIds.keys.mapNotNull { names[it] }.sorted().joinToString(" dan ") else names[draft.greenhouseId] ?: "Greenhouse" },
+        state.busy, state.message, vm::backToForm, vm::queue)
 }
 
 /** Problems only the screen can see: a greenhouse that is no longer active. */
@@ -119,34 +88,8 @@ private fun reviewProblems(draft: AssetBuyDraft, eligible: List<Pair<String, Str
 /** Ringkasan, step 2 of 2: the asset, where it goes and, for Semua GH, each greenhouse's part. */
 @Composable fun AssetBuyReview(state: AssetBuyState, greenhouses: List<JSONObject>, onBack: () -> Unit, onQueue: () -> Unit) {
     val draft = state.draft ?: return
-    val eligible = remember(greenhouses) { AssetBuyOptions.eligible(greenhouses) }
-    val shares = if (draft.allGreenhouses && draft.baseVersion == null) AssetBuyOptions.splitShares(draft, eligible) else emptyList()
-    val name = greenhouses.firstOrNull { it.optString("id") == draft.greenhouseId }?.optString("name")?.ifBlank { null } ?: "Greenhouse"
-    val where = if (shares.isNotEmpty()) "Semua GH" else name
-    val money = { text: String -> runCatching { FarmFormat.money(AssetBuyDraft.money(text)) }.getOrDefault("Belum lengkap: $text") }
-    FarmReviewFrame("aset", where, FarmIcon.Asset, state.busy, "asset-buy-queue", "asset-buy-back", onBack, onQueue, summary = true,
-        strip = where to "Penyusutan dibagi saat musim ditutup") {
-        FarmFormSection("Rincian") {
-            FarmFact("Nama aset", draft.name.trim())
-            FarmFact(if (shares.isNotEmpty()) "Harga total" else "Harga", money(draft.cost), Modifier.testTag("asset-buy-cost-fact"), prominent = true)
-            FarmFact("Usia pakai", "${draft.lifeYears.trim()} tahun")
-            FarmFact(if (shares.isNotEmpty()) "Nilai sisa total" else "Nilai sisa", money(draft.residual))
-            FarmFact("Greenhouse", if (shares.isNotEmpty()) "Semua GH (${shares.size} greenhouse)" else where)
-            FarmFact("Dibeli", whenLabel(draft.date, draft.time))
-            AssetBuyOptions.perSeason(draft.cost, draft.residual, draft.lifeYears, shares.size.coerceAtLeast(1))?.let {
-                FarmFact(if (shares.isNotEmpty()) "Penyusutan per musim per GH" else "Penyusutan per musim", "kira-kira ${FarmFormat.money(it)}",
-                    Modifier.testTag("asset-buy-estimate-fact"))
-            }
-            if (draft.notes.isNotBlank()) FarmFact("Catatan", draft.notes)
-            if (draft.reason.isNotBlank()) FarmFact("Alasan koreksi", draft.reason)
-        }
-        if (shares.isNotEmpty()) FarmFormSection("Pembagian per greenhouse") {
-            shares.forEach { share ->
-                FarmFact(share.name, "${FarmFormat.money(share.cost)} · sisa ${FarmFormat.money(share.residual)}", Modifier.testTag("asset-buy-share"))
-            }
-            Text("Dibagi rata. Sisa sen masuk ke greenhouse terakhir.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (state.replaceRejected) Notice("Perbaikan ini dikirim sebagai catatan baru. Catatan yang ditolak tetap ada di riwayat.")
-    }
+    val names = greenhouses.associate { it.optString("id") to it.optString("name") }
+    BotanicalAssetsReview(listOf(draft), { row -> if (row.allGreenhouses && row.baseVersion == null) row.splitIds.keys.mapNotNull { names[it] }.sorted().joinToString(" dan ")
+        else names[row.greenhouseId] ?: "Greenhouse" }, state.busy, state.message ?: if (state.replaceRejected)
+            "Perbaikan ini dikirim sebagai catatan baru. Catatan yang ditolak tetap ada di riwayat." else null, onBack, onQueue)
 }

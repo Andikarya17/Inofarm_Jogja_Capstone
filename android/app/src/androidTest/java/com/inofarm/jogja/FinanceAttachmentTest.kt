@@ -43,7 +43,7 @@ class FinanceAttachmentTest {
     private fun profile(configured:Boolean=true)=JSONObject().put("configured",configured).put("upload_allowed",configured).put("owner_version",1).put("max_bytes",if(configured) 32768 else JSONObject.NULL).put("max_files",if(configured) 2 else JSONObject.NULL).put("allowed_mime_types",JSONArray().put("image/png")).put("reasons",JSONArray())
     private fun page(rows:JSONArray=JSONArray(),visible:Boolean=true)=JSONObject().put("sync_epoch",epoch).put("scope",if(visible) JSONArray().put(JSONObject().put("id",gh)) else JSONArray()).put("data",rows).put("next_cursor","fixture").put("has_more",false)
     @Before fun prepare() {
-        assertTrue(context.packageName.endsWith(".finance"));helper=FinanceDatabase(context,name);store=LocalFinanceStore(helper,AndroidPayloadCipher());files=EncryptedAttachmentStore(context,root);vault=FinanceSessionVault(context,FixtureCipher(),pref)
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});helper=FinanceDatabase(context,name);store=LocalFinanceStore(helper,AndroidPayloadCipher());files=EncryptedAttachmentStore(context,root);vault=FinanceSessionVault(context,FixtureCipher(),pref)
         val ticket=vault.beginLogin();vault.save(ticket,FinanceSession(scope,"synthetic-token",Instant.now().plusSeconds(3600).toString(),"Sintetis",UserRole.WORKER))
         store.initialize(scope.key,epoch,UserRole.WORKER)
         val parent=JSONObject().put("id",parentId).put("version",1).put("recorded_by",scope.accountId).put("record_state","active").put("planting_group_id",UUID.randomUUID().toString()).put("notes","Induk sintetis")
@@ -126,12 +126,12 @@ class FinanceAttachmentTest {
         // Reconstruct only this owned synthetic schema6 DB without later tables/columns.
         // Copy ciphertext and immutable hashes verbatim; this also runs on API29 SQLite.
         require(name.startsWith("finance-test-files-"))
-        val newerColumns = setOf("asset_id", "scenario_id")
+        val newerColumns = setOf("asset_id", "scenario_id", "entry_batch_id")
         val tables=linkedMapOf<String,Pair<String,List<android.content.ContentValues>>>()
         val indexes=mutableListOf<String>()
         context.openOrCreateDatabase(name,0,null).use {old ->
             old.rawQuery("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('android_metadata','local_attachment_forms','manager_home_cache','running_period_requests')",null).use {schema ->while(schema.moveToNext()) {
-                val table=schema.getString(0);val sql=schema.getString(1).replace(Regex(",\\s*(asset_id|scenario_id) TEXT"),"");val rows=mutableListOf<android.content.ContentValues>()
+                val table=schema.getString(0);val sql=schema.getString(1).replace(Regex(",\\s*(asset_id|scenario_id|entry_batch_id) TEXT"),"");val rows=mutableListOf<android.content.ContentValues>()
                 old.rawQuery("SELECT * FROM $table",null).use {data ->while(data.moveToNext()) {val values=android.content.ContentValues();data.columnNames.forEachIndexed {index,column ->if(column !in newerColumns) {when(data.getType(index)) {
                     android.database.Cursor.FIELD_TYPE_NULL->values.putNull(column)
                     android.database.Cursor.FIELD_TYPE_INTEGER->values.put(column,data.getLong(index))
@@ -140,7 +140,7 @@ class FinanceAttachmentTest {
                     else->values.put(column,data.getString(index))
                 }}};rows.add(values)}};tables[table]=sql to rows
             }}
-            old.rawQuery("SELECT sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL AND name NOT IN ('local_asset_parent','local_investment_scenario')",null).use {cursor ->while(cursor.moveToNext()) indexes.add(cursor.getString(0))}
+            old.rawQuery("SELECT sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL AND name NOT IN ('local_asset_parent','local_investment_scenario','local_entry_batch')",null).use {cursor ->while(cursor.moveToNext()) indexes.add(cursor.getString(0))}
         }
         assertTrue(context.deleteDatabase(name))
         context.openOrCreateDatabase(name,0,null).use {legacy ->legacy.beginTransaction();try {tables.forEach {(table,snapshot) ->legacy.execSQL(snapshot.first);snapshot.second.forEach {legacy.insertOrThrow(table,null,it)}};indexes.forEach(legacy::execSQL);legacy.version=6;legacy.setTransactionSuccessful()} finally {legacy.endTransaction()}}

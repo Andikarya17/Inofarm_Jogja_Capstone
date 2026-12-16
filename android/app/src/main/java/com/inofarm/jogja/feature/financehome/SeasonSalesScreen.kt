@@ -1,214 +1,109 @@
 package com.inofarm.jogja.feature.financehome
 
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.inofarm.jogja.core.contracts.SyncState
+import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.design.*
-import com.inofarm.jogja.feature.Notice
+import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
+import com.inofarm.jogja.core.design.BotanicalType as Type
+import com.inofarm.jogja.feature.ShellBleed
 import com.inofarm.jogja.feature.auth.userMessage
+import com.inofarm.jogja.feature.context.CultivationUiState
+import com.inofarm.jogja.feature.history.BotanicalLinkRow
+import com.inofarm.jogja.feature.history.RecordCard
+import com.inofarm.jogja.feature.history.RecordLine
+import com.inofarm.jogja.feature.history.saleLine
 import org.json.JSONObject
 import java.math.BigDecimal
+import java.time.OffsetDateTime
 
 /** Filters of "Penjualan Musim n"; [type] "all" or a wire buyer type, [greenhouse] null = all. */
-data class SalesFilter(val query: String = "", val type: String = "all", val greenhouse: String? = null)
+data class SalesFilter(val query: String = "", val type: String = "all", val greenhouse: String? = null) {
+    val any: Boolean get() = query.isNotBlank() || type != "all" || greenhouse != null
+}
 
-private val SaleTypes = listOf("all" to "Semua", "consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra")
+/** One sale of the season, paid or not, ready for its row. */
+internal class SeasonSale(val line: RecordLine, val type: String, val houses: Set<String>, val paid: Boolean, val amount: BigDecimal, val kg: BigDecimal) {
+    companion object {
+        private fun JSONObject.word(key: String) = if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+        private fun JSONObject.amount(key: String) = word(key)?.toBigDecimalOrNull() ?: BigDecimal.ZERO
 
-/**
- * "Penjualan <musim>" (artboard PenjualanMusim): every paid sale of the farm season's greenhouses, read from
- * the device cache, grouped by WIB day with the day total. Search, buyer type and greenhouse filters run on the device.
- */
-@Composable internal fun SeasonSalesScreen(
-    detail: SeasonDetail?, greenhouseCount: Int?, loadSales: suspend (String) -> List<JSONObject>,
-    onBack: () -> Unit, onOpen: ((String) -> Unit)?, onExcel: ((String?) -> Unit)?,
+        /** Active sales, newest first; unreadable bodies are left out. */
+        fun list(bodies: List<JSONObject>): List<SeasonSale> = bodies.filter { it.optString("record_state", "active") == "active" }.mapNotNull { body -> runCatching {
+            val lines = (body.optJSONArray("lines") ?: body.optJSONArray("items"))?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+            val own = body.word("greenhouse_id").orEmpty()
+            val record = LocalRecord(body.getString("id"), "sale", own, 1, null, body.optLong("version", 1), body, body, null, SyncState.ACCEPTED, null)
+            SeasonSale(saleLine(record, CultivationUiState()), body.word("customer_type") ?: "unspecified", (lines.mapNotNull { it.word("greenhouse_id") } + own).filter { it.isNotBlank() }.toSet(),
+                body.optString("payment_status", "paid") == "paid", body.amount("total_amount"), lines.fold(BigDecimal.ZERO) { sum, l -> sum + l.amount("quantity_kg") }) to OffsetDateTime.parse(body.getString("paid_at")).toInstant()
+        }.getOrNull() }.sortedByDescending { it.second }.map { it.first }
+
+        fun filter(all: List<SeasonSale>, by: SalesFilter): List<SeasonSale> = all.filter { (by.query.isBlank() || it.line.title.contains(by.query.trim(), ignoreCase = true)) && (by.type == "all" || it.type == by.type) && (by.greenhouse == null || by.greenhouse in it.houses) }
+        /** Paid sales only, as in the season totals. */
+        fun total(rows: List<SeasonSale>) = rows.filter { it.paid }.let { p -> SalesSlot(p.fold(BigDecimal.ZERO) { a, r -> a + r.amount }, p.fold(BigDecimal.ZERO) { a, r -> a + r.kg }, p.size) }
+    }
+}
+
+internal class SalesPageView(val season: String, val running: Boolean, val rows: List<SeasonSale>?, val houses: List<Pair<String, String>>, val filter: SalesFilter, val stock: String?, val error: String? = null, val buyers: Int? = null)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SalesPage(view: SalesPageView, change: (SalesFilter) -> Unit, open: (String) -> Unit, buyers: () -> Unit, sell: () -> Unit, retry: () -> Unit) {
+    val c = botanical
+    val by = view.filter
+    val shown = view.rows?.let { SeasonSale.filter(it, by) }
+    Column(Modifier.fillMaxSize().testTag("season-sales-page")) {
+        LazyColumn(Modifier.weight(1f).testTag("season-sales-list"), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            item("totals") { Column {
+                SalesStats(SeasonSale.total(shown.orEmpty()))
+                Text(if (by.any) "Hasil pencarian, penjualan lunas saja." else "Total penjualan lunas ${view.season}.", Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp), style = Type.note, color = c.muted)
+            } }
+            item("search") { Box(Modifier.padding(top = 14.dp)) { BotanicalField("Cari pembeli", by.query, { change(by.copy(query = it)) }, "season-sales-search", placeholder = "Contoh: Toko Buah") } }
+            item("filters") { Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("all" to "Semua", "consumer" to "Perorangan", "retail" to "Retail", "partner" to "Mitra").forEach { (id, name) -> BotanicalChip(name, "season-sales-type-$id", by.type == id) { change(by.copy(type = id)) } } }
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotanicalChip("Semua GH", "season-sales-gh-all", by.greenhouse == null) { change(by.copy(greenhouse = null)) }
+                    view.houses.forEach { (id, name) -> BotanicalChip(name, "season-sales-gh-$id", by.greenhouse == id) { change(by.copy(greenhouse = id)) } } }
+                view.stock?.let { Text("Stok siap jual: $it", Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp), style = Type.note, color = c.muted) }
+            } }
+            when {
+                view.error != null -> item("error") { Column(Modifier.padding(top = 12.dp)) { BotanicalBanner("Penjualan belum bisa dibaca. ${view.error}", BannerTone.Bad); BotanicalLink("Coba lagi", "season-sales-retry", click = retry) } }
+                shown == null -> item("loading") { FarmSkeleton("Membaca penjualan…", Modifier.padding(top = 12.dp), tag = "season-sales-loading") { SkeletonRows(3, 88.dp) } }
+                shown.isEmpty() -> item("empty") { BotanicalPanel(Modifier.padding(top = 12.dp)) {
+                    if (view.rows.isNotEmpty()) BotanicalEmpty(Glyph.Filter, "Tidak ada penjualan yang cocok", "Ubah kata pencarian atau pilihan di atas.", bg = c.variant) { BotanicalButton("Hapus pencarian dan filter", "season-sales-clear", outline = true, compact = true) { change(SalesFilter()) } }
+                    else BotanicalEmpty(Glyph.Receipt, "Belum ada penjualan di ${view.season}", "Penjualan yang dicatat muncul di sini, lunas maupun DP, lengkap dengan pembelinya.", bg = c.honey, ink = c.onHoney) } }
+                // Long seasons are drawn in cards of twenty so scrolling stays smooth.
+                else -> shown.chunked(20).forEachIndexed { i, part -> item("rows-$i") { Box(Modifier.padding(top = 12.dp)) { RecordCard(part.map { it.line }, { it.moment() }) { open(it.id) } } } }
+            }
+            item("buyers") { BotanicalPanel(Modifier.padding(top = 12.dp), color = c.background) { BotanicalLinkRow("Pembeli", if (view.buyers == null) "Perorangan, retail, mitra" else "${view.buyers} pembeli · perorangan, retail, mitra", Glyph.Orang, c.sage, c.ink, "season-sales-buyers", click = buyers) } }
+        }
+        BotanicalBottom { BotanicalButton("Catat penjualan", "season-sales-add", view.running, Modifier.weight(1f), Glyph.Plus, click = sell) }
+    }
+}
+
+/** Penjualan of one season, read from the records on this phone. */
+@Composable internal fun SeasonSalesScreen(detail: SeasonDetail?, loadSales: suspend (String) -> List<JSONObject>, onBack: () -> Unit, onOpen: ((String) -> Unit)?, onBuyers: () -> Unit, onSell: () -> Unit, stock: (String) -> String?,
     /** Search, type and greenhouse filters, held by the caller so they survive opening a sale and coming back. */
-    filter: SalesFilter = SalesFilter(), onFilter: (SalesFilter) -> Unit = {},
-    /** Changes after each sync, so the list rereads the cache. */
-    refresh: Long = 0L,
-    /** While [detail] is null: the season summary is still being read, or why it could not be read. */
-    seasonLoading: Boolean = false, seasonError: String? = null, onRetry: () -> Unit = {},
-) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(top = FarmSpace.Small), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onBack, Modifier.size(FarmSpace.Touch).testTag("season-sales-back")) { FarmControlIcon(FarmIcon.ChevronLeft, "Kembali ke Keuangan") }
-            Column(Modifier.weight(1f)) {
-                Text(detail?.let { "Penjualan ${it.name}" } ?: "Penjualan musim", style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                detail?.let { Text(it.dateLabel() + (greenhouseCount?.let { n -> " · $n GH" } ?: ""), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            if (onExcel != null && detail != null) Surface({ onExcel(detail.farmSeasonId) }, Modifier.size(FarmSpace.Touch).farmShadow(CircleShape, listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)), MaterialTheme.colorScheme.surface)
-                .testTag("season-sales-excel"), shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-                Box(contentAlignment = Alignment.Center) { FarmControlIcon(FarmIcon.Download, "Unduh Excel") }
-            }
-        }
-        if (detail == null) {
-            if (seasonLoading) FarmSkeleton("Memuat musim…", Modifier.padding(top = FarmSpace.Medium), tag = "season-sales-loading") {
-                SkeletonBlock(56.dp); SkeletonBlock(48.dp); SkeletonRows(4)
-            } else Column(Modifier.padding(top = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                Notice(seasonError?.let { "Musim belum bisa dimuat. $it" } ?: "Musim belum dimuat.", true)
-                OutlinedButton(onRetry, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("season-sales-retry")) { Text("Coba lagi") }
-            }
-            return@Column
-        }
-        var rows by remember(detail.farmSeasonId) { mutableStateOf<List<SeasonSaleRow>?>(null) }
-        var error by remember(detail.farmSeasonId) { mutableStateOf<String?>(null) }
-        var attempt by remember { mutableIntStateOf(0) }
-        // Only greenhouses the server counts (active ones while running, every member once closed), so the rows add up to the summary.
-        val names = remember(detail) { detail.byGreenhouse.associate { it.id to it.name } }
-        LaunchedEffect(detail, refresh, attempt) {
-            error = null
-            runCatching { SeasonSaleRow.list(loadSales(detail.farmSeasonId), names) }.onSuccess { rows = it }.onFailure { error = userMessage(it) }
-        }
-        val query = filter.query; val type = filter.type; val greenhouse = filter.greenhouse
-        Column(Modifier.padding(vertical = FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                // Mockup Penjualan Musim: search and greenhouse filter on cream, lifted, without an outline.
-                OutlinedTextField(query, { onFilter(filter.copy(query = it)) }, Modifier.weight(1f).farmShadow(RoundedCornerShape(13.dp),
-                    listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)), MaterialTheme.colorScheme.surface).testTag("season-sales-search"), singleLine = true,
-                    placeholder = { Text("Cari pembeli") }, leadingIcon = { FarmControlIcon(FarmIcon.Search, null) }, shape = RoundedCornerShape(13.dp),
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = MaterialTheme.colorScheme.primary),
-                    label = null)
-                GreenhouseFilter(detail.byGreenhouse, greenhouse) { onFilter(filter.copy(greenhouse = it)) }
-            }
-            FarmSegmentedTabs(SaleTypes, type, { onFilter(filter.copy(type = it)) }, tagPrefix = "season-sales-type-", equalWidth = true, lifted = true)
-        }
-        val filterType = type.takeUnless { it == "all" }
-        val all = rows
-        val shown = all?.let { filterSales(it, query, filterType, greenhouse) }
-        Summary(detail, query, filterType, greenhouse, shown)
-        when {
-            error != null -> Column(Modifier.padding(top = FarmSpace.Medium), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                Notice("Penjualan belum bisa dibaca. $error", true)
-                OutlinedButton({ attempt++ }, shape = FarmShape.Control, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Coba lagi") }
-            }
-            all == null -> FarmSkeleton("Membaca penjualan…", Modifier.padding(top = FarmSpace.Small), tag = "season-sales-rows-loading") { SkeletonRows(4) }
-            all.isEmpty() -> Text("Belum ada penjualan lunas di ${detail.name} yang tersimpan di perangkat. Tarik ke bawah di Beranda untuk memperbarui.",
-                Modifier.padding(top = FarmSpace.Large), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            shown.isNullOrEmpty() -> Text("Tidak ada penjualan yang cocok dengan pencarian dan filter ini.", Modifier.padding(top = FarmSpace.Large),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> SaleList(groupByDay(shown), onOpen)
-        }
+    filter: SalesFilter = SalesFilter(), onFilter: (SalesFilter) -> Unit = {}, refresh: Long = 0L, seasonError: String? = null, countBuyers: suspend () -> Int? = { null }, onRetry: () -> Unit = {}) {
+    var rows by remember(detail?.farmSeasonId) { mutableStateOf<List<SeasonSale>?>(null) }
+    var error by remember(detail?.farmSeasonId) { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    // Buyers live on the server; without a connection the row shows no number.
+    val buyers by produceState<Int?>(null) { value = runCatching { countBuyers() }.getOrNull() }
+    LaunchedEffect(detail?.farmSeasonId, refresh, attempt) { if (detail != null) runCatching { SeasonSale.list(loadSales(detail.farmSeasonId)) }.onSuccess { rows = it; error = null }.onFailure { error = userMessage(it) } }
+    Column(with(ShellBleed) { Modifier.bleed(LocalShellInset.current) }.fillMaxSize()) {
+        BotanicalTop(detail?.let { "Penjualan ${it.name}" } ?: "Penjualan musim", onBack, "season-sales-back")
+        if (detail == null) Column(Modifier.padding(horizontal = 20.dp)) {
+            if (seasonError == null) FarmSkeleton("Memuat musim…", tag = "season-sales-loading") { SkeletonRows(4, 88.dp) }
+            else { BotanicalBanner("Musim belum bisa dimuat. $seasonError", BannerTone.Bad); BotanicalLink("Coba lagi", "season-sales-retry", click = onRetry) }
+        } else SalesPage(SalesPageView(detail.name, detail.running, rows?.let { all -> all.filter { sale -> sale.houses.isEmpty() || detail.byGreenhouse.isEmpty() || detail.byGreenhouse.any { it.id in sale.houses } } }, detail.byGreenhouse.map { it.id to it.name }, filter, if (detail.running) stock(detail.farmSeasonId) else null, error, buyers), onFilter, { onOpen?.invoke(it) }, onBuyers, onSell) { attempt++ }
     }
-}
-
-@Composable private fun GreenhouseFilter(options: List<GreenhouseSales>, selected: String?, onSelect: (String?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton({ open = true }, Modifier.heightIn(min = 56.dp).farmShadow(RoundedCornerShape(13.dp), listOf(FarmShadowLayer(1.dp, 2.dp, 0.08f)),
-            MaterialTheme.colorScheme.surface).testTag("season-sales-gh"), shape = RoundedCornerShape(13.dp),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
-            contentPadding = PaddingValues(start = 12.dp, end = 8.dp), border = null) {
-            Text(options.find { it.id == selected }?.name ?: "Semua GH", Modifier.widthIn(max = 104.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-            FarmControlIcon(FarmIcon.ChevronDown, "Pilih greenhouse")
-        }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("Semua GH") }, { onSelect(null); open = false }, Modifier.testTag("season-sales-gh-all"))
-            options.forEach { gh -> DropdownMenuItem({ Text(gh.name) }, { onSelect(gh.id); open = false }, Modifier.testTag("season-sales-gh-${gh.id}")) }
-        }
-    }
-}
-
-/**
- * Head strip. Without search it uses the server totals (the type slot, or the greenhouse row when only a greenhouse is
- * picked); with a search or both filters it adds up the rows on the device.
- */
-@Composable private fun Summary(detail: SeasonDetail, query: String, type: String?, greenhouse: String?, shown: List<SeasonSaleRow>?) {
-    val ghRow = detail.byGreenhouse.find { it.id == greenhouse }
-    val slot = when {
-        query.isBlank() && greenhouse == null -> detail.sales.of(type)
-        query.isBlank() && type == null && ghRow != null -> ghRow.sales
-        shown != null -> SalesSlot(shown.fold(BigDecimal.ZERO.setScale(2)) { sum, row -> sum + row.amount }, shown.fold(BigDecimal.ZERO) { sum, row -> sum + row.kg }, shown.size)
-        else -> null
-    }
-    val label = when {
-        query.isNotBlank() -> "Hasil pencarian"
-        type != null && ghRow != null -> "${buyerTypeLabel(type)} di ${ghRow.name}"
-        type != null -> "${buyerTypeLabel(type)} musim ini"
-        ghRow != null -> ghRow.name
-        else -> "Total musim"
-    }
-    FarmHeroCard(Modifier.testTag("season-sales-summary").semantics(mergeDescendants = true) {}, motif = false) {
-        Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-            Fact(label, slot?.amount?.let(::rupiah) ?: "-", Modifier.weight(1.4f), large = true)
-            Fact("Terjual", slot?.kg?.let(::kgLabel) ?: "-", Modifier.weight(1f))
-            Fact("Transaksi", slot?.count?.toString() ?: "-", Modifier.weight(0.8f))
-        }
-    }
-}
-
-@Composable private fun Fact(label: String, value: String, modifier: Modifier, large: Boolean = false) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = (if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge).copy(fontFeatureSettings = "tnum"),
-            fontWeight = if (large) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable private fun SaleList(days: List<SaleDay>, onOpen: ((String) -> Unit)?) {
-    val dark = LocalFarmTheme.current.dark
-    LazyColumn(Modifier.fillMaxSize().testTag("season-sales-list"), contentPadding = PaddingValues(bottom = FarmSpace.Section)) {
-        days.forEach { day ->
-            item("day-${day.date}") {
-                Row(Modifier.padding(start = 4.dp, end = 4.dp, top = FarmSpace.Large, bottom = FarmSpace.Small).semantics(mergeDescendants = true) { heading() }) {
-                    Text(dayLabel(day.date), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(rupiah(day.total), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            items(day.rows, key = { "sale-${it.id}" }) { row ->
-                val first = row == day.rows.first(); val last = row == day.rows.last()
-                val shape = RoundedCornerShape(topStart = if (first) 18.dp else 0.dp, topEnd = if (first) 18.dp else 0.dp,
-                    bottomStart = if (last) 18.dp else 0.dp, bottomEnd = if (last) 18.dp else 0.dp)
-                SaleRow(row, shape, dark, Modifier.offset(y = if (first) 0.dp else (-1).dp), onOpen)
-            }
-        }
-    }
-}
-
-@Composable private fun SaleRow(row: SeasonSaleRow, shape: RoundedCornerShape, dark: Boolean, modifier: Modifier, onOpen: ((String) -> Unit)?) {
-    val content: @Composable () -> Unit = {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = FarmSpace.Medium), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-            val (icon, badge, tint) = when (row.type) {
-                "partner" -> Triple(FarmIcon.Truck, if (dark) FarmColors.WarningSurfaceDark else FinanceChart.SalesPanel, if (dark) FarmColors.Sage else FinanceChart.SalesInk)
-                // Mockup Penjualan musim: Mitra amber, Retail teal (as in the chart), Perorangan the warm warning tint.
-                "retail" -> farmToneColors(FarmTone.Info).let { (bg, ink) -> Triple(FarmIcon.Store, bg, ink) }
-                "consumer" -> farmToneColors(FarmTone.Amber).let { (bg, ink) -> Triple(FarmIcon.Account, bg, ink) }
-                else -> Triple(FarmIcon.Basket, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Box(Modifier.size(40.dp).background(badge, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(LocalContentColor provides tint) { FarmControlIcon(icon, null) }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(row.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(row.meta(), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(rupiah(row.amount), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold,
-                color = if (dark) FarmColors.Sage else FinanceChart.SalesInk)
-        }
-    }
-    // Stacked rows read as one card on the page tint (mockup Penjualan musim); the forest page keeps the edge.
-    val border = com.inofarm.jogja.core.design.farmCardEdge()
-    val tagged = modifier.fillMaxWidth().testTag("season-sale-${row.id}")
-    if (onOpen != null) Surface({ onOpen(row.id) }, tagged, shape = shape, color = MaterialTheme.colorScheme.surface, border = border, content = content)
-    else Surface(tagged, shape = shape, color = MaterialTheme.colorScheme.surface, border = border, content = content)
 }

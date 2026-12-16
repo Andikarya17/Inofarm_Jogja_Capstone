@@ -137,11 +137,11 @@ private class Shortcut(val tag: String, val label: String, val detail: String, v
  */
 @Composable
 internal fun HomeShortcuts(
-    reviewCount: Int?, onReview: () -> Unit, onAddGreenhouse: () -> Unit, onHarvestProgress: () -> Unit, onSeasonReport: () -> Unit
+    reviewCount: Int?, onReview: () -> Unit, onExpense: () -> Unit, onHarvestProgress: () -> Unit, onSeasonReport: () -> Unit
 ) {
     val items = listOf(
         Shortcut("manager-review-inbox", "Cek catatan", "Catatan dari pekerja", FarmIcon.CheckList, reviewCount, FarmTone.Info, onReview),
-        Shortcut("manager-add-greenhouse", "Tambah greenhouse", "Greenhouse baru", FarmIcon.GreenhouseAdd, null, FarmTone.Neutral, onAddGreenhouse),
+        Shortcut("manager-expense", "Pengeluaran", "Belanja bahan atau aset", FarmIcon.Wallet, null, FarmTone.Neutral, onExpense),
         Shortcut("manager-home-harvest-progress", "Rekap panen", "Hasil per greenhouse", FarmIcon.BarChart, null, FarmTone.Good, onHarvestProgress),
         Shortcut("manager-home-season-report", "Laporan musim", "PDF dan Excel", FarmIcon.Report, null, FarmTone.Sales, onSeasonReport),
     )

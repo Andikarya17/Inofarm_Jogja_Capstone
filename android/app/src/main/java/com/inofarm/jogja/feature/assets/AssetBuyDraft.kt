@@ -34,6 +34,7 @@ data class AssetBuyDraft(
     val reason: String = "",
     val baseVersion: Long? = null,
     val lockedValues: Boolean = false,
+    val farmSeasonId: String = "",
 ) {
     private val batch get() = allGreenhouses && baseVersion == null
 
@@ -60,7 +61,6 @@ data class AssetBuyDraft(
         }
         if (life() == null) put("life", "Isi usia pakai 1–100 tahun.")
         if (runCatching { paidAt() }.isFailure) put("paid_at", "Pilih tanggal dan jam beli dari kalender dan jam.")
-        else if (ManualTime.afterToday(paidAt())) put("paid_at", "Tanggal beli tidak boleh sesudah hari ini.")
         if (notes.length > 2000) put("notes", "Catatan maksimal 2.000 karakter.")
         if (reason.length > 2000) put("reason", "Alasan maksimal 2.000 karakter.")
     }
@@ -69,6 +69,7 @@ data class AssetBuyDraft(
         require(validation().isEmpty()) { validation().values.joinToString("\n") }
         val result = JSONObject().put("greenhouse_id", greenhouseId).put("name", name.trim()).put("cost", money(cost).toPlainString())
             .put("residual", money(residual).toPlainString()).put("life_years", life()).put("paid_at", paidAt()).put("notes", notes)
+        if (baseVersion == null && farmSeasonId.isNotBlank()) result.put("farm_season_id", farmSeasonId)
         if (batch) {
             result.put("entry_batch_id", entryBatchId)
             val split = JSONArray()
@@ -82,7 +83,7 @@ data class AssetBuyDraft(
     fun localJson(): JSONObject {
         val form = JSONObject().put("form", "asset_buy").put("name", name).put("cost", cost).put("residual", residual).put("life_years", lifeYears)
             .put("notes", notes).put("date", date).put("time", time).put("all_greenhouses", allGreenhouses).put("entry_batch_id", entryBatchId)
-            .put("reason", reason).put("locked_values", lockedValues)
+            .put("reason", reason).put("locked_values", lockedValues).put("farm_season_id", farmSeasonId)
             .put("split_ids", JSONObject().also { map -> splitIds.forEach { (gh, asset) -> map.put(gh, asset) } })
         return JSONObject().put("greenhouse_id", greenhouseId).put("name", name).put("cost", cost).put("completeness", "draft")
             .put("paid_at", runCatching { paidAt() }.getOrNull() ?: JSONObject.NULL).put("_local_form", form)
@@ -103,7 +104,7 @@ data class AssetBuyDraft(
                     ids?.keys()?.asSequence()?.associateWith { ids.getString(it) } ?: emptyMap(), local.optString("entry_batch_id"),
                     local.optString("name"), local.optString("cost"), local.optString("residual"), local.optString("life_years"),
                     local.optString("notes"), local.getString("date"), local.getString("time"), local.optString("reason"), base,
-                    local.optBoolean("locked_values"))
+                    local.optBoolean("locked_values"), local.optString("farm_season_id"))
             }
             fun text(row: JSONObject?, key: String) = if (row == null || row.isNull(key)) "" else row.optString(key)
             val paidAt = text(payment, "paid_at")

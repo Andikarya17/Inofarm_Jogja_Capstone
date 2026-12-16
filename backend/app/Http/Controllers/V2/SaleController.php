@@ -47,8 +47,9 @@ final class SaleController extends Controller
     {
         // Musim kebun (1 Dec 2026): a sale names its farm season; older clients still name one greenhouse season.
         $rules = $action === 'cancel' ? [] : ['farm_season_id' => ['required_without:operation.payload.season_id', 'prohibits:operation.payload.season_id', OperationInput::UUID],
-            'season_id' => ['required_without:operation.payload.farm_season_id', 'prohibits:operation.payload.farm_season_id', OperationInput::UUID], 'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal lunas')],
-            'payment_status' => 'required|in:paid', 'customer_name' => 'present|string|max:200',
+            'season_id' => ['required_without:operation.payload.farm_season_id', 'prohibits:operation.payload.farm_season_id', OperationInput::UUID], 'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal penjualan')],
+            'down_payment' => ['sometimes', 'string', 'regex:/^\d{1,18}(\.\d{1,2})?$/D'],
+            'payment_status' => 'required|in:paid,unpaid', 'customer_name' => 'present|string|max:200',
             'payment_method' => 'sometimes|nullable|in:cash,qris,transfer', 'payment_reference' => 'sometimes|nullable|string|max:100', 'customer_type' => 'sometimes|nullable|in:consumer,retail,partner', 'notes' => 'present|string|max:2000',
             'customer' => 'sometimes|nullable|array:id,type,name,whatsapp', 'customer.id' => ['required_with:customer', OperationInput::UUID],
             'customer.type' => 'required_with:customer|in:consumer,retail,partner', 'customer.name' => ['required_with:customer', 'string', 'max:200', 'regex:/\S/u'],

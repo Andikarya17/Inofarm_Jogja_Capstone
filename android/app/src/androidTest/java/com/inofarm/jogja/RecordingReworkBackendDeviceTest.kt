@@ -30,7 +30,7 @@ class RecordingReworkBackendDeviceTest {
         val fixture = JSONObject(android.util.Base64.decode(requireNotNull(args.getString("recordingFixture")),
             android.util.Base64.NO_WRAP).toString(Charsets.UTF_8))
         assertEquals("inofarm_test", fixture.getString("database"))
-        assertTrue(context.packageName.endsWith(".finance"))
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         val a = fixture.getJSONArray("contexts").getJSONObject(0)
         val b = fixture.getJSONArray("contexts").getJSONObject(1)
         val ghA = a.getString("greenhouse_id")
@@ -367,7 +367,7 @@ class RecordingReworkBackendDeviceTest {
         val fixture = JSONObject(android.util.Base64.decode(requireNotNull(args.getString("recordingFixture")),
             android.util.Base64.NO_WRAP).toString(Charsets.UTF_8))
         assertEquals("inofarm_test", fixture.getString("database"))
-        assertTrue(context.packageName.endsWith(".finance"))
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         return fixture
     }
     /** The one cached section of type [type] from the entry with [note], waiting for the pull after login. */

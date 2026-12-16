@@ -197,7 +197,18 @@ class FinanceSpendTest extends FinanceTestCase
         $this->assertSame(0, DB::table('expenses')->count());
     }
 
-    public function test_spend_rejects_future_date_mixed_shape_and_bad_other_line(): void
+    public function test_variable_cost_accepts_yesterday_and_tomorrow(): void
+    {
+        $f = $this->spendFarm();
+        $line = $this->line($f['sheet'], 'Benih')['id'];
+        foreach ([-1, 1] as $offset) {
+            $date = CarbonImmutable::now('Asia/Jakarta')->addDays($offset)->format('Y-m-d').'T08:00:00+07:00';
+            $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $f['a']['id'], 'cost_line_id' => $line, 'paid_at' => $date]))
+                ->assertCreated()->assertJsonPath('data.cost_class', 'VC');
+        }
+    }
+
+    public function test_spend_rejects_future_fixed_cost_mixed_shape_and_bad_other_line(): void
     {
         $f = $this->spendFarm();
         $gh = $f['a']['id'];
@@ -205,8 +216,8 @@ class FinanceSpendTest extends FinanceTestCase
         $tomorrow = CarbonImmutable::now('Asia/Jakarta')->addDay()->format('Y-m-d').'T08:00:00+07:00';
         $category = $this->createMaster('expense_categories', ['greenhouse_id' => $gh, 'name' => 'Kategori sintetis']);
 
-        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $gh, 'cost_line_id' => $benih, 'paid_at' => $tomorrow]))
-            ->assertStatus(422)->assertJsonValidationErrors(['operation.payload.paid_at'], 'field_errors');
+        $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $gh, 'cost_line_name' => 'Sewa', 'cost_class' => 'FC', 'paid_at' => $tomorrow]))
+            ->assertStatus(422)->assertJsonValidationErrors(['paid_at'], 'field_errors');
         $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $gh, 'cost_line_id' => $benih, 'category_id' => $category['id']]))
             ->assertStatus(422)->assertJsonPath('field_errors.cost_line_id.0', 'Pilih salah satu: biaya dari lembar atau kategori lama.');
         $this->postJson('/api/v2/expenses', $this->spend(['greenhouse_id' => $gh, 'cost_line_name' => '   ', 'cost_class' => 'VC']))

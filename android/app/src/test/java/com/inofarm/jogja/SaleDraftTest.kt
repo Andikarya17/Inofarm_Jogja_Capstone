@@ -15,7 +15,22 @@ class SaleDraftTest {
     private fun withBuyer(type:String)=ready().copy(buyerType=type,buyerId=UUID.randomUUID().toString(),customer="Pembeli")
     @Test fun rawInvalidInputsAndUnconfirmedPaidRemainDraftAcrossSerialization() {
         val draft=ready().copy(date="belum",paid=false,items=listOf(SaleLine(quantity="1,2,3",price="")))
-        assertEquals(draft,SaleDraft.from(draft.id,gh,draft.localJson(),null));assertTrue(draft.validation().containsKey("paid"));assertTrue(draft.validation().containsKey("items.0.price"));assertThrows(IllegalArgumentException::class.java) {draft.payload()}
+        assertEquals(draft,SaleDraft.from(draft.id,gh,draft.localJson(),null));assertFalse(draft.validation().containsKey("paid"));assertTrue(draft.validation().containsKey("items.0.price"));assertThrows(IllegalArgumentException::class.java) {draft.payload()}
+    }
+    @Test fun depositSurvivesDraftAndRecalculatesBalance() {
+        val draft = ready().copy(paid = false, paymentMethod = "cash", downPayment = "40000,25", items = listOf(line("3","20000")))
+        assertEquals("19999.75", draft.balance(draft.preview().total)?.toPlainString())
+        assertEquals(draft, SaleDraft.from(draft.id, gh, draft.localJson(), null))
+        for (bad in listOf("", "0", "-1", "1.111", "60000", "70000")) {
+            assertTrue(draft.copy(downPayment = bad).validation().containsKey("down_payment"))
+        }
+        assertTrue(draft.copy(paymentMethod = "").validation().containsKey("payment_method"))
+        assertFalse(draft.copy(paid = true).payload().has("down_payment"))
+        val body = draft.payload()
+        assertEquals("unpaid", body.getString("payment_status"))
+        assertEquals("cash", body.getString("payment_method"))
+        assertEquals("40000.25", body.getString("down_payment"))
+        assertFalse(SaleDraft.from(draft.id, gh, draft.localJson(), null).paid)
     }
     @Test fun wireAmountsAreExactAndTotalsRemainServerOwned() {
         val draft=ready();val body=draft.payload();val row=body.getJSONArray("lines").getJSONObject(0)

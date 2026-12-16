@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<!-- Inofarm Konsep A: 53 ikon 24x24, stroke currentColor 1.8, isian duotone var(--duo). -->
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.7h3.7"/><path d="M12 8v4.3l2.8 1.8"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3.5 8h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M5 8l10-3.5L16 8"/><path d="M16 14h4.5"/></symbol>
+<symbol id="i-kelola" viewBox="0 0 24 24"><path d="M3 20v-7.5C3 8 7 4.5 12 4.5c3 0 5.6 1.3 7.2 3.4"/><path d="M3 20h9"/><circle cx="17.5" cy="16" r="2.4"/><path d="M17.5 11.5v1.6M17.5 18.9v1.6M13 16h1.6M20.4 16H22"/></symbol>
+<symbol id="i-cek" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M6 6h12a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M9 4.5h6v3H9z"/><path d="M9 14l2 2 4-4"/></symbol>
+<symbol id="i-rekap" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M3.5 10h17l-1.8 9a1.5 1.5 0 0 1-1.5 1.2H6.8A1.5 1.5 0 0 1 5.3 19z"/><path d="M7 10l3-5.5M17 10l-3-5.5"/><path d="M9 17v-3M12 17v-4.5M15 17v-2"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M3.5 8.5h13a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/><path d="M14 14.2h.5"/><path d="M15 3.5h5.5V9M20.5 3.5l-6 6"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15.5h6M9 19h3.5"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z"/><path d="M9.6 14.6a2.6 2.6 0 0 0 2.4 2.6"/></symbol>
+<symbol id="i-keg" viewBox="0 0 24 24"><rect fill="#C9D9B0" data-duo="sage" x="4.5" y="5.5" width="12" height="15.5" rx="1.5"/><path d="M8 4h5v3H8z"/><path d="M7.5 11h6M7.5 14.5h3"/><path d="M13.5 20.5l.6-2.6 5.2-5.2 2 2-5.2 5.2z"/></symbol>
+<symbol id="i-panen" viewBox="0 0 24 24"><circle fill="#C9D9B0" data-duo="sage" cx="12" cy="7" r="3.5"/><path d="M3.5 11.5h17l-1.8 7.6a1.5 1.5 0 0 1-1.5 1.2H6.8a1.5 1.5 0 0 1-1.5-1.2z"/><path d="M9 14.5v3M15 14.5v3"/></symbol>
+<symbol id="i-struk" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 11.5h6M9 15h3"/></symbol>
+<symbol id="i-benih" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M7 7h10l1.5 13a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/><path d="M8 7l1-3h6l1 3"/><path d="M12 18v-4m0 0c0-1.8 1.4-2.8 2.8-2.8M12 14.5c0-1.3-1.2-2.2-2.4-2.2"/></symbol>
+<symbol id="i-gaji" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5a6 6 0 0 1 10-4.5"/><circle fill="#C9D9B0" data-duo="sage" cx="17.5" cy="16" r="3.5"/><path d="M17.5 14.3v3.4"/></symbol>
+<symbol id="i-aset" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M14.5 4.5a4 4 0 0 0-5 5L4 15l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-.5-.5-2z"/></symbol>
+<symbol id="i-tunas" viewBox="0 0 24 24"><path d="M12 20v-8"/><path fill="#C9D9B0" data-duo="sage" d="M12 12C12 8 9 6 5 6c0 4 3 6 7 6z"/><path fill="#C9D9B0" data-duo="sage" d="M12 10c0-3 2.5-5 6-5 0 3.5-2.5 5-6 5z"/></symbol>
+<symbol id="i-musim" viewBox="0 0 24 24"><rect fill="#C9D9B0" data-duo="sage" x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v5M15.5 3v5"/><path d="M12 18v-3.5m0 0c0-1.5 1.2-2.4 2.4-2.4"/></symbol>
+<symbol id="i-tren" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 16l4.5-5 3.5 3 5-6"/><path fill="#C9D9B0" data-duo="sage" d="M19.5 3s2 2.1 2 3.5a2 2 0 0 1-4 0c0-1.4 2-3.5 2-3.5z"/></symbol>
+<symbol id="i-orang" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></symbol>
+<symbol id="i-susut" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 6l5 5 3-2 7 7"/><path d="M19 11v5h-5"/></symbol>
+<symbol id="i-bandingkan" viewBox="0 0 24 24"><path d="M3 20h18"/><rect fill="#C9D9B0" data-duo="sage" x="5" y="9" width="4" height="11"/><rect x="15" y="5" width="4" height="15"/></symbol>
+<symbol id="i-calc" viewBox="0 0 24 24"><rect fill="#C9D9B0" data-duo="sage" x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 14.5h2M12 14.5h2M8 18h2M12 18h4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+<symbol id="i-cr" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-cl" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-cd" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-cu" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16.2v.3"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-gh" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M3 20v-7.5C3 8 7 4.5 12 4.5S21 8 21 12.5V20z"/><path d="M3 20h18M9 20v-5h6v5"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4M6 12h9"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></symbol>
+<symbol id="i-cloudoff" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.3 9 4.5 4.5 0 0 0 7 18z"/><path d="M4 4l16 16"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+<symbol id="i-ruler" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7.5 11l2 2M10.5 8l1.5 1.5M13.5 5l2 2"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path fill="#C9D9B0" data-duo="sage" d="M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 5h18v4H3zM10 13h4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v5M15.5 3v5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path fill="#9CBF6B" d="M5 19C5 10 11 5 20 4c0 9-5 15-14 15z"/><path d="M5 19l9-9"/></symbol>
+</svg>

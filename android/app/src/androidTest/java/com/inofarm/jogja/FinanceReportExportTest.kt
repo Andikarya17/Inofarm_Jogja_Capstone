@@ -43,7 +43,7 @@ class FinanceReportExportTest {
     private val csv="\uFEFFfield,type,value,json_value,text_escaped\r\n/test,string,α,\"\"\"α\"\"\",false\r\n"
     private val ownedUris=mutableMapOf<Uri,String>()
     @Before fun setup() {
-        assertTrue(context.packageName.endsWith(".finance"));data=JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("investment-report-public.json").bufferedReader().use {it.readText()}).getJSONObject("receipt").getJSONObject("data")
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});data=JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("investment-report-public.json").bufferedReader().use {it.readText()}).getJSONObject("receipt").getJSONObject("data")
         server.dispatcher=object:Dispatcher() {override fun dispatch(request:RecordedRequest):MockResponse {
             if(status.get()!=200) return MockResponse().setResponseCode(status.get()).setBody("{\"message\":\"Akses fixture dicabut\"}")
             if(revoke.get()) vault.logout()

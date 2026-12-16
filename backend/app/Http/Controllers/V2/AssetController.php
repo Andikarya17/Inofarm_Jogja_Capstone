@@ -127,7 +127,8 @@ final class AssetController extends Controller
         $rules = $action === 'cancel' ? ['whole_batch' => 'sometimes|boolean'] : [
             'greenhouse_id' => ['required', OperationInput::UUID], 'name' => 'required|string|max:150|regex:/\S/u',
             'cost' => 'required|string|max:30', 'residual' => 'required|string|max:30', 'life_years' => 'required|integer|min:1|max:100',
-            'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP', OperationInput::notFuture('Tanggal beli')], 'notes' => 'present|string|max:2000',
+            'paid_at' => ['required', 'date_format:Y-m-d\TH:i:sP'], 'notes' => 'present|string|max:2000',
+            'farm_season_id' => [$create, OperationInput::UUID],
             'entry_batch_id' => [$create, OperationInput::UUID], 'split' => $create.'|array|min:2|max:20', 'split.*' => 'array:greenhouse_id,asset_id',
             'split.*.greenhouse_id' => ['required', OperationInput::UUID, 'distinct'], 'split.*.asset_id' => ['required', OperationInput::UUID, 'distinct'],
         ];

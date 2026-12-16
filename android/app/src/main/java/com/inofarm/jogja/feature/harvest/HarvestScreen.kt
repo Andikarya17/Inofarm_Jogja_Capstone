@@ -48,6 +48,18 @@ import java.math.BigDecimal
         val policy = CorrectionReference.policy(draft.date, draft.time, state.records.find { it.id == draft.id }?.serverBody?.optString("occurred_at"))
         LaunchedEffect(policy, draft.referencePolicy) { if (draft.referencePolicy != policy) vm.edit { it.copy(referencePolicy = policy) } }
     }
+    if (!worker) {
+        // The manager's correction follows the same rule as the worker's: the old reference stays unless the date moved.
+        if (draft.baseVersion != null) {
+            val policy = CorrectionReference.policy(draft.date, draft.time, state.records.find { it.id == draft.id }?.serverBody?.optString("occurred_at"))
+            LaunchedEffect(policy, draft.referencePolicy) { if (draft.referencePolicy != policy) vm.edit { it.copy(referencePolicy = policy) } }
+        }
+        BotanicalHarvestContent(draft, state.errors, state.message, state.busy, harvestHouse(context, draft), harvestScope(context, group),
+            harvestNames(context, draft), rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel), vm::review, vm::edit,
+            graded = { part -> Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                HarvestLines(state, context, part, emptyList(), vm::edit, "", "harvest-") } })
+        return
+    }
     val title = if (draft.baseVersion == null) "Catat panen" else "Koreksi panen"
     run {
         // Workers keep their draft; a manager form has only Batal and Simpan, and Simpan opens the summary.
@@ -66,6 +78,22 @@ import java.math.BigDecimal
             HarvestFormBody(state, context, vm, draft, group, worker = worker, typedAge = typedAge)
         }
     }
+}
+
+private fun harvestHouse(context: CultivationUiState, draft: HarvestDraft) =
+    context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
+
+private fun harvestNames(context: CultivationUiState, draft: HarvestDraft): Pair<String, String?> =
+    (plantingLabel(context, draft.groupId) ?: "Varietas") to draft.companion?.let { plantingLabel(context, it.groupId) ?: "Varietas kedua" }
+
+/** "Musim 4 · stok saat ini 12 kg": the season and what is left to sell from it. */
+private fun harvestScope(context: CultivationUiState, group: JSONObject?): String? {
+    val id = group?.optString("season_id").orEmpty()
+    val season = context.seasons.firstOrNull { it.optString("id") == id } ?: return null
+    val name = season.optString("farm_season_name").takeUnless { it.isBlank() || it == "null" } ?: season.optString("name")
+    val stock = com.inofarm.jogja.feature.sales.SaleStock(context.harvests, context.harvestBalances, context.groups, context.varieties, context.grades)
+        .options(id).fold(BigDecimal.ZERO) { sum, option -> sum + option.availableKg }
+    return "$name · stok saat ini ${stock.kgText()}"
 }
 
 @Composable private fun HarvestFormGroup(canopy:Boolean,title:String,content:@Composable ColumnScope.()->Unit) {
@@ -235,11 +263,8 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
 @Composable internal fun HarvestReview(draft:HarvestDraft,context:CultivationUiState,busy:Boolean,onBack:()->Unit,onQueue:()->Unit,worker:Boolean) {
     if (!worker) {
         val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
-        FarmReviewFrame("panen", "$greenhouse · ${harvestDay(draft.date)}", FarmIcon.Basket, busy, "harvest-queue", "harvest-back", onBack, onQueue, summary = true) {
-            FarmFormSection("Waktu", icon = FarmIcon.Calendar, tone = FarmTone.Neutral) { HarvestReviewTime(draft, context, readable = true) }
-            HarvestReviewParts(draft, context)
-            if(draft.replaceValidationRejected) Notice("Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.")
-        }
+        val group = context.groups.find { it.optString("id") == draft.groupId }
+        BotanicalHarvestReview(draft, greenhouse, harvestScope(context, group), harvestNames(context, draft), busy, onBack, onQueue) { gradeName(it, context) }
         return
     }
     val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"

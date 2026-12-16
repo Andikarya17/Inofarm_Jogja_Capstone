@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import com.inofarm.jogja.core.design.FarmControlIcon
 import com.inofarm.jogja.core.design.FarmIcon
@@ -30,6 +31,14 @@ internal fun FinanceDateField(
     /** False drops the weekday line under the field, so the field stays clean (revisi pengguna 11 Des 2026). */
     showDayLabel: Boolean = true
 ) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            com.inofarm.jogja.feature.activities.BotanicalDate(label.removeSuffix("(opsional)").trim(), value, tag, error != null, onChange)
+            error?.let { com.inofarm.jogja.core.design.BotanicalError(it) }
+            hint?.takeIf { "YYYY" !in it }?.let { com.inofarm.jogja.core.design.BotanicalHint(it) }
+        }
+        return
+    }
     val context = LocalContext.current
     val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
     val day = runCatching { LocalDate.parse(value.trim()) }.getOrNull()
@@ -53,6 +62,13 @@ internal fun FinanceTimeField(
     label: String, value: String, onChange: (String) -> Unit, tag: String,
     error: String? = null, hint: String? = null, enabled: Boolean = true
 ) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            com.inofarm.jogja.feature.activities.BotanicalTime(label, value, tag, error != null, onChange)
+            error?.let { com.inofarm.jogja.core.design.BotanicalError(it) }
+        }
+        return
+    }
     val context = LocalContext.current
     val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
     val time = runCatching { LocalTime.parse(value.trim()) }.getOrNull()

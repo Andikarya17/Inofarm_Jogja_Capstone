@@ -1,18 +1,22 @@
 package com.inofarm.jogja.core.design
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.inofarm.jogja.feature.admin.DeleteOutcome
 import com.inofarm.jogja.feature.admin.label
 
@@ -32,39 +36,51 @@ fun FarmDangerDialog(
     onDeactivateInstead: (() -> Unit)?,
     failure: String? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        modifier = Modifier.testTag("danger-dialog"),
-        containerColor = colors.surface,
-        icon = { FarmIconTile(FarmIcon.AlertTriangle, tone = FarmTone.Error, description = null) },
-        title = { Text(if (outcome == null) title else "Belum bisa dihapus", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                if (outcome == null) {
-                    consequences.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    Text("Tidak bisa dibatalkan.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.error)
-                    failure?.let { Text(it, Modifier.testTag("danger-failure"), style = MaterialTheme.typography.bodyMedium, color = colors.error) }
-                } else {
-                    Text("Masih dipakai:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    outcome.reasons.forEach { Text(it.label(), style = MaterialTheme.typography.bodyMedium) }
-                    Text(outcome.advice() + if (onDeactivateInstead != null) " Nonaktifkan saja supaya tidak muncul di form." else "",
-                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
+    Dialog({ if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+        DangerOverlay(title, consequences, busy, outcome, onConfirm, onDismiss, onDeactivateInstead, failure)
+    }
+}
+
+@Composable
+internal fun DangerOverlay(
+    title: String, consequences: List<String>, busy: Boolean, outcome: DeleteOutcome.InUse?,
+    onConfirm: () -> Unit, onDismiss: () -> Unit, onDeactivateInstead: (() -> Unit)?, failure: String? = null,
+) {
+    val c = botanical
+    val type = BotanicalType
+    Box(Modifier.fillMaxSize().background(c.scrim), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, enabled = !busy, onClick = onDismiss))
+        Column(Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().testTag("danger-dialog")
+            .background(c.surface, RoundedCornerShape(28.dp)).verticalScroll(rememberScrollState()).padding(22.dp)) {
+            BotanicalMedal(BotanicalIcon.Warn, c.terra, c.onTerra)
+            Spacer(Modifier.height(12.dp))
+            Text(if (outcome == null) title else "Masih dipakai", style = type.page, color = c.ink)
+            Spacer(Modifier.height(8.dp))
+            if (outcome == null) {
+                consequences.forEach { Text(it, style = type.body, color = c.muted) }
+                Text("Tidak bisa dibatalkan.", style = type.body, color = c.muted)
+                failure?.let { Text(it, Modifier.testTag("danger-failure"), style = type.body, color = c.error) }
+            } else {
+                val name = title.removePrefix("Hapus ").removeSuffix("?")
+                val materialInUse = outcome.reasons.isNotEmpty() && outcome.reasons.all { it.kind == "activity_materials" }
+                val usage = outcome.reasons.joinToString(", ") { it.label() }
+                val reason = if (usage.isBlank()) "$name tidak bisa dihapus permanen."
+                    else "$name dipakai di $usage, jadi tidak bisa dihapus permanen."
+                val advice = if (onDeactivateInstead != null && materialInUse)
+                    "Nonaktifkan supaya tidak muncul di pilihan baru."
+                else outcome.advice() + if (onDeactivateInstead != null) " Nonaktifkan saja supaya tidak muncul di form." else ""
+                Text("$reason $advice", style = if (materialInUse) type.body.copy(fontSize = 14.5.sp, lineHeight = 20.sp) else type.body,
+                    color = c.muted)
             }
-        },
-        confirmButton = {
-            if (outcome == null) Button(onClick = onConfirm, enabled = !busy, shape = FarmShape.Control,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
-                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("danger-confirm")) {
-                Text(if (busy) "Menghapus…" else "Hapus", fontWeight = FontWeight.Bold)
-            } else if (onDeactivateInstead != null) Button(onClick = onDeactivateInstead, enabled = !busy, shape = FarmShape.Control,
-                modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("danger-deactivate")) { Text("Nonaktifkan saja", fontWeight = FontWeight.Bold) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("danger-cancel")) {
-                Text(if (outcome == null) "Batal" else "Tutup")
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BotanicalButton("Kembali", "danger-cancel", !busy, Modifier.weight(1f), outline = true, compact = true, click = onDismiss)
+                if (outcome == null) BotanicalButton(if (busy) "Menghapus…" else "Hapus", "danger-confirm", !busy,
+                    Modifier.weight(1f), danger = true, compact = true, click = onConfirm)
+                else if (onDeactivateInstead != null) BotanicalButton("Nonaktifkan", "danger-deactivate", !busy,
+                    Modifier.weight(1f), compact = true, click = onDeactivateInstead)
             }
-        },
-    )
+        }
+    }
 }

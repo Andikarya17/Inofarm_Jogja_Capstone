@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlinx.coroutines.async
 import java.time.OffsetDateTime
 import com.inofarm.jogja.feature.activities.domain.ActivityDraft
 
@@ -183,6 +184,13 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
     }
     private fun rowName(resource:AdminResource,row:JSONObject)=row.optString("name").takeIf {it.isNotBlank()} ?: masterRowTitle(resource,row)
     /** Fills the selected greenhouse's master lists from [source]; the caller has already asked the manager. */
+    internal suspend fun previewMaterialCopy(source: String): List<MaterialCopyRow> = kotlinx.coroutines.coroutineScope {
+        val target = checkNotNull(state.value.greenhouse) { "Pilih greenhouse tujuan." }
+        val from = async { repository.options(session, ticket, AdminResource.MATERIAL.path, source) }
+        val to = async { repository.options(session, ticket, AdminResource.MATERIAL.path, target) }
+        materialCopyRows(from.await(), to.await())
+    }
+
     fun copyMasters(source:String,onAccepted:()->Unit) {
         val target=state.value.greenhouse ?: return
         if(state.value.busy) return
@@ -231,6 +239,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         if(state.value.busy || !loaded) return
         val target=if(row==null) AdminForm(state.value.resource,values=buildMap {
             state.value.greenhouse?.let {put("greenhouse_id",it)}
+            if(state.value.resource==AdminResource.USER) put("role","worker")
             if(state.value.resource==AdminResource.ASSIGNMENT)
                 put("effective_from",OffsetDateTime.now(ActivityDraft.WIB).withNano(0).toString())
         }) else AdminForm.edit(state.value.resource,row,action)
@@ -303,6 +312,15 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         submit("",onAccepted,done=if(active) "${target.resource.label} aktif lagi." else "${target.resource.label} dinonaktifkan.",
             onSuccess=if(leave && !active) {{mutable.value=state.value.copy(deactivated=row.getString("id"))}} else null)
     }
+    /** Sets a new password in one step; the caller has already asked the manager and shows [password] once when [done] runs. */
+    fun resetPassword(row:JSONObject,password:String,onAccepted:()->Unit,done:()->Unit) {
+        if(state.value.busy || !loaded) return
+        val target=AdminForm.edit(AdminResource.USER,row)
+        if(state.value.form!=null) {request(target);return}
+        start(target,dirty=true)
+        mutable.value=state.value.copy(editing=false)
+        submit(password,onAccepted,done="Password ${row.optString("name")} sudah direset.",onSuccess=done)
+    }
     fun edit(key:String,value:String) {
         if(state.value.pending || state.value.busy) return
         val form=state.value.form ?: return
@@ -342,6 +360,11 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
                 val result=mutableMapOf<String,List<JSONObject>>()
                 sources.forEach {source ->
                     if(source!="assignment-users" || gh!=null) result[source]=repository.options(session,ticket,source,gh)
+                }
+                // A plan or target belongs to what grows now; plantings of closed seasons would offer the same variety twice.
+                if(form.version==null && form.resource in setOf(AdminResource.SCHEDULE,AdminResource.TARGET)) result["planting-groups"]?.let {groups ->
+                    val open=repository.options(session,ticket,"seasons",gh).filter {it.optString("status")=="open"}.map {it.getString("id")}.toSet()
+                    result["planting-groups"]=groups.filter {it.optString("season_id") in open}
                 }
                 mutable.value=state.value.copy(options=state.value.options+result)
             } catch(cancelled:CancellationException) {throw cancelled}

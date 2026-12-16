@@ -40,7 +40,7 @@ class HarvestViewModel(private val repository:HarvestRepository):ViewModel() {
     private val entry=com.inofarm.jogja.feature.EntryOrigin<HarvestDraft>()
     /** [companionGroup]: the greenhouse's second variety, harvested in the same form (17 Nov 2026). */
     fun new(gh:String,group:String,runningPeriodVersion:Long?=null,companionGroup:String?=null) {saveJob?.cancel();mutable.value=state.value.copy(draft=HarvestDraft(greenhouseId=gh,groupId=group,time=HarvestDraft.NOON,runningPeriodVersion=runningPeriodVersion, requireQuality=true,
-        companion=companionGroup?.let { HarvestDraft(greenhouseId=gh,groupId=it,time=HarvestDraft.NOON,requireQuality=true) }).qualityLines(),errors=emptyMap(),saved=false,reviewing=false,message=null);entry.start(null,state.value.draft)}
+        companion=companionGroup?.let { HarvestDraft(greenhouseId=gh,groupId=it,time=HarvestDraft.NOON,requireQuality=true) }).qualityLines(),errors=emptyMap(),saved=false,reviewing=false,message=null);checked=false;entry.start(null,state.value.draft)}
     fun hasChanges()=entry.changed(state.value.draft)
     /** Manager "Batal": closes the form and undoes its autosave, so nothing stays behind as a draft. */
     fun cancel() {
@@ -59,14 +59,18 @@ class HarvestViewModel(private val repository:HarvestRepository):ViewModel() {
     }
     fun edit(change:(HarvestDraft)->HarvestDraft) {
         val draft=state.value.draft ?: return;entry.touched=true
-        val updated=change(draft);mutable.value=state.value.copy(draft=updated,saved=false,reviewing=false,errors=emptyMap())
+        val updated=change(draft);mutable.value=state.value.copy(draft=updated,saved=false,reviewing=false,
+            errors=if(reasonRequired) emptyMap() else if(checked) check(updated) else harvestLimits(updated))
         saveJob?.cancel();saveJob=viewModelScope.launch { delay(350);save(updated,false,false) }
     }
-    fun review() { val draft=state.value.draft ?: return;val errors=draft.validation(reasonRequired);mutable.value=state.value.copy(errors=errors,reviewing=errors.isEmpty()) }
+    /** After the first Simpan a manager form keeps every error current; before it only wrong formats show while typing. */
+    private var checked=false
+    private fun check(draft:HarvestDraft) =if(reasonRequired) draft.validation(true) else draft.validation(false)+harvestLimits(draft)
+    fun review() { val draft=state.value.draft ?: return;val errors=check(draft);checked=errors.isNotEmpty();mutable.value=state.value.copy(errors=errors,reviewing=errors.isEmpty()) }
     fun backToForm() { mutable.value=state.value.copy(reviewing=false) }
     fun pauseAutosave() {saveJob?.cancel();saveJob=null}
     fun saveAndClose() { val draft=state.value.draft ?: return;saveJob?.cancel();viewModelScope.launch { save(draft,false,true) } }
-    fun queue() { val draft=state.value.draft ?: return;val errors=draft.validation(reasonRequired);if(errors.isNotEmpty()) { mutable.value=state.value.copy(errors=errors,reviewing=false);return };saveJob?.cancel();viewModelScope.launch { save(draft,true,true) } }
+    fun queue() { val draft=state.value.draft ?: return;val errors=check(draft);if(errors.isNotEmpty()) { mutable.value=state.value.copy(errors=errors,reviewing=false);return };saveJob?.cancel();viewModelScope.launch { save(draft,true,true) } }
     private suspend fun save(draft:HarvestDraft,queue:Boolean,close:Boolean) {
         val session=vault.current ?: return;val ticket=vault.generation
         if(queue || close) mutable.value=state.value.copy(busy=true)

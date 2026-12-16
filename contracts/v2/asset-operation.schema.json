@@ -251,6 +251,10 @@
         "notes"
       ],
       "properties": {
+        "farm_season_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
         "greenhouse_id": {
           "type": "string",
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -279,7 +283,7 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$",
-          "description": "Tanggal dan jam beli, tidak sesudah hari ini (WIB). in_service_date = tanggal WIB-nya."
+          "description": "Tanggal dan jam beli boleh lampau atau mendatang (WIB). in_service_date = tanggal WIB-nya."
         },
         "notes": {
           "type": "string",
@@ -312,7 +316,7 @@
               }
             }
           },
-          "description": "Semua GH = persis semua GH aktif (bila berubah: 422 members_changed); harus memuat entity_id operasi untuk greenhouse_id. Server membuat id pembayaran."
+          "description": "Semua GH = persis semua GH aktif dalam farm_season_id yang dipilih (bila berubah: 422 members_changed); harus memuat entity_id operasi untuk greenhouse_id. Server membuat id pembayaran."
         }
       },
       "dependentRequired": {
@@ -366,7 +370,7 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$",
-          "description": "Tanggal dan jam beli, tidak sesudah hari ini (WIB). in_service_date = tanggal WIB-nya."
+          "description": "Tanggal dan jam beli boleh lampau atau mendatang (WIB). in_service_date = tanggal WIB-nya."
         },
         "notes": {
           "type": "string",

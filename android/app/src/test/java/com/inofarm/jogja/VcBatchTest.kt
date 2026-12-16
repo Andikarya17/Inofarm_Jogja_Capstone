@@ -17,6 +17,14 @@ class VcBatchTest {
         CostLine("20000000-0000-4000-8000-000000000002", "Cocopeat/rockwool", "VC", null, true, 3),
         CostLine("20000000-0000-4000-8000-000000000004", "Biaya penyusutan", "FC", null, true, 0)), 2, farmSeasonId = farm)
 
+    @Test fun variableCostKeepsPastAndFutureDatesThroughQueuePayload() {
+        for (day in listOf("2020-01-01", "2035-12-17")) {
+            val batch = VcBatch(gh, farm, listOf(VcRow(name = "Benih", amount = "25000")), day, "09:30")
+            assertTrue(batch.validation().isEmpty())
+            assertEquals(day + "T09:30:00+07:00", batch.drafts().single().payload().getString("paid_at"))
+        }
+    }
+
     @Test fun sheetGivesOneRowPerVcLineInSheetOrder() {
         val batch = VcBatch(gh, farm).withSheet(sheet)
         assertEquals(listOf("Cocopeat/rockwool", "Nutrisi AB Mix"), batch.rows.map { it.name })

@@ -23,10 +23,13 @@ class VcBatchViewModel(private val repository: SpendRepository) : ViewModel() {
     private val mutable = MutableStateFlow(VcBatchState()); val state = mutable.asStateFlow()
     private var sheetJob: Job? = null
     private var opened: VcBatch? = null
+    /** True after a Simpan that found problems: errors then follow every edit. */
+    private var checked = false
 
     fun new(greenhouseId: String, farmSeasonId: String) {
         val batch = VcBatch(greenhouseId, farmSeasonId)
         opened = batch
+        checked = false
         mutable.value = state.value.copy(batch = batch, errors = emptyMap(), reviewing = false, message = null)
         loadSheet(farmSeasonId)
     }
@@ -34,11 +37,12 @@ class VcBatchViewModel(private val repository: SpendRepository) : ViewModel() {
     fun edit(change: (VcBatch) -> VcBatch) {
         val batch = state.value.batch ?: return
         val updated = change(batch)
-        mutable.value = state.value.copy(batch = updated, errors = emptyMap(), reviewing = false)
+        val errors = if (checked) updated.validation() else emptyMap()
+        mutable.value = state.value.copy(batch = updated, errors = errors, reviewing = false)
         if (updated.farmSeasonId != batch.farmSeasonId) loadSheet(updated.farmSeasonId)
     }
 
-    fun hasChanges() = state.value.batch?.let { it.filledRows().isNotEmpty() || it.greenhouseId != opened?.greenhouseId } ?: false
+    fun hasChanges() = state.value.batch?.let { it.filledRows().isNotEmpty() || it.greenhouseId != opened?.greenhouseId || it.allHouses || it.date != opened?.date } ?: false
 
     fun cancel() { mutable.value = state.value.copy(batch = null, reviewing = false, errors = emptyMap()) }
     fun clearMessage() { mutable.value = state.value.copy(message = null) }
@@ -47,6 +51,7 @@ class VcBatchViewModel(private val repository: SpendRepository) : ViewModel() {
     fun review(extra: Map<String, String> = emptyMap()) {
         val batch = state.value.batch ?: return
         val errors = batch.validation() + extra
+        checked = errors.isNotEmpty()
         mutable.value = state.value.copy(errors = errors, reviewing = errors.isEmpty())
     }
 
@@ -81,7 +86,7 @@ class VcBatchViewModel(private val repository: SpendRepository) : ViewModel() {
                 val drafts = batch.drafts()
                 drafts.forEach { repository.save(session, ticket, it, queue = true) }
                 val count = drafts.size
-                val delivery = ManagerDelivery.deliver(session, drafts.map { it.id }, "Tersimpan: $count biaya variabel.")
+                val delivery = ManagerDelivery.deliver(session, drafts.map { it.id }, "Tersimpan: belanja ${com.inofarm.jogja.core.design.FarmFormat.money(batch.total())}.")
                 if (!vault.matches(ticket, session.scope)) return@launch
                 val message = when (delivery) {
                     is ManagerDelivery.Result.Rejected -> "${delivery.message} Buka Belum terkirim untuk memperbaikinya."

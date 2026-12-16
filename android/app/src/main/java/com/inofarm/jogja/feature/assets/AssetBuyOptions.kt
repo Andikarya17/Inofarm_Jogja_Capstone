@@ -10,7 +10,7 @@ import java.util.UUID
 /** One greenhouse's part of a Semua GH purchase, for Ringkasan. */
 data class AssetShare(val name: String, val cost: BigDecimal, val residual: BigDecimal)
 
-/** What the Catat aset form offers: active greenhouses (season or not), Semua GH and the per-season estimate. */
+/** What the Catat aset form offers: active greenhouses of the selected season, Semua GH and the per-season estimate. */
 object AssetBuyOptions {
     /** Seasons a year, as in Excel Inofarm; the server's DepreciationPerSeason uses the same. */
     const val SEASONS_PER_YEAR = 4
@@ -49,12 +49,11 @@ object AssetBuyOptions {
     }
 
     /**
-     * Names every greenhouse a Semua GH purchase goes to, by name, before Ringkasan: Semua GH is every active greenhouse of
-     * the farm, not only the season's (QA 10 Dec 2026).
+     * Names every greenhouse a Semua GH purchase goes to, by name, before Ringkasan: Semua GH is every active member of the selected season.
      */
     fun splitNote(draft: AssetBuyDraft, eligible: List<Pair<String, String>>): String {
         val names = eligible.filter { it.first in draft.splitIds }.map { it.second }
-        return "Dibagi rata ke ${names.size} GH aktif: ${names.joinToString(", ")}. Harga dan nilai sisa ikut dibagi."
+        return "Dibagi rata ke ${names.size} GH aktif di musim ini: ${names.joinToString(", ")}. Harga dan nilai sisa ikut dibagi."
     }
 
     fun shares(total: BigDecimal, orderedIds: List<String>): Map<String, BigDecimal> = SpendOptions.shares(total, orderedIds)

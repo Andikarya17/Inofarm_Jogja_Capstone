@@ -42,7 +42,7 @@ class FinanceInvestmentTest {
     private fun page(rows:JSONArray=JSONArray(),access:Boolean=true)=JSONObject().put("sync_epoch",epoch).put("scope",if(access) JSONArray().put(JSONObject().put("id",gh)) else JSONArray()).put("data",rows).put("next_cursor","fixture").put("has_more",false)
     private fun row(kind:String,data:JSONObject)=JSONObject().put("entity_type",kind).put("entity_id",data.getString("id")).put("greenhouse_id",gh).put("version",data.getInt("version")).put("tombstone",false).put("data",data)
     @Before fun setup() {
-        assertTrue(context.packageName.endsWith(".finance"));fixture=JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("investment-report-public.json").bufferedReader().use {it.readText()});scenario=fixture.getJSONObject("scenario");gh=scenario.getString("greenhouse_id")
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});fixture=JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("investment-report-public.json").bufferedReader().use {it.readText()});scenario=fixture.getJSONObject("scenario");gh=scenario.getString("greenhouse_id")
         server.dispatcher=object:Dispatcher() {override fun dispatch(request:RecordedRequest):MockResponse {
             val status=responseStatus.get();if(status!=200) return MockResponse().setResponseCode(status).setBody("{\"message\":\"Penolakan fixture investasi\"}")
             val path=request.requestUrl!!.encodedPath

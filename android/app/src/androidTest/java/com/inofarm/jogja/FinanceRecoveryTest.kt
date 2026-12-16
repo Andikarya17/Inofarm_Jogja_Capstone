@@ -35,7 +35,7 @@ class FinanceRecoveryTest {
     private fun page(epoch:String,rows:JSONArray=JSONArray())=JSONObject().put("sync_epoch",epoch).put("scope",JSONArray().put(JSONObject().put("id",gh))).put("data",rows).put("has_more",false).put("next_cursor","recovery-fixture")
     private fun receipt(op:QueuedOperation)=JSONObject().put("operation_id",op.id).put("entity_id",op.entityId).put("version",1).put("data",JSONObject(op.envelope.getJSONObject("payload").toString()).put("id",op.entityId).put("version",1))
     @Before fun setup() {
-        assertTrue(context.packageName.endsWith(".finance"));helper=FinanceDatabase(context,name);store=LocalFinanceStore(helper,FixtureCipher())
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});helper=FinanceDatabase(context,name);store=LocalFinanceStore(helper,FixtureCipher())
         server.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse {
             if(request.path!!.endsWith("recovery/policy"))return MockResponse().setBody(JSONObject().put("data",JSONObject().put("available",available.get())).toString())
             if(request.path!!.endsWith("recovery/restores"))return MockResponse().setBody("{\"data\":[],\"next_cursor\":null}")
@@ -101,13 +101,13 @@ class FinanceRecoveryTest {
     @Test fun unconfiguredOperatorUiAtNarrowWidthAndLargeFontDoesNotOfferBackup() {
         rule.setContent {val density=LocalDensity.current;CompositionLocalProvider(LocalDensity provides Density(density.density,2f)){RecoveryHost(session,repository,{}){androidx.compose.foundation.layout.Column(Modifier.width(320.dp)){RecoveryBackupButton()}}}}
         rule.onNodeWithTag("recovery-open").performClick();rule.waitUntil(10000){rule.onAllNodesWithText("Akun ini belum bisa membuat cadangan. Hubungi operator sistem.").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithTag("recovery-create").assertDoesNotExist();rule.onNodeWithText("Tutup").performClick();rule.onNodeWithTag("recovery-open").assertExists()
+        rule.onNodeWithTag("recovery-create").assertDoesNotExist();rule.onNodeWithTag("recovery-close").performClick();rule.onNodeWithTag("recovery-open").assertExists()
     }
     @Test fun operatorBackupRequiresReasonAndConfirmationAndShowsBackupNotRestoreSuccess() {
         available.set(true)
         rule.setContent {InofarmTheme {RecoveryHost(session,repository,{}){RecoveryBackupButton()}}}
         rule.onNodeWithTag("recovery-open").performClick();rule.waitUntil(10000){rule.onAllNodesWithTag("recovery-reason").fetchSemanticsNodes().singleOrNull()?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)==false}
-        rule.onNodeWithTag("recovery-create").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("recovery-create").performScrollTo().performClick();rule.onNodeWithText("Isi alasan cadangan.").assertExists()
         rule.onNodeWithTag("recovery-reason").performScrollTo().performTextInput("Latihan cadangan UI")
         if (InstrumentationRegistry.getArguments().getString("secondaryEvidence") == "true") {
             androidx.test.espresso.Espresso.closeSoftKeyboard()
@@ -115,7 +115,7 @@ class FinanceRecoveryTest {
             rule.captureBotanicalWindow("secondary-recovery")
         }
         rule.onNodeWithTag("recovery-create").performScrollTo().performClick();assertNull(created)
-        rule.onNodeWithText("Cadangkan sekarang").performClick()
+        rule.onNodeWithTag("recovery-confirm-create").performClick()
         rule.waitUntil(10000){rule.onAllNodesWithText("Cadangan dibuat.").fetchSemanticsNodes().isNotEmpty()}
         assertEquals("Latihan cadangan UI",created!!.getString("reason"));WireContract.uuid(created!!.getString("id"))
     }

@@ -215,9 +215,17 @@ internal fun rememberEntryCancel(busy: Boolean, hasChanges: () -> Boolean, onCan
     return request
 }
 
+internal const val DISCARD_TITLE = "Buang isian ini?"
+internal const val DISCARD_TEXT = "Isian yang belum disimpan akan hilang. Catatan yang sudah tersimpan tidak berubah."
+
 /** Asked before a manager entry with changes is thrown away. */
 @Composable
 internal fun FarmDiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+        com.inofarm.jogja.core.design.BotanicalDialog(DISCARD_TITLE, DISCARD_TEXT, "Buang", "Lanjut mengisi", onDiscard, onKeep,
+            tag = "entry-discard", confirmTag = "entry-discard-confirm", dismissTag = "entry-discard-keep")
+        return
+    }
     // Mockup Umpan: an amber tile, the question 20/700, the consequence, then "Lanjut mengisi" and a soft red "Buang" side by side.
     // The words stay as decided by the user (29 Nov 2026).
     androidx.compose.ui.window.Dialog(onDismissRequest = onKeep) {
@@ -247,6 +255,11 @@ internal fun FarmDiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
 @Composable
 internal fun FarmContextStrip(greenhouse: String, planting: String?, age: String?, icon: FarmIcon = FarmIcon.Greenhouse,
                               action: (@Composable () -> Unit)? = null) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+        com.inofarm.jogja.core.design.BotanicalScope(greenhouse, listOfNotNull(planting, age).joinToString(" · ").ifBlank { null },
+            icon.botanical() ?: com.inofarm.jogja.core.design.BotanicalIcon.Gh, end = action)
+        return
+    }
     // In dark mode the page itself is forest, so the strip lifts one step and gains an edge to stay a canopy (U8, P1-9).
     val dark = LocalFarmTheme.current.dark
     MaterialTheme(colorScheme = ForestScheme, typography = MaterialTheme.typography) {
@@ -304,6 +317,21 @@ internal fun FarmFormSection(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+        com.inofarm.jogja.core.design.BotanicalFormCard(invalid = status == FormSectionStatus.Problem) {
+            val (bg, ink) = farmToneColors(tone)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    val glyph = icon?.botanical()
+                    if (glyph != null) com.inofarm.jogja.core.design.BotanicalCardHead(title, glyph, bg, ink, idleLabel.takeIf { it == "Wajib" })
+                    else Text(title, Modifier.semantics { heading() }, style = com.inofarm.jogja.core.design.BotanicalType.cardTitle)
+                }
+                trailing?.invoke()
+            }
+            content()
+        }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val edge = when (status) {
         FormSectionStatus.Complete -> BorderStroke(1.5.dp, colors.primary)
@@ -421,6 +449,9 @@ internal fun Modifier.fullBleed(inset: androidx.compose.ui.unit.Dp): Modifier = 
     val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
+
+/** [fullBleed] for pages outside this package that take their inset from the shell. */
+internal object ShellBleed { fun Modifier.bleed(inset: androidx.compose.ui.unit.Dp): Modifier = fullBleed(inset) }
 
 /** "Kamis, 12 Nov 2026" for a valid ISO date, otherwise the text as it is. */
 internal fun dayText(date: String): String =
@@ -621,6 +652,11 @@ internal fun FarmRoleCards(selected: String, roles: Map<String, String>, tag: St
 
 /** A soft note with an info mark (mockup `.note.neu`, `.note.teal` with [tone] Info). */
 @Composable internal fun FarmInfoNote(text: String, modifier: Modifier = Modifier, tone: FarmTone = FarmTone.Neutral) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+        com.inofarm.jogja.core.design.BotanicalBanner(text, if (tone == FarmTone.Amber) com.inofarm.jogja.core.design.BannerTone.Warn
+            else com.inofarm.jogja.core.design.BannerTone.Info, modifier)
+        return
+    }
     val (surface, ink) = if (tone == FarmTone.Neutral) MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurface else farmToneColors(tone)
     Row(modifier.fillMaxWidth().background(surface, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
         .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

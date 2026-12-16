@@ -18,7 +18,7 @@ import java.util.UUID
 class FinanceStorageTimingTest {
     @Test fun thirtyAtomicSavesWithOneThousandEncryptedSyntheticRecords() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        assertTrue(context.packageName.endsWith(".finance"))
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         val name="finance-test-timing-${UUID.randomUUID()}.db";val epoch=UUID.randomUUID().toString();val gh=UUID.randomUUID().toString()
         val helper=FinanceDatabase(context,name);val store=LocalFinanceStore(helper,AndroidPayloadCipher())
         try {
