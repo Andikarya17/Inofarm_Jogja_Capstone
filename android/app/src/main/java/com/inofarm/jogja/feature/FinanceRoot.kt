@@ -955,7 +955,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             onReview = queueReview,
             canReview = queueCanReview, focusOperation = queueFocus,
             onSendNow = onSync,
-            title = "Belum terkirim", worker = !manager)
+            title = "Belum terkirim", worker = !manager,
+            onClose = { showOutbox = false; queueFocus = null })
     }
     val unsent = activity.queue.count { it.state != "ACCEPTED" && it.state != "SUPERSEDED" }
     // Manager recording asks only for the greenhouse; season and planting follow from it (see recordingTarget).
@@ -1119,12 +1120,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             if (record != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runtime.store.discardRejected(session.scope.key, record.id, record.revision) }
             vm.reload()
         }
-    } else if (showOutbox) ModalBottomSheet(
-        onDismissRequest = { showOutbox = false; queueFocus = null },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets.safeDrawing }
-    ) { Box(Modifier.fillMaxHeight(.92f).padding(horizontal = FarmSpace.Page)) { queueScreen() } }
+    } else if (showOutbox) WorkerBotanicalTheme(true) {
+        BotanicalSheet(false, { showOutbox = false; queueFocus = null }, allowSwipeDismiss = true) {
+            Box(Modifier.fillMaxHeight(.92f).padding(horizontal = 20.dp)) { queueScreen() }
+        }
+    }
     val translucentNavigation = false
     val wibNow = remember { java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Jakarta")) }
     val shellBars = remember { ShellBars() }
@@ -1859,16 +1859,16 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
                 }
             }
             DropdownMenu(expanded = !manager && accountOpen, onDismissRequest = { accountOpen = false },
-                containerColor = MaterialTheme.colorScheme.surface) {
+                containerColor = if (manager) MaterialTheme.colorScheme.surface else botanical.surface) {
                 Column(Modifier.widthIn(max = 248.dp).padding(horizontal = FarmSpace.Page, vertical = FarmSpace.Small)) {
-                    Text(session.name, style = MaterialTheme.typography.titleMedium)
+                    Text(session.name, style = BotanicalType.cardTitle, color = botanical.ink)
                     Text(if (session.role == UserRole.WORKER) "Pekerja" else "Pengelola",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = BotanicalType.note, color = botanical.muted)
                 }
-                HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Page))
+                HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Page), color = botanical.outline)
                 DropdownMenuItem(
-                    text = { Text("Keluar") },
-                    leadingIcon = { FarmControlIcon(FarmIcon.Logout, null) },
+                    text = { Text("Keluar", style = BotanicalType.action) },
+                    leadingIcon = { BotanicalIcon.Logout.Draw(20, botanical.ink) },
                     onClick = { accountOpen = false; onLogout() },
                     enabled = !writing,
                     modifier = Modifier.testTag("finance-logout")

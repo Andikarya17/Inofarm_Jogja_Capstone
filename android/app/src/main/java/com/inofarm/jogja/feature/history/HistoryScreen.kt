@@ -612,10 +612,10 @@ internal fun assetBatchSiblings(record:LocalRecord,context:CultivationUiState):L
     val chosenPolicy=if(worker) CorrectionReference.policyBetween(reviewed.body.optString("occurred_at").takeIf {it.isNotBlank()},reviewed.serverBody?.optString("occurred_at")) else policy
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         com.inofarm.jogja.core.design.FarmPageTitle("Catatan ini baru diubah di HP lain")
-        FarmPanel(title = if(worker) "Isian saya" else "Isian saya · versi ${reviewed.baseVersion ?: "belum terkirim"}") {
+        FarmFormSection(if(worker) "Isian saya" else "Isian saya · versi ${reviewed.baseVersion ?: "belum terkirim"}", icon = FarmIcon.Edit) {
             RecordFacts(reviewed,session,context,kind)
         }
-        FarmPanel(title = if(worker) "Data terbaru" else "Data terbaru · versi ${reviewed.serverVersion ?: "belum tersedia"}") {
+        FarmFormSection(if(worker) "Data terbaru" else "Data terbaru · versi ${reviewed.serverVersion ?: "belum tersedia"}", icon = FarmIcon.Report) {
             reviewed.serverBody?.let {RecordFacts(reviewed.copy(body=it),session,context,kind)} ?: Notice("Data terbaru belum tersedia. Perbarui lalu buka perbandingan lagi.",true)
         }
         FinanceField(if(session.role==UserRole.MANAGER) "Catatan (opsional)" else "Alasan memakai isian saya",reason,{reason=it},"conflict-reason",singleLine=false)
