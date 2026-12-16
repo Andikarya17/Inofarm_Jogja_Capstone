@@ -1,6 +1,6 @@
 # Redesign pekerja Botanical, 16 Desember 2026
 
-Cabang `redesign-pekerja-botanical` berangkat dari `main` `0aadaeb3` (merge PR #115). Tahap 2 menerapkan Botanical Premium pada navigasi, header, dan Beranda pekerja. Tahap 3 menunggu persetujuan pemilik.
+Cabang `redesign-pekerja-botanical` berangkat dari `main` `0aadaeb3` (merge PR #115). Pemilik menyetujui Beranda setelah Tahap 2. Tahap 3 menerapkan Konsep A pada sembilan bagian di bawah. Tema Botanical diterapkan di layar pekerja sesuai alur yang sudah ada. Form pekerja memakai kontrol tanggal dan jam Android, simpan draf, Periksa dan Kirim.
 
 ## Padanan layar
 
