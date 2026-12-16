@@ -35,7 +35,11 @@ class AttachmentViewModel(private val repository:AttachmentRepository,private va
         bound=session?.scope?.key;role=session?.role?.wire;selection++;query?.cancel();policyJob?.cancel();pauseAutosave();mutable.value=AttachmentUiState();count=50
     }
     fun open(parent:LocalRecord)=open(parent,false)
-    fun open(parent:LocalRecord,inline:Boolean) {selection++;pauseAutosave();count=50;mutable.value=state.value.copy(parent=parent,inline=inline,selected=null,rows=emptyList(),pending=emptyList(),policy=null,reviewing=false,parentReview=null,cancelEditing=false,reason="",audit=null,message=null);reload();refreshPolicy()}
+    fun open(parent:LocalRecord,inline:Boolean) {
+        // The same record page drawn again after a rotation keeps the file and the reason being typed.
+        val shown=state.value.parent
+        if(inline && state.value.inline && shown?.id==parent.id && shown.serverVersion==parent.serverVersion) {reload();return}
+        selection++;pauseAutosave();count=50;mutable.value=state.value.copy(parent=parent,inline=inline,selected=null,rows=emptyList(),pending=emptyList(),policy=null,reviewing=false,parentReview=null,cancelEditing=false,reason="",audit=null,message=null);reload();refreshPolicy()}
     fun more() {count+=50;reload()}
     /** The record page closed; an attachment page opened from it ([expand]) stays. */
     fun leaveInline(parentId:String) {

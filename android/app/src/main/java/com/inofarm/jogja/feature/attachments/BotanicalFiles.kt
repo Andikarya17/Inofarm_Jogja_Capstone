@@ -111,7 +111,7 @@ internal fun RecordFiles(record: LocalRecord, editable: Boolean) {
     val state by vm.state.collectAsStateWithLifecycle()
     val android = LocalContext.current
     LaunchedEffect(record.id, record.serverVersion) { vm.open(record, inline = true) }
-    DisposableEffect(record.id) { onDispose { vm.leaveInline(record.id) } }
+    DisposableEffect(record.id) { onDispose { if ((android as? android.app.Activity)?.isChangingConfigurations != true) vm.leaveInline(record.id) } }
     var pickerScope by rememberSaveable { mutableStateOf("") }
     var pickerTicket by rememberSaveable { mutableLongStateOf(-1) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importResult(it, pickerScope, record.id, pickerTicket) } }
