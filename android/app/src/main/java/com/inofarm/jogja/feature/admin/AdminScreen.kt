@@ -138,10 +138,13 @@ import org.json.JSONObject
         if (quick && offered && !state.busy && state.deleting == null && activating == null && !state.editing && state.form == null) { if (settled) onClose() } else if (quick && offered) settled = true
     }
     LaunchedEffect(route, state.settings, state.busy, state.listChecked) {
-        val settings = state.settings
+        // Reads the view model itself: right after this greenhouse was open elsewhere, the collected state still holds its
+        // old page while the reload already runs, and a question asked then is dropped and the host closes (16 Dec 2026).
+        val now = vm.state.value
+        val settings = now.settings
         if (!offered && inactiveAction != null && route == first && initialGreenhouse != null &&
-            state.settingsFor == initialGreenhouse && settings != null && state.listChecked && !state.busy && !state.editing) {
-            val row = state.rows.find { it.optString("id") == initialGreenhouse && (inactiveAction == InactiveAction.RENAME || !it.optBoolean("active", true)) }
+            now.settingsFor == initialGreenhouse && settings != null && now.listChecked && !now.busy && !now.editing) {
+            val row = now.rows.find { it.optString("id") == initialGreenhouse && (inactiveAction == InactiveAction.RENAME || !it.optBoolean("active", true)) }
             if (row != null) {
                 offered = true
                 when (inactiveAction) {

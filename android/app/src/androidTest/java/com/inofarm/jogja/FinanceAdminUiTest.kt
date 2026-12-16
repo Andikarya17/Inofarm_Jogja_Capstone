@@ -123,6 +123,8 @@ class FinanceAdminUiTest {
      * Like the real `GET greenhouses`, rows carry only id, name, active and version; the running period comes from manager-home.
      */
     private inner class KelolaServer {
+        /** A real server takes a moment, during which the page still holds what it read before. */
+        var latency=0L
         val me=session.scope.accountId
         val sent=java.util.Collections.synchronizedList(mutableListOf<Triple<String,String,JSONObject>>())
         @Volatile var running:String?="grp1";@Volatile var ghVersion=3L
@@ -138,6 +140,7 @@ class FinanceAdminUiTest {
         val api=object:FinanceApi {
             override fun validateBase(base:String)=base
             override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject {
+            kotlinx.coroutines.delay(latency)
                 val gh=query["greenhouse_id"]
                 if(path=="sync/status") return JSONObject().put("schema_version","2").put("sync_epoch",epoch)
                 if(method!="GET") {
@@ -237,6 +240,16 @@ class FinanceAdminUiTest {
         assertEquals(2,server.sent.single {it.second=="greenhouses/G3/delete"}.third.getInt("base_version"))
         // The page of a greenhouse that no longer exists leaves (here the host closes: it was the first page).
         rule.waitUntil(10000) {closed}
+    }
+    /** Kelola → Hapus right after that greenhouse's own page was open: the question must stay, not vanish with its page. */
+    @Test fun quickDeleteOfAGreenhouseJustViewedStillAsks() {
+        val server=KelolaServer();server.withInactive=true;server.latency=150
+        val repository=server.repository();val action=androidx.compose.runtime.mutableStateOf<com.inofarm.jogja.feature.admin.InactiveAction?>(null);var closed=false
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {androidx.compose.runtime.key(action.value) {AdminHost(session,repository,{},AdminResource.GREENHOUSE,onClose={closed=true},initialGreenhouse="G3",inactiveAction=action.value)}}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("gh-materials").fetchSemanticsNodes().isNotEmpty()}
+        rule.runOnIdle {action.value=com.inofarm.jogja.feature.admin.InactiveAction.DELETE}
+        rule.waitUntil(10000) {closed || rule.onAllNodesWithText("Hapus GH Uji?").fetchSemanticsNodes().isNotEmpty()}
+        assertFalse(closed);rule.onNodeWithText("Hapus GH Uji?").assertIsDisplayed()
     }
     @Test fun bulkDeleteMaterialsReportsSkipped() {
         val server=KelolaServer();server.withDithane=true;server.refusals["materials/M3/delete"]=inUse("activity_materials",4);openMaterials(server)
