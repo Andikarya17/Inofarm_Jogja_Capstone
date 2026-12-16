@@ -104,7 +104,9 @@ class HarvestRepository(val vault:FinanceSessionVault,private val store:LocalFin
         if(!queue && onlyIfChanged && existing!=null) {
             val known=existing.baseVersion ?: existing.serverVersion
             val stored=runCatching {HarvestDraft.from(existing.id,existing.greenhouseId,existing.body,known)}.getOrNull()
-            if(stored==draft.copy(baseVersion=draft.baseVersion ?: known)) return@withLock existing
+            // The form always adds an empty Layak or Cacat line with a new id; only lines that would be sent count as an edit.
+            fun filled(value:HarvestDraft?)=value?.copy(items=value.items.filter {it.sent})
+            if(filled(stored)==filled(draft.copy(baseVersion=draft.baseVersion ?: known))) return@withLock existing
         }
         if(queue) {
             val effective=draft.copy(baseVersion=draft.baseVersion ?: existing?.baseVersion)
