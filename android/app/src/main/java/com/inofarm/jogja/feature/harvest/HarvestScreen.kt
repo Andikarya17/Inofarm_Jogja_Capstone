@@ -65,7 +65,7 @@ import java.math.BigDecimal
         // Workers keep their draft; a manager form has only Batal and Simpan, and Simpan opens the summary.
         val cancel = if (worker) null else rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
         FarmFormFrame(errors = state.errors,
-            header = { if (cancel == null) FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", vm::saveAndClose, !state.busy)
+            header = { if (cancel == null) FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", vm::saveAndClose, !state.busy, step = 1)
                 else FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", cancel, !state.busy, showDraftStatus = false, closeLabel = "Batal", step = 1) },
             bar = { if (cancel == null) FarmFormBar("harvest-save-draft", vm::saveAndClose, "harvest-review", "Periksa", vm::review, enabled = !state.busy, busy = state.busy,
                     saveLabel = "Simpan sebagai draf")
@@ -252,11 +252,20 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
     val lines = draft.items + draft.companion?.items.orEmpty()
     val counts = lines.mapNotNull { HarvestDraft.count(it.fruitCount)?.toLong() }
     val weight = lines.fold(BigDecimal.ZERO) { total, line -> total + (runCatching { HarvestDraft.number(line.weightKg) }.getOrNull() ?: BigDecimal.ZERO) }
-    FarmInfoCard {
-        Text(if (draft.companion != null) "Total isian semua varietas" else "Total isian", style = MaterialTheme.typography.labelLarge)
+    val title = if (draft.companion != null) "Total isian semua varietas" else "Total isian"
+    val summary: @Composable () -> Unit = {
         // Counts are optional, so only the counted fruit is summed; the weight is the measure Inofarm records.
         Text(listOfNotNull("${weight.stripTrailingZeros().toPlainString().replace('.', ',')} kg", counts.takeIf { it.isNotEmpty() }?.let { "${it.sum()} buah" })
             .joinToString(" · "), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    }
+    if (LocalBotanicalWorker.current) BotanicalPanel {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BotanicalCardHead(title, BotanicalIcon.Harvest, botanical.honey, botanical.onHoney)
+            summary()
+        }
+    } else FarmInfoCard {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        summary()
     }
 }
 
