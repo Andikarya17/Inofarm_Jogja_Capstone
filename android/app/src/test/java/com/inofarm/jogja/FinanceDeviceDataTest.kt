@@ -39,6 +39,13 @@ class FinanceDeviceDataTest {
         assertEquals(listOf(BigDecimal("1000000.00")), FinanceDeviceData.paid(context, "m2", closedAt = "2026-12-11T03:00:00Z").map { it.amount })
     }
 
+    @Test fun assetBoughtAfterTheClosingOnTheSameDayBelongsToTheNextSeason() {
+        val late = payment("late", "gh1", "700000.00", "2026-12-11T09:00:00Z", true).put("created_at", "2026-12-11T09:00:00.000000Z")
+        val more = context.copy(expenses = context.expenses + late, assets = context.assets + asset("late", "gh1", "700000.00", "0.00", "2026-12-11"))
+        assertEquals(listOf(BigDecimal("1000000.00")), FinanceDeviceData.paid(more, "m2", closedAt = "2026-12-11T03:00:00Z").map { it.amount })
+        assertEquals(BigDecimal("1900000.00"), FinanceDeviceData.paid(more, "m4").single { it.asset }.amount)
+    }
+
     @Test fun residualValueIsNotDepreciated() {
         val farm = FarmSeason("m2", "Musim 2", LocalDate.parse("2026-10-01"), null, true, null, null, 1, emptyList(), BigDecimal.ZERO)
         val rows = FinanceDeviceData.depreciation(context, emptyList(), listOf(farm), LocalDate.parse("2026-12-16")).assets

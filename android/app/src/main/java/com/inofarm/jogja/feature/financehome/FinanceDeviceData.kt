@@ -16,6 +16,7 @@ internal object FinanceDeviceData {
     private fun JSONObject.word(key: String) = if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
     private fun JSONObject.money(key: String) = word(key)?.toBigDecimalOrNull() ?: BigDecimal.ZERO
     private fun JSONObject.live() = optString("record_state", "active") == "active"
+    private fun moment(value: String?) = value?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
     private fun day(value: String?): LocalDate? = value?.let { runCatching { OffsetDateTime.parse(it).atZoneSameInstant(ActivityDraft.WIB).toLocalDate() }.getOrElse { _ -> runCatching { LocalDate.parse(value.take(10)) }.getOrNull() } }
 
     /** Month cash of every greenhouse, from the manager-home body. */
@@ -29,7 +30,8 @@ internal object FinanceDeviceData {
     /**
      * Payments of a farm season as one row per greenhouse: variable costs first, then bought assets. An asset payment
      * names no farm season, so like the season report it counts for the season its greenhouse was in on the day it was
-     * paid: from the start to [closedAt], or to now while the season runs.
+     * paid: from the start to [closedAt], or to now while the season runs. One recorded after the closing is left out,
+     * since the next season may start that same day.
      */
     fun paid(context: CultivationUiState, farmSeasonId: String, closedAt: String? = null): List<PaidRow> {
         val names = context.greenhouses.associate { it.optString("id") to it.optString("name") }
@@ -43,10 +45,12 @@ internal object FinanceDeviceData {
         val season = context.expenses.filter { it.live() && it.word("farm_season_id") == farmSeasonId }
         val from = context.seasons.filter { it.word("farm_season_id") == farmSeasonId }.associate { it.optString("greenhouse_id") to day(it.word("start_date")) }
         val until = day(closedAt)
+        val closing = moment(closedAt)
         val bought = context.expenses.filter { row ->
             val start = from[row.optString("greenhouse_id")]
             val paidOn = day(row.word("paid_at"))
-            row.live() && row.assetPurchase() && start != null && paidOn != null && !paidOn.isBefore(start) && (until == null || !paidOn.isAfter(until))
+            row.live() && row.assetPurchase() && start != null && paidOn != null && !paidOn.isBefore(start) && (until == null || !paidOn.isAfter(until)) &&
+                (closing == null || moment(row.word("created_at"))?.isAfter(closing) != true)
         }.map { it.optString("id") }.toSet()
         return rows("cost", "Belanja bahan", season.filter { it.word("cost_class") == "VC" && !it.assetPurchase() }, "amount", "paid_at") { it.word("cost_line_name")?.substringBefore(" (")?.replaceFirstChar(Char::lowercase) } +
             rows("asset", "Beli aset", context.assets.filter { it.live() && it.word("expense_id") in bought }, "cost", "in_service_date") { it.word("name") }
