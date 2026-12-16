@@ -58,6 +58,7 @@ import com.inofarm.jogja.feature.activities.domain.ActivityType
 import com.inofarm.jogja.feature.assets.AssetDraft
 import com.inofarm.jogja.feature.context.CultivationUiState
 import com.inofarm.jogja.feature.expenses.FinancialDraft
+import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.feature.expenses.moneyLabel
 import org.json.JSONObject
 import java.time.Instant
@@ -73,6 +74,7 @@ import java.util.Locale
     financeLinks:((String)->Unit)?=null,
     header:LazyListScope.()->Unit={}) {
     // After a kind chip changes, the chips and filters stay put and only the list under them fades in.
+    val ledger = canopy && kind.financial && session.role == UserRole.MANAGER
     val fadeIn = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (contentFade) 0f else 1f) }
     androidx.compose.runtime.LaunchedEffect(Unit) { fadeIn.animateTo(1f, androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State)) }
     val fade = { fadeIn.value }
@@ -91,14 +93,19 @@ import java.util.Locale
             if (canopy) item("history-filters") {
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     historyKindPicker?.invoke()
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        // Scope and freshness share one line beside Filter, so the records start on the first screen (U7).
-                        val updated = context.lastSyncedAt?.let { "diperbarui " + java.time.Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'")) }
-                        Text(listOfNotNull(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER).ifBlank { null }, updated).joinToString(" · ")
-                            .replaceFirstChar { it.uppercase() }, Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val updated = context.lastSyncedAt?.let { "diperbarui " + Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'")) }
+                    val scope = listOfNotNull(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER).ifBlank { null }, updated)
+                        .joinToString(" · ").replaceFirstChar { it.uppercase() }
+                    val filters: @Composable () -> Unit = {
                         HistoryFilters(context, state.filter, state.filterSeason, vm::filter, kind, pickDates = session.role == UserRole.WORKER,
-                            badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
+                            ledger = ledger, badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
+                    }
+                    if (ledger && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+                        Text(scope, style = BotanicalType.note, color = botanical.muted)
+                        filters()
+                    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                        Text(scope, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        filters()
                     }
                     // An active filter is always visible with a one-tap way out; one carried over from another screen
                     // used to hide today's records without notice (QA 28 Nov 2026).
@@ -153,7 +160,16 @@ import java.util.Locale
                 }}
                 state.records.isEmpty() -> item("history-empty") { Faded(fade) {
                     // Same empty-state language as the rest of the manager pages (U8).
-                    if (filtered) com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Search,
+                    if (ledger) BotanicalEmpty(BotanicalIcon.Expense,
+                        if (filtered) "Belum ada catatan yang cocok dengan filter ini." else "Belum ada catatan ${kind.label}.",
+                        if (filtered) "Ubah atau hapus filter untuk melihat catatan lain." else "Catatan baru muncul di sini setelah disimpan.") {
+                        if (filtered) BotanicalButton("Hapus filter", "ledger-reset", outline = true, compact = true) {
+                            vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }))
+                        } else if (onSync != null && !session.expired()) {
+                            BotanicalButton("Perbarui", "ledger-refresh", outline = true, compact = true, click = onSync)
+                        }
+                    }
+                    else if (filtered) com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Search,
                         "Belum ada catatan yang cocok dengan filter ini.", "Ubah atau hapus filter untuk melihat catatan lain.",
                         secondary = "Hapus filter" to { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType })) })
                     else com.inofarm.jogja.core.design.FarmEmptyState(com.inofarm.jogja.core.design.FarmIcon.Schedule,
@@ -169,7 +185,10 @@ import java.util.Locale
                     if (days.lastOrNull()?.first == heading) days.last().second.add(r) else days.add(heading to mutableListOf(r))
                 }
                 days.forEach { (heading, rows) ->
-                    stickyHeader(key = "day-$heading-${rows.first().id}") { Faded(fade) { CanopyDayHeader(heading) }}
+                    stickyHeader(key = "day-$heading-${rows.first().id}") { Faded(fade) {
+                        if (ledger) Box(Modifier.fillMaxWidth().background(botanical.background)) { BotanicalOverline(heading) }
+                        else CanopyDayHeader(heading)
+                    }}
                     item(key = "day-rows-$heading-${rows.first().id}") { Faded(fade) {
                         Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.surface)) {
@@ -179,7 +198,7 @@ import java.util.Locale
                                 val group = all.filterNot { com.inofarm.jogja.feature.activities.domain.EntryDraft.isEntry(it.body) }.ifEmpty { all }
                                 val batch = group.first().body.optString("entry_batch_id").takeUnless { group.first().body.isNull("entry_batch_id") || it.isBlank() || group.first().id == it }
                                 val asEntry = kind == OperationalKind.ACTIVITY && batch != null && onEditEntry != null && session.role == UserRole.MANAGER
-                                if (group.size == 1 && !asEntry) CanopyRecordRow(group.single(), kind, context, session.scope.accountId, state.checks, i == 0, i == grouped.lastIndex) { vm.select(group.single().id) }
+                                if (group.size == 1 && !asEntry) CanopyRecordRow(group.single(), kind, context, session.scope.accountId, state.checks, i == 0, i == grouped.lastIndex, ledger) { vm.select(group.single().id) }
                                 else CanopyEntryGroup(group, context, session.scope.accountId, state.checks, i == 0, i == grouped.lastIndex,
                                     canCancel = session.role == UserRole.MANAGER, busy = state.busy, onOpen = { vm.select(it.id) },
                                     onOpenEntry = if (asEntry) ({ vm.selectEntry(batch!!, group.first().id) }) else null) { reason -> vm.cancelBatch(group, reason) }
@@ -195,7 +214,9 @@ import java.util.Locale
             }
             if (financeLinks != null && !state.hasMore) item("finance-links") { HistoryFinanceLinks(financeLinks) }
             if(state.hasMore) item { Faded(fade) {
-                if (canopy) OutlinedButton(onClick=vm::more,enabled=!state.loading,shape=FarmShape.Control,
+                if (ledger) BotanicalButton("Muat 50 berikutnya", "finance-history-more", !state.loading,
+                    Modifier.fillMaxWidth(), outline = true, compact = true, click = vm::more)
+                else if (canopy) OutlinedButton(onClick=vm::more,enabled=!state.loading,shape=FarmShape.Control,
                     modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("finance-history-more")) {Text("Muat 50 berikutnya")}
                 else Button(onClick=vm::more,enabled=!state.loading,shape=FarmShape.Control,
                     modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("finance-history-more")) {Text("Muat 50 berikutnya")}
@@ -311,17 +332,18 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun HistoryFilters(context:CultivationUiState,filter:LocalHistoryFilter,filterSeason:String?,onApply:(LocalHistoryFilter,String?)->Unit,kind:OperationalKind,pickDates:Boolean,badge:Int?=null,keepType:String?=null) {
+@Composable private fun HistoryFilters(context:CultivationUiState,filter:LocalHistoryFilter,filterSeason:String?,onApply:(LocalHistoryFilter,String?)->Unit,kind:OperationalKind,pickDates:Boolean,badge:Int?=null,keepType:String?=null,ledger:Boolean=false) {
     var expanded by rememberSaveable {mutableStateOf(false)}
     var gh by rememberSaveable {mutableStateOf(filter.greenhouseId.orEmpty())};var season by rememberSaveable {mutableStateOf(filter.seasonId.orEmpty())};var group by rememberSaveable {mutableStateOf(filter.groupId.orEmpty())}
     var type by rememberSaveable {mutableStateOf(filter.type.orEmpty())};var status by rememberSaveable {mutableStateOf(filter.recordState.orEmpty())}
     var from by rememberSaveable {mutableStateOf(filter.from.orEmpty())};var until by rememberSaveable {mutableStateOf(filter.until.orEmpty())};var error by rememberSaveable {mutableStateOf<String?>(null)}
-    OutlinedButton(onClick={
+    val open = {
         gh=filter.greenhouseId.orEmpty();season=filterSeason.orEmpty();group=filter.groupId.orEmpty()
         type=filter.type.orEmpty();status=filter.recordState.orEmpty()
         from=filter.from.orEmpty();until=filter.until.orEmpty();error=null;expanded=true
-    // Mockup Riwayat: a cream button lifted by a soft shadow, not an outline.
-    },shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),border=null,
+    }
+    if (ledger) FilterButton(badge ?: 0, "finance-history-filters", "Filter riwayat", open)
+    else OutlinedButton(onClick=open, shape=androidx.compose.foundation.shape.RoundedCornerShape(14.dp),border=null,
         colors=ButtonDefaults.outlinedButtonColors(containerColor=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface),
         modifier=Modifier.farmCardShadow(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).heightIn(min=FarmSpace.Touch).testTag("finance-history-filters")
         .semantics { if (badge != null && badge > 0) contentDescription = "Filter riwayat, $badge aktif" }) {

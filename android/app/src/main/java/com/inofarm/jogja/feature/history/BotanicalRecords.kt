@@ -187,20 +187,23 @@ internal fun RowMark.look(): Triple<Glyph, Color, Color> = botanical.run { when 
 } }
 
 @Composable
-internal fun BotanicalRecordRow(line: RecordLine, meta: String, open: () -> Unit) {
+internal fun BotanicalRecordRow(line: RecordLine, meta: String, ledger: Boolean = false, open: () -> Unit) {
     val c = botanical
     val (icon, bg, ink) = line.mark.look()
     val (tagBg, tagInk) = line.tone.colors()
-    val large = LocalDensity.current.fontScale > 1.3f
+    val large = ledger || LocalDensity.current.fontScale > 1.3f
     val struck = if (line.cancelled) TextDecoration.LineThrough else null
     Row(Modifier.fillMaxWidth().testTag("finance-record-${line.id}").clickable(role = Role.Button, onClick = open).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        BotanicalMedal(icon, bg, ink)
+        if (!ledger || LocalDensity.current.fontScale <= 1.3f) BotanicalMedal(icon, bg, ink)
         Column(Modifier.weight(1f)) {
             Text(line.title, style = Type.action, color = c.ink, textDecoration = struck)
-            Text(line.detail, style = Type.note, color = c.muted)
-            Text(meta, style = Type.trailTime, color = c.muted)
-            if (large) { line.amount?.let { Text(it, style = Type.action, color = c.ink, textDecoration = struck) }; BotanicalTag(line.status, tagBg, tagInk) }
+            if (line.detail.isNotEmpty()) Text(line.detail, style = Type.note, color = c.muted)
+            if (meta.isNotEmpty()) Text(meta, style = Type.trailTime, color = c.muted)
+            if (ledger) {
+                line.amount?.let { FitText(it, Type.action.copy(textDecoration = struck), if (line.cancelled) c.muted else c.ink) }
+                BotanicalTag(line.status, tagBg, tagInk)
+            } else if (large) { line.amount?.let { Text(it, style = Type.action, color = c.ink, textDecoration = struck) }; BotanicalTag(line.status, tagBg, tagInk) }
         }
         if (!large) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             line.amount?.let { Text(it, style = Type.action.copy(fontFeatureSettings = "tnum"), color = if (line.cancelled) c.muted else c.ink, textDecoration = struck) }

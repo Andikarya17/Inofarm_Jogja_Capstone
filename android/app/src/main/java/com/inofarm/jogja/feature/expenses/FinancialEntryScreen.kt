@@ -1,14 +1,10 @@
 package com.inofarm.jogja.feature.expenses
 
-import com.inofarm.jogja.core.design.farmCardEdge
-import com.inofarm.jogja.core.design.farmCardShadow
+import com.inofarm.jogja.core.design.*
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -18,17 +14,9 @@ import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.contracts.RecordKind
 import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.database.QueuedOperation
-import com.inofarm.jogja.core.design.FarmPageTitle
-import com.inofarm.jogja.core.design.FarmActionRow
 import com.inofarm.jogja.core.design.FarmIcon
-import com.inofarm.jogja.core.design.FarmRowDivider
-import com.inofarm.jogja.core.design.FarmDraftStatus
 import com.inofarm.jogja.core.design.FarmFact
-import com.inofarm.jogja.core.design.FarmMenuHeader
-import com.inofarm.jogja.core.design.FarmPanel
 import com.inofarm.jogja.core.design.FarmSection
-import com.inofarm.jogja.core.design.FarmShape
-import com.inofarm.jogja.core.design.FarmSpace
 import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.feature.*
 import com.inofarm.jogja.feature.context.CultivationUiState
@@ -36,11 +24,7 @@ import com.inofarm.jogja.feature.history.*
 import org.json.JSONObject
 import java.math.BigDecimal
 import com.inofarm.jogja.core.design.FarmChoiceChips
-import com.inofarm.jogja.core.design.FarmHeroCard
 import com.inofarm.jogja.core.design.FarmTone
-import androidx.compose.foundation.border
-import androidx.compose.ui.Alignment
-import java.text.NumberFormat
 import java.util.Locale
 
 /** "Rp350.000", or "Rp350.000,50" when there are cents: the same whole-rupiah look as the home and finance heroes. */
@@ -79,50 +63,49 @@ private fun sourceName(row:JSONObject)="${moneyLabel(row.optString("amount"))} �
         HistoryScreen(session,context,when(kind) {RecordKind.ASSET -> asset.history;RecordKind.DEPRECIATION -> asset.depreciation;RecordKind.EXPENSE -> expense;RecordKind.SALE -> saleHistory;else -> allocation},when(kind) {RecordKind.ASSET -> asset.historyVm;RecordKind.DEPRECIATION -> asset.depreciationVm;RecordKind.EXPENSE -> expenseVm;RecordKind.SALE -> saleHistoryVm;else -> allocationVm},queue,
             canopy=true,onEdit={record,replace -> if(kind in setOf(RecordKind.ASSET,RecordKind.DEPRECIATION)) {if(kind==RecordKind.ASSET) openAsset(record,replace) else asset.vm.open(record,replace);if(kind==RecordKind.ASSET) asset.historyVm.close() else asset.depreciationVm.close()} else if(kind==RecordKind.SALE) {sales.open(record,replace,com.inofarm.jogja.feature.sales.saleStock(context));saleHistoryVm.close()} else if(kind==RecordKind.EXPENSE) {openExpense(record,replace);expenseVm.close()} else {entry.open(record,replace);allocationVm.close()}},kind=kind,onSync=onSync,contentFade=kindChanged,
             historyKindPicker={
-                FarmChoiceChips("Riwayat keuangan",selected,listOf(option(RecordKind.EXPENSE.wire,"Pembayaran"),option(RecordKind.SALE.wire,"Penjualan lunas"),option(RecordKind.COST_ALLOCATION.wire,"Alokasi biaya"),option(RecordKind.ASSET.wire,"Aset"),option(RecordKind.DEPRECIATION.wire,"Penyusutan")),"expense-history-kind",scroll=true) {
+                LedgerKinds(selected) {
                     if (it != selected) { kindChanged = true; haptics.segmentTick() }
-                    selected=it
+                    selected = it
                 }
             }) {
             item("finance-workspace") {
-                // Mockup Biaya nyata (riwayat): a light card with this month's payments and a count chip, not a forest hero:
-                // these are reference costs, the season figures do not use them. The greenhouse picker stays because a new
-                // payment needs one.
-                val colors = MaterialTheme.colorScheme
-                androidx.compose.material3.Surface(Modifier.fillMaxWidth().farmCardShadow().animateContentSize(androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State)),
-                    shape = FarmShape.Card, color = colors.surface, border = farmCardEdge()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (cashSnapshot != null) {
-                            val cash = cashSnapshot.cash
-                            val payments = cash.getJSONObject("payments")
-                            val month = java.time.LocalDate.parse(cash.getString("from"))
-                                .format(java.time.format.DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("id-ID")))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Pembayaran $month${if (home?.cached == true) " · data tersimpan" else ""}", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                                        color = colors.onSurfaceVariant)
-                                    Text(moneyLabel(payments.getString("amount")), Modifier.testTag("expense-month-total"),
-                                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold)
-                                }
-                                com.inofarm.jogja.core.design.FarmStatusChip("${payments.getLong("records")} catatan")
-                            }
-                            HorizontalDivider(color = colors.surfaceVariant)
-                        }
-                        Choice("Greenhouse pencatatan",gh,greenhouses,"expense-gh",loading=context.loading) {gh=it}
-                        if (cashSnapshot == null) Text(if (canRecord) "Pembayaran bulan ini ada di Beranda." else "Pilih greenhouse untuk mencatat pembayaran.",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = colors.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            // Mockup `.btn.sm`: a 14 px label; the only action left here, so it takes the whole row.
-                            val pad = PaddingValues(horizontal = 12.dp)
-                            Button(onClick={onNewPayment(gh)},enabled=canRecord,shape=RoundedCornerShape(14.dp), contentPadding = pad,
-                                modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch).testTag("expense-new")) {
-                                Text("Catat pembayaran", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
+                LedgerHeader(cashSnapshot?.cash, home?.cached == true, gh, greenhouses, context.loading,
+                    canRecord, { gh = it }, { onNewPayment(gh) })
             }
         }
+    }
+}
+
+@Composable
+internal fun LedgerKinds(selected: String, pick: (String) -> Unit) {
+    BotanicalChoices("Riwayat keuangan", selected, listOf(
+        RecordKind.EXPENSE.wire to "Pembayaran", RecordKind.SALE.wire to "Penjualan lunas",
+        RecordKind.COST_ALLOCATION.wire to "Alokasi biaya", RecordKind.ASSET.wire to "Aset",
+        RecordKind.DEPRECIATION.wire to "Penyusutan"
+    ), "expense-history-kind", pick = pick)
+}
+
+@Composable
+internal fun LedgerHeader(cash: JSONObject?, cached: Boolean, gh: String, greenhouses: List<JSONObject>,
+    loading: Boolean, canRecord: Boolean, pick: (String) -> Unit, newPayment: () -> Unit) {
+    BotanicalFormCard {
+        if (cash != null) {
+            val payments = cash.getJSONObject("payments")
+            val month = java.time.LocalDate.parse(cash.getString("from"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("id-ID")))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Pembayaran $month", style = BotanicalType.section, color = botanical.ink)
+                FitText(moneyLabel(payments.getString("amount")), BotanicalType.total, botanical.ink,
+                    Modifier.testTag("expense-month-total"))
+                BotanicalHint("${payments.getLong("records")} catatan" + if (cached) " · data tersimpan" else "")
+            }
+            HorizontalDivider(color = botanical.outline)
+        }
+        Choice("Greenhouse pencatatan", gh, greenhouses, "expense-gh", loading = loading, onSelect = pick)
+        if (cash == null) BotanicalHint(if (canRecord) "Pembayaran bulan ini ada di Beranda."
+            else "Pilih greenhouse untuk mencatat pembayaran.")
+        BotanicalButton("Catat pembayaran", "expense-new", canRecord, Modifier.fillMaxWidth(),
+            compact = true, click = newPayment)
     }
 }
 

@@ -138,7 +138,7 @@ private fun tileFor(kind: OperationalKind, activityType: String?): Pair<FarmIcon
 @Composable
 internal fun CanopyRecordRow(
     record: LocalRecord, kind: OperationalKind, context: CultivationUiState, ownAccount: String?, checks: Map<String, String>,
-    first: Boolean, last: Boolean, onOpen: () -> Unit,
+    first: Boolean, last: Boolean, ledger: Boolean = false, onOpen: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val data = record.body
@@ -250,6 +250,24 @@ internal fun CanopyRecordRow(
     val line = payment ?: harvestLine ?: notes
     val metaLine = listOfNotNull(if (kind == OperationalKind.HARVEST) group else greenhouse?.let { g -> listOfNotNull(g, group).joinToString(" · ") },
         recorder, clock).joinToString(" · ")
+    if (ledger) {
+        val mark = when (kind) {
+            OperationalKind.SALE -> RowMark.Sale
+            OperationalKind.ASSET, OperationalKind.DEPRECIATION -> RowMark.Asset
+            else -> RowMark.Expense
+        }
+        val statusTone = when (chipTone) {
+            FarmTone.Good -> RowTone.Good
+            FarmTone.Amber -> RowTone.Warn
+            FarmTone.Error -> RowTone.Bad
+            else -> RowTone.Plain
+        }
+        val row = RecordLine(record.id, heading, line.orEmpty(), greenhouse, recorder,
+            instant?.atZoneSameInstant(ActivityDraft.WIB), chipText, statusTone, mark, signed, cancelled)
+        BotanicalRecordRow(row, metaLine, ledger = true, open = onOpen)
+        if (!last) HorizontalDivider(color = com.inofarm.jogja.core.design.botanical.outline)
+        return
+    }
     val figure = signed ?: harvestTotal
     val struck = if (cancelled) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
