@@ -162,7 +162,7 @@ internal fun FinanceLogin(
  */
 @Composable
 internal fun LoginCanopyHandoff(onDone: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+    Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val start = 250.dp + statusTop
         val progress = remember { androidx.compose.animation.core.Animatable(0f) }
