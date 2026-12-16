@@ -315,7 +315,11 @@ internal fun BotanicalForm(
                 body()
             }
             if (hint.isNotBlank()) BotanicalHint(hint, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 21.dp))
-            BotanicalFormBar(if (busy) "Menyimpan…" else saveLabel, saveTag, backLabel, backTag, busy, saveEnabled, step == 2, danger, back) { attempted = true; save() }
+            BotanicalFormBar(if (busy) "Menyimpan…" else saveLabel, saveTag, backLabel, backTag, busy, saveEnabled, step == 2, danger, back) {
+                attempted = true; save()
+                // A problem already marked while typing does not change on Simpan, so every field is asked again.
+                focus.request()
+            }
         }
     }
 }
