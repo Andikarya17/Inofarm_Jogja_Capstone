@@ -1208,6 +1208,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val workerHarvestForm = !manager && harvest.draft != null
     val workerNutritionReview = !manager && runPhase in 3..4
     val workerHistory = !manager && (tab == 5 || history.selected != null || harvestHistory.selected != null || attachment.parent != null)
+    val workerReviewPages = !manager && (correctionsOpen || harvestProgressOpen)
     val pageInset = when {
         homeOverview || manageOverview -> 0.dp
         workerOverview -> 20.dp
@@ -1216,7 +1217,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
     Scaffold(
-        containerColor = if (manager || workerOverview || workerActivityForm || workerHarvestForm || workerNutritionReview || workerHistory ||
+        containerColor = if (manager || workerOverview || workerActivityForm || workerHarvestForm || workerNutritionReview || workerHistory || workerReviewPages ||
             (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
@@ -1481,9 +1482,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                                 refresh = { managerRefresh++; onSync() }, attention = attention)
                         })
                 }
-                tab==0 && correctionsOpen -> WorkerCorrectionsScreen(workerCorrections, context, onOpen = { row ->
-                    if (row.kind == "harvest") harvestHistoryVm.select(row.id) else historyVm.select(row.id)
-                })
+                tab==0 && correctionsOpen -> WorkerBotanicalTheme(true) {
+                    WorkerCorrectionsScreen(workerCorrections, context, onOpen = { row ->
+                        if (row.kind == "harvest") harvestHistoryVm.select(row.id) else historyVm.select(row.id)
+                    })
+                }
                 tab==0 && !harvestProgressOpen -> tabState.SaveableStateProvider("worker-home-${selectedGreenhouse?.optString("id").orEmpty()}") {
                 // Pull to refresh runs the same sync as the toolbar button, which stays for TalkBack and keyboards.
                 BotanicalTheme { FarmPullRefresh(context.loading, onSync) {
@@ -1570,12 +1573,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 harvestProgressOpen && manager && harvestProgressGroup != null -> HarvestProgressScreen(session, ticket, context, runtime.harvest, runtime.admin, harvestProgressGroup!!, syncUpdates,
                     { if (harvestRecapList) harvestProgressGroup = null else harvestProgressOpen = false }, onSync, { queueFocus = null; showOutbox = true }, { harvestHistoryVm.select(it) },
                     if (harvestRecapList) "Kembali ke Rekap panen" else "Kembali")
-                harvestProgressOpen -> tabState.SaveableStateProvider("worker-progress-${harvestProgressGreenhouse.orEmpty()}-${harvestProgressGroup.orEmpty()}") {
+                harvestProgressOpen -> WorkerBotanicalTheme(true) { tabState.SaveableStateProvider("worker-progress-${harvestProgressGreenhouse.orEmpty()}-${harvestProgressGroup.orEmpty()}") {
                     WorkerHarvestProgress(session, ticket, context, runtime.harvest,
                         harvestProgressGreenhouse, harvestProgressGroup, syncUpdates, { harvestProgressOpen = false },
                         onSource = { id, version -> harvestHistoryVm.select(id, expectedVersion = version) { workerProgressSourceError = it } },
                         sourceSelectionError = workerProgressSourceError)
-                }
+                } }
                 tab == 1 && manager -> tabState.SaveableStateProvider("verification-${reviewKind.wire}") {
                     ActivityVerificationScreen(session, ticket, context, verification, syncUpdates, reviewActivity,
                         { reviewActivity = it }, { showOutbox = true }, onSync, reviewKind, { reviewKind = it })
