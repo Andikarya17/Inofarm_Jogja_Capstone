@@ -187,14 +187,11 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            FarmSectionHeading("Jadwal hari ini")
-            if (rows.isNotEmpty()) Text("${rows.count { it.state != TaskState.PENDING }} dari ${rows.size} selesai",
-                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-        }
+        HeadWithNote("Jadwal hari ini", rows.takeIf { it.isNotEmpty() }?.let {
+            "${it.count { row -> row.state != TaskState.PENDING }} dari ${it.size} selesai"
+        }, BotanicalType.heading, BotanicalType.note, botanical.ink, botanical.muted)
         if (rows.isEmpty()) Text("Belum ada jadwal hari ini. Kegiatan spontan tetap dapat dicatat.", style = MaterialTheme.typography.bodyMedium)
-        else Surface(Modifier.farmCardShadow().fillMaxWidth(), shape = FarmShape.Card, color = colors.surface,
-            border = farmCardEdge()) {
+        else BotanicalPanel {
             Column {
                 rows.forEachIndexed { index, row ->
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Large), color = colors.outlineVariant)
