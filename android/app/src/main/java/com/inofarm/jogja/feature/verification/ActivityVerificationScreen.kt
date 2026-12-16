@@ -57,7 +57,7 @@ internal fun ActivityVerificationScreen(session: FinanceSession, ticket: Long, c
     var pending by rememberSaveable { mutableStateOf(true) }
     var pick by rememberSaveable(stateSaver = CheckPick.Saver) { mutableStateOf(CheckPick()) }
     var filtering by rememberSaveable { mutableStateOf(false) }
-    // The undecided parts of the opened entry (17 Nov 2026): one decision covers the whole entry.
+    // Every part of the opened entry; one decision covers those still undecided (17 Nov 2026).
     var siblings by remember { mutableStateOf(emptyList<JSONObject>()) }
     if (selected != null) {
         BackHandler { onSelect(null) }
@@ -103,7 +103,7 @@ internal fun ActivityVerificationScreen(session: FinanceSession, ticket: Long, c
         val lines = remember(batches) { batches?.map { CheckText.line(kind, it) } }
         Box(with(com.inofarm.jogja.feature.ShellBleed) { Modifier.bleed(com.inofarm.jogja.core.design.LocalShellInset.current) }.fillMaxSize()) {
             CheckListPage(kind, pending, if (pending && lines != null) " · ${lines.size}${if (cursor != null) "+" else ""}" else "", pick, lines, cursor != null, failure, onKind, { pending = it }, { filtering = true }, { pick = CheckPick() },
-                { id -> siblings = batches.orEmpty().first { it.first().getJSONObject(kind.wire).getString("id") == id }.filter { it.optString("status") == "pending" }; onSelect(id) }, { loadPage++ }) { refresh++ }
+                { id -> siblings = batches.orEmpty().first { it.first().getJSONObject(kind.wire).getString("id") == id }; onSelect(id) }, { loadPage++ }) { refresh++ }
         }
     }
 }
@@ -111,6 +111,7 @@ internal fun ActivityVerificationScreen(session: FinanceSession, ticket: Long, c
 @Composable
 private fun VerificationDetail(session: FinanceSession, ticket: Long, context: CultivationUiState, repository: ActivityVerificationRepository, syncRevision: Long, id: String, onBack: () -> Unit, onOutbox: () -> Unit, onSync: () -> Unit,
     kind: ReviewKind, siblings: List<JSONObject>) {
+    val undecided = siblings.filter { it.optString("status") == "pending" }
     var entry by remember { mutableStateOf<JSONObject?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var loadFailure by remember { mutableStateOf<String?>(null) }
@@ -136,7 +137,7 @@ private fun VerificationDetail(session: FinanceSession, ticket: Long, context: C
             }
     }
     val shown = entry
-    val page = remember(shown, context) { shown?.let { CheckPage.of(kind, it, if (it.optString("status") == "pending") siblings else emptyList(), it.rows("history"), context) } }
+    val page = remember(shown, context) { shown?.let { CheckPage.of(kind, it, siblings, it.rows("history"), context) } }
     com.inofarm.jogja.feature.rememberShellBar(page?.title ?: if (kind == ReviewKind.HARVEST) "Panen" else "Kegiatan", null, "Kembali ke daftar", onBack = onBack)
     val submitted = draft?.syncState?.takeUnless { it == SyncState.LOCAL }
     // Felt once, when a "Sesuai" decision is accepted by the server in front of the manager, not when an old one is reopened.
@@ -158,13 +159,13 @@ private fun VerificationDetail(session: FinanceSession, ticket: Long, context: C
         }, { reason = it }, { if (!asking) asking = true else { checked = true; if (reason.isNotBlank()) confirming = "invalid" } }, { confirming = "valid" }, onOutbox)
     }
     // Nothing is sent before this summary, as with every manager input.
-    if (confirming != null && shown != null && page != null) BotanicalDialog("Ringkasan keputusan", if (siblings.isEmpty()) null else "Berlaku untuk ${siblings.size + 1} bagian dari isian ini.", "Simpan", "Ubah", {
+    if (confirming != null && shown != null && page != null) BotanicalDialog("Ringkasan keputusan", if (undecided.isEmpty()) null else "Berlaku untuk ${undecided.size + 1} bagian dari isian ini.", "Simpan", "Ubah", {
         val choice = confirming ?: return@BotanicalDialog
         busy = true
         scope.launch {
             val why = if (choice == "invalid") reason else ""
             // The same decision goes to every pending record of the entry; the server keeps one review per record.
-            attempt { siblings.forEach { repository.save(session, ticket, kind, it, choice, why, true) }; repository.save(session, ticket, kind, shown, choice, why, true) }
+            attempt { undecided.forEach { repository.save(session, ticket, kind, it, choice, why, true) }; repository.save(session, ticket, kind, shown, choice, why, true) }
                 .onSuccess { draft = it; message = null; onSync() }.onFailure { message = it.message ?: "Keputusan belum bisa disimpan." }
             confirming = null; busy = false
         }
