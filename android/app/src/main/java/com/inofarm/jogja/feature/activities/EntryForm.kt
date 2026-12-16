@@ -91,8 +91,12 @@ internal fun CultivationUiState.entryVarieties(entry: EntryDraft, today: LocalDa
         option(group.getString("id"), varieties.firstOrNull { it.optString("id") == group.optString("variety_id") }?.optString("name") ?: group.optString("name"))
     }
 
-/** "HST 30 · diisi 17 Nov": the plant age as Inofarm last typed it on this device's records (K6), or null. */
-internal fun lastTypedAge(records: List<LocalRecord>, greenhouse: String): String? = records
+/**
+ * "HST 30 · diisi 17 Nov": the plant age as Inofarm last typed it on this device's records (K6), or null. [except] is the
+ * entry being filled in: it autosaves, so without it the form would show its own typing as the last recorded age.
+ */
+internal fun lastTypedAge(records: List<LocalRecord>, greenhouse: String, except: String? = null): String? = records
+    .filter { except == null || it.id != except && it.body.optString("entry_batch_id") != except }
     .filter { it.kind == "activity" && it.greenhouseId == greenhouse && it.body.optString("record_state", "active") == "active" }
     .mapNotNull { row ->
         val form = row.body.optJSONObject("_local_form")
@@ -130,7 +134,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
         val varietyNames = varieties.joinToString(" dan ") { it.getString("name") }
         val title = listOf(greenhouse, varietyNames).filter { it.isNotBlank() }.joinToString(" · ")
         val season = entrySeasonDetail(context, entry)
-        BotanicalActivityContent(entry, state.errors, state.message, state.busy, title, season, lastTypedAge(state.records, entry.greenhouseId),
+        BotanicalActivityContent(entry, state.errors, state.message, state.busy, title, season, lastTypedAge(state.records, entry.greenhouseId, entry.id),
             cancel, vm::reviewEntry, vm::editEntry,
             varieties = varieties.map { it.getString("id") }.toSet(),
             nutrition = { BotanicalNutrition(entry, state.errors, context::materialName, context::unitName, vm::editEntry) },
