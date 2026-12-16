@@ -119,7 +119,9 @@ internal fun RecordSheet(
                     Modifier.testTag("record-season-no-greenhouse"), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (worker != null && greenhouses.isNotEmpty()) {
-                    GreenhousePicker(chosen, greenhouses, "record-greenhouse") { chosen = it }
+                    if (botanicalWorker) BotanicalChoices("Greenhouse", chosen,
+                        greenhouses.map { it.getString("id") to it.getString("name") }, "record-greenhouse") { chosen = it }
+                    else GreenhousePicker(chosen, greenhouses, "record-greenhouse") { chosen = it }
                     worker.caption(chosen)?.let {
                         Text(it, Modifier.testTag("record-greenhouse-caption"), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
