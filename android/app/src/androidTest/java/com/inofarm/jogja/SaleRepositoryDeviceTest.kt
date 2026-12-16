@@ -18,7 +18,7 @@ import java.util.UUID
 class SaleRepositoryDeviceTest {
     @Test fun rejectedQueueRetainsLatestRawFormAndNeverInventsPaymentOrOperation() = runBlocking {
         val c=InstrumentationRegistry.getInstrumentation().targetContext
-        assertTrue(c.packageName.endsWith(".finance"))
+        assertTrue(c.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         val name="finance-test-sale-${UUID.randomUUID()}.db"; val pref="finance-test-sale-${UUID.randomUUID()}"
         val db=FinanceDatabase(c,name)
         try {

@@ -20,7 +20,7 @@ import java.util.UUID
 class FinanceRecoveryBackendDeviceTest {
     private val context get()=InstrumentationRegistry.getInstrumentation().targetContext
     private fun file(name:String)=File(context.getExternalFilesDir(null),name)
-    private fun fixture()=JSONObject(file("finance-recovery-fixture.json").readText()).also {assertTrue(context.packageName.endsWith(".finance"));assertEquals("inofarm_test",it.getString("database"))}
+    private fun fixture()=JSONObject(file("finance-recovery-fixture.json").readText()).also {assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});assertEquals("inofarm_test",it.getString("database"))}
     private fun phase(name:String)=assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")==name)
     @Test fun beforeBackup():Unit=runBlocking {
         phase("before");val f=fixture();val helper=FinanceDatabase(context,"finance-test-recovery-${f.getString("drill_id")}.db");val store=LocalFinanceStore(helper,FixtureCipher());val vault=FinanceSessionVault(context,FixtureCipher(),"finance-test-recovery-${f.getString("drill_id")}");val api=FinanceHttpApi(true)

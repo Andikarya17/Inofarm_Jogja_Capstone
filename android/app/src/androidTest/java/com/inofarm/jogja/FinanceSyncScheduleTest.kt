@@ -10,7 +10,7 @@ import org.junit.Test
 class FinanceSyncScheduleTest {
     @Test fun schedulerIsPersistentNetworkBoundAndContainsNoAccountCredentials() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        assertTrue(context.packageName.endsWith(".finance"))
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         val info=FinanceSyncSchedule.info(context)
         assertTrue(info.isPeriodic);assertTrue(info.isPersisted);assertEquals(JobInfo.NETWORK_TYPE_ANY,info.networkType)
         assertTrue(info.extras.isEmpty);assertTrue(info.transientExtras.isEmpty)

@@ -16,7 +16,7 @@ class FinanceRecoveryUiBackendDeviceTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
     @Test fun managerSeesVerifiedRestoreFromRoot() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="ui")
-        val context=InstrumentationRegistry.getInstrumentation().targetContext;assertTrue(context.packageName.endsWith(".finance"))
+        val context=InstrumentationRegistry.getInstrumentation().targetContext;assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         val f=JSONObject(File(context.getExternalFilesDir(null),"finance-recovery-fixture.json").readText());assertEquals("inofarm_test",f.getString("database"))
         rule.waitUntil(15000){rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("finance-account").fetchSemanticsNodes().isNotEmpty()}
         if(rule.onAllNodesWithTag("finance-account").fetchSemanticsNodes().isNotEmpty())rule.logoutFromAccount()

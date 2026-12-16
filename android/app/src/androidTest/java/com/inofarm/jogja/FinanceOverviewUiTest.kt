@@ -135,7 +135,7 @@ class FinanceOverviewUiTest {
         rule.onAllNodesWithTag("finance-season-$f3").assertCountEquals(0)
         rule.onNodeWithTag("finance-tc-value").assertTextEquals("Rp44.044.400")
         noRatios();shot("finance-running-1")
-        scrollTo("finance-week-2026-11-02");rule.onNodeWithTag("finance-week-2026-11-02").performClick()
+        scrollTo("finance-week-detail");scrollTo("finance-week-2026-11-02");rule.onNodeWithTag("finance-week-2026-11-02").performClick()
         rule.onNodeWithTag("finance-week-2026-11-02").assertIsSelected();rule.onAllNodesWithText("Rp9.300.000",substring=true).onFirst().assertExists();shot("finance-running-2")
         scrollTo("finance-by-greenhouse");rule.onNodeWithText("Rp11.124.000").assertExists();shot("finance-running-3")
         noRatios()

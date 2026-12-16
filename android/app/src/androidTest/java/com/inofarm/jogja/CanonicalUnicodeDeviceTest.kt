@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 class CanonicalUnicodeDeviceTest {
     @Test fun nativeJsonAndUtf8StringsMatchIndependentContractHashes() {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
-        assertTrue(instrumentation.targetContext.packageName.endsWith(".finance"))
+        assertTrue(instrumentation.targetContext.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")})
         for(name in listOf("canonical-unicode.json","activity-operation.json","harvest-operation.json","expense-operation.json","cost-allocation-operation.json","attachment-operation.json","sale-operation.json")) {
             val fixture=JSONObject(instrumentation.context.assets.open(name).bufferedReader(Charsets.UTF_8).use {it.readText()})
             assertEquals(name,fixture.getString("canonical_sha256"),WireContract.hash(fixture.getJSONObject(if(name=="canonical-unicode.json") "value" else "operation")))

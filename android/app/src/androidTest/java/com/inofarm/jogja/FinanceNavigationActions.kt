@@ -80,6 +80,8 @@ internal fun FinanceTestRule.sendQueuedNow() {
 }
 
 internal fun FinanceTestRule.logoutFromAccount() {
+    // The manager's account button sits on Beranda and Kelola only.
+    if (onAllNodesWithTag("finance-account").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("finance-tab-3").fetchSemanticsNodes().isNotEmpty()) selectFinanceTab(3)
     val rejected = onAllNodesWithTag("manager-home-relogin")
     waitUntil(10_000) {
         onAllNodesWithTag("finance-account").fetchSemanticsNodes().size == 1 ||
@@ -94,25 +96,16 @@ internal fun FinanceTestRule.logoutFromAccount() {
     onNodeWithTag("finance-logout").performScrollTo().performClick()
 }
 
-internal fun FinanceTestRule.openHomeContext() {
-    // The overview lists greenhouse cards; the context button lives on the selected greenhouse's panel.
-    if (onAllNodesWithTag("finance-context-open").fetchSemanticsNodes().isEmpty()) {
-        val card = androidx.compose.ui.test.SemanticsMatcher("kartu greenhouse pekerja") {
-            val tag = it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)
-            tag != null && tag.startsWith("worker-greenhouse-") && tag != "worker-greenhouse-overview"
-        }
-        waitUntil(15_000) { runCatching { onNodeWithTag("finance-home-list").performScrollToNode(card) }.isSuccess }
-        onAllNodes(card).onFirst().performClick()
-    }
-    onNodeWithTag("finance-home-list").performScrollToNode(hasTestTag("finance-context-open"))
-    onNodeWithTag("finance-context-open").performClick()
+/** Opens the worker's page for greenhouse [id] from its card; no-op when that page is already open. */
+internal fun FinanceTestRule.selectWorkerGreenhouse(id: String) {
+    if (onAllNodesWithTag("worker-greenhouse-hero").fetchSemanticsNodes().isNotEmpty()) return
+    waitUntil(15_000) { runCatching { onNodeWithTag("finance-home-list").performScrollToNode(hasTestTag("worker-greenhouse-$id")) }.isSuccess }
+    onNodeWithTag("worker-greenhouse-$id").performClick()
+    waitUntil(10_000) { onAllNodesWithTag("worker-greenhouse-hero").fetchSemanticsNodes().isNotEmpty() }
 }
 
 internal fun FinanceTestRule.prepareChoice(tag: String) {
     when (tag) {
-        "finance-gh", "finance-season", "finance-group" -> {
-            if (onAllNodesWithTag("finance-context-close").fetchSemanticsNodes().isEmpty()) openHomeContext()
-        }
         "expense-gh", "expense-history-kind" -> {
             openFinanceLedger()
             onNodeWithTag("finance-history-list").performScrollToNode(hasTestTag(tag))
@@ -135,12 +128,6 @@ internal fun FinanceTestRule.openFinanceLedger() {
     // touch lands on the dock instead. The click action reaches the button itself.
     onNodeWithTag("finance-open-ledger").performSemanticsAction(SemanticsActions.OnClick)
     waitUntil(10_000) { onAllNodesWithTag("finance-history-list").fetchSemanticsNodes().isNotEmpty() }
-}
-
-internal fun FinanceTestRule.finishChoice(tag: String) {
-    if (tag in setOf("finance-gh", "finance-season", "finance-group")) {
-        onNodeWithTag("finance-context-close").performScrollTo().performClick()
-    }
 }
 
 /**

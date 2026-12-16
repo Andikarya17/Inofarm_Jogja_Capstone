@@ -40,7 +40,7 @@ class FinanceSeasonReportBackendDeviceTest {
         hideKeyboard()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().singleOrNull()?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)==false}
         rule.onNodeWithTag("finance-login").performScrollTo().assertIsEnabled().performClick()
-        try {rule.waitUntil(15000) {rule.onAllNodesWithTag(if (role == "manager") "manager-add-greenhouse" else "finance-context-open").fetchSemanticsNodes().isNotEmpty()}}
+        try {rule.waitUntil(15000) {rule.onAllNodesWithTag(if (role == "manager") "finance-tab-3" else "worker-home-summary").fetchSemanticsNodes().isNotEmpty()}}
         catch(error:Exception) {
             lateinit var auth:com.inofarm.jogja.feature.auth.AuthViewModel;rule.runOnIdle {auth=ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.auth.AuthViewModel::class.java]}
             throw AssertionError("Login transition: loading=${auth.state.value.loading}, hasSession=${auth.state.value.session!=null}, reason=${auth.state.value.error}",error)
@@ -67,7 +67,7 @@ class FinanceSeasonReportBackendDeviceTest {
         rule.waitUntil(10000) {reports().state.value.active}
     }
     private fun fill(f:JSONObject) {
-        click("report-new");choose("report-season",f.getString("season_id"));choose("report-costs","complete");choose("report-sales","complete");choose("report-state","provisional")
+        rule.onNodeWithTag("report-new").performClick();choose("report-season",f.getString("season_id"));choose("report-costs","complete");choose("report-sales","complete");choose("report-state","provisional")
         scroll("report-pending");rule.onNodeWithTag("report-pending").performTextReplacement("0")
         scroll("report-note");rule.onNodeWithTag("report-note").performTextReplacement("Tinjauan perangkat sintetis "+f.getString("fixture_id"));hideKeyboard()
         click("report-preview");rule.waitUntil(15000) {!reports().state.value.busy && reports().state.value.draft?.previewText!=null}

@@ -35,7 +35,7 @@ class FinanceRecoveryTest {
     private fun page(epoch:String,rows:JSONArray=JSONArray())=JSONObject().put("sync_epoch",epoch).put("scope",JSONArray().put(JSONObject().put("id",gh))).put("data",rows).put("has_more",false).put("next_cursor","recovery-fixture")
     private fun receipt(op:QueuedOperation)=JSONObject().put("operation_id",op.id).put("entity_id",op.entityId).put("version",1).put("data",JSONObject(op.envelope.getJSONObject("payload").toString()).put("id",op.entityId).put("version",1))
     @Before fun setup() {
-        assertTrue(context.packageName.endsWith(".finance"));helper=FinanceDatabase(context,name);store=LocalFinanceStore(helper,FixtureCipher())
+        assertTrue(context.packageName.let {it.endsWith(".finance") || it.endsWith(".finance.performance")});helper=FinanceDatabase(context,name);store=LocalFinanceStore(helper,FixtureCipher())
         server.dispatcher=object:Dispatcher(){override fun dispatch(request:RecordedRequest):MockResponse {
             if(request.path!!.endsWith("recovery/policy"))return MockResponse().setBody(JSONObject().put("data",JSONObject().put("available",available.get())).toString())
             if(request.path!!.endsWith("recovery/restores"))return MockResponse().setBody("{\"data\":[],\"next_cursor\":null}")

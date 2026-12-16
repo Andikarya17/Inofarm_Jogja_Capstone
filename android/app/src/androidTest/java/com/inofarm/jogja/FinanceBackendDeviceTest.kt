@@ -504,13 +504,13 @@ class FinanceBackendDeviceTest {
     private fun choose(tag:String,id:String) {
         // Recording asks only for a greenhouse (17 Nov 2026); season and planting are resolved, not chosen.
         if(tag=="finance-season" || tag=="finance-group") return
+        if(tag=="finance-gh") {rule.selectWorkerGreenhouse(id);return}
         rule.prepareChoice(tag)
         rule.waitUntil(10000) {rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size==1}
         rule.onNodeWithTag(tag).performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("$tag-option-$id").fetchSemanticsNodes().size==1}
         rule.onNodeWithTag("$tag-option-$id").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("$tag-option-$id").fetchSemanticsNodes().let {nodes -> nodes.isEmpty() || nodes.all {node -> (node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Selected) && node.config[androidx.compose.ui.semantics.SemanticsProperties.Selected])}}}
-        rule.finishChoice(tag)
     }
     private fun hideKeyboard() {rule.runOnIdle {(rule.activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(rule.activity.window.decorView.windowToken,0)};rule.waitForIdle()}
     private fun runtime():FinanceRuntime {lateinit var runtime:FinanceRuntime;rule.runOnIdle {runtime=ViewModelProvider(rule.activity)[FinanceRuntime::class.java]};return runtime}
@@ -734,10 +734,7 @@ class FinanceBackendDeviceTest {
     @Test fun queueWithBackendOffline() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("devicePhase")=="queue")
         val f=fixture();login(f,"worker");val a=f.getJSONArray("contexts").getJSONObject(0)
-        rule.openHomeContext();rule.onNodeWithTag("finance-gh").performClick()
-        rule.onNodeWithTag("finance-gh-option-${f.getJSONArray("contexts").getJSONObject(1).getString("greenhouse_id")}").assertDoesNotExist()
-        rule.onNodeWithTag("finance-gh-option-${a.getString("greenhouse_id")}").performClick()
-        rule.finishChoice("finance-gh")
+        choose("finance-gh",a.getString("greenhouse_id"))
         choose("finance-season",a.getString("season_id"));choose("finance-group",a.getString("group_id"))
         financialOfflineBarrier(f,"device")
         val measurement=InstrumentationRegistry.getArguments().getString("measurementPair")=="true"
