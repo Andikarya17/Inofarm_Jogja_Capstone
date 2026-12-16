@@ -1205,6 +1205,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val homeOverview = manager && tab == 0 && gh == null && showNavigation && !measurementOpen
     val workerOverview = !manager && tab == 0 && selectedGreenhouse == null && !correctionsOpen && showNavigation
     val workerActivityForm = !manager && (activity.draft != null || (activity.entry != null && nutritionForm == null))
+    val workerHarvestForm = !manager && harvest.draft != null
     val pageInset = when {
         homeOverview || manageOverview -> 0.dp
         workerOverview -> 20.dp
@@ -1213,7 +1214,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
     Scaffold(
-        containerColor = if (manager || workerOverview || workerActivityForm || (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
+        containerColor = if (manager || workerOverview || workerActivityForm || workerHarvestForm || (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
@@ -1327,8 +1328,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     if (activity.reviewing) FarmReviewEntrance { ActivityReview(activity.draft, context, activity.busy, vm::backToForm, vm::queue, worker = !manager, message = activity.message) }
                     else ActivityForm(activity, context, vm, worker = !manager)
                 }
-                harvest.draft!=null -> if(harvest.reviewing) FarmReviewEntrance { HarvestReview(harvest.draft,context,harvest.busy,harvestVm::backToForm,harvestVm::queue,worker = !manager) } else HarvestForm(harvest,context,harvestVm,worker = !manager,
-                    typedAge = com.inofarm.jogja.feature.activities.lastTypedAge(activity.records, harvest.draft.greenhouseId))
+                harvest.draft != null -> WorkerBotanicalTheme(workerHarvestForm) {
+                    if (harvest.reviewing) FarmReviewEntrance {
+                        HarvestReview(harvest.draft, context, harvest.busy, harvestVm::backToForm, harvestVm::queue, worker = !manager)
+                    } else HarvestForm(harvest, context, harvestVm, worker = !manager,
+                        typedAge = com.inofarm.jogja.feature.activities.lastTypedAge(activity.records, harvest.draft.greenhouseId))
+                }
                 session.role==UserRole.MANAGER && sale.draft!=null -> if(sale.reviewing) FarmReviewEntrance { SaleReview(sale.draft,context,sale.busy,saleVm::backToForm,saleVm::queue,sale.credit) } else SaleForm(sale,context,saleVm,
                     buyerSearch = { type, q -> customerRepository.search(session, ticket, type, q) },
                     consumerPrices = { consumerPriceRepository.list(session, ticket).map { org.json.JSONObject().put("variety_name", it.varietyName).put("quality", it.quality).put("price_per_kg", it.pricePerKg) } },
