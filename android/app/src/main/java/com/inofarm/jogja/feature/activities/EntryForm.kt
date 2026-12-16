@@ -21,6 +21,7 @@ import com.inofarm.jogja.core.design.FarmIcon
 import com.inofarm.jogja.core.design.FarmTone
 import com.inofarm.jogja.core.design.FarmShape
 import com.inofarm.jogja.core.design.FarmSpace
+import com.inofarm.jogja.core.design.LocalBotanicalWorker
 import com.inofarm.jogja.core.design.measureText
 import com.inofarm.jogja.feature.Choice
 import com.inofarm.jogja.feature.MasterGap
@@ -332,8 +333,9 @@ private fun SprayFields(entry: EntryDraft, errors: Map<String, String>, vm: Acti
             }
             errors["spray_groups"]?.let { Notice(it, true) }
         }
-        val sprayList = ghMaterials.filter { it.optString("purpose") == "spray" }.sortedBy { it.optString("name").lowercase() } +
-            option(TYPED, "Ketik bahan lain")
+        val materials = ghMaterials.filter { it.optString("purpose") == "spray" }.sortedBy { it.optString("name").lowercase() }
+        val typedOption = option(TYPED, "Ketik bahan lain")
+        val sprayList = if (LocalBotanicalWorker.current) listOf(typedOption) + materials else materials + typedOption
         entry.spray.forEachIndexed { index, row ->
             fun change(updated: MaterialDraft) { vm.editEntry { it.copy(spray = it.spray.toMutableList().apply { set(index, updated) }) } }
             FarmDetailCard("Hapus bahan ${index + 1}", { vm.editEntry { it.copy(spray = it.spray.filterIndexed { i, _ -> i != index }) } },
