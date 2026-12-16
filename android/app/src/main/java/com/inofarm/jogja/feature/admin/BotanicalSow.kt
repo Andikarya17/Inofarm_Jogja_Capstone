@@ -22,6 +22,7 @@ import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
 import com.inofarm.jogja.core.design.BotanicalType as Type
 import com.inofarm.jogja.feature.activities.BotanicalDate
+import com.inofarm.jogja.feature.activities.BotanicalNamedDate
 import com.inofarm.jogja.feature.activities.BotanicalReviewBody
 import com.inofarm.jogja.feature.dayText
 import com.inofarm.jogja.feature.farmErrorAnchor
@@ -121,7 +122,7 @@ internal fun BotanicalSowForm(draft: SowDraft, scope: Pair<String, String>, seas
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BotanicalLabel("Tanggal pindah tanam", optional = true)
-                BotanicalDate("", draft.transplant, "wizard-transplant", errors["transplant"] != null) { day -> edit { it.copy(transplant = day) } }
+                BotanicalNamedDate("", "Tanggal pindah tanam", draft.transplant, "wizard-transplant", errors["transplant"] != null) { day -> edit { it.copy(transplant = day) } }
                 errors["transplant"]?.let { Box(Modifier.farmErrorAnchor(it)) { BotanicalError(it) } }
                 BotanicalHint("Hari bibit dipindah ke greenhouse. Kosongkan bila belum ditentukan.")
                 if (draft.transplant.isNotBlank()) BotanicalLink("Kosongkan tanggal pindah", "wizard-transplant-clear") { edit { it.copy(transplant = "") } }

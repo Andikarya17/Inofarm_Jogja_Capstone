@@ -51,11 +51,15 @@ internal fun BotanicalTimeDate(date: String, time: String, error: String?, dateC
 private fun pickerTheme() = if (LocalFarmTheme.current.dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
 
 @Composable
-internal fun BotanicalDate(label: String, date: String, tag: String, invalid: Boolean = false, changed: (String) -> Unit) {
+internal fun BotanicalDate(label: String, date: String, tag: String, invalid: Boolean = false, changed: (String) -> Unit) = BotanicalNamedDate(label, label, date, tag, invalid, changed)
+
+/** [spoken] names the field for a screen reader where its [label] is drawn apart from the picker. */
+@Composable
+internal fun BotanicalNamedDate(label: String, spoken: String, date: String, tag: String, invalid: Boolean, changed: (String) -> Unit) {
     val context = LocalContext.current
     val theme = pickerTheme()
     val day = runCatching { LocalDate.parse(date.trim()) }.getOrNull()
-    PickerCell(label, day?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: date, tag, Glyph.Cal, invalid) {
+    PickerCell(label, day?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: date, tag, Glyph.Cal, invalid, spoken) {
         val initial = day ?: LocalDate.now(ActivityDraft.WIB)
         DatePickerDialog(context, theme, { _, year, month, dayOfMonth -> changed(LocalDate.of(year, month + 1, dayOfMonth).toString()) },
             initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
@@ -77,14 +81,14 @@ internal fun BotanicalTime(label: String, time: String, tag: String, invalid: Bo
 }
 
 @Composable
-internal fun PickerCell(label: String, value: String, tag: String, icon: Glyph, invalid: Boolean, click: () -> Unit) {
+internal fun PickerCell(label: String, value: String, tag: String, icon: Glyph, invalid: Boolean, spoken: String = label, click: () -> Unit) {
     val c = botanical
     val shape = RoundedCornerShape(14.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label.isNotEmpty()) BotanicalLabel(label)
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(c.surface).border(1.5.dp, if (invalid) c.error else c.outline, shape)
             .testTag("$tag-picker").clickable(role = Role.Button, onClick = click)
-            .semantics { contentDescription = "$label $value. Ubah $label" }.padding(horizontal = 15.dp, vertical = 8.dp),
+            .semantics { contentDescription = "$spoken ${value.ifBlank { "belum dipilih" }}. Ubah $spoken" }.padding(horizontal = 15.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value.ifBlank { "Pilih" }, Modifier.weight(1f).testTag(tag), style = Type.field, color = if (value.isBlank()) c.muted else c.ink)
             icon.Draw(18, c.ink, line = true)
