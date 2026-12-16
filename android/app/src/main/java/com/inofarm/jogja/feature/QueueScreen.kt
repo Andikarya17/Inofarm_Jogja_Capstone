@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -228,14 +229,19 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
         else -> (if (operation.state == "SUPERSEDED") "Sudah diganti" else "Perlu dicek") to FarmTone.Neutral
     }
     FarmRecordCard(Modifier.animateContentSize(tween(FarmMotion.State))) {
+        val stackStatus = worker && LocalDensity.current.fontScale > 1.3f
+        val status: @Composable () -> Unit = {
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { FarmStatusChip(chip.first, tone = chip.second) }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FarmIconTile(tileIcon, tone = tileTone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(label.replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
                 time?.let { Text(timeLabel(it), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { FarmStatusChip(chip.first, tone = chip.second) }
+            if (!stackStatus) status()
         }
+        if (stackStatus) status()
         if (state == SyncState.ACCEPTED && reviewReceipt) Text("Catatan sebelum data dipulihkan", style = MaterialTheme.typography.labelMedium)
         operation.error?.let { ErrorReasons(it) }
         reviewError?.let { Notice(it,true) }
