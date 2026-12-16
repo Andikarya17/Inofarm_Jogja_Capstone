@@ -40,6 +40,8 @@ internal class RecordPage(
     val cancelNote: String? = null,
     val trail: List<Pair<String, String>> = emptyList(),
     val conflict: Boolean = false, val rejected: Rejected? = null,
+    /** Never sent: the action goes on filling it in, and it can be thrown away. */
+    val draft: Boolean = false,
 )
 
 /** What can be done about a record the server refused. */
@@ -233,6 +235,7 @@ internal object RecordPages {
         val sale = if (kind == OperationalKind.SALE && !cancelled) runCatching { SaleDraft.from(record.id, record.greenhouseId, body, record.serverVersion, stock) }.getOrNull() else null
         val total = body.word("total_amount")?.toBigDecimalOrNull() ?: sale?.let { runCatching { it.preview().total }.getOrNull() }
         val sent = parts.all { it.syncState == SyncState.ACCEPTED }
+        val draft = status == "Draf" && record.serverVersion == null
         val houses = when (kind) { OperationalKind.EXPENSE -> batchSiblings(record, context); OperationalKind.ASSET -> assetBatchSiblings(record, context); else -> emptyList() }
         val live = others.filter { it.body.optString("record_state") != "cancelled" }
         val cancellable = !cancelled && !closed && sent && !depreciated
@@ -245,7 +248,7 @@ internal object RecordPages {
                 kind == OperationalKind.SALE -> BotanicalIcon.Receipt; kind == OperationalKind.ASSET || kind == OperationalKind.DEPRECIATION -> BotanicalIcon.Asset; else -> BotanicalIcon.Expense
             }, line.title, listOfNotNull(house, scopeVariety, seasonName).joinToString(" · "), banner, RecordFactsRows.of(parts, kind, context, stock), who, RecordText.full(line.at),
             status, tone, house, editable = !cancelled && !closed && !conflict && rejected != Rejected.Discard && rejected != Rejected.Resend,
-            editLabel = if (record.serverVersion == null && kind != OperationalKind.ACTIVITY && status == "Draf") "Lanjutkan draf" else if (kind == OperationalKind.SALE) "Ubah penjualan dan pembayaran" else "Koreksi catatan",
+            editLabel = if (draft) "Lanjutkan draf" else if (kind == OperationalKind.SALE) "Ubah penjualan dan pembayaran" else "Koreksi catatan",
             due = if (sale != null && !sale.paid && total != null && !closed) "Belum lunas. Sisa ${FarmFormat.money(sale.balance(total) ?: total)} dari total ${FarmFormat.money(total)}." else null,
             review = status == "Belum dicek" && !closed,
             batch = if (!cancellable) null else if (houses.isNotEmpty()) "${if (kind == OperationalKind.ASSET) "Pembelian" else "Belanja"} ini dibagi ke beberapa GH. Batalkan untuk $house saja, atau untuk semua GH."
@@ -253,7 +256,7 @@ internal object RecordPages {
             cancelLabel = if (!cancellable) null else if (houses.isNotEmpty()) "Batalkan $house saja" else if (live.isNotEmpty()) "Batalkan catatan ini saja" else "Batalkan catatan",
             batchLabel = if (houses.isNotEmpty()) "Batalkan semua GH" else "Batalkan seluruh isian",
             cancelNote = if (depreciated && !cancelled) "Aset ini sudah disusutkan. Buka kembali musimnya dulu untuk membatalkannya." else null,
-            trail = trail(who, line.at, record, audit, status, reason), conflict = conflict, rejected = rejected)
+            trail = trail(who, line.at, record, audit, status, reason), conflict = conflict, rejected = rejected, draft = draft)
     }
 
     /** Readings count as one record beside the rest of the entry: "EC 1,8 mS/cm", "Kegiatan GH1". */

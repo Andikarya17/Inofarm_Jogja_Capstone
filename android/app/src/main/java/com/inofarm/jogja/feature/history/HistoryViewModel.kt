@@ -186,6 +186,8 @@ class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
     fun cancel(reviewed:LocalRecord,reason:String,wholeBatch:Boolean=false)=mutate("Catatan dibatalkan.",reviewed.id) {session,ticket -> repository.cancel(session,ticket,reviewed,reason,wholeBatch)}
     fun season(reviewed:JSONObject,reason:String)=mutate {session,ticket -> repository.season(session,ticket,reviewed,reason)}
     fun retryClosed() {val reviewed=state.value.selected ?: return;mutate {session,ticket -> repository.retryClosed(session,ticket,reviewed)}}
+    /** A draft that never left this phone; nothing on the server changes. */
+    fun discardDraft() {val reviewed=state.value.selected ?: return;mutate("Draf dibuang.") {session,ticket -> repository.discardDraft(session,ticket,reviewed)}}
     fun discardRejected() {val reviewed=state.value.selected ?: return;mutate("Isian yang ditolak sudah dibuang.") {session,ticket -> repository.discardRejected(session,ticket,reviewed)}}
 }
 

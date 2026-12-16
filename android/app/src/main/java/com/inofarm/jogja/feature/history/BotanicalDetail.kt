@@ -76,12 +76,13 @@ internal fun RecordPageView(page: RecordPage, actions: RecordPageActions, busy: 
             BotanicalOverline("Tindakan")
             BotanicalPanel(Modifier.testTag("record-actions")) {
                 if (page.editable) {
-                    BotanicalLinkRow(page.editLabel, "Membuat revisi baru. Catatan lama tetap jadi jejak.", Glyph.Pencil, c.sage, c.ink, "finance-edit", !busy, click = actions.edit)
+                    BotanicalLinkRow(page.editLabel, if (page.draft) "Belum dikirim. Lengkapi lalu simpan." else "Membuat revisi baru. Catatan lama tetap jadi jejak.", Glyph.Pencil, c.sage, c.ink, "finance-edit", !busy, click = actions.edit)
                     if (actions.house != null) HorizontalDivider(color = c.outline)
                 }
                 actions.house?.let { BotanicalLinkRow("Buka ${page.house}", "Lihat kondisi greenhouse ini", Glyph.Gh, c.sky, c.onSky, "record-open-house", click = it) }
             }
         }
+        if (page.draft) { Spacer(Modifier.height(12.dp)); BotanicalButton("Buang draf", "history-discard-draft", !busy, Modifier.fillMaxWidth(), Glyph.Close, outline = true, danger = true, compact = true, click = actions.discard) }
         page.batch?.let { Spacer(Modifier.height(24.dp)); BotanicalBanner(it, BannerTone.Info) }
         page.cancelNote?.let { Spacer(Modifier.height(12.dp)); BotanicalBanner(it, BannerTone.Info) }
         page.cancelLabel?.let { Spacer(Modifier.height(12.dp)); BotanicalButton(it, "history-cancel", !busy, Modifier.fillMaxWidth(), Glyph.Close, outline = true, danger = true, compact = true, click = actions.cancel) }
@@ -155,7 +156,7 @@ internal fun RecordDetailScreen(record: LocalRecord, session: FinanceSession, co
                 "Batalkan semua", "Kembali", { ask = ""; if (houses.isEmpty()) vm.cancelBatch(live, "") else vm.cancel(record, "", true) }, { ask = "" }, "history-cancel-dialog", "history-action-confirm", bg = botanical.terra, ink = botanical.onTerra)
         }
         "discard" -> BotanicalDialog("Buang isian ini?", if (record.serverVersion == null) "Isian ini belum pernah tersimpan di server dan akan dihapus dari HP ini." else "Perubahan ini dibuang. Catatan kembali seperti terakhir disimpan.",
-            "Buang", "Kembali", { ask = ""; vm.discardRejected() }, { ask = "" }, "history-discard-dialog", "history-action-confirm", bg = botanical.terra, ink = botanical.onTerra)
+            "Buang", "Kembali", { ask = ""; if (page.draft) vm.discardDraft() else vm.discardRejected() }, { ask = "" }, "history-discard-dialog", "history-action-confirm", bg = botanical.terra, ink = botanical.onTerra)
     }
 }
 
