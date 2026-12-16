@@ -31,7 +31,7 @@ internal fun FinanceDateField(
     /** False drops the weekday line under the field, so the field stays clean (revisi pengguna 11 Des 2026). */
     showDayLabel: Boolean = true
 ) {
-    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current && !com.inofarm.jogja.core.design.LocalBotanicalWorker.current) {
         androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             com.inofarm.jogja.feature.activities.BotanicalDate(label.removeSuffix("(opsional)").trim(), value, tag, error != null, onChange)
             error?.let { com.inofarm.jogja.core.design.BotanicalError(it) }
@@ -62,7 +62,7 @@ internal fun FinanceTimeField(
     label: String, value: String, onChange: (String) -> Unit, tag: String,
     error: String? = null, hint: String? = null, enabled: Boolean = true
 ) {
-    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
+    if (com.inofarm.jogja.core.design.LocalBotanicalUi.current && !com.inofarm.jogja.core.design.LocalBotanicalWorker.current) {
         androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             com.inofarm.jogja.feature.activities.BotanicalTime(label, value, tag, error != null, onChange)
             error?.let { com.inofarm.jogja.core.design.BotanicalError(it) }

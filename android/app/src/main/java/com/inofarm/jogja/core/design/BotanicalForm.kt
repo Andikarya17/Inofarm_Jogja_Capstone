@@ -47,6 +47,16 @@ import com.inofarm.jogja.core.design.BotanicalType as Type
 /** Lets shared Farm controls follow the Botanical styling of the screen that contains them. */
 internal val LocalBotanicalUi = staticCompositionLocalOf { false }
 
+/** Worker forms use the same kit while keeping their editor controls and wording. */
+internal val LocalBotanicalWorker = staticCompositionLocalOf { false }
+
+@Composable
+internal fun WorkerBotanicalTheme(enabled: Boolean, content: @Composable () -> Unit) {
+    if (enabled) BotanicalTheme {
+        CompositionLocalProvider(LocalBotanicalWorker provides true, content = content)
+    } else content()
+}
+
 /** Horizontal padding the shell already applies, so a full-width Botanical page can cancel it. */
 internal val LocalShellInset = compositionLocalOf { 0.dp }
 

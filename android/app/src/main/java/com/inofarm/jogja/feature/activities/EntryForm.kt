@@ -146,7 +146,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
     FarmFormFrame(errors = state.errors, scrollKey = "activity-${entry.id}",
         header = {
             FarmFormHeader(if (run != null) "Cek nutrisi semua greenhouse" else "Catat kegiatan", state.saved, "finance-draft-status",
-                "finance-close", vm::saveEntryAndClose, !state.busy)
+                "finance-close", vm::saveEntryAndClose, !state.busy, step = 1.takeIf { worker && run == null })
         },
         bar = {
             if (run != null) FarmFormBar("nutrition-run-skip", run.onSkip, "nutrition-run-next", run.mainLabel, run.onMain,
