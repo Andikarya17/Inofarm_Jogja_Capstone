@@ -152,7 +152,9 @@ import java.util.Locale
                     }
                 }}
                 state.loadError != null -> item("history-error") { Faded(fade) {
-                    FarmPanel(title="Riwayat belum bisa dimuat") {
+                    if (LocalBotanicalWorker.current) FarmEmptyState(FarmIcon.Report, "Riwayat belum bisa dimuat", state.loadError,
+                        tone = FarmTone.Error, action = "Coba lagi" to vm::reload)
+                    else FarmPanel(title="Riwayat belum bisa dimuat") {
                         Text(state.loadError)
                         OutlinedButton(onClick=vm::reload,shape=FarmShape.Control,
                             modifier=Modifier.heightIn(min=FarmSpace.Touch)) { Text("Coba lagi") }

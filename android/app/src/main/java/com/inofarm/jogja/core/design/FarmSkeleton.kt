@@ -52,7 +52,8 @@ internal fun FarmSkeleton(label: String, modifier: Modifier = Modifier, tag: Str
 
 /** surfaceVariant alone nearly vanishes on the cream page, so the outlines use a faint ink tint that also holds in dark mode. */
 @Composable
-private fun skeletonShade() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+private fun skeletonShade() = if (LocalBotanicalWorker.current) botanical.outline
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
 /** One block of a [FarmSkeleton]. */
 @Composable

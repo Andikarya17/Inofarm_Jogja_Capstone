@@ -1219,7 +1219,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     Scaffold(
         containerColor = if (manager || workerOverview || workerActivityForm || workerHarvestForm || workerNutritionReview || workerHistory || workerReviewPages ||
             (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
-        contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
+        contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={
+            WorkerBotanicalTheme(!manager) { SnackbarHost(snackbar) { data -> FarmSnackbar(data) } }
+        },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
                 .background(when {
@@ -1489,7 +1491,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 }
                 tab==0 && !harvestProgressOpen -> tabState.SaveableStateProvider("worker-home-${selectedGreenhouse?.optString("id").orEmpty()}") {
                 // Pull to refresh runs the same sync as the toolbar button, which stays for TalkBack and keyboards.
-                BotanicalTheme { FarmPullRefresh(context.loading, onSync) {
+                WorkerBotanicalTheme(true) { FarmPullRefresh(context.loading, onSync) {
                 val homeState = if (selectedGreenhouse == null) rememberWorkerHome(runtime, session, context, workerToday,
                     Triple(activity.records, harvest.records, activity.queue), syncUpdates) else null
                 LazyColumn(
@@ -1522,7 +1524,10 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         }
                     }
                     contextChange?.let { message -> item("context-changed") { Notice(message) } }
-                    context.greenhouseAvailability()?.let { message -> item("context-availability") { Notice(message) } }
+                    context.greenhouseAvailability()?.let { message -> item("context-availability") {
+                        val tone = if (context.check in setOf(ContextCheck.OFFLINE, ContextCheck.FAILED)) BannerTone.Warn else BannerTone.Info
+                        BotanicalBanner(message, tone)
+                    } }
                     if (sessionExpired) item("expired-session") { ExpiredSessionNotice() }
                     if (selectedGreenhouse != null && selectedSeason?.optString("status") == "closed") item("recording") {
                         FarmAttention("Musim ditutup. Pilih musim terbuka untuk mencatat.")

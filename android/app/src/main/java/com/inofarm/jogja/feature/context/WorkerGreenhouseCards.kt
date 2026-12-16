@@ -217,11 +217,14 @@ internal fun WorkerGreenhouseList(state: WorkerHomeState, data: CultivationUiSta
         }
         val days = state.days
         when {
-            data.greenhouses.isEmpty() -> Text(
-                if (data.check == ContextCheck.CHECKED) "Belum ada greenhouse aktif. Hubungi pengelola."
-                else data.greenhouseAvailability() ?: "Memuat data perangkat…", style = MaterialTheme.typography.bodyMedium)
-            days == null && state.failed -> Text("Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi.",
-                style = MaterialTheme.typography.bodyMedium)
+            data.greenhouses.isEmpty() && data.check == ContextCheck.CHECKED -> BotanicalPanel {
+                BotanicalEmpty(BotanicalIcon.Gh, "Belum ada greenhouse aktif.", "Hubungi pengelola.")
+            }
+            data.greenhouses.isEmpty() -> {
+                data.greenhouseAvailability()?.let { BotanicalBanner(it, BannerTone.Info) }
+                    ?: Text("Memuat data perangkat…", style = BotanicalType.note, color = botanical.muted)
+            }
+            days == null && state.failed -> BotanicalBanner("Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi.", BannerTone.Bad)
             else -> {
                 // The device cache usually answers at once. Placeholders only appear when it does not, then hand over to the cards.
                 var slow by remember { mutableStateOf(false) }

@@ -1805,6 +1805,38 @@ class FinanceEntryUiTest {
     private fun managerLogin() {
         rule.logoutFromAccount();rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()};login("manager@example.invalid")
     }
+
+    @Test fun managerScreensForBotanicalComparison() {
+        managerWalkthroughFixture.set(true)
+        val id = createAccepted("Catatan pembanding pengelola")
+        managerLogin()
+        rule.onNodeWithTag("finance-home-list").performScrollToIndex(0)
+        captureWindow("manager-comparison-home")
+
+        readyNode("finance-record-fab").performClick()
+        readyNode("record-greenhouse-option-$gh").assertIsEnabled()
+        captureWindow("manager-comparison-record-sheet")
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-activity").performClick()
+        readyNode("finance-review").assertIsDisplayed()
+        captureWindow("manager-comparison-activity-form")
+        Espresso.pressBack()
+
+        readyNode("finance-record-fab").performClick()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-harvest").performClick()
+        readyNode("harvest-review").assertIsDisplayed()
+        captureWindow("manager-comparison-harvest-form")
+        Espresso.pressBack()
+
+        rule.selectFinanceTab(1)
+        awaitRecord("finance-record-$id")
+        captureWindow("manager-comparison-history")
+        openRow(id)
+        readyNode("record-detail")
+        captureWindow("manager-comparison-record-detail")
+    }
+
     /** Two consumer lines of 1 gram at Rp4 per kg (Golden Layak and Cacat), paid: 0,004 + 0,004 rounds once, to 0,01. */
     private fun saleFormWithSources() {
         saleStockFixture.set(true);managerLogin();openSaleForm()

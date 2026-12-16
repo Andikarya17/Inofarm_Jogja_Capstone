@@ -139,7 +139,9 @@ internal fun QueueScreen(
                 // Amber only when something is wrong (no signal, a failed send); a plain update reads teal.
                 context.message?.let { message ->
                     val trouble = listOf("belum", "tidak", "gagal", "sinyal", "offline", "koneksi").any { message.lowercase().contains(it) }
-                    FarmInfoNote(message, Modifier.testTag("finance-sync-message"), tone = if (trouble) FarmTone.Amber else FarmTone.Info)
+                    if (worker) BotanicalBanner(message, if (trouble) BannerTone.Warn else BannerTone.Info,
+                        Modifier.testTag("finance-sync-message"))
+                    else FarmInfoNote(message, Modifier.testTag("finance-sync-message"), tone = if (trouble) FarmTone.Amber else FarmTone.Info)
                 }
                 context.lastSyncedAt?.let {
                     Text("Diperbarui ${timeLabel(Instant.ofEpochMilli(it).toString())}", Modifier.padding(start = 4.dp),
@@ -149,14 +151,17 @@ internal fun QueueScreen(
         }
         when {
             activity.queueLoadError != null -> item("queue-error") {
-                FarmPanel(title = "Daftar belum bisa dimuat") {
+                if (worker) FarmEmptyState(FarmIcon.Upload, "Daftar belum bisa dimuat", activity.queueLoadError,
+                    tone = FarmTone.Error, action = "Coba lagi" to onReload)
+                else FarmPanel(title = "Daftar belum bisa dimuat") {
                     Text(activity.queueLoadError)
                     OutlinedButton(onClick = onReload, shape = FarmShape.Control,
                         modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Coba lagi") }
                 }
             }
             !activity.queueLoaded -> item("queue-loading") {
-                FarmPanel {
+                if (worker) FarmSkeleton("Memuat catatan…", tag = "worker-queue-loading") { SkeletonRows(3, 64.dp) }
+                else FarmPanel {
                     Text("Memuat…")
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
