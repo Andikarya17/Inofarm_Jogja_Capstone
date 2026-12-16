@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.FinanceRuntime
 import com.inofarm.jogja.core.design.*
@@ -24,7 +24,7 @@ import java.time.OffsetDateTime
 internal fun latestStage(stages: List<Pair<String, String>>): String? =
     stages.filter { it.second.isNotBlank() }.maxByOrNull { runCatching { OffsetDateTime.parse(it.first).toInstant() }.getOrNull() ?: java.time.Instant.MIN }?.second?.trim()
 
-/** Forest hero for one greenhouse: date and season, variety and group, then the age Inofarm last typed and the stage. */
+/** Season, variety, and the last recorded age and stage for this greenhouse. */
 @Composable
 internal fun WorkerGreenhouseHero(
     runtime: FinanceRuntime, session: FinanceSession, data: CultivationUiState, selected: HomeContext, today: LocalDate,
@@ -50,20 +50,34 @@ internal fun WorkerGreenhouseHero(
             runCatching { runtime.store.latestTypedAge(session.scope.key, greenhouse) }.getOrNull()
         }
     }
-    FarmHeroCard(Modifier.testTag("worker-greenhouse-hero")) {
+    BotanicalPanel(Modifier.testTag("worker-greenhouse-hero")) {
+      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(listOfNotNull(dateLabel(today), season?.optString("name")?.takeIf { it.isNotBlank() }).joinToString(" · "),
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val designated = data.greenhouses.find { it.optString("id") == greenhouse }?.optString("running_group_id")
             ?.let { it.isNotBlank() && it != "null" } == true
         Text(if (group == null) "Kelompok tanam belum dipilih" else if (!designated) "Tanam saat ini belum dipilih" else listOfNotNull(
-            com.inofarm.jogja.feature.harvest.varietyName(data, group), group.optString("name")).joinToString(" · "),
-            Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (group != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            com.inofarm.jogja.feature.harvest.varietyName(data, group), group.optString("name").takeUnless { group.isNull("name") })
+            .map(String::trim).filter(String::isNotEmpty).distinct().joinToString(" · ").ifEmpty { "Kelompok tanam" },
+            Modifier.semantics { heading() }, style = BotanicalType.heading)
+        if (group != null) {
             val typed = age
-            HeroTile(typed?.let { "${it.first.uppercase()} ${it.second}" } ?: "-",
-                typed?.let { "umur diisi ${shortDate(it.third)}" } ?: "umur belum dicatat", Modifier.weight(1f).testTag("worker-hero-age"))
-            HeroTile(stage ?: "-", if (stage != null) "stadia tercatat" else "stadia belum dicatat", Modifier.weight(1f), text = true)
+            val ageTile: @Composable (Modifier) -> Unit = { modifier ->
+                HeroTile(typed?.let { "${it.first.uppercase()} ${it.second}" } ?: "-",
+                    typed?.let { "umur diisi ${shortDate(it.third)}" } ?: "umur belum dicatat", modifier.testTag("worker-hero-age"))
+            }
+            val stageTile: @Composable (Modifier) -> Unit = { modifier ->
+                HeroTile(stage ?: "-", if (stage != null) "stadia tercatat" else "stadia belum dicatat", modifier)
+            }
+            if (LocalDensity.current.fontScale > 1.3f) {
+                ageTile(Modifier.fillMaxWidth())
+                stageTile(Modifier.fillMaxWidth())
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ageTile(Modifier.weight(1f))
+                stageTile(Modifier.weight(1f))
+            }
         }
+      }
     }
 }
 
@@ -72,12 +86,11 @@ private fun shortDate(at: OffsetDateTime): String =
     at.atZoneSameInstant(ActivityDraft.WIB).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("id-ID")))
 
 @Composable
-private fun HeroTile(value: String, label: String, modifier: Modifier, text: Boolean = false) {
-    Column(modifier.background(MaterialTheme.colorScheme.surface, FarmShape.Tile).padding(FarmSpace.Medium),
+private fun HeroTile(value: String, label: String, modifier: Modifier) {
+    Column(modifier.background(botanical.variant, FarmShape.Tile).padding(FarmSpace.Medium),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, style = if (text) MaterialTheme.typography.titleMedium else FarmType.HeroAmount, fontWeight = FontWeight.Bold,
-            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = BotanicalType.cardTitle, color = botanical.ink)
+        Text(label, style = BotanicalType.note, color = botanical.muted)
     }
 }
 

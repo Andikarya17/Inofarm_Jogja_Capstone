@@ -1211,7 +1211,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
     Scaffold(
-        containerColor = if (manager || workerOverview) botanical.background else MaterialTheme.colorScheme.background,
+        containerColor = if (manager || workerOverview || (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
@@ -1463,7 +1463,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 })
                 tab==0 && !harvestProgressOpen -> tabState.SaveableStateProvider("worker-home-${selectedGreenhouse?.optString("id").orEmpty()}") {
                 // Pull to refresh runs the same sync as the toolbar button, which stays for TalkBack and keyboards.
-                BotanicalTheme(enabled = workerOverview) { FarmPullRefresh(context.loading, onSync) {
+                BotanicalTheme { FarmPullRefresh(context.loading, onSync) {
                 val homeState = if (selectedGreenhouse == null) rememberWorkerHome(runtime, session, context, workerToday,
                     Triple(activity.records, harvest.records, activity.queue), syncUpdates) else null
                 LazyColumn(
