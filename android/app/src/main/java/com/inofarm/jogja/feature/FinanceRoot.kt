@@ -1561,7 +1561,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                             financeLink++
                             saleHistoryVm.select(id) {}
                         },
-                        cash = farmCash, paid = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.paid(context, it) },
+                        cash = farmCash, paid = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.paid(context, it, farmSeasons?.list?.seasons?.find { farm -> farm.id == it && !farm.open }?.closedAt) },
                         stock = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.stock(context, saleStock(context), it) },
                         stockText = { com.inofarm.jogja.feature.financehome.FinanceDeviceData.stockText(context, saleStock(context), it) },
                         houses = context.greenhouses.associate { it.optString("id") to com.inofarm.jogja.feature.history.sownNow(context, it.optString("id")) },

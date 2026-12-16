@@ -7,6 +7,7 @@ import com.inofarm.jogja.feature.sales.SaleStock
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.time.LocalDate
+import com.inofarm.jogja.feature.history.assetPurchase
 import java.time.OffsetDateTime
 
 /** The parts of Keuangan that come from records already on the phone. */
@@ -25,8 +26,12 @@ internal object FinanceDeviceData {
         return FinanceCash("${months[from.monthValue - 1]} ${from.year}", "${from.dayOfMonth} sampai ${dayMonthLabel(until)}", amount("receipts"), amount("payments"))
     }
 
-    /** Payments of a farm season as one row per greenhouse: variable costs first, then bought assets. */
-    fun paid(context: CultivationUiState, farmSeasonId: String): List<PaidRow> {
+    /**
+     * Payments of a farm season as one row per greenhouse: variable costs first, then bought assets. An asset payment
+     * names no farm season, so like the season report it counts for the season its greenhouse was in on the day it was
+     * paid: from the start to [closedAt], or to now while the season runs.
+     */
+    fun paid(context: CultivationUiState, farmSeasonId: String, closedAt: String? = null): List<PaidRow> {
         val names = context.greenhouses.associate { it.optString("id") to it.optString("name") }
         fun rows(kind: String, title: String, records: List<JSONObject>, amount: String, date: String, label: (JSONObject) -> String?) =
             records.groupBy { it.optString("greenhouse_id") }.toList().sortedBy { names[it.first] }.map { (house, list) ->
@@ -36,8 +41,14 @@ internal object FinanceDeviceData {
                     list.fold(BigDecimal.ZERO) { sum, row -> sum + row.money(amount) }, kind == "asset")
             }
         val season = context.expenses.filter { it.live() && it.word("farm_season_id") == farmSeasonId }
-        val bought = season.filter { it.optBoolean("asset_purchase", false) }.map { it.optString("id") }.toSet()
-        return rows("cost", "Belanja bahan", season.filter { it.word("cost_class") == "VC" && it.optString("id") !in bought }, "amount", "paid_at") { it.word("cost_line_name")?.substringBefore(" (")?.lowercase() } +
+        val from = context.seasons.filter { it.word("farm_season_id") == farmSeasonId }.associate { it.optString("greenhouse_id") to day(it.word("start_date")) }
+        val until = day(closedAt)
+        val bought = context.expenses.filter { row ->
+            val start = from[row.optString("greenhouse_id")]
+            val paidOn = day(row.word("paid_at"))
+            row.live() && row.assetPurchase() && start != null && paidOn != null && !paidOn.isBefore(start) && (until == null || !paidOn.isAfter(until))
+        }.map { it.optString("id") }.toSet()
+        return rows("cost", "Belanja bahan", season.filter { it.word("cost_class") == "VC" && !it.assetPurchase() }, "amount", "paid_at") { it.word("cost_line_name")?.substringBefore(" (")?.replaceFirstChar(Char::lowercase) } +
             rows("asset", "Beli aset", context.assets.filter { it.live() && it.word("expense_id") in bought }, "cost", "in_service_date") { it.word("name") }
     }
 

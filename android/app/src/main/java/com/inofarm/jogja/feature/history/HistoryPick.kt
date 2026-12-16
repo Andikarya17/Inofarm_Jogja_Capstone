@@ -92,7 +92,7 @@ internal object HistoryQuery {
     fun keeps(kind: HistoryKind, pick: HistoryPick, running: Set<String>?, seasons: List<JSONObject>, record: LocalRecord, checks: Map<String, String>): Boolean {
         val body = record.body
         if (kind.record.financial) {
-            if (kind == HistoryKind.Cost && (body.optBoolean("asset_purchase", false) || (body.word("cost_class") ?: "VC") != "VC" || body.word("cost_class") == null && body.optJSONObject("_local_form")?.optString("form") != "spend")) return false
+            if (kind == HistoryKind.Cost && (body.assetPurchase() || (body.word("cost_class") ?: "VC") != "VC" || body.word("cost_class") == null && body.optJSONObject("_local_form")?.optString("form") != "spend")) return false
             val lines = body.optJSONArray("lines")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
             val season = body.word("farm_season_id") ?: seasons.firstOrNull { it.optString("id") == body.word("season_id") }?.word("farm_season_id")
             val wanted = seasons(pick, running)
