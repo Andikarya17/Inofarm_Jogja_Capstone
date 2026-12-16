@@ -28,6 +28,9 @@ import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
 
 import org.json.JSONObject
 
+internal fun masterEditorNoun(resource: AdminResource) =
+    if (resource == AdminResource.GRADE) "kualitas panen" else resource.label.lowercase()
+
 @Composable
 internal fun BotanicalMasterEditor(resource: AdminResource, form: AdminForm, stored: JSONObject?, busy: Boolean,
     pending: Boolean, rejected: Boolean, messages: @Composable () -> Unit,
@@ -37,10 +40,16 @@ internal fun BotanicalMasterEditor(resource: AdminResource, form: AdminForm, sto
     val wasActive = stored?.optBoolean("active", true)
     val editing = form.version != null
     val enabled = !pending && !busy
-    val noun = resource.label.lowercase()
+    val noun = masterEditorNoun(resource)
+    val simple = resource == AdminResource.UNIT || resource == AdminResource.GRADE
     BotanicalSheetBody("${if (editing) "Ubah" else "Tambah"} $noun", "admin-sheet", "admin-close", !busy, close) {
         messages()
         BotanicalField("Nama $noun", form.values["name"].orEmpty(), { change("name", it) }, "admin-name", enabled = enabled)
+        if (resource == AdminResource.UNIT) {
+            val field = form.fields.first { it.key == "dimension" }
+            BotanicalChoices(field.label, form.values[field.key], field.choices.toList(), "admin-dimension",
+                enabled = { enabled }) { change(field.key, it) }
+        }
         if (resource == AdminResource.MATERIAL) {
             val field = form.fields.first { it.key == "dimension" }
             val dimension = form.values[field.key].orEmpty()
@@ -66,18 +75,28 @@ internal fun BotanicalMasterEditor(resource: AdminResource, form: AdminForm, sto
                 }
             }
             if (editing) Text("Perubahan nama ikut tampil di catatan lama.", style = Type.hint, color = c.muted)
-        } else if (editing && resource == AdminResource.VARIETY) {
-            BotanicalField("Catatan perubahan", form.values["reason"].orEmpty(), { change("reason", it) }, "admin-reason",
+        } else if (editing && (simple || resource == AdminResource.VARIETY)) {
+            BotanicalField(if (simple) "Catatan" else "Catatan perubahan", form.values["reason"].orEmpty(), { change("reason", it) }, "admin-reason",
                 optional = true, placeholder = "Tulis catatan perubahan", enabled = enabled)
         }
         Spacer(Modifier.height(0.dp))
+        if (simple && editing) {
+            BotanicalButton(if (active) "Nonaktifkan" else "Aktifkan", "admin-active", enabled,
+                Modifier.fillMaxWidth(), outline = true, compact = true) { change("active", (!active).toString()) }
+        }
         if (wasActive != null && active != wasActive) {
-            Text(if (active) "Bahan atau varietas ini akan tampil lagi di pilihan." else "Data ini tidak akan tampil di pilihan baru.",
+            Text(if (active) "Data ini akan tampil lagi di pilihan." else "Data ini tidak akan tampil di pilihan baru.",
                 style = Type.hint, color = c.muted)
         }
         BotanicalButton(if (pending) "Kirim ulang" else "Simpan", "admin-submit", !busy && !rejected,
             Modifier.fillMaxWidth(), compact = true, click = review)
-        if (editing && stored != null && !pending) {
+        if (simple) {
+            BotanicalButton("Batal", "admin-cancel", !busy, Modifier.fillMaxWidth(), outline = true, compact = true, click = close)
+            if (editing && stored != null && !pending && form.action == "update") {
+                BotanicalButton("Hapus permanen", "admin-delete", enabled, Modifier.fillMaxWidth(),
+                    outline = true, danger = true, compact = true, click = delete)
+            }
+        } else if (editing && stored != null && !pending) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BotanicalButton(if (active) "Nonaktifkan" else "Aktifkan", "admin-active", enabled, Modifier.weight(1f),
                     outline = true, compact = true) { change("active", (!active).toString()) }

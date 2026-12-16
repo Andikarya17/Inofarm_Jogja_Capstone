@@ -683,7 +683,7 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
     val hasSwitch = form.fields.any { it.key == "active" } && (keys == null || "active" in keys)
     val passwordOk = !passwordStep || state.pending || password.length >= 12 && password == passwordConfirmation
     val confirmation = adminConfirmation(form, state, password)
-    val noun = form.resource.label.lowercase()
+    val noun = masterEditorNoun(form.resource)
     val action = when { form.version == null -> "Tambah"; form.action == "close" -> "Tutup"; form.action == "reopen" -> "Buka kembali"; else -> "Ubah" }
     val context = listOf(greenhouseName.takeIf { form.resource != AdminResource.USER && form.resource != AdminResource.GREENHOUSE }.orEmpty(),
         form.values["name"].orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
@@ -715,7 +715,7 @@ internal fun AdminSheetEditor(state: AdminState, vm: AdminViewModel, onAccepted:
         }
         return
     }
-    val botanicalEditor = form.resource in setOf(AdminResource.MATERIAL, AdminResource.VARIETY) && keys == null
+    val botanicalEditor = form.resource in setOf(AdminResource.MATERIAL, AdminResource.VARIETY, AdminResource.UNIT, AdminResource.GRADE) && keys == null
     if (botanicalEditor) {
         val stored = state.rows.firstOrNull { it.optString("id") == form.id }
         com.inofarm.jogja.core.design.BotanicalSheet(state.busy, vm::requestCancel) {
