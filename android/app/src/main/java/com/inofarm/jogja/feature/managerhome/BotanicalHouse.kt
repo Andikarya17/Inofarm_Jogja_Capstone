@@ -57,7 +57,9 @@ internal class HouseView(val id: String, val name: String, val variety: String?,
     val age: String? = null, val ageNote: String? = null, val phase: String? = null, val sowingDate: String? = null,
     val ec: String? = null, val ppm: String? = null, val reading: String = "Belum ada pengukuran", val readToday: Boolean = false,
     val lastActivity: String = "Belum ada", val harvest: String = "Belum panen, target belum ditetapkan", val cost: HouseCost? = null,
-    val groups: List<HouseGroup> = emptyList(), val counts: HouseCounts? = null)
+    val groups: List<HouseGroup> = emptyList(), val counts: HouseCounts? = null,
+    /** Already in a running season, so only Mulai semai is left. */
+    val joined: Boolean = false)
 
 internal class HouseActions(val back: () -> Unit, val switchPlanting: () -> Unit, val sow: () -> Unit, val measure: () -> Unit, val trend: () -> Unit,
     val record: () -> Unit, val group: (String) -> Unit, val recap: () -> Unit, val rename: () -> Unit, val variety: () -> Unit, val seasons: () -> Unit,
@@ -155,7 +157,7 @@ internal fun HouseSummary(view: HouseView, actions: HouseActions, attention: (@C
         attention?.invoke()
         when (view.state) {
             HouseState.Empty -> BotanicalPanel {
-                BotanicalEmpty(Glyph.Gh, "Greenhouse ini masih kosong", "Masukkan ke musim lalu mulai semai supaya kegiatan dan panen bisa dicatat.", bg = c.variant) {
+                BotanicalEmpty(Glyph.Gh, "Greenhouse ini masih kosong", if (view.joined) "Mulai semai supaya kegiatan dan panen bisa dicatat." else "Masukkan ke musim lalu mulai semai supaya kegiatan dan panen bisa dicatat.", bg = c.variant) {
                     BotanicalButton("Mulai semai", "hub-start-planting", compact = true, click = actions.sow)
                 }
             }
@@ -424,7 +426,7 @@ internal fun houseView(gh: String, card: JSONObject?, detail: JSONObject?, readi
         phase = period?.optJSONObject("phase")?.text("value"), sowingDate = day?.format(DateTimeFormatter.ofPattern("d MMM", indonesian)),
         ec = reading?.ec?.let(::measureText), ppm = reading?.ppm?.let(::measureText),
         reading = if (readDay == today) "Sudah diukur hari ini" else if (state == HouseState.Planned) "Belum ada pengukuran" else "Belum ada pengukuran hari ini",
-        readToday = readDay == today, lastActivity = lastActivity ?: "Belum ada", harvest = harvest, cost = cost, groups = groups, counts = houseCounts(context, gh))
+        readToday = readDay == today, lastActivity = lastActivity ?: "Belum ada", harvest = harvest, cost = cost, groups = groups, counts = houseCounts(context, gh), joined = season != null)
 }
 
 // ---- from the device cache --------------------------------------------------------------------------------------------
