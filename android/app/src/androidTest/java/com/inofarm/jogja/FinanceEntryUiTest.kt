@@ -2024,6 +2024,19 @@ class FinanceEntryUiTest {
         captureSecondary("sale-detail")
         readyText("Rp0,01",true).assertExists();readyText("Dicatat oleh Pengelola sintetis",true).assertExists()
     }
+    /** The background job sends the queue while the app is open; Beranda must stop saying something is unsent. */
+    @Test fun queueSentInTheBackgroundClearsTheUnsentLabel() {
+        saleFormWithSources();offline.set(true)
+        rule.onNodeWithTag("sale-review").performClick();readyNode("sale-queue").performClick()
+        val model=runtime();val session=model.vault.current!!
+        rule.waitUntil(10000) {model.store.outbox(session.scope.key).any {it.state=="QUEUED"}}
+        rule.selectFinanceTab(0)
+        rule.waitUntil(20000) {rule.onAllNodesWithTag("finance-unsent").fetchSemanticsNodes().isNotEmpty()}
+        offline.set(false)
+        // What FinanceSyncJobService runs; the retry delay after the failed attempt may need a few tries.
+        rule.waitUntil(40000) {kotlinx.coroutines.runBlocking {model.sync.run(true)};Thread.sleep(500);model.store.outbox(session.scope.key).all {it.state=="ACCEPTED"}}
+        rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-unsent").fetchSemanticsNodes().isEmpty()}
+    }
     @Test fun saleRejectedSourceReviewRetainsOldOperationAndRequiresNewExplicitCorrection() {
         saleFormWithSources();saleRejectNext.set(true)
         rule.onNodeWithTag("sale-review").scrollIfScrollable().performClick();rule.onNodeWithTag("sale-queue").scrollIfScrollable().performClick()

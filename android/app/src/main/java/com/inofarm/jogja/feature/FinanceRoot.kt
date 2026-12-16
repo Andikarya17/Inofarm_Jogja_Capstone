@@ -191,6 +191,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     LaunchedEffect(authState.session?.scope?.key,authState.session?.role) { context.bind(authState.session);activities.bind(authState.session);history.bind(authState.session);harvest.bind(authState.session);harvestHistory.bind(authState.session) }
     LaunchedEffect(authState.session?.scope?.key,authState.session?.role) {val manager=authState.session?.takeIf {it.role==UserRole.MANAGER};financial.bind(manager);spend.bind(manager);buy.bind(manager);assetBatch.bind(manager?.scope?.key);expenseHistory.bind(manager);allocationHistory.bind(manager);sales.bind(manager);saleHistory.bind(manager);assets.bind(manager);assetHistory.bind(manager);depreciationHistory.bind(manager);reports.bind(manager);investments.bind(manager)}
     LaunchedEffect(contextState.loading,contextState.message) { if(authState.session!=null && !contextState.loading) {activities.reload();history.reload();harvest.reload();harvestHistory.reload()} }
+    // A run started elsewhere (the background job, a manager's delivery) changes the queue and the cache under an open screen.
+    val finishedRuns by runtime.sync.updates.collectAsStateWithLifecycle()
+    LaunchedEffect(finishedRuns) {if(finishedRuns>0 && authState.session?.role==UserRole.MANAGER && !contextState.loading) {activities.reload();context.reloadCache()}}
     LaunchedEffect(activityState.records,historyState.changed) {if(authState.session!=null) history.reload()}
     LaunchedEffect(historyState.changed) {if(historyState.changed>0 && authState.session!=null) {activities.reload();context.refresh()} }
     LaunchedEffect(harvestState.records) {if(authState.session!=null) harvestHistory.reload()}
