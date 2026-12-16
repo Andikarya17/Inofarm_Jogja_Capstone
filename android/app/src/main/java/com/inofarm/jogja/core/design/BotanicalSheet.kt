@@ -37,9 +37,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BotanicalSheet(busy: Boolean, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun BotanicalSheet(busy: Boolean, dismiss: () -> Unit, allowSwipeDismiss: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = { if (!busy) dismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden }),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || (allowSwipeDismiss && !busy) }),
         containerColor = botanical.surface, scrimColor = botanical.scrim, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = null, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) },
         content = { SheetWindowBars(); Column(Modifier.heightIn(max = sheetMaxHeight()), content = content) })

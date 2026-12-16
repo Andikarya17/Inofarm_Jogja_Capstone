@@ -107,8 +107,7 @@ internal fun WorkerHarvestProgress(
 
     FarmMenuList(Modifier.testTag("worker-harvest-progress")) {
         item {
-            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = FarmSpace.Touch)) { Text("Kembali") }
-            FarmPageTitle("Progres panen")
+            BotanicalTop("Progres panen", onClose, "worker-progress-back")
         }
         item {
             Choice("Greenhouse", greenhouse, context.greenhouses, "worker-progress-gh", loading = context.loading) {
@@ -182,13 +181,10 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
         if (data.optBoolean("completed")) Text("Panen kelompok ditandai selesai")
         Text(if (saved) "Data tersimpan · ${timeLabel(data.getString("as_of"))}"
             else "Diperbarui ${timeLabel(data.getString("as_of"))}", style = MaterialTheme.typography.bodySmall)
-        Surface(Modifier.fillMaxWidth(), shape = FarmShape.Hero, color = FarmColors.Sage, contentColor = FarmColors.Ink) {
+        BotanicalPanel {
             Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    FarmNavigationIcon(3)
-                    Text("Hasil layak tercatat", style = MaterialTheme.typography.titleMedium)
-                }
-                Text(formatHarvestAmount(saleable), style = MaterialTheme.typography.headlineSmall)
+                BotanicalCardHead("Hasil layak tercatat", BotanicalIcon.Harvest, botanical.honey, botanical.onHoney)
+                Text(formatHarvestAmount(saleable), style = BotanicalType.page)
                 if (target == null) Text("Target belum ditetapkan.")
                 else {
                     Text("Target layak ${target.fruitText() ?: "tanpa jumlah buah"}" +
@@ -198,7 +194,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
                         Text("${harvestDecimal(percent.toPlainString())}% target buah" +
                             if (percent > BigDecimal("100")) " · target terlampaui" else "")
                         LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth(),
-                            color = FarmColors.Ink, trackColor = FarmColors.Ink.copy(alpha = .23f))
+                            color = botanical.primary, trackColor = botanical.variant)
                     } else Text(if (data.optInt("records") == 0) "Belum ada panen tercatat."
                         else "Capaian belum lengkap karena kondisi sebagian buah belum diketahui.")
                     data.optString("weight_achievement_percent").toBigDecimalOrNull()?.let {

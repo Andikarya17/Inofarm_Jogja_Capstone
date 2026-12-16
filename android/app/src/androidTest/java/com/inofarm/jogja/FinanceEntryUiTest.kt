@@ -528,6 +528,46 @@ class FinanceEntryUiTest {
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("finance-unsent").fetchSemanticsNodes().isEmpty() }
     }
 
+    @Test fun workerBotanicalHomeLightAndDark() {
+        val home = rule.onNodeWithTag("finance-home-list")
+        val greenhouse = "worker-greenhouse-$gh"
+        rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag(greenhouse)) }.isSuccess }
+        readyNode(greenhouse).assertIsDisplayed().assertHasClickAction()
+        home.performScrollToIndex(0)
+        rule.onNodeWithTag("worker-home-greeting").assertIsDisplayed()
+        rule.onNodeWithTag("finance-tab-0").assertIsSelected().assertTextEquals("Beranda")
+        rule.onNodeWithTag("finance-record-fab").assertTextEquals("Catat").assertHasClickAction()
+        rule.onNodeWithTag("finance-tab-1").assertTextEquals("Riwayat").assertIsDisplayed()
+        rule.onNodeWithTag("finance-tab-2").assertDoesNotExist()
+        rule.onNodeWithTag("finance-tab-3").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Perbarui").assertHasClickAction()
+        rule.onNodeWithContentDescription("Menu akun").assertHasClickAction()
+
+        fun captureHome(mode: String) {
+            if (InstrumentationRegistry.getArguments().getString("capture") == "true") {
+                val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+                rule.captureBotanicalWindow("beranda-pekerja-$mode", cache)
+                home.performScrollToNode(hasTestTag(greenhouse))
+                rule.captureBotanicalWindow("beranda-pekerja-greenhouse-$mode", cache)
+                home.performScrollToIndex(0)
+            }
+        }
+
+        val theme = rule.onNodeWithTag("theme-toggle")
+        val light = hasContentDescription("Ganti ke tampilan gelap")
+        if (rule.onAllNodes(light).fetchSemanticsNodes().isEmpty()) theme.performClick()
+        theme.assert(light)
+        captureHome("terang")
+        theme.performClick()
+        try {
+            theme.assert(hasContentDescription("Ganti ke tampilan terang"))
+            rule.onNodeWithTag("worker-home-greeting").assertIsDisplayed()
+            captureHome("gelap")
+        } finally {
+            theme.performClick()
+        }
+    }
+
     @Test fun workerHomeShowsGreenhouseCardsAndCorrectionsCardWithoutOpeningAGreenhouse() {
         agenda.set(true)
         readyNode("finance-sync").performClick()
@@ -1765,6 +1805,38 @@ class FinanceEntryUiTest {
     private fun managerLogin() {
         rule.logoutFromAccount();rule.waitUntil(10000) {rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty()};login("manager@example.invalid")
     }
+
+    @Test fun managerScreensForBotanicalComparison() {
+        managerWalkthroughFixture.set(true)
+        val id = createAccepted("Catatan pembanding pengelola")
+        managerLogin()
+        rule.onNodeWithTag("finance-home-list").performScrollToIndex(0)
+        captureWindow("manager-comparison-home")
+
+        readyNode("finance-record-fab").performClick()
+        readyNode("record-greenhouse-option-$gh").assertIsEnabled()
+        captureWindow("manager-comparison-record-sheet")
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-activity").performClick()
+        readyNode("finance-review").assertIsDisplayed()
+        captureWindow("manager-comparison-activity-form")
+        Espresso.pressBack()
+
+        readyNode("finance-record-fab").performClick()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-harvest").performClick()
+        readyNode("harvest-review").assertIsDisplayed()
+        captureWindow("manager-comparison-harvest-form")
+        Espresso.pressBack()
+
+        rule.selectFinanceTab(1)
+        awaitRecord("finance-record-$id")
+        captureWindow("manager-comparison-history")
+        openRow(id)
+        readyNode("record-detail")
+        captureWindow("manager-comparison-record-detail")
+    }
+
     /** Two consumer lines of 1 gram at Rp4 per kg (Golden Layak and Cacat), paid: 0,004 + 0,004 rounds once, to 0,01. */
     private fun saleFormWithSources() {
         saleStockFixture.set(true);managerLogin();openSaleForm()

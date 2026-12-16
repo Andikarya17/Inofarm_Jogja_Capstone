@@ -44,13 +44,23 @@ import com.inofarm.jogja.feature.fullBleed
 import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
 import com.inofarm.jogja.core.design.BotanicalType as Type
 
-/** True inside the manager shell. The shared form controls then draw the Botanical look; the worker's stay as they were. */
+/** Lets shared Farm controls follow the Botanical styling of the screen that contains them. */
 internal val LocalBotanicalUi = staticCompositionLocalOf { false }
+
+/** Worker forms use the same kit while keeping their editor controls and wording. */
+internal val LocalBotanicalWorker = staticCompositionLocalOf { false }
+
+@Composable
+internal fun WorkerBotanicalTheme(enabled: Boolean, content: @Composable () -> Unit) {
+    if (enabled) BotanicalTheme {
+        CompositionLocalProvider(LocalBotanicalWorker provides true, content = content)
+    } else content()
+}
 
 /** Horizontal padding the shell already applies, so a full-width Botanical page can cancel it. */
 internal val LocalShellInset = compositionLocalOf { 0.dp }
 
-/** Material colours and type from the Botanical tokens for manager screens; does nothing when [enabled] is false. */
+/** Applies the Botanical colours and typography in this scope when [enabled] is true. */
 @Composable
 internal fun BotanicalTheme(enabled: Boolean = true, content: @Composable () -> Unit) {
     val c = botanical

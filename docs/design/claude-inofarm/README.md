@@ -77,7 +77,7 @@ Yang wajar berbeda dan tidak perlu dikejar:
 
 ## Batas cakupan
 
-- Hanya aplikasi pengelola. **Layar pekerja belum dirancang**, jangan diubah berdasarkan paket ini.
+- Konsep A berlaku sebagai acuan visual layar pengelola dan pekerja. Untuk layar pekerja, gunakan komponen Botanical bersama serta pertahankan alur, tombol, dan hak akses pekerja. Lihat [padanan layar pekerja](../../context/REDESIGN_PEKERJA_EVIDENCE_20261216.md#padanan-layar).
 - Ukuran huruf sistem 200%, TalkBack dan lebar 360 dp belum dirancang khusus. Aplikasi tetap harus aman dipakai di keadaan itu.
 - Preview memakai penjalan tiruan, bukan mesin asli Claude Design. CSS, font dan logikanya sama. Tampilannya belum dibandingkan piksel demi piksel dengan kanvas.
 - Tidak ada laba, R/C, B/C atau BEP. HSS dan HST selalu diketik, tidak pernah dihitung otomatis.

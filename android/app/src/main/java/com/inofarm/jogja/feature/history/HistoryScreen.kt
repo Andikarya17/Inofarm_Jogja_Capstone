@@ -100,7 +100,7 @@ import java.util.Locale
                         HistoryFilters(context, state.filter, state.filterSeason, vm::filter, kind, pickDates = session.role == UserRole.WORKER,
                             ledger = ledger, badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
                     }
-                    if (ledger && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+                    if ((ledger || LocalBotanicalWorker.current) && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
                         Text(scope, style = BotanicalType.note, color = botanical.muted)
                         filters()
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
@@ -152,7 +152,9 @@ import java.util.Locale
                     }
                 }}
                 state.loadError != null -> item("history-error") { Faded(fade) {
-                    FarmPanel(title="Riwayat belum bisa dimuat") {
+                    if (LocalBotanicalWorker.current) FarmEmptyState(FarmIcon.Report, "Riwayat belum bisa dimuat", state.loadError,
+                        tone = FarmTone.Error, action = "Coba lagi" to vm::reload)
+                    else FarmPanel(title="Riwayat belum bisa dimuat") {
                         Text(state.loadError)
                         OutlinedButton(onClick=vm::reload,shape=FarmShape.Control,
                             modifier=Modifier.heightIn(min=FarmSpace.Touch)) { Text("Coba lagi") }
@@ -349,12 +351,8 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         .semantics { if (badge != null && badge > 0) contentDescription = "Filter riwayat, $badge aktif" }) {
         Text(if (badge != null) (if (badge > 0) "Filter · $badge" else "Filter") else if (filter == LocalHistoryFilter()) "Filter riwayat" else "Ubah filter")
     }
-    if(expanded) CompositionLocalProvider(LocalFarmDialogPicker provides true) { ModalBottomSheet(onDismissRequest={expanded=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
-        containerColor=MaterialTheme.colorScheme.surface, contentWindowInsets = { WindowInsets.safeDrawing }) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page)) {
-        FarmSheetHeading("Filter riwayat", { expanded = false })
-        Column(Modifier.weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
-            verticalArrangement=Arrangement.spacedBy(FarmSpace.Medium)) {
+    if (expanded) CompositionLocalProvider(LocalFarmDialogPicker provides true) {
+        val fields: @Composable ColumnScope.() -> Unit = {
         fun choices(rows:List<JSONObject>)=listOf(JSONObject().put("id","").put("name","Semua"))+rows
         val groups=context.groups.filter {row -> (season.isBlank() || row.optString("season_id")==season) && (gh.isBlank() || context.seasons.any {it.optString("id")==row.optString("season_id") && it.optString("greenhouse_id")==gh})}
         FarmSection(if (pickDates) "Musim dan tanam" else "Greenhouse dan tanam") {
@@ -403,15 +401,25 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
         TextButton(onClick={onApply(LocalHistoryFilter(type = keepType),null);expanded=false},
             modifier=Modifier.fillMaxWidth().heightIn(min=FarmSpace.Touch)) {Text("Hapus semua filter")}
         }
+        val dismiss = { expanded = false }
+        if (LocalBotanicalWorker.current) BotanicalSheet(false, dismiss, allowSwipeDismiss = true) {
+            BotanicalSheetBody("Filter riwayat", "worker-history-filter-sheet", "worker-history-filter-close", true, dismiss, content = fields)
+        } else ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface, contentWindowInsets = { WindowInsets.safeDrawing }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page)) {
+                FarmSheetHeading("Filter riwayat", dismiss)
+                Column(Modifier.weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
+                    verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = fields)
+            }
         }
-    } }
+    }
 }
 
 @Composable private fun DateFilterButton(label:String,value:String,tag:String,onValue:(String)->Unit) {
     val android=LocalContext.current
     var open by remember {mutableStateOf(false)}
     val day=remember(value) {runCatching {LocalDate.parse(value)}.getOrNull()}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(FarmSpace.Small),verticalAlignment=Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
         OutlinedButton(onClick={open=true},shape=FarmShape.Control,modifier=Modifier.heightIn(min=FarmSpace.Touch).testTag(tag)) {
             Text(day?.let {"$label ${it.format(DateTimeFormatter.ofPattern("d MMM yyyy",Locale.forLanguageTag("id-ID")))}"} ?: "$label: pilih tanggal")
         }
@@ -606,10 +614,10 @@ internal fun assetBatchSiblings(record:LocalRecord,context:CultivationUiState):L
     val chosenPolicy=if(worker) CorrectionReference.policyBetween(reviewed.body.optString("occurred_at").takeIf {it.isNotBlank()},reviewed.serverBody?.optString("occurred_at")) else policy
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         com.inofarm.jogja.core.design.FarmPageTitle("Catatan ini baru diubah di HP lain")
-        FarmPanel(title = if(worker) "Isian saya" else "Isian saya · versi ${reviewed.baseVersion ?: "belum terkirim"}") {
+        FarmFormSection(if(worker) "Isian saya" else "Isian saya · versi ${reviewed.baseVersion ?: "belum terkirim"}", icon = FarmIcon.Edit) {
             RecordFacts(reviewed,session,context,kind)
         }
-        FarmPanel(title = if(worker) "Data terbaru" else "Data terbaru · versi ${reviewed.serverVersion ?: "belum tersedia"}") {
+        FarmFormSection(if(worker) "Data terbaru" else "Data terbaru · versi ${reviewed.serverVersion ?: "belum tersedia"}", icon = FarmIcon.Report) {
             reviewed.serverBody?.let {RecordFacts(reviewed.copy(body=it),session,context,kind)} ?: Notice("Data terbaru belum tersedia. Perbarui lalu buka perbandingan lagi.",true)
         }
         FinanceField(if(session.role==UserRole.MANAGER) "Catatan (opsional)" else "Alasan memakai isian saya",reason,{reason=it},"conflict-reason",singleLine=false)

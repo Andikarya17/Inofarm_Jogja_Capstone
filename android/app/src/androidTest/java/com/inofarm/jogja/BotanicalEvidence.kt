@@ -13,7 +13,7 @@ internal fun botanicalEvidenceDirectory(context: Context): File {
     return File(context.getExternalFilesDir(null), folder).apply { mkdirs() }
 }
 
-internal fun ComposeTestRule.captureBotanicalWindow(name: String) {
+internal fun ComposeTestRule.captureBotanicalWindow(name: String, outputDir: File? = null) {
     waitForIdle()
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     if (InstrumentationRegistry.getArguments().getString("evidenceRun") != null) {
@@ -22,6 +22,6 @@ internal fun ComposeTestRule.captureBotanicalWindow(name: String) {
         instrumentation.waitForIdleSync()
     }
     val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-    val directory = botanicalEvidenceDirectory(instrumentation.targetContext)
+    val directory = outputDir ?: botanicalEvidenceDirectory(instrumentation.targetContext)
     File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

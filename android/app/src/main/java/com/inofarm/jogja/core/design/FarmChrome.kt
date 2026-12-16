@@ -492,6 +492,10 @@ internal val rupiahGroupSeparator = Regex("(?<=\\d)\\.(?=\\d{3}(?:[.,]|$))")
 }
 
 @Composable internal fun FarmAttention(message: String) {
+    if (LocalBotanicalWorker.current) {
+        BotanicalBanner(message, BannerTone.Warn)
+        return
+    }
     val dark = LocalFarmTheme.current.dark
     Surface(
         Modifier.fillMaxWidth(),
