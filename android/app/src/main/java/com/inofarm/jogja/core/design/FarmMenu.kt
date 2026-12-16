@@ -70,6 +70,12 @@ internal fun FarmRecordCard(
     onOpen: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (LocalBotanicalWorker.current) {
+        BotanicalPanel(modifier, onClick = onOpen) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val border = farmCardEdge()
     val body: @Composable () -> Unit = {

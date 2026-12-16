@@ -95,7 +95,9 @@ val LocalAttachmentConfigured=staticCompositionLocalOf<(suspend (LocalRecord)->B
                         pickerScope=session.scope.key;pickerOwner=parent.id;pickerTicket=ticket;picker.launch(AttachmentContract.supportedMimes.toTypedArray())
                     }.testTag("attachment-choose").padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-                    com.inofarm.jogja.core.design.FarmIconTile(FarmIcon.Attach, tone = com.inofarm.jogja.core.design.FarmTone.Good)
+                    if (session.role == UserRole.WORKER) {
+                        com.inofarm.jogja.core.design.BotanicalMedal(com.inofarm.jogja.core.design.BotanicalIcon.Doc)
+                    } else com.inofarm.jogja.core.design.FarmIconTile(FarmIcon.Attach, tone = com.inofarm.jogja.core.design.FarmTone.Good)
                     Text("Tambah foto atau PDF", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.SemiBold)
                     Text(limits ?: "Jenis dan ukuran berkas dibatasi", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
