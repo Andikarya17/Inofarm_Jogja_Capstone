@@ -1204,8 +1204,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val manageOverview = manager && tab == 6 && showNavigation
     val homeOverview = manager && tab == 0 && gh == null && showNavigation && !measurementOpen
     val workerOverview = !manager && tab == 0 && selectedGreenhouse == null && !correctionsOpen && showNavigation
-    val workerActivityForm = !manager && (activity.draft != null || (activity.entry != null && nutritionForm == null))
+    val workerActivityForm = !manager && (activity.draft != null || activity.entry != null)
     val workerHarvestForm = !manager && harvest.draft != null
+    val workerNutritionReview = !manager && runPhase in 3..4
     val pageInset = when {
         homeOverview || manageOverview -> 0.dp
         workerOverview -> 20.dp
@@ -1214,7 +1215,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
     Scaffold(
-        containerColor = if (manager || workerOverview || workerActivityForm || workerHarvestForm || (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
+        containerColor = if (manager || workerOverview || workerActivityForm || workerHarvestForm || workerNutritionReview ||
+            (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
@@ -1313,10 +1315,12 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 session.role==UserRole.MANAGER && reports.state.active -> SeasonReportScreen(reports,context,returnToQueue=tab==1)
                 attachment.parent!=null -> AttachmentScreen(session,context,attachment,attachmentVm,ticket)
                 // Phase 4 keeps the review on screen; its main button reports the sending in place.
-                runPhase == 3 || runPhase == 4 -> NutritionRunReview(
-                    saved = runItems,
-                    skipped = runSkipped.split('|').filter { it.isNotBlank() }, notReady = runNotReady.split('|').filter { it.isNotBlank() },
-                    busy = activity.busy || runPhase == 4, onExit = { runEnd() }, onSend = { runPhase = 4 })
+                runPhase == 3 || runPhase == 4 -> WorkerBotanicalTheme(workerNutritionReview) {
+                    NutritionRunReview(
+                        saved = runItems,
+                        skipped = runSkipped.split('|').filter { it.isNotBlank() }, notReady = runNotReady.split('|').filter { it.isNotBlank() },
+                        busy = activity.busy || runPhase == 4, onExit = { runEnd() }, onSend = { runPhase = 4 })
+                }
                 session.role==UserRole.MANAGER && asset.entry.draft!=null -> if(asset.entry.reviewing) FarmReviewEntrance { AssetReview(asset.entry.draft,context,asset.entry.busy,asset.vm::backToForm,asset.vm::queue) } else AssetForm(asset.entry,context,asset.vm)
                 session.role==UserRole.MANAGER && asset.history.selected!=null -> HistoryScreen(session,context,asset.history,asset.historyVm,activity.queue,onEdit={record,replace -> openAsset(record,replace);asset.historyVm.close()},kind=OperationalKind.ASSET,returnToQueue=tab==1)
                 session.role==UserRole.MANAGER && asset.depreciation.selected!=null -> HistoryScreen(session,context,asset.depreciation,asset.depreciationVm,activity.queue,onEdit={record,replace -> asset.vm.open(record,replace);asset.depreciationVm.close()},kind=OperationalKind.DEPRECIATION,returnToQueue=tab==1)
