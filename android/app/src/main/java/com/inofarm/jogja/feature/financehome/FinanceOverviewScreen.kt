@@ -137,7 +137,7 @@ internal enum class FinancePage { OVERVIEW, COSTS, LEDGER, CUSTOMERS, SALES, COM
         FinancePage.SALES -> SeasonSalesScreen(overview?.selected, loadSales, { salesFilter = SalesFilter(); leave() }, openSale, { buyersFromSales = true; page = FinancePage.CUSTOMERS }, { onRecordSale(overview?.selected?.farmSeasonId.orEmpty()) }, stockText,
             salesFilter, { salesFilter = it }, refresh, error.takeIf { overview == null }, { customers.count(session, ticket) }) { reload++ }
         FinancePage.COMPARE -> SeasonCompareScreen(overview?.seasons.orEmpty(), { requireNotNull(farmSeasons).harvestSummary(session, ticket, it) }, { id -> paid(id).fold(BigDecimal.ZERO) { sum, row -> sum + row.amount } }) { page = FinancePage.OVERVIEW }
-        FinancePage.DEPRECIATION -> DepreciationScreen({ depreciation(seasonList()) }, refresh) { page = FinancePage.OVERVIEW }
+        FinancePage.DEPRECIATION -> DepreciationScreen({ depreciation(seasonList()) }, refresh) { leave() }
         FinancePage.OVERVIEW -> {
             val shown = overview
             val current = shown?.selected
