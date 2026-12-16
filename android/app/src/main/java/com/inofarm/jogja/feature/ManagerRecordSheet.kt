@@ -100,6 +100,7 @@ internal fun ManagerRecordSheet(
         containerColor = c.surface, contentColor = c.ink, scrimColor = c.scrim,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), dragHandle = null,
         contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) }) {
+        SheetWindowBars()
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
             .testTag("manager-record-sheet").verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp)) {
@@ -225,7 +226,7 @@ private fun FieldCard(activity: Boolean, enabled: Boolean, modifier: Modifier, h
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 14.dp, top = if (LocalDensity.current.fontScale > 1.1f) 58.dp else 37.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (activity) "Kegiatan dan pengukuran" else "Panen", Modifier.widthIn(max = 150.dp),
+            Text(if (activity) "Kegiatan dan pengukuran" else "Panen", Modifier.widthIn(max = if (LocalDensity.current.fontScale > 1.1f) 280.dp else 150.dp),
                 style = if (activity) Type.activity else Type.section)
             Text(if (activity) "EC, PPM, nutrisi, semprot, fase" else if (house != null && !house.planted)
                 "Belum bisa, ${house.name} belum panen" else "Layak dan cacat per varietas",

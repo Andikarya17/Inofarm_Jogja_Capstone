@@ -33,7 +33,8 @@ internal fun ExpenseShortcutSheet(close: () -> Unit, supplies: () -> Unit, asset
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surface, contentColor = c.ink, scrimColor = c.scrim, dragHandle = null,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().testTag("expense-shortcut").verticalScroll(rememberScrollState())
+        SheetWindowBars()
+        Column(Modifier.fillMaxWidth().heightIn(max = sheetMaxHeight()).testTag("expense-shortcut").verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 24.dp)) {
             Spacer(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 4.dp).background(c.outline, CircleShape))
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {

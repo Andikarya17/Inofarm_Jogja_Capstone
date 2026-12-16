@@ -1,5 +1,10 @@
 package com.inofarm.jogja.core.design
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -37,7 +42,30 @@ internal fun BotanicalSheet(busy: Boolean, dismiss: () -> Unit, content: @Compos
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden }),
         containerColor = botanical.surface, scrimColor = botanical.scrim, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = null, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) },
-        content = content)
+        content = { SheetWindowBars(); Column(Modifier.heightIn(max = sheetMaxHeight()), content = content) })
+}
+
+/** Colours the status and navigation bars of the sheet's own window by the in-app theme, which may differ from the phone's. */
+@Composable
+internal fun SheetWindowBars() {
+    val view = LocalView.current
+    val dark = LocalFarmTheme.current.dark
+    val window = (view.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        @Suppress("DEPRECATION") window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
+        androidx.core.view.WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+}
+
+/** The window between the status and navigation bars: a sheet taller than this would put its title under the clock. */
+@Composable
+internal fun sheetMaxHeight(): Dp = with(LocalDensity.current) {
+    val safe = WindowInsets.safeDrawing
+    (LocalWindowInfo.current.containerSize.height - safe.getTop(this) - safe.getBottom(this)).coerceAtLeast(0).toDp()
 }
 
 @Composable
@@ -61,8 +89,8 @@ internal fun BotanicalSheetBody(title: String, tag: String, closeTag: String, en
         }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
-    if (footer != null) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp).height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = footer)
+    if (footer != null) FontCap { Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = footer) }
     }
 }
 
