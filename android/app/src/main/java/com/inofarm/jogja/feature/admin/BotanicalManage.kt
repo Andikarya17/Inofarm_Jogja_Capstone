@@ -110,7 +110,7 @@ internal fun ManageContent(data: KelolaOverview?, farms: List<FarmSeason>?, enab
                         if (index > 0) HorizontalDivider(color = c.outline)
                         val sown = gh.sownAs
                         val sowing = sown?.sowingDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                        val variety = gh.variety ?: sown?.title ?: gh.groupName
+                        val variety = farms.orEmpty().flatMap { it.members }.firstOrNull { it.open && it.greenhouseId == gh.id }?.varieties ?: gh.variety ?: sown?.title ?: gh.groupName
                         val detail = when {
                             !gh.active -> "Nonaktif · catatan lama tetap ada"
                             gh.offersStartPlanting -> "Belum mulai semai"

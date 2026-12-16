@@ -97,7 +97,7 @@ internal fun HomeHouse(card: JSONObject, farm: FarmSeason?, member: FarmSeasonMe
     val large = LocalDensity.current.fontScale > 1.15f
     val modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).testTag("manager-greenhouse-$id")
     val season = farm?.name ?: period.text("season_name")
-    val variety = period.text("variety") ?: group?.varietyName
+    val variety = member?.varieties ?: period.text("variety")
     if (empty) {
         Row(modifier.fillMaxWidth().drawBehind {
             drawRoundRect(c.outline, cornerRadius = CornerRadius(22.dp.toPx()),

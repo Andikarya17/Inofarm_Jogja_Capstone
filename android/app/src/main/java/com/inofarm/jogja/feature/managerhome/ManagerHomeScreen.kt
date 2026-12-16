@@ -237,7 +237,7 @@ internal fun ManagerHomeScreen(
                         val period = snapshot?.cards?.find { it.text("id") == id }?.optJSONObject("period")
                         when (finding.text("type")) {
                             "measurement_missing_today" -> add(HomeTask("$name belum diukur hari ini",
-                                listOfNotNull(period?.text("variety"), members[id]?.first?.name ?: period?.text("season_name"),
+                                listOfNotNull(members[id]?.second?.varieties ?: period?.text("variety"), members[id]?.first?.name ?: period?.text("season_name"),
                                     state.readings[id]?.let { "terakhir " + it.at.atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID"))) }).joinToString(" · "),
                                 "Catat pengukuran", BotanicalIcon.Drop) { onRecordFor(id) })
                             "period_review" -> add(HomeTask("$name perlu dipilih", "Tetapkan tanam saat ini", "Tetapkan",

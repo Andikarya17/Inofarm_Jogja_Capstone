@@ -15,7 +15,10 @@ data class FarmSeasonMember(
     val open: Boolean,
     val groups: List<MemberGroup>,
     val harvestedKg: BigDecimal,
-)
+) {
+    /** "Golden dan Inthanon": everything sown here, not only the planting set as current. Null before sowing. */
+    val varieties: String? get() = groups.map { it.varietyName }.filter { it.isNotBlank() }.distinct().sorted().joinToString(" dan ").ifBlank { null }
+}
 
 data class FarmSeason(
     val id: String,

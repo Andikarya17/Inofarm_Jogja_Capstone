@@ -53,4 +53,11 @@ class FarmSeasonModelTest {
         assertEquals(LocalDate.of(2026, 10, 20), list[0].startDate)
         assertEquals("Lama", list[1].name)
     }
+
+    @Test fun memberNamesEveryVarietySown() {
+        fun member(vararg names: String) = com.inofarm.jogja.feature.farmseason.FarmSeasonMember("s", "g", "GH A", true, true,
+            names.mapIndexed { i, name -> com.inofarm.jogja.feature.farmseason.MemberGroup("$i", name, null) }, java.math.BigDecimal.ZERO)
+        org.junit.Assert.assertEquals("Golden Aroma dan Inthanon", member("Inthanon", "Golden Aroma", "Inthanon").varieties)
+        org.junit.Assert.assertNull(member().varieties)
+    }
 }
