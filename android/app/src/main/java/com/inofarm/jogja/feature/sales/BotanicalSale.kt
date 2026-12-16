@@ -106,7 +106,7 @@ internal fun BuyerTypeTiles(selected: String, error: String?, pick: (String) -> 
                     .testTag("sale-buyer-type-option-$id").selectable(on, role = Role.RadioButton) { pick(id) }.padding(horizontal = 4.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                     buyerGlyph(id).Draw(24, c.ink)
-                    Text(label, style = Type.chip, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = c.ink, textAlign = TextAlign.Center)
+                    FontCap { FitText(label, Type.chip.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold), c.ink) }
                 }
             }
         }

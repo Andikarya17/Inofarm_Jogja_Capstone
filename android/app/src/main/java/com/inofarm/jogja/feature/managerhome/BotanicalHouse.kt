@@ -119,7 +119,7 @@ internal fun HouseTabRow(selected: String, pick: (String) -> Unit) {
                     .testTag("hub-section-$id").selectable(on, role = Role.Tab) { pick(id) }.padding(horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
                     icon.Draw(20, ink, line = on)
-                    Text(label, style = Type.tab, color = ink, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                    FitText(label, Type.tab, ink)
                 }
             }
         }
@@ -209,6 +209,8 @@ internal fun HouseHarvest(view: HouseView, actions: HouseActions) {
 @Composable
 internal fun HouseGroupCard(group: HouseGroup, tag: String, open: () -> Unit) {
     val c = botanical
+    val large = LocalDensity.current.fontScale > 1.3f
+    val status = @Composable { if (group.done) BotanicalTag("Selesai") else BotanicalTag("Berjalan", c.successContainer, c.success) }
     BotanicalPanel(Modifier.testTag(tag), onClick = open) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -216,8 +218,9 @@ internal fun HouseGroupCard(group: HouseGroup, tag: String, open: () -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(group.name, style = Type.action, color = c.ink)
                     Text(group.detail, style = Type.saleDetail, color = c.muted)
+                    if (large) status()
                 }
-                if (group.done) BotanicalTag("Selesai") else BotanicalTag("Berjalan", c.successContainer, c.success)
+                if (!large) status()
                 Glyph.Next.Draw(20, c.ink, line = true)
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
@@ -253,8 +256,12 @@ private fun SettingRow(label: String, value: String, icon: Glyph, bg: Color, ink
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag(tag).clickable(enabled = enabled, role = Role.Button, onClick = go).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         BotanicalMedal(icon, bg, ink)
-        Text(label, Modifier.weight(1f), style = Type.action, color = c.ink)
-        Text(value, Modifier.widthIn(max = 120.dp), style = Type.saleDetail, color = c.muted, textAlign = TextAlign.End)
+        val large = LocalDensity.current.fontScale > 1.3f
+        Column(Modifier.weight(1f)) {
+            Text(label, style = Type.action, color = c.ink)
+            if (large) Text(value, style = Type.saleDetail, color = c.muted)
+        }
+        if (!large) Text(value, Modifier.widthIn(max = 120.dp), style = Type.saleDetail, color = c.muted, textAlign = TextAlign.End)
         Glyph.Next.Draw(20, c.ink, line = true)
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inofarm.jogja.core.design.*
@@ -56,10 +57,11 @@ internal fun ManagerTitle(title: String, name: String, account: () -> Unit) {
 @Composable
 private fun ManageHeading(title: String, button: String? = null, tag: String = "", enabled: Boolean = true, add: () -> Unit = {}) {
     val c = botanical
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.heading, color = c.ink)
+    val large = LocalDensity.current.fontScale > 1.3f
+    val parts: @Composable (Modifier) -> Unit = { room ->
+        Text(title, room.semantics { heading() }, style = Type.heading, color = c.ink)
         if (button != null) {
-            Row(Modifier.widthIn(max = 180.dp).heightIn(min = 44.dp).border(1.5.dp, c.ink, RoundedCornerShape(14.dp))
+            Row(Modifier.widthIn(max = if (large) Dp.Unspecified else 180.dp).heightIn(min = 44.dp).border(1.5.dp, c.ink, RoundedCornerShape(14.dp))
                 .clip(RoundedCornerShape(14.dp)).testTag(tag).clickable(enabled = enabled, role = Role.Button, onClick = add)
                 .padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -68,6 +70,9 @@ private fun ManageHeading(title: String, button: String? = null, tag: String = "
             }
         }
     }
+    val row = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+    if (large) Column(row, verticalArrangement = Arrangement.spacedBy(8.dp)) { parts(Modifier) }
+    else Row(row, verticalAlignment = Alignment.CenterVertically) { parts(Modifier.weight(1f)) }
 }
 
 @Composable
@@ -75,6 +80,8 @@ internal fun ManageLine(title: String, subtitle: String?, glyph: Glyph, tag: Str
     background: Color = botanical.sage, ink: Color = botanical.ink, hint: String? = null,
     trailing: (@Composable () -> Unit)? = null, action: () -> Unit) {
     val c = botanical
+    // A greenhouse's buttons go under its name at large fonts; a season's trailing is only its arrow.
+    val large = LocalDensity.current.fontScale > 1.3f && glyph == Glyph.Gh
     Row(Modifier.fillMaxWidth().heightIn(min = if (glyph == Glyph.Musim) 91.dp else 72.dp).testTag(tag).clickable(enabled = enabled, role = Role.Button, onClick = action)
         .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -82,9 +89,10 @@ internal fun ManageLine(title: String, subtitle: String?, glyph: Glyph, tag: Str
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = Type.action, color = c.ink)
             if (subtitle != null) Text(subtitle, style = Type.saleDetail.copy(lineHeight = 20.5.sp), color = c.muted)
+            if (large && trailing != null) trailing()
         }
         if (hint != null && LocalDensity.current.fontScale < 1.4f) Text(hint, style = Type.saleDetail, color = c.muted)
-        if (trailing == null) Glyph.Next.Draw(20) else trailing()
+        if (trailing == null) Glyph.Next.Draw(20) else if (!large) trailing()
     }
 }
 

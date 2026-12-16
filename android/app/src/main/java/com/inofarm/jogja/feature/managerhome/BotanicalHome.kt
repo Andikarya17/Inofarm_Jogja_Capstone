@@ -59,9 +59,8 @@ internal fun ManagerNavigation(selected: Int, pick: (Int) -> Unit, record: () ->
                         if (!center) icons[index].Draw(24, color, line = !active, width = if (active) 2.4f else 1.8f)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(if (center) "Catat" else ManagerDestinations[index].label, style = Type.hint, color = color,
-                        fontWeight = if (active || center) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center)
+                    FontCap { FitText(if (center) "Catat" else ManagerDestinations[index].label,
+                        Type.hint.copy(fontWeight = if (active || center) FontWeight.Bold else FontWeight.Medium), color) }
                 }
             }
         }

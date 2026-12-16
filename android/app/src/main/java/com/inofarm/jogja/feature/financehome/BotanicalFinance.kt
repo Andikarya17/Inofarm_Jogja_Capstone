@@ -55,10 +55,7 @@ internal val SaleColors = listOf("Mitra" to Color(0xFF8A5A12), "Retail" to Color
 
 @Composable
 internal fun SectionHead(title: String, note: String? = null, top: Int = 26) {
-    Row(Modifier.fillMaxWidth().padding(top = top.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.weight(1f).alignByBaseline().semantics { heading() }, style = Type.heading, color = botanical.ink)
-        note?.let { Text(it, Modifier.alignByBaseline(), style = Type.note, color = botanical.muted) }
-    }
+    HeadWithNote(title, note, Type.heading, Type.note, botanical.ink, botanical.muted, Modifier.padding(top = top.dp, bottom = 12.dp))
 }
 
 /** Two half-width outline buttons, stacked at large fonts. */
@@ -134,15 +131,12 @@ internal fun SeasonPickRow(seasons: List<Pair<String, String>>, selected: String
 private fun CashCard(cash: FinanceCash) {
     val ink = Color(0xFFF6F1E4); val soft = Color(0xFFC9D9B0)
     Column(Modifier.fillMaxWidth().background(botanical.cash, RoundedCornerShape(26.dp)).testTag("finance-cash").padding(20.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Kas ${cash.month}", Modifier.weight(1f).alignByBaseline().semantics { heading() }, style = Type.headingMedium, color = ink)
-            Text(cash.span, Modifier.alignByBaseline(), style = Type.caption, color = soft)
-        }
+        HeadWithNote("Kas ${cash.month}", cash.span, Type.headingMedium, Type.caption, ink, soft)
         val amounts = listOf("Uang masuk" to cash.income, "Uang keluar" to cash.spent)
         // A billion-rupiah figure or a large font needs the whole width.
         val stacked = LocalDensity.current.fontScale > 1.05f || amounts.any { (_, v) -> v != null && v.precision() - v.scale() > 8 }
         val cell: @Composable (Pair<String, BigDecimal?>, Modifier) -> Unit = { (label, value), m ->
-            Column(m.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(label, style = Type.note, color = Color(0xFFDCE6CB)); Text(value?.let(FarmFormat::money) ?: "Belum tersedia", style = Type.amount, color = ink) } }
+            Column(m.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(label, style = Type.note, color = Color(0xFFDCE6CB)); FitText(value?.let(FarmFormat::money) ?: "Belum tersedia", Type.amount, ink) } }
         if (stacked) Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { amounts.forEach { cell(it, Modifier) } }
         else Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { amounts.forEach { cell(it, Modifier.weight(1f)) } }
         Text("Dari penjualan dan pembayaran yang tercatat di semua GH.", Modifier.padding(top = 12.dp), style = Type.caption, color = soft)
@@ -180,7 +174,7 @@ private fun CostSection(detail: SeasonDetail, houses: Int, actions: FinanceActio
     SectionHead("Biaya ${detail.name}", "$houses GH ${if (detail.running) "aktif" else "ikut"}")
     BotanicalPanel(Modifier.testTag("finance-tc")) { Column(Modifier.padding(16.dp)) {
         Text("Total biaya musim", style = Type.note, color = c.muted)
-        Text(moneyOrBlank(costs.farm.tc), Modifier.padding(top = 2.dp).testTag("finance-tc-value"), style = Type.seasonTotal, color = c.ink)
+        FitText(moneyOrBlank(costs.farm.tc), Type.seasonTotal, c.ink, Modifier.padding(top = 2.dp).testTag("finance-tc-value"))
         SplitMeter(listOf((costs.farm.fc ?: BigDecimal.ZERO) to c.ink, (costs.farm.vc ?: BigDecimal.ZERO) to c.leaf), Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(6.dp))
         NotedRow("Biaya tetap", moneyOrBlank(costs.farm.fc), "(sewa, upah, penyusutan)")
@@ -198,7 +192,7 @@ private fun CostSection(detail: SeasonDetail, houses: Int, actions: FinanceActio
 @Composable
 internal fun MiniStat(label: String, value: String, modifier: Modifier) {
     Column(modifier.fillMaxHeight().background(botanical.background, RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(label, style = Type.caption, color = botanical.muted); Text(value, style = Type.action.copy(fontFeatureSettings = "tnum"), color = botanical.ink)
+        Text(label, style = Type.caption, color = botanical.muted); FitText(value, Type.action.copy(fontFeatureSettings = "tnum"), botanical.ink)
     }
 }
 

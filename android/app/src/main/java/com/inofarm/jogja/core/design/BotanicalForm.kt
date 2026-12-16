@@ -254,7 +254,7 @@ internal fun BotanicalFormTop(title: String, closeTag: String, closeLabel: Strin
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButton(close, Modifier.testTag(closeTag).semantics { contentDescription = closeLabel }, enabled = enabled) { Glyph.Close.Draw() }
-        Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.page, color = botanical.ink)
+        Box(Modifier.weight(1f)) { FontCap { Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink) } }
     }
 }
 
@@ -301,6 +301,8 @@ internal fun BotanicalForm(
     if (scrollKey != null) DisposableEffect(scrollKey) { onDispose { memory.keep(scrollKey, own.value) } }
     var attempted by rememberSaveable(scrollKey) { mutableStateOf(false) }
     val problems = errors.values.filter { it.isNotBlank() }
+    // At large fonts the note would take the room of two fields, so it scrolls with the form.
+    val largeFont = LocalDensity.current.fontScale > 1.4f
     // The banner sits above the fields, so a form left scrolled down would hide why the server refused.
     LaunchedEffect(message) { if (message != null && problems.isEmpty()) own.animateScrollTo(0) }
     CompositionLocalProvider(LocalFirstErrorFocus provides focus) {
@@ -313,8 +315,9 @@ internal fun BotanicalForm(
                     BannerTone.Bad, lead = "Belum bisa disimpan.", modifier = Modifier.hugScope().testTag(errorTag).clickable { focus.request() })
                 message?.let { BotanicalBanner(it, BannerTone.Bad) }
                 body()
+                if (largeFont && hint.isNotBlank()) BotanicalHint(hint)
             }
-            if (hint.isNotBlank()) BotanicalHint(hint, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 21.dp))
+            if (!largeFont && hint.isNotBlank()) BotanicalHint(hint, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 21.dp))
             BotanicalFormBar(if (busy) "Menyimpan…" else saveLabel, saveTag, backLabel, backTag, busy, saveEnabled, step == 2, danger, back) {
                 attempted = true; save()
                 // A problem already marked while typing does not change on Simpan, so every field is asked again.

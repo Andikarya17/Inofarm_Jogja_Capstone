@@ -1,5 +1,10 @@
 package com.inofarm.jogja.core.design
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -35,6 +40,35 @@ internal fun Glyph.Draw(size: Int = 24, color: Color = botanical.ink, line: Bool
     BotanicalGlyph(this, size, color, if (line) Color.Transparent else if (this == Glyph.Leaf) botanical.leaf else botanical.duo, width)
 }
 
+/** Titles and tabs already drawn large follow the system font only up to [max], so whole words still fit beside their neighbours. */
+@Composable
+internal fun FontCap(max: Float = 1.3f, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, max)), content = content)
+}
+
+/** One line that gets smaller instead of breaking a word or a rupiah amount in two. */
+@Composable
+internal fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style.copy(color = color), maxLines = 1, softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = style.fontSize, stepSize = .5.sp))
+}
+
+/** A heading with a side note; at large fonts the note goes under it. */
+@Composable
+internal fun HeadWithNote(title: String, note: String?, style: TextStyle, noteStyle: TextStyle, ink: Color, noteInk: Color, modifier: Modifier = Modifier,
+    /** Centred beside each other as on Beranda, instead of sharing a baseline. */
+    center: Boolean = false, noteMax: Dp = Dp.Unspecified) {
+    if (LocalDensity.current.fontScale > 1.3f) Column(modifier.fillMaxWidth()) {
+        Text(title, Modifier.semantics { heading() }, style = style, color = ink)
+        if (note != null) Text(note, style = noteStyle, color = noteInk)
+    } else Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (center) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val line = if (center) Modifier else Modifier.alignByBaseline()
+        Text(title, Modifier.weight(1f).then(line).semantics { heading() }, style = style, color = ink)
+        if (note != null) Text(note, line.widthIn(max = noteMax), style = noteStyle, color = noteInk)
+    }
+}
+
 @Composable
 internal fun BotanicalTop(title: String, back: (() -> Unit)? = null, tag: String = "manager-back", modifier: Modifier = Modifier,
     subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
@@ -47,7 +81,7 @@ internal fun BotanicalTop(title: String, back: (() -> Unit)? = null, tag: String
             Spacer(Modifier.width(8.dp))
         } else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink)
+            FontCap { Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink) }
             if (subtitle != null) Text(subtitle, style = Type.saleDetail, color = botanical.muted)
         }
         actions()
@@ -82,7 +116,7 @@ internal fun BotanicalMedal(icon: Glyph, bg: Color = botanical.sage, ink: Color 
 @Composable
 internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<Glyph> = emptyList(), tags: List<String> = emptyList(), enabled: (Int) -> Boolean = { true }, pick: (Int) -> Unit) {
     val c = botanical
-    Row(Modifier.fillMaxWidth().selectableGroup().background(c.variant, RoundedCornerShape(16.dp)).padding(4.dp)
+    FontCap(1.15f) { Row(Modifier.fillMaxWidth().selectableGroup().background(c.variant, RoundedCornerShape(16.dp)).padding(4.dp)
         .height(IntrinsicSize.Min)) {
         labels.forEachIndexed { index, label ->
             val active = selected == index
@@ -97,7 +131,7 @@ internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<
                     fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold)
             }
         }
-    }
+    } }
 }
 
 @Composable

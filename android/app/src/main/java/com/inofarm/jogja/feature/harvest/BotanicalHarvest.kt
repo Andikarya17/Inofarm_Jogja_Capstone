@@ -94,7 +94,7 @@ private fun VarietyFields(part: HarvestDraft, errors: Map<String, String>, prefi
         val total = part.kgTotal()
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HarvestMeter(part.kg(HarvestQuality.SALEABLE), part.kg(HarvestQuality.DEFECTIVE))
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            FlowRow(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Text(buildAnnotatedString { append("Total "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(total.kgText()) } },
                     style = Type.note, color = botanical.ink)
                 val percent = share(part.kg(HarvestQuality.SALEABLE), total)

@@ -153,7 +153,10 @@ internal fun HomeHouse(card: JSONObject, farm: FarmSeason?, member: FarmSeasonMe
                                 Column(Modifier.weight(1f).fillMaxHeight().background(if (sky) c.sky else c.background, RoundedCornerShape(14.dp))
                                     .padding(horizontal = 12.dp, vertical = 10.dp)) {
                                     Text(label, style = Type.caption, color = ink)
-                                    Text(value, style = if (label == "Fase") Type.cardTitle else Type.action.copy(fontSize = 18.sp, lineHeight = 25.sp), color = c.ink)
+                                    // A third of the card is narrower than "pembesaran", so a long phase name goes word by word.
+                                    if (label == "Fase" && !large && value.split(' ').any { it.length > 8 })
+                                        value.split(' ').forEach { FitText(it, Type.cardTitle.copy(fontSize = 13.5.sp, lineHeight = 18.sp), c.ink) }
+                                    else Text(value, style = if (label == "Fase") Type.cardTitle else Type.action.copy(fontSize = 18.sp, lineHeight = 25.sp), color = c.ink)
                                     if (hint.isNotBlank()) Text(hint, style = Type.caption, color = ink)
                                 }
                             }
@@ -182,11 +185,8 @@ internal fun HomeHouse(card: JSONObject, farm: FarmSeason?, member: FarmSeasonMe
 
 @Composable
 internal fun HomeHouseTitle(season: String?, count: Int, total: Int) {
-    Row(Modifier.padding(horizontal = 20.dp).padding(top = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Greenhouse saya", Modifier.weight(1f).semantics { heading() }, style = Type.heading, color = botanical.ink)
-        Text(if (season == null) "$total GH" else "$season · $count dari $total GH", Modifier.widthIn(max = 154.dp),
-            style = Type.saleDetail, color = botanical.muted)
-    }
+    HeadWithNote("Greenhouse saya", if (season == null) "$total GH" else "$season · $count dari $total GH", Type.heading, Type.saleDetail,
+        botanical.ink, botanical.muted, Modifier.padding(horizontal = 20.dp).padding(top = 26.dp), center = true, noteMax = 154.dp)
 }
 
 @Composable
@@ -204,10 +204,7 @@ internal fun HomeCash(cash: JSONObject, open: () -> Unit) {
             scale(size.width / 140f, pivot = Offset.Zero) { drawPath(leaf, Color(0xFFC9D9B0), .16f, style = Stroke(3f)) }
         }
         Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Kas ${first.label("MMMM yyyy")}", Modifier.weight(1f), style = Type.heading, color = ink)
-                Text("semua GH", style = Type.caption, color = muted)
-            }
+            HeadWithNote("Kas ${first.label("MMMM yyyy")}", "semua GH", Type.heading, Type.caption, ink, muted, center = true)
             Spacer(Modifier.height(16.dp))
             val large = LocalDensity.current.fontScale > 1.05f || amounts.any { (it?.precision() ?: 0) - (it?.scale() ?: 0) > 8 }
             amounts.indices.chunked(if (large) 1 else 2).forEach { indices ->
@@ -215,7 +212,7 @@ internal fun HomeCash(cash: JSONObject, open: () -> Unit) {
                     indices.forEach { i ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(if (i == 0) "Uang masuk" else "Uang keluar", style = Type.saleDetail, color = muted)
-                            Text(amounts[i]?.let { FarmFormat.money(it) } ?: "—", style = Type.amount, color = ink)
+                            FitText(amounts[i]?.let { FarmFormat.money(it) } ?: "—", Type.amount, ink)
                         }
                     }
                 }
