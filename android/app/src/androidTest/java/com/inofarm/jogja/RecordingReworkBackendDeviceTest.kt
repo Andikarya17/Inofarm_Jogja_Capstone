@@ -24,6 +24,66 @@ class RecordingReworkBackendDeviceTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun workerSignsInAgainAndResumesADraftBeforeSingleVarietyHarvest() {
+        val fixture = phase("rework-worker-draft")
+        login(fixture, "worker", checkWrongPassword = true)
+        rule.logoutFromAccount()
+        login(fixture, "worker")
+        val worker = runtime().vault.current!!
+        val gh = fixture.getJSONArray("contexts").getJSONObject(1).getString("greenhouse_id")
+        val note = "Draf pekerja ${fixture.getString("fixture_id")}"
+        openCatat()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-activity").performClick()
+        readyNode("entry-age-basis-option-hst").performScrollTo().performClick()
+        type("entry-age-day", "16")
+        type("entry-ec", "1,4")
+        type("entry-notes", note)
+        readyNode("finance-save-draft").performClick()
+        fun draftRecord() = runtime().store.records(worker.scope.key, 200).firstOrNull {
+            it.greenhouseId == gh && it.syncState.name == "LOCAL" &&
+                (it.body.optString("notes") == note || it.body.optJSONObject("_local_form")?.optString("notes") == note)
+        }
+        rule.waitUntil(20_000) { draftRecord() != null }
+        rule.activityRule.scenario.recreate()
+        openHistoryRecord(requireNotNull(draftRecord()))
+        readyNode("finance-edit").performScrollTo().performClick()
+        readyNode("entry-ec").performScrollTo().assertTextContains("1,4")
+        readyNode("finance-review").performClick()
+        readyNode("finance-queue").performClick()
+        fun readings() = runtime().store.outbox(worker.scope.key).filter {
+            it.envelope.optString("entity_type") == "activity" &&
+                it.envelope.optJSONObject("payload")?.optString("notes") == note
+        }
+        rule.waitUntil(30_000) { readings().any { it.state == "ACCEPTED" } }
+        assertEquals(1, readings().size)
+        val measurement = read("activities/${readings().single().entityId}")
+        assertEquals("1.400000", measurement.getString("manual_ec"))
+        assertTrue(measurement.isNull("manual_ppm"))
+
+        openCatat()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+        readyNode("record-harvest").performClick()
+        rule.onNodeWithTag("harvest-v2-weight-0").assertDoesNotExist()
+        type("harvest-weight-0", "5")
+        type("harvest-weight-1", "1")
+        type("harvest-notes", note)
+        capture("rework-worker-harvest-one")
+        readyNode("harvest-review").performClick()
+        readyNode("harvest-queue").performClick()
+        fun harvests() = runtime().store.outbox(worker.scope.key).filter {
+            it.envelope.optString("entity_type") == "harvest" &&
+                it.envelope.optJSONObject("payload")?.optString("notes") == note
+        }
+        rule.waitUntil(30_000) { harvests().any { it.state == "ACCEPTED" } }
+        assertEquals(1, harvests().size)
+        val items = read("harvests/${harvests().single().entityId}").getJSONArray("items")
+        assertEquals(2, items.length())
+        assertEquals(setOf("saleable", "defective"), (0 until items.length()).map { items.getJSONObject(it).getString("quality") }.toSet())
+        assertTrue((0 until items.length()).all { items.getJSONObject(it).isNull("fruit_count") })
+        rule.logoutFromAccount()
+    }
+
     @Test fun workerRecordsOneEntryPerGreenhouseAndManagerChecksItAsOneEntry() {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue(args.getString("devicePhase") == "recording-rework")
@@ -124,23 +184,18 @@ class RecordingReworkBackendDeviceTest {
         val card = SemanticsMatcher("kartu isian rombak") { node ->
             node.config.getOrNull(SemanticsProperties.TestTag)?.let { tag -> activityIds.any { tag == "verification-activity-$it" } } == true
         }
-        rule.waitUntil(20_000) { runCatching { rule.onNodeWithTag("activity-verification-list").performScrollToNode(card) }.isSuccess }
+        rule.waitUntil(20_000) { rule.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
         val shown = rule.onAllNodes(card).fetchSemanticsNodes()
         assertEquals("one card for one entry", 1, shown.size)
         val head = shown.single().config[SemanticsProperties.TestTag].removePrefix("verification-activity-")
-        rule.onNodeWithTag("verification-batch-$head").assertExists()
         capture("rework-manager-inbox")
         // The inbox reloads (and empties for a moment) when a sync finishes, so scroll and click together until it lands.
         openFromList("activity-verification-list", "verification-activity-$head", "activity-verification-detail")
-        val detail = rule.onNodeWithTag("activity-verification-detail")
-        rule.waitUntil(20_000) { runCatching { detail.performScrollToNode(hasTestTag("verification-decision")) }.isSuccess }
-        rule.onNodeWithText("seluruh isian (6 bagian)", substring = true).assertExists()
-        rule.onNodeWithTag("verification-decision").performClick()
-        rule.onNodeWithTag("verification-decision-option-valid").performClick()
-        detail.performScrollToNode(hasTestTag("verification-review"))
-        rule.onNodeWithTag("verification-review").performClick()
+        for (fact in listOf("EC sebelum inject", "EC sesudah inject", "Nutrisi", "Penyemprotan", "Varietas", "Stadia")) {
+            rule.onNodeWithText(fact).assertExists()
+        }
         capture("rework-manager-decision")
-        rule.onNodeWithTag("verification-save").performClick()
+        readyNode("verification-decision-option-valid").performClick()
         val manager = model.vault.current!!
         fun decisions() = model.store.outbox(manager.scope.key).filter {
             it.envelope.optString("entity_type") == "activity_review" && it.envelope.getJSONObject("payload").optString("activity_id") in activityIds
@@ -154,8 +209,7 @@ class RecordingReworkBackendDeviceTest {
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("activity-verification-list").fetchSemanticsNodes().isNotEmpty() }
         readyNode("verification-kind-option-harvest").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("harvest-verification-list").fetchSemanticsNodes().isNotEmpty() }
-        harvestIds.forEach { id -> rule.waitUntil(20_000) {
-            runCatching { rule.onNodeWithTag("harvest-verification-list").performScrollToNode(hasTestTag("verification-harvest-$id")) }.isSuccess } }
+        harvestIds.forEach { id -> readyNode("verification-harvest-$id").performScrollTo().assertIsDisplayed() }
         capture("rework-manager-harvest-inbox")
         val harvestReason = "Berat varietas kedua perlu ditimbang ulang."
         harvestIds.forEachIndexed { index, id ->
@@ -188,7 +242,7 @@ class RecordingReworkBackendDeviceTest {
         val worker = model.vault.current!!
         val measurement = section(worker.scope.key, note, "measurement", "after_injection")
         assertEquals(1L, measurement.serverVersion)
-        openHistoryRecord(measurement.id)
+        openHistoryRecord(measurement)
         readyNode("finance-edit").performScrollTo().performClick()
         type("finance-ppm", "950")
         readyNode("finance-review").performClick()
@@ -217,9 +271,18 @@ class RecordingReworkBackendDeviceTest {
         login(fixture, "manager")
         val manager = model.vault.current!!
         val stage = section(manager.scope.key, note, "stage")
-        openHistoryRecord(stage.id)
+        readyNode("finance-tab-1").performClick()
+        val entry = rule.onNodeWithText(note)
+        rule.waitUntil(30_000) { runCatching { entry.fetchSemanticsNode(); true }.getOrDefault(false) }
+        entry.performScrollTo().performClick()
         readyNode("finance-edit").performScrollTo().performClick()
-        type("finance-stage", "Panen")
+        if (rule.onAllNodesWithTag("finance-stage").fetchSemanticsNodes().isNotEmpty()) type("finance-stage", "Panen")
+        else {
+            if (rule.onAllNodesWithTag("entry-stage").fetchSemanticsNodes().isEmpty()) {
+                readyNode("entry-section-stage").performScrollTo().performClick()
+            }
+            type("entry-stage", "Panen")
+        }
         readyNode("finance-review").performClick()
         readyNode("finance-queue").assertExists()
         capture("rework-correction-manager-summary")
@@ -255,11 +318,10 @@ class RecordingReworkBackendDeviceTest {
         rule.onNodeWithTag("manager-greenhouse-$ghA").performClick()
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag("manager-period-history")) }.isSuccess }
         rule.onNodeWithTag("manager-period-history").performClick()
-        rule.waitUntil(15_000) { runCatching { rule.onNodeWithTag("manager-period-list").performScrollToNode(hasTestTag("manager-period-option-$group")) }.isSuccess }
-        rule.onNodeWithTag("manager-period-option-$group").performClick()
-        rule.onNodeWithTag("manager-period-reason").performTextReplacement("Penetapan rombak sintetis")
+        readyNode("manager-period-option-$group").performScrollTo().performClick()
+        readyNode("manager-period-reason").performScrollTo().performTextReplacement("Penetapan rombak sintetis")
         hideKeyboard()
-        rule.onNodeWithTag("manager-period-list").performScrollToNode(hasTestTag("manager-period-confirm"))
+        readyNode("manager-period-confirm").performScrollTo()
         capture("rework-manager-period")
         rule.onNodeWithTag("manager-period-confirm").performClick()
         val manager = model.vault.current!!
@@ -278,7 +340,13 @@ class RecordingReworkBackendDeviceTest {
         type("entry-age-day", "31")
         type("entry-ec", "2,1")
         type("entry-ppm", "1050")
+        if (rule.onAllNodesWithTag("entry-stage").fetchSemanticsNodes().isEmpty()) {
+            readyNode("entry-section-stage").performScrollTo().performClick()
+        }
         type("entry-stage", "Pembesaran buah")
+        if (rule.onAllNodesWithTag("entry-notes").fetchSemanticsNodes().isEmpty()) {
+            readyNode("entry-section-notes").performScrollTo().performClick()
+        }
         type("entry-notes", note)
         readyNode("finance-review").performClick()
         readyNode("finance-queue").assertExists()
@@ -378,18 +446,24 @@ class RecordingReworkBackendDeviceTest {
         rule.waitUntil(30_000) { find().size == 1 }
         return find().single()
     }
-    private fun openHistoryRecord(id: String) {
+    private fun openHistoryRecord(record: com.inofarm.jogja.core.database.LocalRecord) {
         readyNode("finance-tab-1").performClick()
-        val tag = "finance-record-$id"
-        rule.waitUntil(30_000) { runCatching { rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasTestTag(tag)) }.isSuccess }
-        rule.onNodeWithTag(tag).performClick()
+        val batch = record.body.optString("entry_batch_id")
+        if (batch.isNotBlank() && batch != record.id && rule.onAllNodesWithTag("finance-record-${record.id}").fetchSemanticsNodes().isEmpty()) {
+            val batchTag = hasTestTag("finance-entry-$batch")
+            rule.waitUntil(30_000) {
+                runCatching { rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(batchTag) }.isSuccess
+            }
+            rule.onNode(hasAnyAncestor(batchTag) and hasContentDescription("Isian kegiatan", substring = true)).performClick()
+        }
+        readyNode("finance-record-${record.id}").performScrollTo().performClick()
     }
     private fun openFromList(list: String, row: String, detail: String) {
         rule.waitUntil(30_000) {
             runCatching {
                 if (rule.onAllNodesWithTag(detail).fetchSemanticsNodes().isEmpty()) {
-                    rule.onNodeWithTag(list).performScrollToNode(hasTestTag(row))
-                    rule.onNodeWithTag(row).performClick()
+                    rule.onNodeWithTag(list).assertExists()
+                    rule.onNodeWithTag(row).performScrollTo().performClick()
                     rule.waitForIdle()
                 }
                 rule.onAllNodesWithTag(detail).fetchSemanticsNodes().isNotEmpty()
@@ -397,18 +471,14 @@ class RecordingReworkBackendDeviceTest {
         }
     }
     private fun decide(detailTag: String, choice: String, reason: String?) {
-        val detail = rule.onNodeWithTag(detailTag)
-        rule.waitUntil(20_000) { runCatching { detail.performScrollToNode(hasTestTag("verification-decision")) }.isSuccess }
-        rule.onNodeWithTag("verification-decision").performClick()
-        rule.onNodeWithTag("verification-decision-option-$choice").performClick()
+        readyNode(detailTag).assertExists()
+        val decision = readyNode("verification-decision-option-$choice")
+        decision.performClick()
         if (reason != null) {
-            detail.performScrollToNode(hasTestTag("verification-reason"))
-            rule.onNodeWithTag("verification-reason").performTextReplacement(reason)
+            readyNode("verification-reason").performScrollTo().performTextReplacement(reason)
             hideKeyboard()
+            decision.performClick()
         }
-        detail.performScrollToNode(hasTestTag("verification-review"))
-        rule.onNodeWithTag("verification-review").performClick()
-        rule.onNodeWithTag("verification-save").performClick()
     }
 
     /** App-private evidence folder; the host reads it with `adb exec-out run-as <package> cat files/evidence/<name>`. */
@@ -430,15 +500,22 @@ class RecordingReworkBackendDeviceTest {
         val model = runtime(); val session = model.vault.current!!
         return runBlocking { model.api.request(session.scope.server, session.token, path) }
     }
-    private fun login(f: JSONObject, role: String) {
+    private fun login(f: JSONObject, role: String, checkWrongPassword: Boolean = false) {
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithTag("finance-account").fetchSemanticsNodes().isNotEmpty() }
         if (rule.onAllNodesWithTag("finance-account").fetchSemanticsNodes().isNotEmpty()) rule.logoutFromAccount()
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("finance-login").fetchSemanticsNodes().isNotEmpty() }
         rule.configureFinanceEndpoint(f.getString("base_url"))
         rule.onNodeWithTag("finance-email").performScrollTo().performTextReplacement(f.getString("${role}_email"))
+        if (checkWrongPassword) {
+            rule.onNodeWithTag("finance-password").performScrollTo().performTextReplacement("sandi-salah-untuk-uji")
+            hideKeyboard()
+            rule.onNodeWithTag("finance-login").performScrollTo().performClick()
+            rule.waitUntil(20_000) { rule.onAllNodesWithText("Email atau password tidak sesuai.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            assertNull(runtime().vault.current)
+        }
         rule.onNodeWithTag("finance-password").performScrollTo().performTextReplacement(f.getString("password"))
         hideKeyboard(); rule.onNodeWithTag("finance-login").performScrollTo().performClick()
-        val landing = if (role == "manager") "manager-add-greenhouse" else "worker-home-summary"
+        val landing = if (role == "manager") "finance-tab-3" else "worker-home-summary"
         rule.waitUntil(20_000) { rule.onAllNodesWithTag(landing).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForFinanceMasterPull()
     }
