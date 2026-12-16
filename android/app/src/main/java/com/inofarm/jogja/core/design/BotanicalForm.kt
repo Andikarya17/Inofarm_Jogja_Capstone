@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
@@ -38,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.inofarm.jogja.feature.FirstErrorFocus
 import com.inofarm.jogja.feature.LocalFirstErrorFocus
 import com.inofarm.jogja.feature.farmErrorAnchor
@@ -348,8 +346,8 @@ internal fun BotanicalDialog(title: String, text: String?, confirm: String, dism
     tag: String = "botanical-dialog", confirmTag: String = "dialog-confirm", dismissTag: String = "dialog-dismiss",
     icon: Glyph = Glyph.Warn, bg: Color = botanical.honey, ink: Color = botanical.onHoney, danger: Boolean = true, busy: Boolean = false,
     confirmEnabled: Boolean = true, content: (@Composable ColumnScope.() -> Unit)? = null) {
-    Dialog({ if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+    Dialog({ if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        EdgeToEdgeDialogWindow()
         BotanicalDialogOverlay(title, text, confirm, dismissLabel, onConfirm, onDismiss, tag, confirmTag, dismissTag, icon, bg, ink, danger, busy, confirmEnabled, content)
     }
 }

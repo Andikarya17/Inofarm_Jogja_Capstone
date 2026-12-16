@@ -461,26 +461,31 @@ internal fun dockItemAt(slot: Int, itemCount: Int): Int? = when {
 @Composable internal fun FarmFullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, dismissOnBackPress = false, decorFitsSystemWindows = false)) {
-        val view = androidx.compose.ui.platform.LocalView.current
-        val dark = LocalFarmTheme.current.dark
-        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-        if (window != null) SideEffect {
-            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            @Suppress("DEPRECATION") window.statusBarColor = android.graphics.Color.TRANSPARENT
-            @Suppress("DEPRECATION") window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            window.isNavigationBarContrastEnforced = false
-            window.setDimAmount(0f)
-            androidx.core.view.WindowCompat.getInsetsController(window, view).run {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
-            }
-        }
+        EdgeToEdgeDialogWindow()
         content()
+    }
+}
+
+/** Draws the dialog this is called in edge to edge, so its scrim also covers the status and navigation bars. */
+@Composable internal fun EdgeToEdgeDialogWindow() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dark = LocalFarmTheme.current.dark
+    val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+    if (window != null) SideEffect {
+        window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        @Suppress("DEPRECATION") window.statusBarColor = android.graphics.Color.TRANSPARENT
+        @Suppress("DEPRECATION") window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
+        window.setDimAmount(0f)
+        androidx.core.view.WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
     }
 }
 
