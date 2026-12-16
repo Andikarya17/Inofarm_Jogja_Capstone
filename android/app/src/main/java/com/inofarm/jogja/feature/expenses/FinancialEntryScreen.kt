@@ -1,12 +1,12 @@
 package com.inofarm.jogja.feature.expenses
 
 import com.inofarm.jogja.core.design.*
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -14,17 +14,12 @@ import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.contracts.RecordKind
 import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.database.QueuedOperation
-import com.inofarm.jogja.core.design.FarmIcon
-import com.inofarm.jogja.core.design.FarmFact
-import com.inofarm.jogja.core.design.FarmSection
 import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.feature.*
 import com.inofarm.jogja.feature.context.CultivationUiState
 import com.inofarm.jogja.feature.history.*
 import org.json.JSONObject
 import java.math.BigDecimal
-import com.inofarm.jogja.core.design.FarmChoiceChips
-import com.inofarm.jogja.core.design.FarmTone
 import java.util.Locale
 
 /** "Rp350.000", or "Rp350.000,50" when there are cents: the same whole-rupiah look as the home and finance heroes. */
@@ -110,67 +105,111 @@ internal fun LedgerHeader(cash: JSONObject?, cached: Boolean, gh: String, greenh
 }
 
 @Composable fun FinancialForm(state:FinancialEntryState,context:CultivationUiState,vm:FinancialEntryViewModel) {
-    val draft=state.draft ?: return
-    val greenhouse=context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan"
+    val draft = state.draft ?: return
     val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
-    // A refused Simpan brings the first marked field into view (farmErrorAnchor); Ubah returns to where the form was left.
-    FarmFormFrame(errors = state.errors, scrollKey = "finance-${draft.id}",
-        header = { FarmFormHeader("${if(draft.baseVersion==null) "Catat" else "Koreksi"} ${if (draft.kind == RecordKind.EXPENSE) "pembayaran" else draft.kind.label}", state.saved, "expense-draft-status", "expense-close", cancel, !state.busy,
-            showDraftStatus = false, closeLabel = "Batal", step = 1) },
-        bar = { FarmFormBar("expense-cancel", cancel, "expense-review", "Simpan", { vm.review(FinanceLimits.allocation(draft, context)) }, enabled = !state.busy, busy = state.busy, saveLabel = "Batal") }
-    ) {
-        // Mockup FormBiaya: the strip names the greenhouse's open season under it.
+    FinancialEditor(state, context, vm.reasonLabel, vm::edit, cancel) {
+        vm.review(FinanceLimits.allocation(draft, context))
+    }
+}
+
+@Composable
+internal fun FinancialEditor(state: FinancialEntryState, context: CultivationUiState, reasonLabel: String,
+    edit: ((FinancialDraft) -> FinancialDraft) -> Unit, cancel: () -> Unit, review: () -> Unit) {
+    val draft = state.draft ?: return
+    val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name")
+        ?: "Greenhouse terakhir tersimpan"
+    val title = if (draft.kind == RecordKind.EXPENSE) "pembayaran" else draft.kind.label
+    BotanicalForm("${if (draft.baseVersion == null) "Catat" else "Koreksi"} $title", 1, state.busy, cancel, review,
+        "expense-form", errors = state.errors, message = state.message, scrollKey = "finance-${draft.id}",
+        closeTag = "expense-close", backTag = "expense-cancel", saveTag = "expense-review") {
+        val inline = if (draft.kind == RecordKind.EXPENSE) {
+            setOf("amount", "category", "paid_at", "notes") + if (draft.lockedParents || state.assetOnly) emptySet() else setOf("payment_kind")
+        } else {
+            setOf("amount", "basis", "cost_class") + if (draft.lockedParents) emptySet() else setOf("expense", "season")
+        }
+        CorrectionErrors(state.errors, if (draft.baseVersion != null) inline + "reason" else inline)
         val season = context.seasons.filter { it.optString("greenhouse_id") == draft.greenhouseId && it.optString("status") == "open" }
             .maxByOrNull { it.optString("start_date") }?.optString("name")?.takeIf { it.isNotBlank() }?.let { "$it · berjalan" }
-        FarmContextStrip(greenhouse, season, null)
-        if (draft.kind == RecordKind.EXPENSE) ExpenseSections(draft, state, context, vm, greenhouse)
-        else {
-        FarmFormSection("Nominal alokasi", com.inofarm.jogja.feature.sectionStatus(listOf("amount"), state.errors, draft.amount.isNotBlank()),
-            com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-            FinanceField("Jumlah", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
-                "expense-amount", state.errors["amount"], KeyboardType.Decimal,
-                hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
-        }
-        FarmFormSection("Sumber dan musim tujuan",
-            com.inofarm.jogja.feature.sectionStatus(listOf("category", "payment_kind", "paid_at", "expense", "season", "cost_class"), state.errors, draft.date.isNotBlank()),
-            com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-        run {
-            val source=context.expenses.find {it.optString("id")==draft.expenseId}
-            if(draft.lockedParents) {
-                Text(source?.let(::sourceName) ?: "Pembayaran sumber terakhir tersimpan")
-                Text(context.seasons.find {it.optString("id")==draft.seasonId}?.optString("name") ?: "Musim tujuan terakhir tersimpan")
-                Notice("Sumber pembayaran dan musim dipertahankan. Perpindahan memerlukan pembatalan lalu alokasi baru.")
-            } else {
-                Choice("Pembayaran yang dialokasikan",draft.expenseId,context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("record_state")=="active" && it.optString("payment_kind")=="operating"}.map {option(it.getString("id"),sourceName(it))},"allocation-source",error=state.errors["expense"]) {v -> vm.edit {it.copy(expenseId=v)}}
-                Choice("Musim tujuan",draft.seasonId,context.seasons.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("status")=="open"},"allocation-season",error=state.errors["season"]) {v -> vm.edit {it.copy(seasonId=v)}}
+        BotanicalScope(greenhouse, season)
+        if (draft.kind == RecordKind.EXPENSE) {
+            ExpenseSections(draft, state, context, edit)
+        } else {
+            BotanicalFormCard {
+                CorrectionAmount("Jumlah", draft.amount, "expense-amount", state.errors["amount"],
+                    "Ketik angka saja, titik ribuan muncul sendiri") { value -> edit { it.copy(amount = value) } }
             }
-            ExpenseBalanceCard(source,context)
-            FarmChoiceChips("Kelas biaya",draft.costClass,listOf(option("FC","Biaya tetap / FC"),option("VC","Biaya variabel / VC")),"allocation-class") {v -> vm.edit {it.copy(costClass=v)}}
-            state.errors["cost_class"]?.let { FieldError(it) }
-            FinanceField("Dasar alokasi",draft.basis,{v -> vm.edit {it.copy(basis=v)}},"allocation-basis",state.errors["basis"],singleLine=false,hint="Jelaskan dasar nominal untuk musim ini. Tidak dihitung otomatis.")
+            BotanicalFormCard {
+                val source=context.expenses.find {it.optString("id")==draft.expenseId}
+                if(draft.lockedParents) {
+                    Text(source?.let(::sourceName) ?: "Pembayaran sumber terakhir tersimpan")
+                    Text(context.seasons.find {it.optString("id")==draft.seasonId}?.optString("name") ?: "Musim tujuan terakhir tersimpan")
+                    Notice("Sumber pembayaran dan musim dipertahankan. Perpindahan memerlukan pembatalan lalu alokasi baru.")
+                } else {
+                    Choice("Pembayaran yang dialokasikan",draft.expenseId,context.expenses.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("record_state")=="active" && it.optString("payment_kind")=="operating"}.map {option(it.getString("id"),sourceName(it))},"allocation-source",error=state.errors["expense"]) {v -> edit {it.copy(expenseId=v)}}
+                    Choice("Musim tujuan",draft.seasonId,context.seasons.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optString("status")=="open"},"allocation-season",error=state.errors["season"]) {v -> edit {it.copy(seasonId=v)}}
+                }
+                ExpenseBalanceCard(source,context)
+                BotanicalChoices("Kelas biaya", draft.costClass, listOf("FC" to "Biaya tetap / FC", "VC" to "Biaya variabel / VC"),
+                    "allocation-class", error = state.errors["cost_class"]) { value -> edit { it.copy(costClass = value) } }
+                FinanceField("Dasar alokasi", draft.basis, { value -> edit { it.copy(basis = value) } }, "allocation-basis",
+                    state.errors["basis"], singleLine = false, hint = "Jelaskan dasar nominal untuk musim ini. Tidak dihitung otomatis.")
+            }
         }
+        if (draft.baseVersion != null) BotanicalFormCard {
+            FinanceField(reasonLabel, draft.reason, { value -> edit { it.copy(reason = value) } },
+                "expense-reason", state.errors["reason"], singleLine = false)
         }
-        }
-        if(draft.baseVersion!=null) FinanceField(vm.reasonLabel,draft.reason,{v -> vm.edit {it.copy(reason=v)}},"expense-reason",state.errors["reason"],singleLine=false)
-        // Each error sits under its own field; only those without a field (the greenhouse) are listed here.
-        state.errors.filterKeys { it !in InlineExpenseErrors }.values.distinct().forEach {Notice(it,true)};state.message?.let {Notice(it,true)}
     }
 }
 
-private val InlineExpenseErrors = setOf("amount", "category", "payment_kind", "paid_at", "notes", "basis", "reason", "expense", "season", "cost_class")
-
-@Composable fun FinancialReview(draft:FinancialDraft,context:CultivationUiState,busy:Boolean,onBack:()->Unit,onQueue:()->Unit) {
-    val greenhouse=context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan"
-    FarmReviewFrame(draft.kind.label, if(draft.kind==RecordKind.EXPENSE) "$greenhouse · ${whenLabel(draft.date, draft.time)}" else greenhouse,
-        FarmIcon.Wallet, busy, "expense-queue", "expense-back", onBack, onQueue, summary = true) {
-        FarmFormSection("Rincian") { FinancialDraftFacts(draft,context) }
-        if(draft.replaceValidationRejected) Notice("Perbaikan ini dikirim sebagai catatan baru. Catatan yang ditolak tetap ada di riwayat.")
+/** Locked fields and errors without an input still need a visible scroll target. */
+@Composable
+internal fun CorrectionErrors(errors: Map<String, String>, inline: Set<String>) {
+    errors.filterKeys { it !in inline }.values.distinct().forEach {
+        BotanicalBanner(it, BannerTone.Bad, Modifier.farmErrorAnchor(it))
     }
 }
 
-@Composable private fun FinancialDraftFacts(draft:FinancialDraft,context:CultivationUiState) {
-    FarmFact("Nominal", runCatching { moneyLabel(FinancialDraft.money(draft.amount).toPlainString()) }
-        .getOrDefault("Belum lengkap: ${draft.amount}"), Modifier.testTag("expense-amount-fact"), prominent = true)
+/** Historical payments and depreciation accept fractional rupiah. */
+@Composable
+internal fun CorrectionAmount(label: String, value: String, tag: String, error: String?, hint: String? = null,
+    change: (String) -> Unit) {
+    var fieldWidth by remember { mutableIntStateOf(0) }
+    val padding = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.roundToPx() }
+    Column(Modifier.fillMaxWidth().onSizeChanged { fieldWidth = it.width - padding }) {
+        FinanceField(label, value, change, tag, error, KeyboardType.Decimal, hint = hint, suffix = "Rp", visual = IdrGrouping)
+    }
+    if (value.isNotBlank()) {
+        // Read back a long value only when it cannot fit beside the Rp prefix.
+        val grouped = IdrGrouping.group(value)
+        val measure = androidx.compose.ui.text.rememberTextMeasurer()
+        val width = measure.measure(grouped, BotanicalType.field, softWrap = false).size.width +
+            measure.measure("Rp", BotanicalType.unit).size.width
+        if (width > fieldWidth && fieldWidth > 0) FitText("Rp$grouped", BotanicalType.noteStrong, botanical.ink)
+    }
+}
+
+@Composable fun FinancialReview(draft: FinancialDraft, context: CultivationUiState, busy: Boolean, onBack: () -> Unit,
+    onQueue: () -> Unit, message: String? = null) {
+    BotanicalForm("Ringkasan ${draft.kind.label}", 2, busy, onBack, onQueue, "expense-summary",
+        message = message, closeTag = "expense-summary-close", backTag = "expense-back", saveTag = "expense-queue") {
+        BotanicalFormCard(gap = 0.dp) { FinancialDraftFacts(draft, context, review = true) }
+        if (draft.replaceValidationRejected) BotanicalBanner("Perbaikan ini dikirim sebagai catatan baru. Catatan yang ditolak tetap ada di riwayat.", BannerTone.Info)
+    }
+}
+
+@Composable internal fun CorrectionFact(label: String, amount: String, tag: String) {
+    Column(Modifier.fillMaxWidth().testTag(tag).semantics(mergeDescendants = true) {}.padding(vertical = 9.dp)) {
+        BotanicalHint(label)
+        FitText(amount, BotanicalType.amount, botanical.ink)
+    }
+}
+
+@Composable private fun FinancialDraftFacts(draft:FinancialDraft,context:CultivationUiState, review: Boolean = false) {
+    val amount = runCatching { moneyLabel(FinancialDraft.money(draft.amount).toPlainString()) }
+        .getOrDefault("Belum lengkap: ${draft.amount}")
+    if (review) CorrectionFact("Nominal", amount, "expense-amount-fact")
+    else FarmFact("Nominal", amount, Modifier.testTag("expense-amount-fact"), prominent = true)
     FarmFact("Greenhouse", context.greenhouses.find {it.optString("id")==draft.greenhouseId}?.optString("name") ?: "Greenhouse terakhir tersimpan")
     if(draft.kind==RecordKind.EXPENSE) {
         FarmFact("Kategori", context.expenseCategories.find {it.optString("id")==draft.categoryId}?.optString("name") ?: "Kategori tidak tersedia pada daftar acuan terakhir")
@@ -261,28 +300,33 @@ internal object LastFinanceGreenhouse {
     fun remember(scope:String,gh:String) {if(gh.isBlank()) picked.remove(scope) else picked[scope]=gh}
 }
 
-/**
- * Mockup FormBiaya: the kind of payment first as two cards, then one "Keterangan" section with category, amount, date and
- * an optional note, and a hint that a receipt is attached after saving.
- */
-@Composable private fun ExpenseSections(draft: FinancialDraft, state: FinancialEntryState, context: CultivationUiState, vm: FinancialEntryViewModel,
-                                        @Suppress("UNUSED_PARAMETER") greenhouse: String) {
-    FarmFormSection("Jenis pembayaran", com.inofarm.jogja.feature.sectionStatus(listOf("payment_kind"), state.errors, draft.paymentKind.isNotBlank()),
-        com.inofarm.jogja.core.design.FarmIcon.Payment, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-        if (draft.lockedParents || state.assetOnly) Text(if (draft.paymentKind == "asset_acquisition") "Pembelian aset" else "Pembayaran operasi")
-        else FarmRadioCards("Jenis pembayaran", draft.paymentKind, listOf(Triple("operating", "Pembayaran operasi", "Pengeluaran harian, sebagai rujukan"),
-            Triple("asset_acquisition", "Pembelian aset", "Beban lewat penyusutan")), "expense-payment-kind", state.errors["payment_kind"]) { v -> vm.edit { it.copy(paymentKind = v) } }
+@Composable
+private fun ExpenseSections(draft: FinancialDraft, state: FinancialEntryState, context: CultivationUiState,
+    edit: ((FinancialDraft) -> FinancialDraft) -> Unit) {
+    BotanicalFormCard {
+        BotanicalLabel("Jenis pembayaran")
+        if (draft.lockedParents || state.assetOnly) {
+            Text(if (draft.paymentKind == "asset_acquisition") "Pembelian aset" else "Pembayaran operasi",
+                style = BotanicalType.body, color = botanical.ink)
+        } else {
+            val error = state.errors["payment_kind"]
+            Column(Modifier.testTag("expense-payment-kind").farmErrorAnchor(error), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("operating", "Pembayaran operasi", "Pengeluaran harian, sebagai rujukan"),
+                    Triple("asset_acquisition", "Pembelian aset", "Beban lewat penyusutan")).forEach { (id, title, detail) ->
+                    BotanicalChip(title, "expense-payment-kind-option-$id", draft.paymentKind == id,
+                        detail = detail, modifier = Modifier.fillMaxWidth(), invalid = error != null) { edit { it.copy(paymentKind = id) } }
+                }
+                error?.let { BotanicalError(it) }
+            }
+        }
     }
-    FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("category", "amount", "paid_at", "notes"), state.errors,
-        draft.categoryId.isNotBlank() && draft.amount.isNotBlank() && draft.date.isNotBlank()),
-        com.inofarm.jogja.core.design.FarmIcon.Wallet, com.inofarm.jogja.core.design.FarmTone.Neutral, "Wajib") {
-        Choice("Kategori biaya",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"]) {v -> vm.edit {it.copy(categoryId=v)}}
-        FinanceField("Nominal", draft.amount, { v -> vm.edit { it.copy(amount = v) } },
-            "expense-amount", state.errors["amount"], KeyboardType.Decimal,
-            hint = "Ketik angka saja, titik ribuan muncul sendiri", suffix = "Rp", prominent = true, visual = com.inofarm.jogja.core.design.IdrGrouping)
-        FinanceDateField("Tanggal bayar",draft.date,{v -> vm.edit {it.copy(date=v)}},"expense-date",state.errors["paid_at"])
-        FinanceTimeField("Jam bayar (WIB)",draft.time,{v -> vm.edit {it.copy(time=v)}},"expense-time")
-        FinanceField("Catatan (opsional)",draft.notes,{v -> vm.edit {it.copy(notes=v)}},"expense-notes",state.errors["notes"],singleLine=false,hint="Misalnya nama toko")
+    BotanicalFormCard {
+        Choice("Kategori biaya",draft.categoryId,context.expenseCategories.filter {it.optString("greenhouse_id")==draft.greenhouseId && (it.optBoolean("active",true) || it.optString("id")==draft.categoryId)},"expense-category",error=state.errors["category"]) {v -> edit {it.copy(categoryId=v)}}
+        CorrectionAmount("Nominal", draft.amount, "expense-amount", state.errors["amount"],
+            "Ketik angka saja, titik ribuan muncul sendiri") { value -> edit { it.copy(amount = value) } }
+        FinanceDateField("Tanggal bayar",draft.date,{v -> edit {it.copy(date=v)}},"expense-date",state.errors["paid_at"])
+        FinanceTimeField("Jam bayar (WIB)",draft.time,{v -> edit {it.copy(time=v)}},"expense-time")
+        FinanceField("Catatan (opsional)",draft.notes,{v -> edit {it.copy(notes=v)}},"expense-notes",state.errors["notes"],singleLine=false,hint="Misalnya nama toko")
     }
-    FarmInfoNote("Bukti bayar bisa dilampirkan sesudah tersimpan.")
+    BotanicalHint("Bukti bayar bisa dilampirkan sesudah tersimpan.")
 }

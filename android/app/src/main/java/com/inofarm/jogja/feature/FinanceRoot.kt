@@ -1317,7 +1317,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     pastSales = { runtime.sales.pastSales(session, ticket) },
                     onHarvest = { val house = sale.draft.greenhouseId; saleVm.cancel(); startRecord(RecordChoice.HARVEST, house.ifBlank { null }) })
                 session.role==UserRole.MANAGER && saleHistory.selected!=null -> HistoryScreen(session,context,saleHistory,saleHistoryVm,activity.queue,onEdit={record,replace -> saleVm.open(record,replace,saleStock(context));saleHistoryVm.close()},kind=OperationalKind.SALE,returnToQueue=tab==1)
-                session.role==UserRole.MANAGER && financial.draft!=null -> if(financial.reviewing) FarmReviewEntrance { FinancialReview(financial.draft,context,financial.busy,financialVm::backToForm,financialVm::queue) } else FinancialForm(financial,context,financialVm)
+                session.role==UserRole.MANAGER && financial.draft!=null -> if(financial.reviewing) FarmReviewEntrance { FinancialReview(financial.draft,context,financial.busy,financialVm::backToForm,financialVm::queue,financial.message) } else FinancialForm(financial,context,financialVm)
                 session.role==UserRole.MANAGER && spend.draft!=null -> if(spend.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.expenses.SpendReview(spend,farmSeasons?.list?.seasons,context.greenhouses,spendVm::backToForm,spendVm::queue) }
                     else com.inofarm.jogja.feature.expenses.SpendForm(spend,spendVm,farmSeasons?.list?.seasons,farmSeasons?.loading == true,context.greenhouses,
                         onOpenSeasons = { openSeasonsForSpend() }, onRetrySeasons = { managerRefresh++ })
