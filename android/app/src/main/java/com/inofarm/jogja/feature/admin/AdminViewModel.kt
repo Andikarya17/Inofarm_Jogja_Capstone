@@ -361,6 +361,11 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
                 sources.forEach {source ->
                     if(source!="assignment-users" || gh!=null) result[source]=repository.options(session,ticket,source,gh)
                 }
+                // A plan or target belongs to what grows now; plantings of closed seasons would offer the same variety twice.
+                if(form.version==null && form.resource in setOf(AdminResource.SCHEDULE,AdminResource.TARGET)) result["planting-groups"]?.let {groups ->
+                    val open=repository.options(session,ticket,"seasons",gh).filter {it.optString("status")=="open"}.map {it.getString("id")}.toSet()
+                    result["planting-groups"]=groups.filter {it.optString("season_id") in open}
+                }
                 mutable.value=state.value.copy(options=state.value.options+result)
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(error:Exception) {mutable.value=state.value.copy(message=userMessage(error))}
