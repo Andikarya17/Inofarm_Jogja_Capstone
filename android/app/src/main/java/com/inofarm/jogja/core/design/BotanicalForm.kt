@@ -303,6 +303,8 @@ internal fun BotanicalForm(
     if (scrollKey != null) DisposableEffect(scrollKey) { onDispose { memory.keep(scrollKey, own.value) } }
     var attempted by rememberSaveable(scrollKey) { mutableStateOf(false) }
     val problems = errors.values.filter { it.isNotBlank() }
+    // The banner sits above the fields, so a form left scrolled down would hide why the server refused.
+    LaunchedEffect(message) { if (message != null && problems.isEmpty()) own.animateScrollTo(0) }
     CompositionLocalProvider(LocalFirstErrorFocus provides focus) {
         Column(Modifier.fullBleed(LocalShellInset.current).fillMaxSize().background(c.background).testTag(tag)) {
             BotanicalFormTop(title, closeTag, backLabel, !busy, back)

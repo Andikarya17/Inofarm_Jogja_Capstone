@@ -33,4 +33,18 @@ class BotanicalFormErrorTest {
             rule.onNodeWithTag("top").assertIsDisplayed()
         }
     }
+
+    @Test fun serverRefusalIsBroughtIntoView() {
+        var message by mutableStateOf<String?>(null)
+        rule.setContent { InofarmTheme { BotanicalTheme {
+            BotanicalForm("Uji", 1, false, {}, {}, "uji", message = message) {
+                Spacer(Modifier.height(1600.dp))
+                BotanicalField("Bahan", "Pupuk", {}, "low")
+            }
+        } } }
+        rule.onNodeWithTag("low").performScrollTo()
+        rule.runOnIdle { message = "Belum tersimpan: ditolak server." }
+        rule.waitForIdle()
+        rule.onNodeWithText("Belum tersimpan: ditolak server.").assertIsDisplayed()
+    }
 }
