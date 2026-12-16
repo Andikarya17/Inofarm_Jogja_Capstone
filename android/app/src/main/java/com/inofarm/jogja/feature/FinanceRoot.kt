@@ -906,7 +906,8 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             "activity" -> "Catat kegiatan"
             "measurement" -> "Catat pengukuran"
             else -> null
-        }, onSelect = ::setWorkerContext, onClose = { contextSheet = null }, onContinue = { recordWorker(destination) }, onSync = onSync)
+        }, onSelect = ::setWorkerContext, onClose = { contextSheet = null }, onContinue = { recordWorker(destination) }, onSync = onSync,
+            botanicalWorker = true)
     }
     val queueReview: (com.inofarm.jogja.core.database.QueuedOperation) -> Unit = { op ->
         queueReviewError = null
@@ -1103,7 +1104,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 onFarmSeasonNav(if (id == null) farmSeasonNav.startCreate() else farmSeasonNav.openSeason(id))
             },
             onSow = { id -> recordSheet = false; onStartPlanting(id) })
-    } else if (recordSheet) RecordSheet(::startRecord, { recordSheet = false }, WorkerRecordChoices,
+    } else if (recordSheet) RecordSheet(::startRecord, { recordSheet = false }, WorkerRecordChoices, botanicalWorker = true,
         worker = WorkerRecordTarget(
             context.greenhouses.filter { it.optBoolean("active", true) }, gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull { it.optBoolean("active", true) }?.optString("id"),
             caption = { id -> context.recordingTarget(id, workerToday).caption(false) },
