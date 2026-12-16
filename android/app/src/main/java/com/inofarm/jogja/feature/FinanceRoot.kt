@@ -1204,6 +1204,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val manageOverview = manager && tab == 6 && showNavigation
     val homeOverview = manager && tab == 0 && gh == null && showNavigation && !measurementOpen
     val workerOverview = !manager && tab == 0 && selectedGreenhouse == null && !correctionsOpen && showNavigation
+    val workerActivityForm = !manager && (activity.draft != null || (activity.entry != null && nutritionForm == null))
     val pageInset = when {
         homeOverview || manageOverview -> 0.dp
         workerOverview -> 20.dp
@@ -1212,7 +1213,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     var profile by rememberSaveable(session.scope.key) { mutableStateOf(false) }
     if (manager && profile) ManagerAccount(session.name, writing, { profile = false }, { profile = false; onLogout() })
     Scaffold(
-        containerColor = if (manager || workerOverview || (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
+        containerColor = if (manager || workerOverview || workerActivityForm || (showNavigation && tab == 0 && selectedGreenhouse != null)) botanical.background else MaterialTheme.colorScheme.background,
         contentWindowInsets=WindowInsets.safeDrawing,snackbarHost={ SnackbarHost(snackbar) { data -> FarmSnackbar(data) } },topBar={ Column(
             // The header sits on the page itself, not on a cream band (mockup 29 Nov 2026).
             Modifier.fillMaxWidth()
@@ -1318,9 +1319,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 session.role==UserRole.MANAGER && asset.entry.draft!=null -> if(asset.entry.reviewing) FarmReviewEntrance { AssetReview(asset.entry.draft,context,asset.entry.busy,asset.vm::backToForm,asset.vm::queue) } else AssetForm(asset.entry,context,asset.vm)
                 session.role==UserRole.MANAGER && asset.history.selected!=null -> HistoryScreen(session,context,asset.history,asset.historyVm,activity.queue,onEdit={record,replace -> openAsset(record,replace);asset.historyVm.close()},kind=OperationalKind.ASSET,returnToQueue=tab==1)
                 session.role==UserRole.MANAGER && asset.depreciation.selected!=null -> HistoryScreen(session,context,asset.depreciation,asset.depreciationVm,activity.queue,onEdit={record,replace -> asset.vm.open(record,replace);asset.depreciationVm.close()},kind=OperationalKind.DEPRECIATION,returnToQueue=tab==1)
-                activity.entry!=null -> if(activity.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.activities.EntryReview(activity,context,vm,worker = !manager) }
-                    else com.inofarm.jogja.feature.activities.EntryForm(activity,context,vm,worker = !manager,run = nutritionForm)
-                activity.draft!=null -> if(activity.reviewing) FarmReviewEntrance { ActivityReview(activity.draft,context,activity.busy,vm::backToForm,vm::queue,worker = !manager,message = activity.message) } else ActivityForm(activity,context,vm,worker = !manager)
+                activity.entry != null -> WorkerBotanicalTheme(workerActivityForm) {
+                    if (activity.reviewing) FarmReviewEntrance { com.inofarm.jogja.feature.activities.EntryReview(activity, context, vm, worker = !manager) }
+                    else com.inofarm.jogja.feature.activities.EntryForm(activity, context, vm, worker = !manager, run = nutritionForm)
+                }
+                activity.draft != null -> WorkerBotanicalTheme(workerActivityForm) {
+                    if (activity.reviewing) FarmReviewEntrance { ActivityReview(activity.draft, context, activity.busy, vm::backToForm, vm::queue, worker = !manager, message = activity.message) }
+                    else ActivityForm(activity, context, vm, worker = !manager)
+                }
                 harvest.draft!=null -> if(harvest.reviewing) FarmReviewEntrance { HarvestReview(harvest.draft,context,harvest.busy,harvestVm::backToForm,harvestVm::queue,worker = !manager) } else HarvestForm(harvest,context,harvestVm,worker = !manager,
                     typedAge = com.inofarm.jogja.feature.activities.lastTypedAge(activity.records, harvest.draft.greenhouseId))
                 session.role==UserRole.MANAGER && sale.draft!=null -> if(sale.reviewing) FarmReviewEntrance { SaleReview(sale.draft,context,sale.busy,saleVm::backToForm,saleVm::queue,sale.credit) } else SaleForm(sale,context,saleVm,
