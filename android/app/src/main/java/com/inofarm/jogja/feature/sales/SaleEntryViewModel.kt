@@ -28,12 +28,13 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
         scope=session?.scope?.key;pauseAutosave();mutable.value=SaleEntryState()
     }
     private val entry=EntryOrigin<SaleDraft>()
-    fun new(gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    /** A new sale opens on Lunas (screen 026); how it was paid still has to be picked. */
+    fun new(gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList(),paid=true),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
     /**
      * A sale of farm season [farmSeasonId] (Fase 4): lines may come from any of its greenhouses. [gh] is the greenhouse
      * picked in the Catat sheet, offered first.
      */
-    fun newFarm(farmSeasonId:String,gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList()),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    fun newFarm(farmSeasonId:String,gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList(),paid=true),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
     /** "Ganti musim": the lines belong to the old season's stock, so a new sale starts; buyer, payment and notes are kept. */
     fun changeFarmSeason(farmSeasonId:String) {
         val draft=state.value.draft ?: return
@@ -43,7 +44,7 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
             mutable.value=state.value.copy(changed=state.value.changed+1,message=it)
         }
         val fresh=draft.copy(id=java.util.UUID.randomUUID().toString(),farmSeasonId=farmSeasonId,seasonId="",items=emptyList(),lockedSources=emptySet(),lockedSeason=false)
-        entry.start(null,SaleDraft(id=fresh.id,greenhouseId=draft.greenhouseId,farmSeasonId=farmSeasonId,items=emptyList()))
+        entry.start(null,SaleDraft(id=fresh.id,greenhouseId=draft.greenhouseId,farmSeasonId=farmSeasonId,items=emptyList(),paid=true))
         mutable.value=state.value.copy(draft=fresh,errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap())
     }
     /** The open season the form found for its greenhouse. Before the first edit it is part of the untouched form. */
@@ -65,7 +66,7 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
             mutable.value=state.value.copy(changed=state.value.changed+1,message=it)
         }
         val fresh=draft.copy(id=java.util.UUID.randomUUID().toString(),greenhouseId=gh,seasonId="",items=emptyList(),lockedSources=emptySet(),lockedSeason=false)
-        entry.start(null,SaleDraft(id=fresh.id,greenhouseId=gh,items=emptyList()))
+        entry.start(null,SaleDraft(id=fresh.id,greenhouseId=gh,items=emptyList(),paid=true))
         mutable.value=state.value.copy(draft=fresh,errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap())
     }
     fun hasChanges()=entry.changed(state.value.draft)

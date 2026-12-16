@@ -1926,6 +1926,7 @@ class FinanceEntryUiTest {
         managerLogin()
         rule.openRecordIn("sale", gh)
         readyNode("sale-review")
+        readyNode("sale-paid").performScrollTo().assertIsSelected()
         rule.waitUntil(10000) { saleEditor().state.value.draft?.seasonId == season }
         readyNode("sale-buyer-type-option-consumer").performScrollTo().performClick()
         addSaleLine(inthanonGroup, gradeCacat, "5", "10000")
@@ -2044,7 +2045,7 @@ class FinanceEntryUiTest {
         rule.runOnIdle {val ticket=runtime().vault.generation;ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.auth.AuthViewModel::class.java].logout {runtime().sales.flush(session,ticket,draft)}}
         rule.waitUntil(10000) {runtime().vault.current==null}
         val saved=runtime().store.record(session.scope.key,draft.id)!!;val raw=saved.body.getJSONObject("_local_form")
-        assertEquals("belum",raw.getString("date"));assertFalse(raw.getBoolean("paid"));assertEquals("1,2,3",raw.getJSONArray("lines").getJSONObject(0).getString("quantity"));assertTrue(runtime().store.outbox(session.scope.key).isEmpty())
+        assertEquals("belum",raw.getString("date"));assertEquals("",raw.optString("payment_method"));assertEquals("1,2,3",raw.getJSONArray("lines").getJSONObject(0).getString("quantity"));assertTrue(runtime().store.outbox(session.scope.key).isEmpty())
     }
     private fun financialForm(allocation:Boolean=false) {
         rule.selectFinanceTab(2)
