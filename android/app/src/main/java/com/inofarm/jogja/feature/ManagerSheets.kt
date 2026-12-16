@@ -80,6 +80,7 @@ internal fun RecordSheet(
     choices: List<RecordChoice> = RecordChoice.entries,
     contextLine: String? = null,
     worker: WorkerRecordTarget? = null,
+    botanicalWorker: Boolean = false,
 ) {
     val pickSeason = com.inofarm.jogja.feature.farmseason.RecordSeasonPick
     val seasons = worker?.seasons?.filter { it.open }
@@ -95,18 +96,8 @@ internal fun RecordSheet(
     askStart?.let { ghId ->
         StartSowingDialog(onNo = { askStart = null }, onContinue = { askStart = null; worker?.onStartPlanting?.invoke(ghId) })
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets.safeDrawing }
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large)) {
-            FarmSheetHeading("Catat", onDismiss)
+    val content: @Composable ColumnScope.() -> Unit = {
             contextLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                Spacer(Modifier.height(FarmSpace.Tiny))
                 // Without a running season, or with a season whose greenhouses are all turned off, the manager can record
                 // only what is not filed under a season (Biaya).
                 val offered = if (worker != null) pickSeason.choices(choices, seasons, seasonRow, worker.greenhouses) else choices
@@ -146,7 +137,20 @@ internal fun RecordSheet(
                         worker.onPick(choice, chosen)
                     }
                 } else onPick
-                if (field.isNotEmpty()) RecordGroup("Budidaya", field, 2, 0, pick,
+                if (botanicalWorker) field.forEach { choice ->
+                    val icon = if (choice == RecordChoice.HARVEST) BotanicalIcon.Harvest else BotanicalIcon.Activity
+                    BotanicalPanel(Modifier.testTag("record-${choice.name.lowercase()}"), onClick = { pick(choice) }) {
+                        Row(Modifier.heightIn(min = 64.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            BotanicalMedal(icon)
+                            Column(Modifier.weight(1f)) {
+                                Text(choice.label, style = BotanicalType.cardTitle)
+                                WorkerRecordDetails[choice]?.let { Text(it, style = BotanicalType.note, color = botanical.muted) }
+                            }
+                            BotanicalIcon.Next.Draw(18)
+                        }
+                    }
+                } else if (field.isNotEmpty()) RecordGroup("Budidaya", field, 2, 0, pick,
                     if (worker?.workerDetails == true) WorkerRecordDetails else emptyMap())
                 worker?.onNutritionRun?.let { NutritionRunRow(it) }
                 // Revisi pengguna 11 Des 2026: Uang uses the same two-column boxes as Budidaya.
@@ -154,6 +158,23 @@ internal fun RecordSheet(
                 if (money.isNotEmpty() && worker == null) Text(
                     "Greenhouse lain? Pilih dulu di Beranda, atau biaya dan penjualan akan menanyakan greenhouse-nya.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (botanicalWorker) BotanicalTheme {
+        BotanicalSheet(false, onDismiss, allowSwipeDismiss = true) {
+            BotanicalSheetBody("Catat", "worker-record-sheet", "worker-record-close", true, onDismiss, content = content)
+        }
+    } else ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { WindowInsets.safeDrawing }
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page).padding(bottom = FarmSpace.Large)) {
+            FarmSheetHeading("Catat", onDismiss)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+                Spacer(Modifier.height(FarmSpace.Tiny))
+                content()
             }
         }
     }

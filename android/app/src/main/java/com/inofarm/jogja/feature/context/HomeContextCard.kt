@@ -28,6 +28,9 @@ import com.inofarm.jogja.core.design.FarmShape
 import com.inofarm.jogja.core.design.FarmSpace
 import com.inofarm.jogja.core.design.FarmSheetHeading
 import com.inofarm.jogja.core.design.LocalFarmDialogPicker
+import com.inofarm.jogja.core.design.BotanicalSheet
+import com.inofarm.jogja.core.design.BotanicalSheetBody
+import com.inofarm.jogja.core.design.BotanicalTheme
 import com.inofarm.jogja.core.sync.ContextCheck
 import com.inofarm.jogja.feature.Choice
 import com.inofarm.jogja.feature.activities.domain.ActivityDraft
@@ -146,6 +149,7 @@ internal fun WorkerContextSheet(
     onContinue: () -> Unit,
     onSync: () -> Unit,
     onStartPlanting: ((String) -> Unit)? = null,
+    botanicalWorker: Boolean = false,
 ) {
     val today = LocalDate.now(ActivityDraft.WIB)
     val greenhouses = data.greenhouses.filter { it.optBoolean("active", true) }
@@ -159,17 +163,8 @@ internal fun WorkerContextSheet(
     }
     val canContinue = target is RecordingTarget.Ready && selected.group == target.group.optString("id") &&
         data.check != ContextCheck.ACCESS_CHANGED
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets.safeDrawing }
-    ) {
-        CompositionLocalProvider(LocalFarmDialogPicker provides true) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page)) {
-                FarmSheetHeading(recordingLabel ?: "Pilih greenhouse", onClose)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
-                    verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+    val title = recordingLabel ?: "Pilih greenhouse"
+    val fields: @Composable ColumnScope.() -> Unit = {
                     data.greenhouseAvailability()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     Choice("Greenhouse", selected.greenhouse, greenhouses, "finance-gh", loading = data.loading) {
                         val next = greenhouses.find { row -> row.optString("id") == it }
@@ -195,7 +190,24 @@ internal fun WorkerContextSheet(
                         modifier = Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch).testTag("finance-context-close")) {
                         Text(if (recordingLabel == null) "Selesai memilih" else "Kembali")
                     }
-                }
+    }
+    if (botanicalWorker) BotanicalTheme {
+        BotanicalSheet(false, onClose, allowSwipeDismiss = true) {
+            CompositionLocalProvider(LocalFarmDialogPicker provides true) {
+                BotanicalSheetBody(title, "worker-context-sheet", "worker-context-dismiss", true, onClose, content = fields)
+            }
+        }
+    } else ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { WindowInsets.safeDrawing }
+    ) {
+        CompositionLocalProvider(LocalFarmDialogPicker provides true) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = FarmSpace.Page)) {
+                FarmSheetHeading(title, onClose)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = FarmSpace.Large),
+                    verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium), content = fields)
             }
         }
     }
