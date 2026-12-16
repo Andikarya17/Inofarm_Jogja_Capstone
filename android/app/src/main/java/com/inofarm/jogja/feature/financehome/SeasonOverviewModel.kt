@@ -167,7 +167,10 @@ data class SeasonOverview(val seasons: List<FarmSeasonTotals>, val selected: Sea
             val weekRows = body.optJSONArray("weekly")
             val weekly = (0 until (weekRows?.length() ?: 0)).map { index ->
                 val row = weekRows!!.getJSONObject(index)
-                SeasonWeek(row.getString("key"), row.getString("label"), SalesByType.from(SalesSlot.from(row), row.optJSONObject("by_type")))
+                val sales = SalesByType.from(SalesSlot.from(row), row.optJSONObject("by_type"))
+                // The server counts a week's sales per buyer type only, so the week's own count is their sum.
+                val count = listOf(sales.consumer, sales.retail, sales.partner, sales.unspecified).sumOf { it.count }
+                SeasonWeek(row.getString("key"), row.getString("label"), sales.copy(total = sales.total.copy(count = count)))
             }
             return SeasonDetail(body.getString("farm_season_id"), body.optString("name"), date("from"), date("until"), range?.optBoolean("running") ?: false, costs,
                 SalesByType.from(SalesSlot.from(sales), sales.optJSONObject("by_type")), byGreenhouse, weekly)
