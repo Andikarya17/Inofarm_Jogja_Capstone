@@ -46,7 +46,7 @@ internal object FinanceDeviceData {
         val names = context.greenhouses.associate { it.optString("id") to it.optString("name") }
         fun JSONObject.ends(): LocalDate? = day(word("in_service_date"))?.plusYears(optLong("life_years", 0))
         fun JSONObject.quarter(): BigDecimal? = optInt("life_years", 0).takeIf { it > 0 && ends()?.isAfter(today) == true }
-            ?.let { (money("cost") - money("residual_value")).divide(BigDecimal(it * 4), 2, java.math.RoundingMode.HALF_UP) }
+            ?.let { (money("cost") - money("residual")).divide(BigDecimal(it * 4), 2, java.math.RoundingMode.HALF_UP) }
         val owned = context.assets.filter { it.live() }
         // One purchase for several greenhouses is stored as one asset each; it reads as one row.
         val rows = owned.groupBy { listOf(it.word("name"), it.word("in_service_date"), it.optInt("life_years").toString()) }.values.map { same ->

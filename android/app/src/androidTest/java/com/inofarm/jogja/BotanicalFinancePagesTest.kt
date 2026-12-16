@@ -38,7 +38,7 @@ class BotanicalFinancePagesTest : BotanicalScreens() {
 
     @Test fun depreciation() {
         val context = CultivationUiState(greenhouses = listOf("gh1" to "GH1", "gh3" to "GH3").map { JSONObject().put("id", it.first).put("name", it.second) }, seasons = listOf("s2" to "m2", "s4" to "m4").map { JSONObject().put("id", it.first).put("farm_season_id", it.second) },
-            assets = listOf("gh1", "gh3").map { JSONObject().put("id", "a-$it").put("name", "Pompa air lama").put("greenhouse_id", it).put("cost", "1100000.00").put("residual_value", "0.00").put("life_years", 10).put("in_service_date", "2026-06-01") })
+            assets = listOf("gh1", "gh3").map { JSONObject().put("id", "a-$it").put("name", "Pompa air lama").put("greenhouse_id", it).put("cost", "1100000.00").put("residual", "0.00").put("life_years", 10).put("in_service_date", "2026-06-01") })
         val booked = listOf(JSONObject().put("season_id", "s2").put("amount", "55000.00"))
         val seasons = listOf(FarmSeason("m2", "Musim 2", LocalDate.parse("2026-10-01"), null, false, "2026-12-11T03:00:00Z", null, 2, emptyList(), n(0)), FarmSeason("m4", "Musim 4", LocalDate.parse("2026-12-11"), null, true, null, null, 1,
             listOf("gh1", "gh3").map { com.inofarm.jogja.feature.farmseason.FarmSeasonMember("s4", it, it, true, true, emptyList(), BigDecimal.ZERO) }, n(0)))
