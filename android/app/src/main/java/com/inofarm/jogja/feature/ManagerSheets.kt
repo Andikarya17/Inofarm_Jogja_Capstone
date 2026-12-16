@@ -199,6 +199,20 @@ private fun NoRunningSeason(onCreate: (() -> Unit)?) {
 /** Sage row that starts the greenhouse-by-greenhouse nutrition check. */
 @Composable
 private fun NutritionRunRow(onClick: () -> Unit) {
+    if (LocalBotanicalUi.current) {
+        BotanicalPanel(Modifier.testTag("record-nutrition-run"), color = botanical.variant, onClick = onClick) {
+            Row(Modifier.heightIn(min = 64.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                BotanicalMedal(BotanicalIcon.Drop, botanical.sky, botanical.onSky)
+                Column(Modifier.weight(1f)) {
+                    Text("Cek nutrisi semua greenhouse", style = BotanicalType.cardTitle)
+                    Text("Isi berurutan, satu catatan per greenhouse", style = BotanicalType.note, color = botanical.muted)
+                }
+                BotanicalIcon.Next.Draw(18)
+            }
+        }
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     Row(Modifier.fillMaxWidth().farmPressable(interaction).clip(FarmShape.Card).background(FarmColors.Sage)
         .clickable(interaction, androidx.compose.material3.ripple(color = FarmColors.Ink), role = Role.Button, onClick = onClick).testTag("record-nutrition-run").padding(FarmSpace.Medium),

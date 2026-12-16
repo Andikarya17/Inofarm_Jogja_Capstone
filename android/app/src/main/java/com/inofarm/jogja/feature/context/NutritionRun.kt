@@ -60,7 +60,7 @@ internal fun NutritionRunReview(
                 mainIcon = true, saveLabel = "Simpan sebagai draf")
         }
     ) {
-        FarmFormSection("Pengukuran yang akan dikirim") {
+        FarmFormSection("Pengukuran yang akan dikirim", icon = FarmIcon.Droplet, tone = FarmTone.Info) {
             if (saved.isEmpty()) Text("Belum ada pengukuran yang disimpan.", style = MaterialTheme.typography.bodyMedium)
             saved.forEach { item ->
                 Column(Modifier.testTag("nutrition-run-item"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -70,12 +70,7 @@ internal fun NutritionRunReview(
             }
         }
         (skipped.map { "$it dilewati." } + notReady.map { "$it dilewati karena tanam saat ini belum dipilih pengelola." }).forEach { message ->
-            val (container, content) = farmToneColors(FarmTone.Amber)
-            Row(Modifier.fillMaxWidth().background(container, FarmShape.Tile).padding(FarmSpace.Medium),
-                horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small), verticalAlignment = Alignment.CenterVertically) {
-                CompositionLocalProvider(LocalContentColor provides content) { FarmControlIcon(FarmIcon.AlertTriangle, null) }
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = content)
-            }
+            BotanicalBanner(message, BannerTone.Warn)
         }
     }
 }
