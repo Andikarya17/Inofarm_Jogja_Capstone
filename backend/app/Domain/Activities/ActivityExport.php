@@ -62,6 +62,18 @@ final class ActivityExport
             throw new DomainFailure('activity_export_empty', 'Tidak ada kegiatan pada periode ini.', 422);
         }
 
+        // Read only preceding phase values. These are context, never extra activities or preview counts.
+        $stages = new ExportStage(DB::table('planting_groups')->where('season_id', $season->id)->count() > 1);
+        $prior = DB::table('activities as a')->where('a.season_id', $season->id)
+            ->where('a.activity_type', 'stage')->where('a.record_state', 'active')->where('a.work_state', 'completed')
+            ->where('a.occurred_at', '<', CarbonImmutable::parse($from, 'Asia/Jakarta')->utc())
+            ->whereNotExists(ActivityReviewService::current('invalid', 'a'))
+            ->orderBy('a.occurred_at')->orderBy('a.created_at')->orderBy('a.id')
+            ->get(['a.planting_group_id', 'a.actual_stage']);
+        foreach ($prior as $phase) {
+            $stages->observe($phase->planting_group_id, ExportStage::label($phase->actual_stage));
+        }
+
         $materials = DB::table('activity_materials as am')
             ->joinSub((clone $base)->select('a.id'), 'selected', 'selected.id', '=', 'am.activity_id')
             ->join('materials as m', 'm.id', '=', 'am.material_id')->leftJoin('units as u', 'u.id', '=', 'am.unit_id')
@@ -69,14 +81,15 @@ final class ActivityExport
         $rows = $base->leftJoin('planting_groups as g', 'a.planting_group_id', '=', 'g.id')
             ->leftJoin('activity_reference_snapshots as r', fn ($join) => $join->on('r.activity_id', 'a.id')->on('r.activity_version', 'a.version'))
             ->selectRaw(self::DAY." as day, JSON_EXTRACT(r.body, '$.age') as age")
-            ->addSelect(['a.id', 'a.occurred_at', 'a.activity_type', 'a.work_state', 'a.skipped_reason', 'a.notes',
+            ->addSelect(['a.id', 'a.planting_group_id', 'a.occurred_at', 'a.activity_type', 'a.work_state', 'a.skipped_reason', 'a.notes',
                 'a.manual_ec', 'a.manual_ppm', 'a.manual_ph', 'a.actual_stage', 'a.age_basis', 'a.age_day',
                 'a.spray_period', 'a.observations', 'g.name as group_name'])
             ->orderBy('day')->orderByRaw('a.spray_date IS NOT NULL AND a.spray_date <> DATE(DATE_ADD(a.occurred_at, INTERVAL 7 HOUR))')
-            ->orderBy('a.occurred_at')->orderByRaw("(JSON_UNQUOTE(JSON_EXTRACT(a.observations, '$.measurement_moment')) <=> 'after_injection')")
+            ->orderBy('a.occurred_at')->orderByRaw("a.activity_type = 'stage' DESC")
+            ->orderByRaw("(JSON_UNQUOTE(JSON_EXTRACT(a.observations, '$.measurement_moment')) <=> 'after_injection')")
             ->orderBy('a.created_at')->orderBy('a.id')->get();
         $title = "Riwayat kegiatan · $gh->name · $season->name · $from sd $to";
 
-        return compact('meta', 'title', 'rows', 'materials');
+        return compact('meta', 'title', 'rows', 'materials', 'stages');
     }
 }

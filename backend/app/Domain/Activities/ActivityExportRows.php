@@ -37,11 +37,12 @@ final class ActivityExportRows
                 }
             }
             $name = self::NAMES[$kind];
+            $stage = $kind === 'stage' ? ExportStage::label($row->actual_stage) : null;
             if ($skipped) {
                 array_unshift($details, 'Dilewati — '.$row->skipped_reason);
             }
             $history[] = [count($history) + 1, $day, $time, $age, $name,
-                self::join([...$details, $row->actual_stage, $period, $materials])];
+                self::join([...$details, $stage, $period, $materials])];
             if ($skipped || $kind === 'general') {
                 continue;
             }
@@ -50,16 +51,21 @@ final class ActivityExportRows
                 $right[] = [$hst, $day, $time, $materials, $period, self::join([...$description, $hst === null ? $age : null])];
             } else {
                 $number = static fn ($value) => $value === null ? null : (float) $value;
-                $days[$day][] = [$day, $time, $age, $number($row->manual_ec), $number($row->manual_ppm), $number($row->manual_ph),
-                    $row->actual_stage, $kind === 'nutrition' ? $litres : null, self::join([...$description, $materials])];
+                $days[$day][] = [$row->planting_group_id, [$day, $time, $age, $number($row->manual_ec), $number($row->manual_ppm), $number($row->manual_ph),
+                    $stage, $kind === 'nutrition' ? $litres : null, self::join([...$description, $materials])]];
             }
         }
 
         $left = [];
+        $stages = clone $snapshot['stages'];
         $meta = $snapshot['meta'];
         for ($day = CarbonImmutable::parse($meta['from']); $day->toDateString() <= $meta['to']; $day = $day->addDay()) {
             $date = $day->toDateString();
-            array_push($left, ...($days[$date] ?? [array_pad([$date], 9, null)]));
+            foreach ($days[$date] ?? [[null, array_pad([$date], 9, null)]] as [$group, $values]) {
+                $stages->observe($group, $values[6]);
+                $values[6] = $stages->current($group);
+                $left[] = $values;
+            }
         }
 
         return ActivityWorkbook::render($snapshot['title'], $left, $right, $history);

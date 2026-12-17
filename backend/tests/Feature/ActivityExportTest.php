@@ -298,7 +298,7 @@ final class ActivityExportTest extends FinanceTestCase
         $this->assertStringNotContainsString('mergeCell', $history);
     }
 
-    public function test_stage_is_not_carried_forward_and_the_same_form_note_is_not_an_extra_activity(): void
+    public function test_stage_is_carried_forward_and_the_same_form_note_is_not_an_extra_activity(): void
     {
         $ctx = $this->context($this->account());
         $batch = ['entry_batch_id' => (string) Str::uuid(), 'season_id' => $ctx['season']['id'],
@@ -313,9 +313,60 @@ final class ActivityExportTest extends FinanceTestCase
         $left = array_slice($this->rows($first), 3);
         $this->assertCount(3, $left);
         $this->assertSame('Polinasi', $left[0]['H']);
+        $this->assertStringContainsString('ref="H6:H8"', $first);
         $this->assertArrayNotHasKey('H', $left[1]);
         $this->assertSame(['B'], array_keys($left[2]));
         $this->assertSame(1, substr_count($history, 'Periksa bunga'));
+    }
+
+    public function test_stage_before_filter_is_inherited_and_changes_at_recorded_time_without_extra_history(): void
+    {
+        $ctx = $this->context($this->account());
+        $stage = ['activity_type' => 'stage', 'actual_stage' => ' Fase  VEGETATIF '];
+        $this->record($ctx, 'Di luar periode', [...$stage, 'occurred_at' => '2026-11-14T23:59:00+07:00']);
+        $this->record($ctx, 'Fase sama', [...$stage, 'actual_stage' => 'vegetatif', 'occurred_at' => '2026-11-16T08:00:00+07:00']);
+        $this->record($ctx, 'Ukur pagi', ['activity_type' => 'measurement', 'manual_ec' => '2.0']);
+        $this->record($ctx, 'Ukur sore', ['activity_type' => 'measurement', 'manual_ec' => '2.2', 'occurred_at' => '2026-11-17T16:00:00+07:00']);
+        $this->record($ctx, 'Fase baru', [...$stage, 'actual_stage' => 'GENERATIVE', 'occurred_at' => '2026-11-17T16:00:00+07:00']);
+        $query = $this->exportQuery($ctx, ['from' => '2026-11-15', 'to' => '2026-11-18']);
+        $this->getJson(self::PREVIEW.$query)->assertOk()->assertJsonPath('data.count', 4);
+        [$first, $history, $all] = $this->workbook($query);
+        $this->assertStringNotContainsString('Di luar periode', $all);
+        $this->assertStringContainsString('ref="H6:H8"', $first);
+        $this->assertStringContainsString('ref="H9:H11"', $first);
+        $this->assertSame(['Vegetatif', 'Generatif'], array_column(array_slice($this->rows($first), 3), 'H'));
+        $this->assertCount(5, $this->rows($history));
+        $this->assertSame(2, substr_count($history, 'Stadia tanaman'));
+        $this->assertStringContainsString('Generatif', $history);
+    }
+
+    public function test_no_backfill_and_only_consecutive_valid_phases_are_merged(): void
+    {
+        $manager = $this->account();
+        $ctx = $this->context($manager);
+        $stage = ['activity_type' => 'stage', 'actual_stage' => 'Semai', 'occurred_at' => '2026-11-11T08:00:00+07:00'];
+        $this->record($this->context($manager), 'GH lain', $stage);
+        $this->asUser($this->account('worker'));
+        $bad = $this->record($ctx, 'Perlu koreksi', $stage);
+        $this->asUser($manager);
+        $this->postJson('/api/v2/activity-reviews', $this->operation('activity_review', [
+            'activity_id' => $bad['entity_id'], 'activity_version' => 1,
+            'decision' => 'invalid', 'reason' => 'Salah fase',
+        ]))->assertCreated();
+        $cancelled = $this->record($ctx, 'Batal', $stage);
+        $this->postJson('/api/v2/activities/'.$cancelled['entity_id'].'/cancel',
+            $this->operation('activity', ['reason' => 'Salah catat'], 'cancel', $cancelled['entity_id'], 1))->assertOk();
+        foreach ([14 => 'pembugaan  dan POLINASI', 16 => '=Fase X', 17 => 'Pembungaan dan polinasi'] as $day => $label) {
+            $this->record($ctx, 'Catatan', [...$stage, 'actual_stage' => $label, 'occurred_at' => "2026-11-{$day}T08:00:00+07:00"]);
+        }
+        [$first, $history] = $this->workbook($this->exportQuery($ctx, ['from' => '2026-11-12', 'to' => '2026-11-18']));
+        $left = array_slice($this->rows($first), 3);
+        $this->assertArrayNotHasKey('H', $left[0]);
+        $this->assertArrayNotHasKey('H', $left[1]);
+        $this->assertSame(['Pembungaan dan polinasi', '=Fase X', 'Pembungaan dan polinasi'], array_column($left, 'H'));
+        $this->assertStringContainsString('ref="H8:H9"', $first);
+        $this->assertStringContainsString('ref="H11:H12"', $first);
+        $this->assertCount(4, $this->rows($history));
     }
 
     public function test_download_includes_more_than_one_history_page_without_truncating_notes(): void

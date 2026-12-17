@@ -148,12 +148,13 @@ final class ActivityWorkbook
             $lines = 1;
             if (isset($left[$i])) {
                 $data = $left[$i];
-                // Never merge ages across dates. Keep borders even in the covered cells.
-                foreach ([0 => 'B', 2 => 'D'] as $index => $col) {
+                // Day and age stop at midnight. A phase can span multiple dates.
+                $rotate = false;
+                foreach ([0 => 'B', 2 => 'D', 6 => 'H'] as $index => $col) {
                     if ($data[$index] === null || $data[$index] === '') {
                         continue;
                     }
-                    $same = fn ($j) => isset($left[$j]) && $left[$j][0] === $left[$i][0]
+                    $same = fn ($j) => isset($left[$j]) && ($index === 6 || $left[$j][0] === $left[$i][0])
                         && $left[$j][$index] === $left[$i][$index];
                     if ($same($i - 1)) {
                         $data[$index] = null;
@@ -162,11 +163,15 @@ final class ActivityWorkbook
                         while ($same($last + 1)) {
                             $last++;
                         }
+                        // Match the reference's vertical labels only when the full text fits.
+                        if ($index === 6) {
+                            $rotate = ($last - $i + 1) * 22 >= mb_strwidth($data[6]) * 6 + 10;
+                        }
                         $merges[] = $col.$n.':'.$col.($last + 6);
                     }
                 }
-                $cells .= $this->cells('B', $n, $data, [0 => self::DATE, 1 => self::TIME], [4 => 2, 5 => 3, 7 => 2]);
-                $lines = max($lines, $this->lines($data[6], 14), $this->lines($data[8], 31));
+                $cells .= $this->cells('B', $n, $data, [0 => self::DATE, 1 => self::TIME], [4 => 2, 5 => 3, 7 => 2], rotateStage: $rotate);
+                $lines = max($lines, $rotate ? 1 : $this->lines($data[6], 14), $this->lines($data[8], 31));
             }
             if (isset($right[$i])) {
                 $data = $right[$i];
@@ -216,7 +221,7 @@ final class ActivityWorkbook
         return '<row r="'.$number.'" ht="'.min(409, $height).'" customHeight="1">'.$cells.'</row>';
     }
 
-    private function cells(string $start, int $row, array $data, array $formats = [], array $fills = [], int $font = 0): string
+    private function cells(string $start, int $row, array $data, array $formats = [], array $fills = [], int $font = 0, bool $rotateStage = false): string
     {
         $cells = '';
         foreach ($data as $i => $value) {
@@ -226,20 +231,21 @@ final class ActivityWorkbook
                 'L' => ['O', 'Q'],
                 default => ['E', 'F'],
             }, true);
-            $cells .= $this->cell($col.$row, $value, $formats[$i] ?? 0, $fills[$i] ?? 0, $font, $alignLeft);
+            $cells .= $this->cell($col.$row, $value, $formats[$i] ?? 0, $fills[$i] ?? 0, $font, $alignLeft, $rotateStage && $col === 'H');
         }
 
         return $cells;
     }
 
-    private function cell(string $ref, mixed $value, int $format = 0, int $fill = 0, int $font = 0, bool $left = false): string
+    private function cell(string $ref, mixed $value, int $format = 0, int $fill = 0, int $font = 0, bool $left = false, bool $rotate = false): string
     {
         $align = $left ? 'left' : 'center';
+        $rotation = $rotate ? 90 : 0;
         $border = $font === 3 ? 0 : 1;
         $xf = <<<XML
             <xf numFmtId="$format" fontId="$font" fillId="$fill" borderId="$border" xfId="0"
                 applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">
-              <alignment horizontal="$align" vertical="center" wrapText="1"/>
+              <alignment horizontal="$align" vertical="center" textRotation="$rotation" wrapText="1"/>
             </xf>
             XML;
         $style = $this->styles[$xf] ??= count($this->styles) + 1;
