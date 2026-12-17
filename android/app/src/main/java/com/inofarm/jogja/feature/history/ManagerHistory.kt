@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter
  */
 @Composable
 internal fun ManagerHistory(session: FinanceSession, context: CultivationUiState, seasons: List<FarmSeason>?, kind: HistoryKind, pick: HistoryPick,
+    queue: List<com.inofarm.jogja.core.database.QueuedOperation>,
     vms: Map<OperationalKind, HistoryViewModel>, states: Map<OperationalKind, HistoryUiState>, onKind: (HistoryKind) -> Unit, onPick: (HistoryPick) -> Unit,
     onTrend: () -> Unit, onRecap: () -> Unit, onPayments: () -> Unit, onAssets: () -> Unit) {
     val vm = vms.getValue(kind.record)
@@ -38,6 +39,12 @@ internal fun ManagerHistory(session: FinanceSession, context: CultivationUiState
     if (kind.record.financial) DisposableEffect(kind) { onDispose { if (selected == null) vm.applyPick(null, LocalHistoryFilter(), null) } }
     val days = remember(kind, state.records, state.checks, context) { historyDays(kind, state.records, context, state.checks) }
     LaunchedEffect(days, state.hasMore, state.loading) { if (days.isEmpty() && state.hasMore && !state.loading) vm.more() }
+    var exporting by rememberSaveable(session.scope.key, kind) { mutableStateOf(false) }
+    val canExport = kind == HistoryKind.Activity && session.role == com.inofarm.jogja.core.contracts.UserRole.MANAGER
+    if (canExport && exporting) ActivityExportSheet(vm, options, seasons, pick, queue) {
+        vm.export.reset()
+        exporting = false
+    }
     var filtering by rememberSaveable { mutableStateOf(false) }
     val updated = context.lastSyncedAt?.let { Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm")) }
     HistoryPageView(HistoryPage(kind, days, historyScopeText(pick, options, { id -> context.greenhouses.find { it.optString("id") == id }?.optString("name") }, updated), pick.count,
@@ -46,7 +53,7 @@ internal fun ManagerHistory(session: FinanceSession, context: CultivationUiState
         hasMore = state.hasMore),
         HistoryActions(onKind, { filtering = true }, { onPick(HistoryPick()) }, { line ->
             if (line.batch != null && kind.record == OperationalKind.ACTIVITY) vm.selectEntry(line.batch, line.id) else vm.select(line.id)
-        }, onTrend, onRecap, onPayments, onAssets, vm::more, vm::reload), rememberLazyListState())
+        }, onTrend, onRecap, onPayments, onAssets, vm::more, vm::reload, if (canExport) ({ exporting = true }) else null), rememberLazyListState())
     if (filtering) BotanicalSheet(false, { filtering = false }) {
         HistoryFilterBody(pick, options, { filtering = false }) { filtering = false; onPick(it) }
     }

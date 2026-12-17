@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\V2\ActivityController;
+use App\Http\Controllers\V2\ActivityExportController;
 use App\Http\Controllers\V2\ActivityReviewController;
 use App\Http\Controllers\V2\AssetController;
 use App\Http\Controllers\V2\AttachmentController;
@@ -54,6 +55,8 @@ Route::prefix('v2')->middleware(FinanceLocale::class)->group(function () {
         Route::get('reports/income',[FieldReportController::class, 'income'])->middleware('finance-manager');
         Route::get('reports/season-overview', [FieldReportController::class, 'seasonOverview'])->middleware('finance-manager');
         Route::get('reports/farm-feasibility', [FieldReportController::class, 'farmFeasibility'])->middleware('finance-manager');
+        Route::get('reports/activity-export', [ActivityExportController::class, 'download'])->middleware('finance-manager');
+        Route::get('reports/activity-export/preview', [ActivityExportController::class, 'preview'])->middleware('finance-manager');
         Route::get('reports/season-export', [FieldReportController::class, 'seasonExport'])->middleware('finance-manager');
         Route::get('farm-seasons', [FarmSeasonController::class, 'index'])->middleware('finance-manager');
         Route::get('farm-seasons/{id}', [FarmSeasonController::class, 'show'])->whereUuid('id')->middleware('finance-manager');

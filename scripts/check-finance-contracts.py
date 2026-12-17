@@ -76,6 +76,12 @@ def inspect(value):
             inspect(child)
 
 inspect(api)
+for suffix in ('', '/preview'):
+    export = api['paths']['/reports/activity-export' + suffix]['get']
+    assert {p['name'] for p in export['parameters'] if p['required']} == {'greenhouse_id', 'season_id'}
+    assert {'200', '401', '403', '404', '422'} <= export['responses'].keys()
+    mime = 'application/json' if suffix else 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    assert mime in export['responses']['200']['content']
 for name, definition in api['components']['schemas'].items():
     Draft202012Validator.check_schema(definition)
 for path, operations in api['paths'].items():
