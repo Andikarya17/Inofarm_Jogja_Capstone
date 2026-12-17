@@ -36,6 +36,12 @@ class SeasonExportTransport(client: OkHttpClient) {
         return if (format == "pdf") download(url, token, PDF_MIME, PDF_FALLBACK_NAME) else download(url, token)
     }
 
+    internal suspend fun fetchActivities(base: String, token: String, query: Map<String, String>): ExportFile {
+        val url = base.toHttpUrl().resolve("reports/activity-export")!!.newBuilder()
+        query.forEach { (key, value) -> url.addQueryParameter(key, value) }
+        return download(url.build(), token, fallback = "Riwayat Kegiatan.xlsx")
+    }
+
     private suspend fun download(url: HttpUrl, token: String, mime: String = MIME, fallback: String = FALLBACK_NAME): ExportFile = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").header("Accept", mime).build()
         val call = downloadClient.newCall(request); continuation.invokeOnCancellation { call.cancel() }

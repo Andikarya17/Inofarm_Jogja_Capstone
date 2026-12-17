@@ -26,12 +26,14 @@ data class HistoryUiState(val records:List<LocalRecord> = emptyList(),val filter
     val entryBatch:String?=null)
 
 class HistoryViewModel(private val repository:HistoryRepository):ViewModel() {
+    internal val export = ActivityExport(repository, viewModelScope)
     private val vault get()=repository.vault
     private val mutable=MutableStateFlow(HistoryUiState());val state=mutable.asStateFlow()
     private var boundScope:String?=null;private var query:Job?=null;private var auditJob:Job?=null;private var selectJob:Job?=null;private var count=50
     private var selectionVersion=0L
     fun bind(session:FinanceSession?) {
         if(boundScope==session?.scope?.key) return
+        export.reset()
         boundScope=session?.scope?.key;selectionVersion++;query?.cancel();auditJob?.cancel();selectJob?.cancel();mutable.value=HistoryUiState(mine=session?.role==UserRole.WORKER);count=50;if(session!=null) reload()
     }
     fun filter(filter:LocalHistoryFilter, season:String?=filter.seasonId) {

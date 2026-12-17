@@ -27,6 +27,22 @@ data class AuditEntry(val id:String,val actor:String,val action:String,val versi
 data class AuditPage(val entries:List<AuditEntry>,val cursor:String?,val fetchedAt:Long,val cached:Boolean)
 
 class HistoryRepository(val vault:FinanceSessionVault,private val store:LocalFinanceStore,private val api:FinanceApi,private val kind:OperationalKind=OperationalKind.ACTIVITY) {
+    internal suspend fun previewExport(query: Map<String, String>) = withManager { session ->
+        val data = api.request(session.scope.server, session.token, "reports/activity-export/preview", query = query)
+        ActivityPreview.from(data.getJSONObject("data"))
+    }
+
+    internal suspend fun downloadExport(query: Map<String, String>) = withManager { session ->
+        api.exportActivities(session.scope.server, session.token, query).bytes
+    }
+
+    private suspend fun <T> withManager(block: suspend (FinanceSession) -> T): T {
+        val ticket = vault.generation
+        val session = checkNotNull(vault.current) { "Masuk lagi untuk mengekspor kegiatan." }
+        check(session.role == UserRole.MANAGER && !session.expired()) { "Sesi berakhir. Masuk lagi sebagai pengelola." }
+        return block(session).also { check(session, ticket) }
+    }
+
     private fun check(session:FinanceSession,ticket:Long) {check(vault.matches(ticket,session.scope)) {"Sesi berubah."}}
     /** [ownOnly] keeps this account's records and unsent drafts; the recorder is inside the encrypted body, so it filters after the query. */
     suspend fun records(session:FinanceSession,filter:LocalHistoryFilter,count:Int,ownOnly:Boolean=false)=withContext(Dispatchers.IO) {

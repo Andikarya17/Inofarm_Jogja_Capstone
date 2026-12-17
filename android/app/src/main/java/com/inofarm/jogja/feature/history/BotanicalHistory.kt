@@ -38,7 +38,7 @@ internal class HistoryPage(val kind: HistoryKind, val days: List<Pair<String, Li
     val saleNote: String? = null, val loading: Boolean = false, val error: String? = null, val notice: String? = null, val hasMore: Boolean = false)
 
 internal class HistoryActions(val kind: (HistoryKind) -> Unit, val filter: () -> Unit, val clear: () -> Unit, val open: (RecordLine) -> Unit,
-    val trend: () -> Unit, val recap: () -> Unit, val payments: () -> Unit, val assets: () -> Unit, val more: () -> Unit, val retry: () -> Unit)
+    val trend: () -> Unit, val recap: () -> Unit, val payments: () -> Unit, val assets: () -> Unit, val more: () -> Unit, val retry: () -> Unit, val export: (() -> Unit)? = null)
 
 /** The sun or moon beside a page title: the icon shows what a tap gives. */
 @Composable
@@ -113,6 +113,12 @@ internal fun HistoryPageView(page: HistoryPage, actions: HistoryActions, list: L
     LazyColumn(with(ShellBleed) { Modifier.bleed(LocalShellInset.current) }.fillMaxSize().testTag("finance-history-list"), list, PaddingValues(bottom = 24.dp)) {
         item("kinds") { Box(Modifier.padding(horizontal = 20.dp)) { HistoryKinds(page.kind, actions.kind) } }
         item("head-${page.kind.id}") { Column(Modifier.padding(horizontal = 20.dp)) {
+            if (page.kind == HistoryKind.Activity) actions.export?.let { export ->
+                Spacer(Modifier.height(12.dp))
+                BotanicalPanel(color = c.background) {
+                    BotanicalLinkRow("Ekspor Excel", "Kegiatan per GH dan musim", Glyph.Rekap, c.sage, c.ink, "activity-export-open", click = export)
+                }
+            }
             page.saleNote?.let { Text(it, Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp), style = Type.note, color = c.muted) }
             if (page.kind == HistoryKind.Measurement) { Spacer(Modifier.height(12.dp)); BotanicalPanel(color = c.background) {
                 BotanicalLinkRow("Tren pengukuran", "EC sebelum dan sesudah inject per GH", Glyph.Tren, c.sky, c.onSky, "measurement-trend-open", click = actions.trend) } }

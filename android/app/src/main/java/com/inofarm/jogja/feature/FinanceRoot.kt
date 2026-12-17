@@ -1647,7 +1647,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 tab==5 && manager -> tabState.SaveableStateProvider("history-$historyChip") {
                     FarmPullRefresh(context.loading, onSync) {
                         val kind = com.inofarm.jogja.feature.history.HistoryKind.of(historyChip)
-                        com.inofarm.jogja.feature.history.ManagerHistory(session, context, farmSeasons?.list?.seasons, kind, historyPick,
+                        com.inofarm.jogja.feature.history.ManagerHistory(session, context, farmSeasons?.list?.seasons, kind, historyPick, activity.queue,
                             mapOf(OperationalKind.ACTIVITY to historyVm, OperationalKind.HARVEST to harvestHistoryVm, OperationalKind.EXPENSE to expenseHistoryVm, OperationalKind.SALE to saleHistoryVm),
                             mapOf(OperationalKind.ACTIVITY to history, OperationalKind.HARVEST to harvestHistory, OperationalKind.EXPENSE to expenseHistory, OperationalKind.SALE to saleHistory),
                             onKind = { picked -> if (picked.id != historyChip) chipHaptics.segmentTick(); historyChip = picked.id }, onPick = { historyPick = it },
