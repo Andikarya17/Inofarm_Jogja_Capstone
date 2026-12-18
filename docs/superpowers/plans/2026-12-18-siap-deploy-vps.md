@@ -140,16 +140,16 @@
 - Consumes: field `settled_at` (Task 3).
 - Produces: `SaleDraft.settledDate: String` (`yyyy-MM-dd` WIB, kosong bila bukan pelunasan) dan `settledTime: String` (`HH:mm`); `SaleDraft.settling: Boolean` (form dibuka lewat Catat pelunasan).
 
-- [ ] **Step 1: Tes gagal** (`SaleSettlementDraftTest`):
+- [x] **Step 1: Tes gagal** (`SaleSettlementDraftTest`):
   - `settleKeepsDepositAndTransactionDate`: draf unpaid DP `12.000`, `date 2026-10-30`; setelah fungsi settle murni (ekstrak dari ViewModel bila perlu) → `paid true`, `downPayment` tetap, `date` tetap, `settledDate` = hari ini.
   - `payloadSendsSettledAtOnlyWhenSettling`: `payload()` memuat `settled_at` dengan offset `+07:00` dan `down_payment`; draf lunas biasa tidak memuat `settled_at`.
   - `settledBeforeTransactionOrAfterTodayIsInvalid` (Review Focus 5): `validation()` memberi galat `settled_at` dengan teks "Tanggal pelunasan tidak boleh sebelum tanggal penjualan." dan "Tanggal pelunasan tidak boleh sesudah hari ini."
   - `parsesSettledAtFromServer`: respons dengan `settled_at` → `settledDate`/`settledTime` WIB; tanpa field (server lama) → kosong.
-- [ ] **Step 2:** `./scripts/build-android.ps1 ... testDebugUnitTest --tests "*SaleSettlementDraftTest*"` → gagal.
-- [ ] **Step 3:** Implementasi di `SaleDraft` (field, `payload()`, `validation()`, parse, `_local_form`) dan `settle()` yang tidak lagi mengosongkan DP/mengganti `date`.
-- [ ] **Step 4: Layar** (`$impeccable` + `$antislop`, komponen Botanical yang ada): mode pelunasan menampilkan Total, DP dan Sisa sebagai baris baca; isian **Tanggal pelunasan** (picker tanggal + jam seperti isian tanggal penjualan) dan metode pembayaran. Ringkasan dan detail: baris "DP" `Rp12.000 · 30 Okt 2026` dan "Pelunasan" `Rp18.000 · 5 Nov 2026` bila `settled_at` ada; penjualan lunas biasa tetap seperti sekarang.
-- [ ] **Step 5:** JVM penuh + `lintDebug` → lulus, 0 error.
-- [ ] **Step 6:** Commit: "Pelunasan penjualan menyimpan DP dan tanggal transaksi".
+- [x] **Step 2:** `./scripts/build-android.ps1 ... testDebugUnitTest --tests "*SaleSettlementDraftTest*"` → gagal.
+- [x] **Step 3:** Implementasi di `SaleDraft` (field, `payload()`, `validation()`, parse, `_local_form`) dan `settle()` yang tidak lagi mengosongkan DP/mengganti `date`.
+- [x] **Step 4: Layar** (`$impeccable` + `$antislop`, komponen Botanical yang ada): mode pelunasan menampilkan Total, DP dan Sisa sebagai baris baca; isian **Tanggal pelunasan** (picker tanggal + jam seperti isian tanggal penjualan) dan metode pembayaran. Ringkasan dan detail: baris "DP" `Rp12.000 · 30 Okt 2026` dan "Pelunasan" `Rp18.000 · 5 Nov 2026` bila `settled_at` ada; penjualan lunas biasa tetap seperti sekarang.
+- [x] **Step 5:** JVM penuh + `lintDebug` → lulus, 0 error.
+- [x] **Step 6:** Commit: "Pelunasan penjualan menyimpan DP dan tanggal transaksi".
 
 ### Task 8: Android — tutup musim memblokir bila ada penjualan belum lunas
 

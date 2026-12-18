@@ -89,7 +89,7 @@ private fun saleSource(draft: SaleDraft, context: CultivationUiState, stock: Sal
     BotanicalSaleContent(draft, state.errors, state.message, state.busy, source, BuyerFinder(query, hits, offline) { query = it }, SaleActions(cancel, {
         vm.review { d -> SaleFormModel.stockErrors(d, stock, scope) +
             (if (d.baseVersion == null && d.paymentMethod.isBlank()) mapOf("payment_method" to "Pilih metode pembayaran.") else emptyMap()) }
-    }, onHarvest, { type ->
+    }, onHarvest, vm::selectPaid, { type ->
         // Leaving Mitra drops grade B and C lines; the manager confirms first instead of losing kg silently.
         if (type != draft.buyerType) { if (SaleFormModel.switchLoss(draft, type) != null) pendingType = type else vm.edit { SaleFormModel.switchType(it, type, stock, prices, scope) } }
     }), vm::edit)
@@ -122,9 +122,13 @@ private fun saleSource(draft: SaleDraft, context: CultivationUiState, stock: Sal
     FarmFact("Musim", (if (farm) scope.name.ifBlank { null } else seasonName(context, draft.seasonId)) ?: "Nama belum tersedia")
     FarmFact("Pembayaran", "${whenLabel(draft.date, draft.time)} · ${draft.paymentLabel}")
     draft.methodLabel?.let { FarmFact("Metode pembayaran", it) }
-    draft.deposit()?.let { FarmFact("Jumlah DP", SaleFormModel.money(it)) }
-    (acceptedTotal?.toBigDecimalOrNull() ?: preview?.total)?.let(draft::balance)?.let {
-        FarmFact("Sisa pembayaran", SaleFormModel.money(it), prominent = true)
+    val total = acceptedTotal?.toBigDecimalOrNull() ?: preview?.total
+    if (draft.hasSettlement) {
+        draft.deposit()?.let { FarmFact("DP", "${FarmFormat.money(it)} · ${FarmFormat.date(draft.date)}") }
+        total?.let { FarmFact("Pelunasan", "${FarmFormat.money(it - (draft.deposit() ?: BigDecimal.ZERO))} · ${FarmFormat.date(draft.settledDate)}") }
+    } else {
+        draft.deposit()?.let { FarmFact("Jumlah DP", SaleFormModel.money(it)) }
+        total?.let(draft::balance)?.let { FarmFact("Sisa pembayaran", SaleFormModel.money(it), prominent = true) }
     }
     if (draft.customer.isNotBlank()) FarmFact("Pembeli", draft.customer)
     if (draft.hasBuyer()) FarmFact("Tipe pembeli", BuyerTypes.label(draft.buyerType))

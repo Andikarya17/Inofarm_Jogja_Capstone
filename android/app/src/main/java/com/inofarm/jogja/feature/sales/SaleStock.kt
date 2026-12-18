@@ -182,6 +182,11 @@ object SaleErrors {
         if (error == null) return@buildMap
         error.optJSONObject("field_errors")?.let { fields ->
             fields.keys().forEach { key ->
+                if (key.substringAfterLast('.') == "settled_at") {
+                    val message = fields.optJSONArray(key)?.optString(0) ?: fields.optString(key)
+                    if (message.isNotBlank()) put("settled_at", message)
+                    return@forEach
+                }
                 val (index, field) = lineField(key) ?: return@forEach
                 if (index !in lines.indices) return@forEach
                 val message = fields.optJSONArray(key)?.optString(0) ?: fields.optString(key)

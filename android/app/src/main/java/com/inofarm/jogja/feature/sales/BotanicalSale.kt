@@ -25,6 +25,7 @@ import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
 import com.inofarm.jogja.core.design.BotanicalType as Type
 import com.inofarm.jogja.feature.activities.BotanicalDate
 import com.inofarm.jogja.feature.activities.BotanicalPair
+import com.inofarm.jogja.feature.activities.BotanicalTime
 import com.inofarm.jogja.feature.activities.BotanicalReviewBody
 import com.inofarm.jogja.feature.activities.PairErrors
 import com.inofarm.jogja.feature.customers.Customer
@@ -236,21 +237,21 @@ private fun SaleLineFields(draft: SaleDraft, index: Int, source: SaleSource, err
 
 private val PayMethods = listOf("qris" to "QRIS", "transfer" to "Transfer", "cash" to "Tunai")
 
-internal class SaleActions(val cancel: () -> Unit, val review: () -> Unit, val harvest: () -> Unit, val pickType: (String) -> Unit)
+internal class SaleActions(val cancel: () -> Unit, val review: () -> Unit, val harvest: () -> Unit, val selectPaid: ((Boolean) -> Unit)? = null, val pickType: (String) -> Unit)
 
 @Composable
 internal fun BotanicalSaleContent(draft: SaleDraft, errors: Map<String, String>, message: String?, busy: Boolean, source: SaleSource, finder: BuyerFinder,
     actions: SaleActions, edit: ((SaleDraft) -> SaleDraft) -> Unit) {
     val c = botanical
-    val title = if (draft.baseVersion == null) "Catat penjualan" else "Koreksi penjualan"
+    val title = if (draft.settling) "Catat pelunasan" else if (draft.baseVersion == null) "Catat penjualan" else "Koreksi penjualan"
     val empty = source.total.signum() <= 0 && draft.baseVersion == null
     BotanicalForm(title, 1, busy, actions.cancel, if (empty) actions.harvest else actions.review, if (empty) "botanical-sale-empty" else "botanical-sale",
         hint = if (empty) "Penjualan bisa dicatat setelah ada stok panen di musim ini." else FORM_HINT, errors = errors, message = message,
         scrollKey = "sale-${draft.id}", closeTag = "sale-close", backTag = "sale-cancel", saveTag = if (empty) "sale-record-harvest" else "sale-review",
         saveLabel = if (empty) "Catat panen" else "Simpan") {
-        if (draft.baseVersion != null) BotanicalBanner("Mengoreksi penjualan${draft.customer.ifBlank { null }?.let { " ke $it" }.orEmpty()}. Catatan lama tetap tersimpan sebagai jejak.",
+        if (draft.baseVersion != null && !draft.settling) BotanicalBanner("Mengoreksi penjualan${draft.customer.ifBlank { null }?.let { " ke $it" }.orEmpty()}. Catatan lama tetap tersimpan sebagai jejak.",
             BannerTone.Info, icon = Glyph.Pencil)
-        BotanicalScope("Penjualan ${source.season}", source.scope(), Glyph.Receipt)
+        BotanicalScope("Penjualan ${source.season}", if (draft.settling) listOf(draft.customer.ifBlank { "Pembeli tidak dicatat" }, dayText(draft.date)).joinToString(" · ") else source.scope(), Glyph.Receipt)
         if (empty) {
             BotanicalPanel {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -263,35 +264,46 @@ internal fun BotanicalSaleContent(draft: SaleDraft, errors: Map<String, String>,
             }
             return@BotanicalForm
         }
-        BotanicalBanner("Stok siap jual:", BannerTone.Ok, Modifier.testTag("sale-stock"), Glyph.Harvest, strong = source.stockText())
-        errors["season"]?.let { BotanicalBanner(it, BannerTone.Bad) }
-        BotanicalBuyer(draft, errors, finder, actions.pickType, edit)
-        BotanicalFormCard(invalid = errors.keys.any { it.startsWith("items") || it.startsWith("stock.") || it == "total" }, gap = 12.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Buah yang dijual", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
-                Text("Satu baris untuk setiap varietas dan kualitas.", style = Type.note, color = c.muted)
-            }
-            draft.items.indices.forEach { index -> androidx.compose.runtime.key(draft.items[index].id) { SaleLineFields(draft, index, source, errors, edit) } }
-            (errors["items"] ?: errors["total"])?.let { Box(Modifier.farmErrorAnchor(it)) { BotanicalError(it) } }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (draft.items.size < 30) BotanicalButton("Tambah baris", "sale-add-line", !busy, Modifier.fillMaxWidth().height(44.dp), Glyph.Plus, outline = true, compact = true) {
-                    edit { nextLine(it, source) }
+        if (!draft.settling) {
+            BotanicalBanner("Stok siap jual:", BannerTone.Ok, Modifier.testTag("sale-stock"), Glyph.Harvest, strong = source.stockText())
+            errors["season"]?.let { BotanicalBanner(it, BannerTone.Bad) }
+            BotanicalBuyer(draft, errors, finder, actions.pickType, edit)
+            BotanicalFormCard(invalid = errors.keys.any { it.startsWith("items") || it.startsWith("stock.") || it == "total" }, gap = 12.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Buah yang dijual", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
+                    Text("Satu baris untuk setiap varietas dan kualitas.", style = Type.note, color = c.muted)
                 }
-                BotanicalHint(when (draft.buyerType) {
-                    "consumer" -> "Harga perorangan otomatis dari Kelola → Harga perorangan. Bila belum diatur, ketik harganya."
-                    "partner" -> "Harga mitra sesuai grade A, B atau C yang disepakati."
-                    "retail" -> "Harga ditawar per transaksi. Harga terakhir ke pembeli ini tampil di tiap baris."
-                    else -> "Pilih tipe pembeli untuk menentukan harganya."
-                })
-                BotanicalTotal("Total", FarmFormat.money(saleTotal(draft)), "sale-total")
+                draft.items.indices.forEach { index -> androidx.compose.runtime.key(draft.items[index].id) { SaleLineFields(draft, index, source, errors, edit) } }
+                (errors["items"] ?: errors["total"])?.let { Box(Modifier.farmErrorAnchor(it)) { BotanicalError(it) } }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (draft.items.size < 30) BotanicalButton("Tambah baris", "sale-add-line", !busy, Modifier.fillMaxWidth().height(44.dp), Glyph.Plus, outline = true, compact = true) {
+                        edit { nextLine(it, source) }
+                    }
+                    BotanicalHint(when (draft.buyerType) {
+                        "consumer" -> "Harga perorangan otomatis dari Kelola → Harga perorangan. Bila belum diatur, ketik harganya."
+                        "partner" -> "Harga mitra sesuai grade A, B atau C yang disepakati."
+                        "retail" -> "Harga ditawar per transaksi. Harga terakhir ke pembeli ini tampil di tiap baris."
+                        else -> "Pilih tipe pembeli untuk menentukan harganya."
+                    })
+                    BotanicalTotal("Total", FarmFormat.money(saleTotal(draft)), "sale-total")
+                }
             }
         }
         val dp = !draft.paid
-        BotanicalFormCard(invalid = errors.keys.any { it in setOf("paid_at", "down_payment", "payment_method", "notes", "reason") }) {
-            Text("Pembayaran", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BotanicalLabel("Tipe pembayaran")
-                BotanicalSegments(listOf("Lunas", "DP"), if (dp) 1 else 0, tags = listOf("sale-paid", "sale-dp")) { i -> edit { it.copy(paid = i == 0) } }
+        BotanicalFormCard(invalid = errors.keys.any { it in setOf("paid_at", "settled_at", "down_payment", "payment_method", "notes", "reason") }) {
+            Text(if (draft.settling) "Pelunasan" else "Pembayaran", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
+            if (draft.settling) {
+                val total = saleTotal(draft)
+                BotanicalKv(listOf(KvRow("Total", FarmFormat.money(total), "sale-settlement-total"),
+                    KvRow("DP", FarmFormat.money(draft.deposit() ?: BigDecimal.ZERO), "sale-settlement-deposit"),
+                    KvRow("Sisa pembayaran", FarmFormat.money(total - (draft.deposit() ?: BigDecimal.ZERO)), "sale-settlement-balance", strong = true)))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BotanicalLabel("Tipe pembayaran")
+                    BotanicalSegments(listOf("Lunas", "DP"), if (dp) 1 else 0, tags = listOf("sale-paid", "sale-dp")) { i ->
+                        actions.selectPaid?.invoke(i == 0) ?: edit { it.copy(paid = i == 0) }
+                    }
+                }
             }
             if (dp) {
                 BotanicalMoney("Jumlah DP", draft.downPayment, "sale-down-payment", errors["down_payment"]) { value -> edit { it.copy(downPayment = value) } }
@@ -299,20 +311,25 @@ internal fun BotanicalSaleContent(draft: SaleDraft, errors: Map<String, String>,
                 BotanicalPair({ Stat("Total penjualan", FarmFormat.money(total), false, "sale-dp-total") },
                     { Stat("Sisa pembayaran", FarmFormat.money((total - (draft.deposit() ?: BigDecimal.ZERO)).max(BigDecimal.ZERO)), true, "sale-balance") })
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!draft.settling) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BotanicalDate("Tanggal jual", draft.date, "sale-date", errors["paid_at"] != null) { value -> edit { it.copy(date = value) } }
                 errors["paid_at"]?.let { Box(Modifier.farmErrorAnchor(it)) { BotanicalError(it) } }
             }
-            BotanicalChoices(if (dp) "Metode pembayaran DP" else "Metode pembayaran", draft.paymentMethod, PayMethods, "sale-payment", error = errors["payment_method"]) { id ->
+            if (draft.hasSettlement) {
+                BotanicalPair({ BotanicalDate("Tanggal pelunasan", draft.settledDate, "sale-settled-date", errors["settled_at"] != null) { value -> edit { it.copy(settledDate = value) } } },
+                    { BotanicalTime("Jam (WIB)", draft.settledTime, "sale-settled-time", errors["settled_at"] != null) { value -> edit { it.copy(settledTime = value) } } })
+                errors["settled_at"]?.let { Box(Modifier.farmErrorAnchor(it)) { BotanicalError(it) } }
+            }
+            BotanicalChoices(if (draft.settling) "Metode pelunasan" else if (dp) "Metode pembayaran DP" else "Metode pembayaran", draft.paymentMethod, PayMethods, "sale-payment", error = errors["payment_method"]) { id ->
                 edit { it.copy(paymentMethod = id, paymentReference = if (id == "cash") "" else it.paymentReference) }
             }
             val method = PayMethods.firstOrNull { it.first == draft.paymentMethod && it.first != "cash" }?.second
             if (method != null) BotanicalField("Nomor referensi $method", draft.paymentReference, { value -> edit { it.copy(paymentReference = value.take(100)) } },
                 "sale-payment-reference", optional = true, placeholder = "Contoh: 261213094512")
             // Notes are no longer asked for; a sale that has one keeps it editable.
-            if (draft.notes.isNotBlank()) BotanicalField("Keterangan", draft.notes, { value -> edit { it.copy(notes = value) } }, "sale-notes", optional = true, error = errors["notes"], singleLine = false)
+            if (!draft.settling && draft.notes.isNotBlank()) BotanicalField("Keterangan", draft.notes, { value -> edit { it.copy(notes = value) } }, "sale-notes", optional = true, error = errors["notes"], singleLine = false)
             errors["reason"]?.let { BotanicalError(it) }
-            BotanicalHint(if (dp) "Sisa dilunasi nanti dari Riwayat, Penjualan dan pembayaran. Stok berkurang sekarang. Angka penjualan musim bertambah saat lunas."
+            if (!draft.settling) BotanicalHint(if (dp) "Sisa dilunasi nanti dari Riwayat, Penjualan dan pembayaran. Stok berkurang sekarang. Angka penjualan musim bertambah saat lunas."
                 else "Dibayar penuh. Langsung masuk angka penjualan musim.")
         }
     }
@@ -338,9 +355,9 @@ internal fun BotanicalSaleReview(draft: SaleDraft, source: SaleSource, busy: Boo
     val total = saleTotal(draft)
     val method = PayMethods.firstOrNull { it.first == draft.paymentMethod }?.second
     fun paid(prefix: String) = listOfNotNull(prefix, method, draft.paymentReference.trim().ifBlank { null }?.let { "ref $it" }).joinToString(" · ")
-    BotanicalForm(if (draft.baseVersion == null) "Catat penjualan" else "Koreksi penjualan", 2, busy, back, save, "botanical-sale-review",
+    BotanicalForm(if (draft.settling) "Catat pelunasan" else if (draft.baseVersion == null) "Catat penjualan" else "Koreksi penjualan", 2, busy, back, save, "botanical-sale-review",
         closeTag = "sale-close", backTag = "sale-back", saveTag = "sale-queue") {
-        BotanicalReviewBody("Penjualan ${source.season}", source.scope(), buildList {
+        BotanicalReviewBody("Penjualan ${source.season}", if (draft.settling) dayText(draft.date) else source.scope(), buildList {
             add(KvRow("Pembeli", listOfNotNull(draft.buyerType.ifBlank { null }?.let(BuyerTypes::label), draft.customer.trim().ifBlank { null }).joinToString(" · ").ifBlank { "Tidak dicatat" }))
             if (draft.buyerId.isNotBlank() && !draft.buyerExisting) add(KvRow("Pembeli baru", draft.buyerWhatsapp.trim().ifBlank { "Tanpa WhatsApp" }))
             draft.items.forEachIndexed { index, line ->
@@ -349,7 +366,11 @@ internal fun BotanicalSaleReview(draft: SaleDraft, source: SaleSource, busy: Boo
                 add(KvRow("Baris ${index + 1}", "${source.name(line.groupId)} $quality$grade, ${SaleFormModel.kg(SaleFormModel.kgOf(line))} kg × ${FarmFormat.money(SaleDraft.decimal(line.price, false))}", "sale-review-line"))
             }
             add(KvRow("Total", FarmFormat.money(total), "sale-review-total"))
-            if (draft.paid) { add(KvRow("Dibayar", paid(dayText(draft.date)))); add(KvRow("Status", "Lunas")) }
+            if (draft.hasSettlement) {
+                draft.deposit()?.let { add(KvRow("DP", "${FarmFormat.money(it)} · ${FarmFormat.date(draft.date)}")) }
+                add(KvRow("Pelunasan", paid("${FarmFormat.money(total - (draft.deposit() ?: BigDecimal.ZERO))} · ${FarmFormat.date(draft.settledDate)}")))
+                add(KvRow("Status", "Lunas"))
+            } else if (draft.paid) { add(KvRow("Dibayar", paid(dayText(draft.date)))); add(KvRow("Status", "Lunas")) }
             else {
                 add(KvRow("DP", paid(FarmFormat.money(draft.deposit() ?: BigDecimal.ZERO))))
                 add(KvRow("Sisa pembayaran", FarmFormat.money(draft.balance(total) ?: BigDecimal.ZERO)))

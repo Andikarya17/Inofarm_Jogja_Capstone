@@ -28,13 +28,14 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
         scope=session?.scope?.key;pauseAutosave();mutable.value=SaleEntryState()
     }
     private val entry=EntryOrigin<SaleDraft>()
+    private var originalUnpaid = false
     /** A new sale opens on Lunas (screen 026); how it was paid still has to be picked. */
-    fun new(gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList(),paid=true),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    fun new(gh:String) {originalUnpaid=false;pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,items=emptyList(),paid=true),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
     /**
      * A sale of farm season [farmSeasonId] (Fase 4): lines may come from any of its greenhouses. [gh] is the greenhouse
      * picked in the Catat sheet, offered first.
      */
-    fun newFarm(farmSeasonId:String,gh:String) {pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList(),paid=true),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
+    fun newFarm(farmSeasonId:String,gh:String) {originalUnpaid=false;pauseAutosave();checked=null;mutable.value=state.value.copy(draft=SaleDraft(greenhouseId=gh,farmSeasonId=farmSeasonId,items=emptyList(),paid=true),errors=emptyMap(),reviewing=false,saved=false,message=null,credit=emptyMap());entry.start(null,state.value.draft)}
     /** "Ganti musim": the lines belong to the old season's stock, so a new sale starts; buyer, payment and notes are kept. */
     fun changeFarmSeason(farmSeasonId:String) {
         val draft=state.value.draft ?: return
@@ -83,6 +84,7 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
     fun open(record:LocalRecord,replaceRejected:Boolean=false,stock:SaleStock=SaleStock.EMPTY) {
         pauseAutosave();checked=null;require(record.kind=="sale")
         val draft=SaleDraft.from(record.id,record.greenhouseId,record.body,record.baseVersion ?: record.serverVersion,stock)
+        originalUnpaid = record.serverVersion != null && (record.serverBody ?: record.body).optString("payment_status") == "unpaid"
         // A rejected send comes back with the server's reasons on each line (field errors, or the kg a line still has).
         val rejected=SaleErrors.fromServer(record.error,draft.items)
         mutable.value=state.value.copy(credit=SaleStock.creditOf(record.serverBody),draft=draft.copy(replaceValidationRejected=replaceRejected,lockedSeason=draft.lockedSeason || record.serverVersion!=null || record.latestOperationId!=null,lockedSources=draft.lockedSources+((record.serverBody?.let {it.optJSONArray("lines") ?: it.optJSONArray("items")})?.let {rows -> (0 until rows.length()).map {rows.getJSONObject(it).getString("id")}} ?: emptyList())),errors=rejected,reviewing=false,saved=true,message=null)
@@ -91,7 +93,10 @@ class SaleEntryViewModel(private val repository:SaleRepository):ViewModel() {
     /** "Catat pelunasan": the sale's own form, already set to paid today; Ringkasan and Simpan follow as usual. */
     fun settle(record:LocalRecord,stock:SaleStock) {
         open(record,false,stock)
-        edit {it.copy(paid=true,downPayment="",paymentReference="",date=java.time.LocalDate.now(com.inofarm.jogja.core.cultivation.ManualTime.WIB).toString())}
+        edit {it.beginSettlement()}
+    }
+    fun selectPaid(paid: Boolean) = edit {
+        if (paid && !it.paid && originalUnpaid) it.beginSettlement() else it.copy(paid = paid)
     }
     fun edit(change:(SaleDraft)->SaleDraft) {
         val draft=state.value.draft ?: return;val updated=change(draft);entry.touched=true
