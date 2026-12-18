@@ -116,6 +116,68 @@ class FarmSeasonArchiveTest extends FinanceTestCase
         return $entries;
     }
 
+    private function unpaidSale(): array
+    {
+        $this->harvest('gh1', '20');
+        $op = $this->operation('sale', [...$this->salePayload([$this->line('gh1', '1', '30000')]),
+            'payment_status' => 'unpaid', 'payment_method' => 'qris', 'down_payment' => '12000']);
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+        return $op;
+    }
+
+    public function test_close_check_lists_unpaid_sales(): void
+    {
+        $this->fixture();
+        $unpaid = $this->unpaidSale();
+        $this->postJson('/api/v2/sales', $this->operation('sale', $this->salePayload([$this->line('gh1', '1', '30000')])))->assertCreated();
+        $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/close-check')->assertOk()->assertJsonPath('data.unpaid_sales', [
+            ['sale_id' => $unpaid['entity_id'], 'customer_name' => 'Toko Sari', 'paid_at' => '2026-11-20T03:00:00.000000Z',
+                'total_amount' => '30000.00', 'down_payment' => '12000.00'],
+        ]);
+    }
+
+    public function test_close_refused_while_sale_unpaid(): void
+    {
+        $this->fixture();
+        $this->unpaidSale();
+        $this->postJson('/api/v2/farm-seasons/'.$this->farmId.'/close', $this->operation('farm_season', ['notes' => 'Tutup'], 'close', $this->farmId, $this->version()))
+            ->assertUnprocessable()->assertJsonPath('code', 'unpaid_sales')
+            ->assertJsonPath('message', 'Masih ada 1 penjualan belum lunas di musim ini. Catat pelunasan, koreksi, atau batalkan dulu.')
+            ->assertJsonPath('reasons', [['kind' => 'unpaid_sales', 'count' => 1]]);
+        $this->assertDatabaseHas('farm_seasons', ['id' => $this->farmId, 'status' => 'open']);
+        $this->assertDatabaseCount('farm_season_archives', 0);
+    }
+
+    public function test_close_succeeds_after_settlement(): void
+    {
+        $this->fixture();
+        $sale = $this->unpaidSale();
+        $this->patchJson('/api/v2/sales/'.$sale['entity_id'], $this->operation('sale', [...$sale['payload'], 'payment_status' => 'paid',
+            'settled_at' => '2026-11-25T10:00:00+07:00', 'payment_method' => 'transfer'], 'update', $sale['entity_id'], 1))->assertOk();
+        $this->getJson('/api/v2/farm-seasons/'.$this->farmId.'/close-check')->assertOk()->assertJsonPath('data.unpaid_sales', []);
+        $this->close();
+        $archive = DB::table('farm_season_archives')->where('farm_season_id', $this->farmId)->sole();
+        $snapshot = json_decode($archive->snapshot, true);
+        $this->assertSame($sale['entity_id'], $snapshot['sales'][0]['sale_id']);
+        $this->assertSame('30000.00', $snapshot['finance']['sales']['amount']);
+        $this->assertArrayNotHasKey('unpaid_sales', $snapshot['warnings']);
+        $this->assertSame($archive->snapshot_hash, CanonicalJson::hash($snapshot));
+    }
+
+    public function test_legacy_close_refused_while_sale_unpaid(): void
+    {
+        $ctx = $this->context($this->account());
+        $item = (string) Str::uuid();
+        $this->postJson('/api/v2/harvests', $this->operation('harvest', ['planting_group_id' => $ctx['group']['id'], 'occurred_at' => '2026-11-20T12:00:00+07:00',
+            'notes' => '', 'items' => [['id' => $item, 'quality' => 'saleable', 'fruit_count' => null, 'weight_kg' => '1']]]))->assertCreated();
+        $this->postJson('/api/v2/sales', $this->operation('sale', ['season_id' => $ctx['season']['id'], 'paid_at' => '2026-11-20T13:00:00+07:00',
+            'payment_status' => 'unpaid', 'customer_name' => 'Pembeli', 'notes' => '', 'items' => [['id' => (string) Str::uuid(), 'harvest_item_id' => $item,
+                'quantity_kg' => '1', 'price_per_kg' => '30000']]]))->assertCreated();
+        $this->postJson('/api/v2/seasons/'.$ctx['season']['id'].'/close', $this->operation('seasons', ['reason' => 'Tutup'], 'close', $ctx['season']['id'], 1))
+            ->assertUnprocessable()->assertJsonPath('code', 'unpaid_sales');
+        $this->assertDatabaseHas('seasons', ['id' => $ctx['season']['id'], 'status' => 'open']);
+        $this->assertDatabaseCount('farm_season_archives', 0);
+    }
     public function test_close_check_lists_unfinished_and_unsold(): void
     {
         $this->fixture();

@@ -108,17 +108,17 @@
 ### Task 5: Tutup musim ditolak bila ada penjualan belum lunas
 
 **Files:**
-- Modify: `backend/app/Domain/Cultivation/FarmSeasonArchive.php` (`warnings()`), `backend/app/Domain/Cultivation/FarmSeasonService.php` (`close()`), `contracts/v2/openapi.json`
+- Modify: `backend/app/Domain/Cultivation/FarmSeasonArchive.php` (`closeCheck()` dan helper `unpaidSales()`, keputusan pengguna), `backend/app/Domain/Cultivation/FarmSeasonService.php` (`close()`), `contracts/v2/openapi.json`
 - Test: `backend/tests/Feature/FarmSeasonArchiveTest.php`
 
 **Interfaces:**
 - Produces: `close-check` `data.unpaid_sales: list<{sale_id: string, customer_name: string, paid_at: string ISO UTC, total_amount: string, down_payment: string|null}>` (penjualan `record_state active`, `payment_status unpaid`, `farm_season_id` musim itu, urut `paid_at`); `close` menolak 422 `code: unpaid_sales` dengan pesan persis Global Constraints dan `reasons: [{kind: 'unpaid_sales', count: N}]` (bentuk `reasons` mengikuti `DomainFailure` yang ada).
 
-- [ ] **Step 1: Tes gagal:** `test_close_check_lists_unpaid_sales` (satu unpaid DP + satu lunas → `unpaid_sales` berisi 1, nominal benar); `test_close_refused_while_sale_unpaid` (close → 422 `unpaid_sales`, pesan dengan `N = 1`, musim tetap `open`, tidak ada `farm_season_archives` baru); `test_close_succeeds_after_settlement` (lunasi → close 200, salinan memuat penjualan itu). Tes close lama tetap lulus.
-- [ ] **Step 2:** Jalankan `--filter FarmSeasonArchiveTest` → gagal.
-- [ ] **Step 3:** Tambah `unpaid_sales` di `warnings()`; di `close()` hitung yang sama sebelum `snapshot()` dan lempar `DomainFailure`. OpenAPI close-check dan galat close diperbarui; kontrak exit 0.
-- [ ] **Step 4:** `./scripts/test-backend.ps1` → semua lulus.
-- [ ] **Step 5:** Commit: "Tolak tutup musim selama ada penjualan belum lunas".
+- [x] **Step 1: Tes gagal:** `test_close_check_lists_unpaid_sales` (satu unpaid DP + satu lunas → `unpaid_sales` berisi 1, nominal benar); `test_close_refused_while_sale_unpaid` (close → 422 `unpaid_sales`, pesan dengan `N = 1`, musim tetap `open`, tidak ada `farm_season_archives` baru); `test_close_succeeds_after_settlement` (lunasi → close 200, salinan memuat penjualan itu). Tes close lama tetap lulus.
+- [x] **Step 2:** Jalankan `--filter FarmSeasonArchiveTest` → gagal.
+- [x] **Step 3:** Tambah `unpaid_sales` hanya di `closeCheck()` (helper bersama `unpaidSales()`, struktur `warnings()` tetap); di `close()` dan `mirrorLegacyStatus()` hitung yang sama sebelum `snapshot()` dan lempar `DomainFailure`. OpenAPI close-check dan galat close diperbarui; kontrak exit 0.
+- [x] **Step 4:** `./scripts/test-backend.ps1` → semua lulus.
+- [x] **Step 5:** Commit: "Tolak tutup musim selama ada penjualan belum lunas".
 
 ### Task 6: `/up` mengecek database
 

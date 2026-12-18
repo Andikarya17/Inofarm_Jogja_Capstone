@@ -21691,7 +21691,7 @@
       ],
       "post": {
         "operationId": "close_farm_season",
-        "summary": "Tutup musim kebun kapan saja, tanpa menolak sisa buah (pengelola). Galat 422: farm_season_closed. Menutup menulis salinan beku dan dapat membuat atau menautkan lembar biaya standar musim itu",
+        "summary": "Tutup musim kebun (pengelola). Sisa buah tidak memblokir. Galat 422: farm_season_closed atau unpaid_sales (reasons berisi kind unpaid_sales dan count). Menutup menulis salinan beku dan dapat membuat atau menautkan lembar biaya standar musim itu",
         "requestBody": {
           "required": true,
           "content": {
@@ -21958,7 +21958,7 @@
       ],
       "get": {
         "operationId": "farm_season_close_check",
-        "summary": "Peringatan sebelum menutup musim kebun: greenhouse belum selesai panen, sisa buah Layak, periode berjalan (pengelola). Hanya membaca",
+        "summary": "Peringatan sebelum menutup musim kebun: greenhouse belum selesai panen, sisa buah, periode berjalan, penjualan belum lunas (memblokir). Hanya membaca",
         "responses": {
           "200": {
             "description": "Berhasil; khusus pengelola.",
@@ -24382,7 +24382,7 @@
                       "minimum": 1
                     }
                   },
-                  "description": "in_use 409: jenis rujukan (nama tabel seperti activity_materials, sales, sale_lines, atau kode seperti running_group, last_member_of_farm_season, member_of_closed_farm_season, closed_farm_season) dan jumlahnya."
+                  "description": "unpaid_sales 422: kind unpaid_sales dan jumlah penjualan belum lunas. in_use 409: jenis rujukan (nama tabel seperti activity_materials, sales, sale_lines, atau kode seperti running_group, last_member_of_farm_season, member_of_closed_farm_season, closed_farm_season) dan jumlahnya."
                 }
               ]
             }
@@ -38237,6 +38237,108 @@
         },
         "description": "Peringatan sebelum menutup musim kebun. Hanya membaca; tidak membuat lembar biaya. Menutup tetap boleh walau ada peringatan."
       },
+      "FarmSeasonLiveCloseCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unfinished_greenhouses",
+          "unsold",
+          "running_periods",
+          "unpaid_sales"
+        ],
+        "properties": {
+          "unpaid_sales": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sale_id", "customer_name", "paid_at", "total_amount", "down_payment"],
+              "properties": {
+                "sale_id": {"type": "string", "format": "uuid"},
+                "customer_name": {"type": "string"},
+                "paid_at": {"type": "string", "format": "date-time"},
+                "total_amount": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}$"},
+                "down_payment": {"anyOf": [{"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}$"}, {"type": "null"}]}
+              }
+            }
+          },
+          "unfinished_greenhouses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "open_groups"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "open_groups": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "unsold": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name",
+                "saleable_kg"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "saleable_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+                },
+                "defective_kg": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+                  "description": "Kg Cacat yang belum terjual; saleable_kg tetap Layak. Greenhouse dengan sisa Cacat saja ikut tercantum. Tidak ada pada salinan beku sebelum 10 Desember 2026."
+                }
+              }
+            }
+          },
+          "running_periods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "greenhouse_id",
+                "name"
+              ],
+              "properties": {
+                "greenhouse_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "description": "Peringatan sebelum menutup musim kebun. Hanya membaca; tidak membuat lembar biaya. Penjualan belum lunas memblokir penutupan; peringatan lain tidak."
+      },
       "FarmSeasonCloseCheckOne": {
         "type": "object",
         "additionalProperties": false,
@@ -38245,7 +38347,7 @@
         ],
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/FarmSeasonCloseCheck"
+            "$ref": "#/components/schemas/FarmSeasonLiveCloseCheck"
           }
         }
       },
