@@ -47,12 +47,12 @@
 **Files:**
 - Modify: `backend/composer.json`, `backend/composer.lock`
 
-- [ ] **Step 1:** Audit awal: `php composer.phar audit --locked --no-dev --format=summary` (harapan 69 advisori, 10 high).
-- [ ] **Step 2:** `php composer.phar update laravel/framework guzzlehttp/guzzle "symfony/*" league/commonmark nesbot/carbon vlucas/phpdotenv --with-all-dependencies --no-interaction` di `backend/`. Bila constraint `composer.json` menahan patch, longgarkan hanya sampai minor yang sama.
-- [ ] **Step 3:** Tambah ke `require` di `composer.json`: `"ext-bcmath": "*"`, `"ext-zip": "*"`, `"ext-pdo_mysql": "*"`, `"ext-mbstring": "*"`, `"ext-fileinfo": "*"`; ubah `"php"` menjadi `"^8.4"` (lock sudah butuh ≥ 8.4.1). Jalankan `composer update --lock` lalu `composer validate --no-check-publish` dan `composer check-platform-reqs --lock --no-dev` → exit 0.
-- [ ] **Step 4:** `composer audit --locked --no-dev` → 0 high. Bila high tersisa dan hanya tertutup versi mayor: **berhenti, laporkan** ke pengguna dengan nama advisori dan alasannya.
-- [ ] **Step 5:** `./scripts/test-backend.ps1` → semua lulus, jumlah tes sama dengan baseline.
-- [ ] **Step 6:** Commit `backend/composer.json backend/composer.lock`: "Patch dependensi backend dan deklarasikan ekstensi PHP".
+- [x] **Step 1:** Audit awal: `php composer.phar audit --locked --no-dev --format=summary` (harapan 69 advisori, 10 high).
+- [x] **Step 2:** `php composer.phar update laravel/framework guzzlehttp/guzzle "symfony/*" league/commonmark nesbot/carbon vlucas/phpdotenv --with-all-dependencies --no-interaction` di `backend/`. Bila constraint `composer.json` menahan patch, longgarkan hanya sampai minor yang sama.
+- [x] **Step 3:** Tambah ke `require` di `composer.json`: `"ext-bcmath": "*"`, `"ext-zip": "*"`, `"ext-pdo_mysql": "*"`, `"ext-mbstring": "*"`, `"ext-fileinfo": "*"`; ubah `"php"` menjadi `"^8.4"` (lock sudah butuh ≥ 8.4.1). Jalankan `composer update --lock` lalu `composer validate --no-check-publish` dan `composer check-platform-reqs --lock --no-dev` → exit 0.
+- [x] **Step 4:** `composer audit --locked --no-dev` → 0 high. Bila high tersisa dan hanya tertutup versi mayor: **berhenti, laporkan** ke pengguna dengan nama advisori dan alasannya.
+- [x] **Step 5:** `./scripts/test-backend.ps1` → semua lulus, jumlah tes sama dengan baseline.
+- [x] **Step 6:** Commit `backend/composer.json backend/composer.lock`: "Patch dependensi backend dan deklarasikan ekstensi PHP".
 
 ### Task 3: Kolom `settled_at` dan aturan pelunasan di server
 
