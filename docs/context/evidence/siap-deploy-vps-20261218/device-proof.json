@@ -1,0 +1,69 @@
+{
+  "previous_sale": "e1f24ed3-e2d5-4f1c-924b-c9380ad64565",
+  "current_sale": "89491270-36e5-4ca2-abf5-9686ff2c82ad",
+  "before": [
+    {
+      "month": "2026-11",
+      "receipts": "12000.00",
+      "payments": "0.00",
+      "greenhouses": [
+        {
+          "greenhouse_id": "408508bd-0b5e-489d-ad73-a2f268e17f3e",
+          "greenhouse_name": "GH A uang 32f304",
+          "receipts": "12000.00",
+          "payments": "0.00",
+          "net": "12000.00"
+        }
+      ],
+      "net": "12000.00"
+    },
+    {
+      "month": "2026-12",
+      "receipts": "5000.00",
+      "payments": "0.00",
+      "greenhouses": [
+        {
+          "greenhouse_id": "408508bd-0b5e-489d-ad73-a2f268e17f3e",
+          "greenhouse_name": "GH A uang 32f304",
+          "receipts": "5000.00",
+          "payments": "0.00",
+          "net": "5000.00"
+        }
+      ],
+      "net": "5000.00"
+    }
+  ],
+  "after": [
+    {
+      "month": "2026-11",
+      "receipts": "12000.00",
+      "payments": "0.00",
+      "greenhouses": [
+        {
+          "greenhouse_id": "408508bd-0b5e-489d-ad73-a2f268e17f3e",
+          "greenhouse_name": "GH A uang 32f304",
+          "receipts": "12000.00",
+          "payments": "0.00",
+          "net": "12000.00"
+        }
+      ],
+      "net": "12000.00"
+    },
+    {
+      "month": "2026-12",
+      "receipts": "38000.00",
+      "payments": "0.00",
+      "greenhouses": [
+        {
+          "greenhouse_id": "408508bd-0b5e-489d-ad73-a2f268e17f3e",
+          "greenhouse_name": "GH A uang 32f304",
+          "receipts": "38000.00",
+          "payments": "0.00",
+          "net": "38000.00"
+        }
+      ],
+      "net": "38000.00"
+    }
+  ],
+  "closed": true
+}

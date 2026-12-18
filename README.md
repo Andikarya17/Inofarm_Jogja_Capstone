@@ -121,6 +121,8 @@ Cek dulu database mana yang akan disentuh (`DB_DATABASE` di `backend/.env`), lal
 php backend/artisan migrate:status --pending=1
 ```
 
+Migration 31 (`settled_at` untuk pelunasan penjualan) perlu diterapkan pemilik setelah PR siap deploy VPS disetujui. Backup database dan lampiran, jalankan migration, kemudian pasang APK baru.
+
 Kalau ada yang tertunda, **backup dulu** ke folder di luar repo, baru migrate:
 
 ```powershell

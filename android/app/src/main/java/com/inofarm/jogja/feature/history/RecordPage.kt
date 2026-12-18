@@ -125,7 +125,11 @@ internal object RecordFactsRows {
                 add(KvRow("Baris ${i + 1}", "$what, ${FarmFormat.kg(line.optString("quantity_kg"))} × ${FarmFormat.money(line.optString("price_per_kg"))}"))
             } else draft.items.forEachIndexed { i, line -> add(KvRow("Baris ${i + 1}", "${FarmFormat.number(line.quantity.replace(',', '.'))} kg × ${FarmFormat.money(line.price.replace(',', '.'))}")) }
             total?.let { add(KvRow("Total", FarmFormat.money(it))) }
-            if (draft.paid) method?.let { add(KvRow("Pembayaran", it)) }
+            if (draft.hasSettlement) {
+                draft.deposit()?.let { add(KvRow("DP", "${FarmFormat.money(it)} · ${FarmFormat.date(draft.date)}")) }
+                total?.let { add(KvRow("Pelunasan", "${FarmFormat.money(it - (draft.deposit() ?: BigDecimal.ZERO))} · ${FarmFormat.date(draft.settledDate)}")) }
+                method?.let { add(KvRow("Pembayaran", it)) }
+            } else if (draft.paid) method?.let { add(KvRow("Pembayaran", it)) }
             else {
                 draft.deposit()?.let { add(KvRow("DP", listOfNotNull(FarmFormat.money(it), method).joinToString(" · "))) }
                 total?.let { add(KvRow("Sisa pembayaran", FarmFormat.money(draft.balance(it) ?: it))) }

@@ -6,7 +6,7 @@ Baca seluruh dokumen ini dan bahan acuan sebelum mulai. Kerjakan **Tahap 1 saja 
 
 ## Bahan acuan yang harus dibaca
 
-Buka [laporan audit UX Astra](UX_NAVIGASI_PENGELOLA_ASTRA_20261213.md) dan tinjau [25 tangkapan layar aplikasi asli](evidence/ux-navigasi-pengelola-astra-20261213/) langsung dari folder proyek. Tautan relatif dihitung dari folder master prompt ini.
+Buka [laporan audit UX Astra](UX_NAVIGASI_PENGELOLA_ASTRA_20261213.md) dan tinjau 25 tangkapan layar aplikasi asli (`evidence/ux-navigasi-pengelola-astra-20261213/`; artefak lokal belum tersedia di repo) langsung dari folder proyek. Tautan relatif dihitung dari folder master prompt ini.
 
 **Path absolut Windows untuk laporan audit UX Astra**
 
@@ -26,31 +26,31 @@ Gunakan akses langsung ke proyek. Jika path absolut tidak terbaca, gunakan tauta
 
 | No. | Gambar | Yang perlu diperhatikan |
 |---|---|---|
-| 1 | [top.png](evidence/ux-navigasi-pengelola-astra-20261213/top.png) | Beranda dan pintasan utama |
-| 2 | [musim.png](evidence/ux-navigasi-pengelola-astra-20261213/musim.png) | Musim berjalan, umur dan GH yang belum ikut musim |
-| 3 | [gh.png](evidence/ux-navigasi-pengelola-astra-20261213/gh.png) | Detail GH1 dan umur terakhir |
-| 4 | [catat.png](evidence/ux-navigasi-pengelola-astra-20261213/catat.png) | Lembar Catat |
-| 5 | [kegiatan.png](evidence/ux-navigasi-pengelola-astra-20261213/kegiatan.png) | Form kegiatan dan input umur |
-| 6 | [valid2.png](evidence/ux-navigasi-pengelola-astra-20261213/valid2.png) | Petunjuk pengukuran dan validasi |
-| 7 | [uang.png](evidence/ux-navigasi-pengelola-astra-20261213/uang.png) | Pilihan Uang keluar |
-| 8 | [payment.png](evidence/ux-navigasi-pengelola-astra-20261213/payment.png) | Form pembayaran upah dan sewa |
-| 9 | [pilih.png](evidence/ux-navigasi-pengelola-astra-20261213/pilih.png) | Pemilih greenhouse untuk pembayaran |
-| 10 | [ringkas.png](evidence/ux-navigasi-pengelola-astra-20261213/ringkas.png) | Ringkasan belanja benih |
-| 11 | [buang.png](evidence/ux-navigasi-pengelola-astra-20261213/buang.png) | Dialog membuang isian |
-| 12 | [jual.png](evidence/ux-navigasi-pengelola-astra-20261213/jual.png) | Form penjualan saat stok kosong |
-| 13 | [ganti.png](evidence/ux-navigasi-pengelola-astra-20261213/ganti.png) | Pemilih musim penjualan |
-| 14 | [riwayat.png](evidence/ux-navigasi-pengelola-astra-20261213/riwayat.png) | Riwayat kegiatan |
-| 15 | [ru.png](evidence/ux-navigasi-pengelola-astra-20261213/ru.png) | Posisi chip saat memilih Pengukuran |
-| 16 | [rpanen.png](evidence/ux-navigasi-pengelola-astra-20261213/rpanen.png) | Riwayat panen dan rekap |
-| 17 | [rbiaya.png](evidence/ux-navigasi-pengelola-astra-20261213/rbiaya.png) | Riwayat biaya per GH |
-| 18 | [rekap.png](evidence/ux-navigasi-pengelola-astra-20261213/rekap.png) | Rekap panen tanpa target |
-| 19 | [uang1.png](evidence/ux-navigasi-pengelola-astra-20261213/uang1.png) | Keuangan dan biaya standar |
-| 20 | [uang5.png](evidence/ux-navigasi-pengelola-astra-20261213/uang5.png) | Pembayaran di bagian bawah Keuangan |
-| 21 | [kelola.png](evidence/ux-navigasi-pengelola-astra-20261213/kelola.png) | Daftar greenhouse dan Mulai semai |
-| 22 | [setting2.png](evidence/ux-navigasi-pengelola-astra-20261213/setting2.png) | Pengaturan greenhouse dan tindakan sensitif |
-| 23 | [cek1.png](evidence/ux-navigasi-pengelola-astra-20261213/cek1.png) | Pemeriksaan catatan pekerja |
-| 24 | [lapdet2.png](evidence/ux-navigasi-pengelola-astra-20261213/lapdet2.png) | Detail laporan dan tombol unduh |
-| 25 | [drawer.png](evidence/ux-navigasi-pengelola-astra-20261213/drawer.png) | Ikon aplikasi di laci Android |
+| 1 | top.png (`evidence/ux-navigasi-pengelola-astra-20261213/top.png`; artefak lokal belum tersedia di repo) | Beranda dan pintasan utama |
+| 2 | musim.png (`evidence/ux-navigasi-pengelola-astra-20261213/musim.png`; artefak lokal belum tersedia di repo) | Musim berjalan, umur dan GH yang belum ikut musim |
+| 3 | gh.png (`evidence/ux-navigasi-pengelola-astra-20261213/gh.png`; artefak lokal belum tersedia di repo) | Detail GH1 dan umur terakhir |
+| 4 | catat.png (`evidence/ux-navigasi-pengelola-astra-20261213/catat.png`; artefak lokal belum tersedia di repo) | Lembar Catat |
+| 5 | kegiatan.png (`evidence/ux-navigasi-pengelola-astra-20261213/kegiatan.png`; artefak lokal belum tersedia di repo) | Form kegiatan dan input umur |
+| 6 | valid2.png (`evidence/ux-navigasi-pengelola-astra-20261213/valid2.png`; artefak lokal belum tersedia di repo) | Petunjuk pengukuran dan validasi |
+| 7 | uang.png (`evidence/ux-navigasi-pengelola-astra-20261213/uang.png`; artefak lokal belum tersedia di repo) | Pilihan Uang keluar |
+| 8 | payment.png (`evidence/ux-navigasi-pengelola-astra-20261213/payment.png`; artefak lokal belum tersedia di repo) | Form pembayaran upah dan sewa |
+| 9 | pilih.png (`evidence/ux-navigasi-pengelola-astra-20261213/pilih.png`; artefak lokal belum tersedia di repo) | Pemilih greenhouse untuk pembayaran |
+| 10 | ringkas.png (`evidence/ux-navigasi-pengelola-astra-20261213/ringkas.png`; artefak lokal belum tersedia di repo) | Ringkasan belanja benih |
+| 11 | buang.png (`evidence/ux-navigasi-pengelola-astra-20261213/buang.png`; artefak lokal belum tersedia di repo) | Dialog membuang isian |
+| 12 | jual.png (`evidence/ux-navigasi-pengelola-astra-20261213/jual.png`; artefak lokal belum tersedia di repo) | Form penjualan saat stok kosong |
+| 13 | ganti.png (`evidence/ux-navigasi-pengelola-astra-20261213/ganti.png`; artefak lokal belum tersedia di repo) | Pemilih musim penjualan |
+| 14 | riwayat.png (`evidence/ux-navigasi-pengelola-astra-20261213/riwayat.png`; artefak lokal belum tersedia di repo) | Riwayat kegiatan |
+| 15 | ru.png (`evidence/ux-navigasi-pengelola-astra-20261213/ru.png`; artefak lokal belum tersedia di repo) | Posisi chip saat memilih Pengukuran |
+| 16 | rpanen.png (`evidence/ux-navigasi-pengelola-astra-20261213/rpanen.png`; artefak lokal belum tersedia di repo) | Riwayat panen dan rekap |
+| 17 | rbiaya.png (`evidence/ux-navigasi-pengelola-astra-20261213/rbiaya.png`; artefak lokal belum tersedia di repo) | Riwayat biaya per GH |
+| 18 | rekap.png (`evidence/ux-navigasi-pengelola-astra-20261213/rekap.png`; artefak lokal belum tersedia di repo) | Rekap panen tanpa target |
+| 19 | uang1.png (`evidence/ux-navigasi-pengelola-astra-20261213/uang1.png`; artefak lokal belum tersedia di repo) | Keuangan dan biaya standar |
+| 20 | uang5.png (`evidence/ux-navigasi-pengelola-astra-20261213/uang5.png`; artefak lokal belum tersedia di repo) | Pembayaran di bagian bawah Keuangan |
+| 21 | kelola.png (`evidence/ux-navigasi-pengelola-astra-20261213/kelola.png`; artefak lokal belum tersedia di repo) | Daftar greenhouse dan Mulai semai |
+| 22 | setting2.png (`evidence/ux-navigasi-pengelola-astra-20261213/setting2.png`; artefak lokal belum tersedia di repo) | Pengaturan greenhouse dan tindakan sensitif |
+| 23 | cek1.png (`evidence/ux-navigasi-pengelola-astra-20261213/cek1.png`; artefak lokal belum tersedia di repo) | Pemeriksaan catatan pekerja |
+| 24 | lapdet2.png (`evidence/ux-navigasi-pengelola-astra-20261213/lapdet2.png`; artefak lokal belum tersedia di repo) | Detail laporan dan tombol unduh |
+| 25 | drawer.png (`evidence/ux-navigasi-pengelola-astra-20261213/drawer.png`; artefak lokal belum tersedia di repo) | Ikon aplikasi di laci Android |
 
 Gunakan gambar untuk memahami fungsi, istilah, alur dan kesulitan pengguna. Anda bebas menentukan komposisi baru. Jangan menyalin kekurangan aplikasi lama atau mengikuti mockup Astra sebelumnya. Jika tersedia, gunakan proposal aplikasi untuk memahami kebutuhan bisnis. Bedakan temuan dari emulator, pembacaan kode, dugaan dan ide baru. Gunakan data simulasi di prototipe. Jangan membawa identitas akun, alamat email, atau data pribadi dari bahan acuan ke desain.
 

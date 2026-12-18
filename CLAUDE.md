@@ -1,5 +1,7 @@
 # Inofarm: konteks untuk Claude Code
 
+**Siap deploy VPS, 18–19 Desember 2026 (branch `siap-deploy-vps`):** dependensi backend dipatch, kas DP masuk pada tanggal transaksi dan sisa pada `settled_at`, penjualan tetap pada musim transaksi, tutup musim ditahan selama ada penjualan belum lunas, `/up` memeriksa MySQL, dan backup lampiran serta runbook diperbarui. Migration 31 wajib dijalankan pemilik setelah backup dan persetujuan PR; kemudian pasang APK baru. [Bukti verifikasi](docs/context/SIAP_DEPLOY_VPS_EVIDENCE_20261218.md).
+
 **Redesign pekerja (Botanical Premium), 16 Desember 2026:** Beranda yang disetujui menjadi dasar sembilan bagian di `redesign-pekerja-final`. Tema pekerja dipasang per layar lewat `WorkerBotanicalTheme`. Pada verifikasi lokal, PHPUnit 540 lulus, JVM 431 lulus, kontrak lulus, dan SQL membuktikan pengiriman ulang luring tepat sekali di `inofarm_test`. PR draft membawa hasil perbandingan enam layar pengelola, tangkapan layar pekerja, dan daftar pengujian yang masih terbuka. [Padanan dan bukti](docs/context/REDESIGN_PEKERJA_EVIDENCE_20261216.md).
 
 **Redesign tampilan pengelola (Botanical Premium), 13–16 Desember 2026 (branch `pengelola-lembar-catat`, di-merge ke main lewat PR #115 pada 16 Desember 2026):** semua 136 layar pengelola dan halaman Masuk (untuk semua peran) memakai Konsep A.

@@ -10,9 +10,9 @@ Sesi baru mulai dari [serah terima 17 November](HANDOFF_20261117.md): posisi `gi
 
 ## Audit visi pekerja, 10 November 2026
 
-Keputusan pengguna setelah audit: pekerja memilih greenhouse seperti pengelola, HSS/HST read-only, panen pekerja memerlukan verifikasi pengelola, dan pekerja boleh melihat progres target panen tanpa keuangan. [Master prompt pekerja](MASTER_PROMPT_WORKER_ALIGNMENT.md) serta [prompt mulai](RUN_WORKER_ALIGNMENT.md) mencakup empat perbaikan, review/progres panen, visual botani dan motion dengan antislop DURING + Impeccable. Status masih rencana, bukan perubahan runtime.
+Keputusan pengguna setelah audit: pekerja memilih greenhouse seperti pengelola, HSS/HST read-only, panen pekerja memerlukan verifikasi pengelola, dan pekerja boleh melihat progres target panen tanpa keuangan. Master prompt pekerja (`MASTER_PROMPT_WORKER_ALIGNMENT.md`; artefak lokal belum tersedia di repo) serta prompt mulai (`RUN_WORKER_ALIGNMENT.md`; artefak lokal belum tersedia di repo) mencakup empat perbaikan, review/progres panen, visual botani dan motion dengan antislop DURING + Impeccable. Status masih rencana, bukan perubahan runtime.
 
-[Audit fitur, akses dan UI pekerja](WORKER_VISION_AUDIT_20261110.md) mencocokkan kegiatan/HSS/HST/EC/PPM, panen dan larangan keuangan dengan source serta tes baru. Screenshot emulator memakai data sintetis. Temuan utama: kartu pengukuran pekerja dari cache lokal belum memfilter verifikasi invalid seperti pengelola. Audit ini tidak mengubah runtime atau kebijakan bisnis.
+Audit fitur, akses dan UI pekerja (`WORKER_VISION_AUDIT_20261110.md`; artefak lokal belum tersedia di repo) mencocokkan kegiatan/HSS/HST/EC/PPM, panen dan larangan keuangan dengan source serta tes baru. Screenshot emulator memakai data sintetis. Temuan utama: kartu pengukuran pekerja dari cache lokal belum memfilter verifikasi invalid seperti pengelola. Audit ini tidak mengubah runtime atau kebijakan bisnis.
 
 ## Status setelah remediasi10 November2026
 

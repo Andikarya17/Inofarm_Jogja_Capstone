@@ -375,6 +375,7 @@ final class FarmSeasonService
         $closedAt = CarbonImmutable::now('UTC')->startOfSecond();
         $archive = app(FarmSeasonArchive::class);
         // No sale can commit between this read and the member close: every mutation, sales included, runs in MutationLedger::run, which locks sync_state id=1 first.
+        $this->assertNoUnpaidSales($farm->id);
         $snapshot = $archive->snapshot($farm->id, $current, $closedAt, $op['payload']['notes']);
         // Depreciation is booked while the members are still open; it never enters the frozen copy's money.
         $depreciation = app(SeasonDepreciation::class)->onClose($current, $this->members($farm->id), $closedAt);
@@ -389,6 +390,14 @@ final class FarmSeasonService
             'audits' => $depreciation['audits']];
     }
 
+    private function assertNoUnpaidSales(string $farmId): void
+    {
+        $count = count(app(FarmSeasonArchive::class)->unpaidSales($farmId));
+        if ($count > 0) {
+            throw new DomainFailure('unpaid_sales', "Masih ada $count penjualan belum lunas di musim ini. Catat pelunasan, koreksi, atau batalkan dulu.", 422,
+                reasons: [['kind' => 'unpaid_sales', 'count' => $count]]);
+        }
+    }
     private function reopen(User $current, array $op): array
     {
         $farm = $this->lockedFarm($op);
@@ -532,6 +541,9 @@ final class FarmSeasonService
         $closed = $status === 'closed';
         $closedAt = CarbonImmutable::now('UTC')->startOfSecond();
         // No sale can commit between this read and the close: every mutation, sales included, runs in MutationLedger::run, which locks sync_state id=1 first.
+        if ($closed) {
+            $this->assertNoUnpaidSales($farm->id);
+        }
         $snapshot = $closed ? app(FarmSeasonArchive::class)->snapshot($farm->id, $actor, $closedAt, $notes) : null;
         DB::table('farm_seasons')->where('id', $farm->id)->update(['status' => $status, 'closed_at' => $closed ? $closedAt : null,
             'closed_by' => $closed ? $actor->id : null, 'version' => $farm->version + 1, 'updated_at' => now()]);

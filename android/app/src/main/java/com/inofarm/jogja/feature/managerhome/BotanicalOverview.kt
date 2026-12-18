@@ -225,7 +225,7 @@ internal fun HomeCash(cash: JSONObject, open: () -> Unit) {
                     Spacer(Modifier.height(6.dp))
                 }
             }
-            Text("Dari penjualan lunas dan pembayaran tercatat, ${first.dayOfMonth} sampai ${last.label()}.",
+            Text("Dari DP, pelunasan, dan pembayaran tercatat, ${first.dayOfMonth} sampai ${last.label()}.",
                 Modifier.padding(top = 8.dp, bottom = 2.dp), style = Type.caption, color = muted)
             Row(Modifier.heightIn(min = 44.dp).testTag("home-finance").clickable(role = Role.Button, onClick = open).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {

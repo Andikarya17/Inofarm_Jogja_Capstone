@@ -30,9 +30,17 @@ final class FarmSeasonArchive
         $this->access->manager($actor);
         DB::table('farm_seasons')->where('id', $farmSeasonId)->exists() || abort(404, 'Data tidak ditemukan.');
 
-        return $this->warnings($farmSeasonId, $this->harvest->build($actor, $farmSeasonId));
+        return [...$this->warnings($farmSeasonId, $this->harvest->build($actor, $farmSeasonId)), 'unpaid_sales' => $this->unpaidSales($farmSeasonId)];
     }
 
+    public function unpaidSales(string $farmSeasonId): array
+    {
+        return DB::table('sales')->where('farm_season_id', $farmSeasonId)->where('record_state', 'active')->where('payment_status', 'unpaid')
+            ->orderBy('paid_at')->orderBy('id')->get(['id', 'customer_name', 'paid_at', 'total_amount', 'down_payment'])
+            ->map(fn ($sale) => ['sale_id' => $sale->id, 'customer_name' => $sale->customer_name,
+                'paid_at' => CarbonImmutable::parse($sale->paid_at, 'UTC')->toISOString(), 'total_amount' => $sale->total_amount,
+                'down_payment' => $sale->down_payment])->all();
+    }
     private function warnings(string $farmSeasonId, array $harvest): array
     {
         $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')->where('seasons.farm_season_id', $farmSeasonId)

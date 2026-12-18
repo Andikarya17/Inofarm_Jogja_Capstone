@@ -1,0 +1,60 @@
+{
+    "sales": [
+        {
+            "id": "076d9fba-d2de-4869-aa99-769d26b9fdd3",
+            "greenhouse_id": "5abc4adb-1c68-40d1-965e-58455d451e46",
+            "season_id": "1347242d-660f-46d8-98b5-ab946dfbe185",
+            "farm_season_id": "fe0e8551-1f97-428a-92af-d93934a9018d",
+            "record_state": "active",
+            "total_amount": "30000.00",
+            "total_weight_kg": "3.000000",
+            "version": 2,
+            "payment_status": "paid",
+            "paid_at": "2026-11-25 06:00:00.000000",
+            "settled_at": "2026-12-18 17:33:00.000000",
+            "down_payment": "12000.00"
+        },
+        {
+            "id": "45595b7f-2151-4f9d-9e8d-1bcc38eec778",
+            "greenhouse_id": "5abc4adb-1c68-40d1-965e-58455d451e46",
+            "season_id": "1347242d-660f-46d8-98b5-ab946dfbe185",
+            "farm_season_id": "fe0e8551-1f97-428a-92af-d93934a9018d",
+            "record_state": "active",
+            "total_amount": "20000.00",
+            "total_weight_kg": "2.000000",
+            "version": 1,
+            "payment_status": "unpaid",
+            "paid_at": "2026-12-18 17:00:00.000000",
+            "settled_at": null,
+            "down_payment": "5000.00"
+        }
+    ],
+    "per_greenhouse": [
+        {
+            "greenhouse": 0,
+            "exact": "50000.000000000000",
+            "kg": "5.000000"
+        }
+    ],
+    "lines": [
+        {
+            "sale": "076d9fba-d2de-4869-aa99-769d26b9fdd3",
+            "greenhouse": 0,
+            "kg": "3.000000",
+            "price": "10000.000000"
+        },
+        {
+            "sale": "45595b7f-2151-4f9d-9e8d-1bcc38eec778",
+            "greenhouse": 0,
+            "kg": "2.000000",
+            "price": "10000.000000"
+        }
+    ],
+    "farm_status": "open",
+    "archive_count": 0,
+    "audit": [
+        "create",
+        "create",
+        "update"
+    ]
+}

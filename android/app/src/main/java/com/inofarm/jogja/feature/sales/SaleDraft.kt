@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -28,9 +29,13 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
     /** Reference number of a QRIS or transfer payment; optional, never set for cash. */
     val paymentReference:String="",
     /** Farm season of a new sale (Fase 4). Blank with a [seasonId] = a sale recorded before musim kebun, corrected as it was. */
-    val farmSeasonId:String="", val downPayment:String="") {
+    val farmSeasonId:String="", val downPayment:String="", val settledDate:String="", val settledTime:String="", val settling:Boolean=false) {
+    val hasSettlement get() = paid && (settling || settledDate.isNotBlank())
+    fun beginSettlement() = copy(paid = true, settling = true, paymentMethod = "", paymentReference = "",
+        settledDate = LocalDate.now(ManualTime.WIB).toString(), settledTime = LocalTime.now(ManualTime.WIB).format(DateTimeFormatter.ofPattern("HH:mm")))
+    fun settledAt() = ManualTime.encode(settledDate, settledTime)
     fun deposit(): BigDecimal? = downPayment.trim().replace(',', '.')
-        .takeIf { !paid && it.matches(Regex("[0-9]{1,18}([.][0-9]{1,2})?")) }
+        .takeIf { (!paid || hasSettlement) && it.matches(Regex("[0-9]{1,18}([.][0-9]{1,2})?")) }
         ?.toBigDecimal()?.setScale(2)?.takeIf { it.signum() > 0 }
     fun balance(total: BigDecimal): BigDecimal? = deposit()?.takeIf { it < total }?.let { total - it }
     val paymentLabel get() = if (paid) "Lunas" else if (downPayment.isBlank()) "Belum lunas" else "DP"
@@ -70,6 +75,14 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
             else if (total != null && balance(total) == null) put("down_payment", "DP harus kurang dari total. Pilih Lunas jika sudah dibayar penuh.")
             if (paymentMethod.isBlank()) put("payment_method", "Pilih metode pembayaran DP.")
         }
+        if (hasSettlement) {
+            val at = runCatching { settledAt() }.getOrNull()
+            if (at == null) put("settled_at", "Pilih tanggal dan jam pelunasan.")
+            else if (runCatching { OffsetDateTime.parse(at).isBefore(OffsetDateTime.parse(paidAt())) }.getOrDefault(false))
+                put("settled_at", "Tanggal pelunasan tidak boleh sebelum tanggal penjualan.")
+            else if (ManualTime.afterToday(at)) put("settled_at", "Tanggal pelunasan tidak boleh sesudah hari ini.")
+            if (paymentMethod.isBlank()) put("payment_method", "Pilih metode pelunasan.")
+        }
         if(paymentMethod.isNotBlank() && paymentMethod !in PAYMENT_METHODS) put("payment_method","Cara bayar tidak dikenal.")
         // Same rule as the server: a repeated key is fine only when every line carrying it is already on the sale (a backfilled
         // sale keeps one line per old harvest item). lockedSources holds the server line ids of a correction.
@@ -107,6 +120,10 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
                 if (paymentMethod.isNotBlank()) put("payment_method", paymentMethod)
                     .put("payment_reference", paymentReference.trim().takeIf { it.isNotBlank() && paymentMethod != "cash" } ?: JSONObject.NULL)
                 if (!paid) put("down_payment", requireNotNull(deposit()).toPlainString())
+                if (hasSettlement) {
+                    put("settled_at", settledAt())
+                    deposit()?.let { put("down_payment", it.toPlainString()) }
+                }
             }
             .apply {
                 if(hasCustomer()) put("customer_type",buyerType).put("customer",JSONObject().put("id",buyerId).put("type",buyerType).put("name",customer.trim())
@@ -117,7 +134,7 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
             }
     }
     fun localJson():JSONObject {
-        val form=JSONObject().put("season_id",seasonId).put("farm_season_id",farmSeasonId).put("date",date).put("time",time).put("paid",paid).put("down_payment",downPayment).put("customer_name",customer).put("notes",notes).put("reason",reason)
+        val form=JSONObject().put("season_id",seasonId).put("farm_season_id",farmSeasonId).put("date",date).put("time",time).put("paid",paid).put("down_payment",downPayment).put("settled_date",settledDate).put("settled_time",settledTime).put("settling",settling).put("customer_name",customer).put("notes",notes).put("reason",reason)
             .put("locked_season",lockedSeason).put("locked_sources",JSONArray(lockedSources.toList())).put("replace_validation_rejected",replaceValidationRejected)
             .put("buyer_type",buyerType).put("buyer_id",buyerId).put("buyer_whatsapp",buyerWhatsapp).put("buyer_existing",buyerExisting).put("payment_method",paymentMethod).put("payment_reference",paymentReference)
             .put("lines",JSONArray().also {rows -> items.forEach {rows.put(JSONObject().put("id",it.id).put("group_id",it.groupId).put("grade_id",it.gradeId).put("buyer_grade",it.buyerGrade).put("quantity",it.quantity).put("fruit_count",it.fruitCount).put("price",it.price).put("greenhouse_id",it.greenhouseId))}})
@@ -134,6 +151,8 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
         fun from(id:String,gh:String,body:JSONObject,base:Long?,stock:SaleStock=SaleStock.EMPTY)=fromLocal(id,gh,body,base,stock)
         fun fromLocal(id:String,gh:String,body:JSONObject,base:Long?,stock:SaleStock=SaleStock.EMPTY):SaleDraft {
             val local=body.optJSONObject("_local_form");val raw=local ?: body
+            val settlement = if (local != null) raw.optString("settled_date") to raw.optString("settled_time")
+                else if (body.isNull("settled_at")) "" to "" else ManualTime.decode(body.getString("settled_at"))
             val stamp=if(local!=null) raw.optString("date") to raw.optString("time") else ManualTime.decode(body.getString("paid_at"))
             // Server lines of a sale from before musim kebun carry no greenhouse: it is the sale's own (never the farm sentinel).
             // A local form keeps its lines as saved, so a draft round-trips unchanged.
@@ -148,7 +167,8 @@ data class SaleDraft(val id:String=UUID.randomUUID().toString(),val greenhouseId
                 downPayment=if(raw.isNull("down_payment")) "" else if(local!=null) raw.getString("down_payment") else com.inofarm.jogja.core.design.FarmFormat.input(raw.getString("down_payment")),
                 paymentReference=if(raw.isNull("payment_reference")) "" else raw.optString("payment_reference"),
                 paymentMethod=local?.optString("payment_method") ?: body.optString("payment_method").takeIf {!body.isNull("payment_method")}.orEmpty(),
-                farmSeasonId=raw.optString("farm_season_id").takeIf {!raw.isNull("farm_season_id")}.orEmpty())
+                farmSeasonId=raw.optString("farm_season_id").takeIf {!raw.isNull("farm_season_id")}.orEmpty(),
+                settledDate=settlement.first, settledTime=settlement.second, settling=local?.optBoolean("settling") == true)
         }
         private fun parseLines(raw:JSONObject,local:Boolean,stock:SaleStock):List<SaleLine> {
             fun rows(key:String)=raw.optJSONArray(key)?.let {a -> (0 until a.length()).map {a.getJSONObject(it)}}
