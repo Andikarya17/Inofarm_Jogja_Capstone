@@ -1,6 +1,6 @@
 # Rancangan backend rombak pencatatan (migration 22), 17 November 2026
 
-Status: **disetujui pengguna 17 November 2026** ("Setuju, mulai F0"), termasuk penyesuaian `FieldReports`. Implementasi F1 ada di branch `backend-record-per-greenhouse`; perbedaan dari rancangan dicatat di bagian akhir. Melengkapi [handoff](HANDOFF_RECORDING_REWORK_20261117.md); jawaban pengguna 17 November di bawah mengatasi K2/K4 handoff bila bertentangan.
+Status: **disetujui pengguna 17 November 2026** ("Setuju, mulai F0"), termasuk penyesuaian `FieldReports`. Implementasi F1 ada di branch `backend-record-per-greenhouse`; perbedaan dari rancangan dicatat di bagian akhir. Melengkapi handoff (`HANDOFF_RECORDING_REWORK_20261117.md`; artefak lokal belum tersedia di repo); jawaban pengguna 17 November di bawah mengatasi K2/K4 handoff bila bertentangan.
 
 ## Jawaban pengguna (17 November 2026)
 
