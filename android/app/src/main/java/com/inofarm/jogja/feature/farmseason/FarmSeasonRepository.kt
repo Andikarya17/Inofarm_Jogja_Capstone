@@ -28,7 +28,24 @@ data class CloseCheck(
     val unfinished: List<Pair<String, Int>>,
     val unsold: List<UnsoldStock>,
     val runningPeriods: List<String>,
-)
+    val unpaidSales: List<UnpaidSale> = emptyList(),
+) {
+    val canClose: Boolean get() = unpaidSales.isEmpty()
+
+    companion object {
+        fun from(data: JSONObject) = CloseCheck(
+            unfinished = data.optJSONArray("unfinished_greenhouses").objects().map { it.optString("name") to it.optInt("open_groups") },
+            unsold = data.optJSONArray("unsold").objects().map(UnsoldStock::from),
+            runningPeriods = data.optJSONArray("running_periods").objects().map { it.optString("name") },
+            unpaidSales = data.optJSONArray("unpaid_sales").objects().map { sale ->
+                UnpaidSale(sale.getString("sale_id"), sale.optString("customer_name"), sale.getString("paid_at"),
+                    BigDecimal(sale.getString("total_amount")), sale.optString("down_payment").takeUnless { sale.isNull("down_payment") }?.let(::BigDecimal))
+            },
+        )
+    }
+}
+
+data class UnpaidSale(val saleId: String, val customer: String, val date: String, val total: BigDecimal, val deposit: BigDecimal?)
 
 /**
  * Kg of one greenhouse not sold yet: Layak and Cacat, since Cacat is sold too (QA 10 Dec 2026, P2-3). [defective] is null
@@ -142,11 +159,7 @@ class FarmSeasonRepository(
     suspend fun closeCheck(session: FinanceSession, ticket: Long, id: String): CloseCheck = withContext(Dispatchers.IO) {
         check(session, ticket)
         val data = api.request(session.scope.server, session.token, "farm-seasons/${uuid(id)}/close-check").getJSONObject("data")
-        CloseCheck(
-            unfinished = data.optJSONArray("unfinished_greenhouses").objects().map { it.optString("name") to it.optInt("open_groups") },
-            unsold = data.optJSONArray("unsold").objects().map(UnsoldStock::from),
-            runningPeriods = data.optJSONArray("running_periods").objects().map { it.optString("name") },
-        )
+        CloseCheck.from(data)
     }
 
     suspend fun close(session: FinanceSession, ticket: Long, season: FarmSeason, notes: String?): FarmSeason =
@@ -241,7 +254,6 @@ class FarmSeasonRepository(
 
     private fun nullable(text: String?): Any = text?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL
 
-    private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else List(length()) { getJSONObject(it) }
 
     companion object {
         const val CACHE_SELECTION = "__farm_seasons__"
@@ -249,17 +261,24 @@ class FarmSeasonRepository(
     }
 }
 
+private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else List(length()) { getJSONObject(it) }
+
 /** Plain Indonesian text for the failures farm-season writes can return; other failures keep the server's message. */
 object FarmSeasonErrors {
     private fun code(failure: Throwable): String? = (failure as? FinanceApiFailure)?.code?.takeIf { it.isNotEmpty() }
 
     fun greenhouseConflict(failure: Throwable) = code(failure) == "greenhouse_in_open_season"
     fun nameTaken(failure: Throwable) = code(failure) == "farm_season_name_taken"
+    fun unpaidSales(failure: Throwable) = code(failure) == "unpaid_sales"
+    fun unpaidMessage(count: Int) = "Masih ada $count penjualan belum lunas di musim ini. Catat pelunasan, koreksi, atau batalkan dulu."
 
     fun message(failure: Throwable): String = when (code(failure)) {
         "greenhouse_in_open_season" -> "Ada greenhouse yang masih ikut musim lain yang berjalan. Tutup atau keluarkan dulu dari musim itu."
         "farm_season_name_taken" -> "Nama musim ini sudah dipakai. Pakai nama lain."
         "member_has_records" -> "Greenhouse ini sudah punya catatan di musim ini, jadi tidak bisa dikeluarkan."
+        "unpaid_sales" -> (failure as FinanceApiFailure).detail.optJSONArray("reasons").objects()
+            .firstOrNull { it.optString("kind") == "unpaid_sales" }?.optInt("count")?.takeIf { it > 0 }?.let(::unpaidMessage)
+            ?: failure.message.orEmpty()
         "farm_season_closed" -> "Musim ini sudah ditutup. Buka kembali dulu untuk mengubahnya."
         "already_member" -> "Greenhouse ini sudah ada di musim ini."
         "last_member" -> "Musim harus punya minimal satu greenhouse."

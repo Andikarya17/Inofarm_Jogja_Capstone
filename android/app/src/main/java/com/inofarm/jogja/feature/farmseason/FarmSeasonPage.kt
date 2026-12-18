@@ -53,7 +53,7 @@ private sealed interface Over {
     data class Edit(val reviewing: Boolean = false) : Over
     data object Join : Over
     data class Remove(val house: SeasonHouse) : Over
-    data class Close(val check: CloseCheck, val confirming: Boolean = false) : Over
+    data class Close(val check: CloseCheck, val confirming: Boolean = false, val serverBlocked: Boolean = false) : Over
     data object Reopen : Over
     data object Delete : Over
     /** A question the server or the season's state already answered with no. */
@@ -119,6 +119,17 @@ internal fun FarmSeasonPage(
             try { block() } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
                 if (isVersionConflict(failure)) { over = Over.None; notice = FarmSeasonErrors.message(failure); refresh++ }
+                else if (FarmSeasonErrors.unpaidSales(failure) && over is Over.Close) {
+                    val previous = over as Over.Close
+                    error = farmSeasonFailure(failure)
+                    over = previous.copy(confirming = false, serverBlocked = true)
+                    try {
+                        val latest = repository.closeCheck(session, ticket, seasonId)
+                        over = Over.Close(latest)
+                        if (latest.canClose) error = null
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* Keep the server rejection visible until this check can be reopened. */ }
+                }
                 else { error = farmSeasonFailure(failure); if (over == Over.None) notice = error; if (FarmSeasonErrors.greenhouseConflict(failure)) refresh++ }
             } finally { busy = false }
         }
@@ -143,7 +154,8 @@ internal fun FarmSeasonPage(
             }
             closing != null -> ClosePage(CloseText.lines(current, closing.check, pendingChecks, copiedFrom), listOf("Panen" to (split?.total?.let { FarmFormat.kg(it.toPlainString()) } ?: "Belum dimuat"),
                 "Penjualan lunas" to FarmFormat.money(current.salesAmount.toPlainString()), "Total biaya musim" to (overview?.totals(seasonId)?.let { it.tc?.let { tc -> FarmFormat.money(tc) } ?: "Belum lengkap" } ?: "Belum dimuat")),
-                closing.check.unfinished.isNotEmpty(), closeNotes, busy, error.takeIf { !closing.confirming }, { closeNotes = it }, onOpenRecap, ::dismiss) { open(closing.copy(confirming = true)) }
+                closing.check.unfinished.isNotEmpty(), closeNotes, busy, error.takeIf { !closing.confirming }, { closeNotes = it }, onOpenRecap, ::dismiss,
+                unpaidSales = closing.check.unpaidSales, closeBlocked = closing.serverBlocked) { if (closing.check.canClose && !closing.serverBlocked) open(closing.copy(confirming = true)) }
             else -> SeasonPage(SeasonPageView.of(current, split, others, copiedFrom?.let { "Salinan $it, perlu diperiksa" }, overview?.selected?.takeIf { it.farmSeasonId == seasonId }?.sales?.total?.count,
                 // The newest copy is in Laporan musim; the list here is for a season closed more than once.
                 archives.takeIf { it.size > 1 }.orEmpty().map { it.id to "Ditutup ${closedAtLabel(it.closedAt)}" }, runCatching { OffsetDateTime.parse(current.closedAt).atZoneSameInstant(WIB).toLocalDate() }.getOrNull(), today),

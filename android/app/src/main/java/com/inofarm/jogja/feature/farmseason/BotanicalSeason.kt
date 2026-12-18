@@ -171,14 +171,29 @@ internal object CloseText {
     }
 }
 
-/** Tutup musim (058): what is unfinished, the figures to be frozen and an optional note; nothing here blocks closing. */
+/** Tutup musim (058): unpaid sales block closing; the other warnings are recorded in the report. */
 @Composable
-internal fun ClosePage(lines: List<CloseLine>, figures: List<Pair<String, String>>, openHarvest: Boolean, notes: String, busy: Boolean, error: String?, edit: (String) -> Unit, recap: () -> Unit, cancel: () -> Unit, close: () -> Unit) {
+internal fun ClosePage(lines: List<CloseLine>, figures: List<Pair<String, String>>, openHarvest: Boolean, notes: String, busy: Boolean, error: String?, edit: (String) -> Unit, recap: () -> Unit, cancel: () -> Unit, unpaidSales: List<UnpaidSale> = emptyList(), closeBlocked: Boolean = false, close: () -> Unit) {
     val c = botanical
+    val canClose = unpaidSales.isEmpty() && !closeBlocked
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).testTag("farm-season-close-page").verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Text("Periksa dulu. Peringatan tidak menghalangi penutupan, tetapi dicatat di laporan.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), style = Type.note, color = c.muted)
-            error?.let { BotanicalBanner(it, BannerTone.Bad, Modifier.padding(bottom = 12.dp)) }
+            Text("Periksa dulu. Selain penjualan belum lunas, peringatan dicatat di laporan.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), style = Type.note, color = c.muted)
+            if (unpaidSales.isNotEmpty()) {
+                BotanicalBanner(FarmSeasonErrors.unpaidMessage(unpaidSales.size), BannerTone.Bad, Modifier.padding(bottom = 12.dp).testTag("farm-season-unpaid-reason"))
+                BotanicalFormCard(Modifier.padding(bottom = 12.dp).testTag("farm-season-unpaid-sales")) {
+                    Text("Penjualan belum lunas", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
+                    unpaidSales.forEachIndexed { index, sale ->
+                        if (index > 0) HorizontalDivider(color = c.outline)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(sale.customer.ifBlank { "Pembeli tidak dicatat" }, style = Type.action, color = c.ink)
+                            Text(FarmFormat.date(sale.date), style = Type.note, color = c.muted)
+                            BotanicalKv(listOf(KvRow("Total", FarmFormat.money(sale.total)), KvRow("DP", sale.deposit?.let(FarmFormat::money) ?: "Belum ada")))
+                        }
+                    }
+                }
+            }
+            error?.takeUnless { unpaidSales.isNotEmpty() && it == FarmSeasonErrors.unpaidMessage(unpaidSales.size) }?.let { BotanicalBanner(it, BannerTone.Bad, Modifier.padding(bottom = 12.dp)) }
             BotanicalPanel { lines.forEachIndexed { i, line ->
                 if (i > 0) HorizontalDivider(color = c.outline)
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -196,7 +211,7 @@ internal fun ClosePage(lines: List<CloseLine>, figures: List<Pair<String, String
         }
         BotanicalBottom {
             BotanicalButton("Batal", "farm-season-close-cancel", !busy, Modifier.weight(1f), outline = true, click = cancel)
-            BotanicalButton(if (busy) "Menutup…" else "Tutup musim", "farm-season-close-next", !busy, Modifier.weight(1.305f), danger = true, click = close)
+            BotanicalButton(if (busy) "Menutup…" else "Tutup musim", "farm-season-close-next", !busy && canClose, Modifier.weight(1.305f), danger = true, click = close)
         }
     }
 }

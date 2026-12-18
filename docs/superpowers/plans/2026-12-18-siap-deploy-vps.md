@@ -161,10 +161,10 @@
 - Consumes: `unpaid_sales` dan galat `unpaid_sales` (Task 5).
 - Produces: `CloseCheck.unpaidSales: List<UnpaidSale>`; `data class UnpaidSale(val saleId: String, val customer: String, val date: String, val total: BigDecimal, val deposit: BigDecimal?)`; `CloseCheck.canClose: Boolean = unpaidSales.isEmpty()`.
 
-- [ ] **Step 1: Tes gagal:** `parsesUnpaidSales` (JSON close-check → daftar dan `canClose false`); `missingFieldMeansNone` (server lama → kosong, `canClose true`).
-- [ ] **Step 2:** Implementasi parse.
-- [ ] **Step 3: Layar** (`$impeccable` + `$antislop`): bagian "Penjualan belum lunas" (pembeli, tanggal, total, DP) di atas tombol; tombol Tutup nonaktif dengan keterangan kalimat penolakan Global Constraints; galat server `unpaid_sales` dipetakan ke kalimat yang sama (bukan pesan generik).
-- [ ] **Step 4:** JVM penuh + lint → lulus. Commit: "Tutup musim menampilkan penjualan belum lunas dan menahan Tutup".
+- [x] **Step 1: Tes gagal:** `parsesUnpaidSales` (JSON close-check → daftar dan `canClose false`); `missingFieldMeansNone` (server lama → kosong, `canClose true`).
+- [x] **Step 2:** Implementasi parse.
+- [x] **Step 3: Layar** (`$impeccable` + `$antislop`): bagian "Penjualan belum lunas" (pembeli, tanggal, total, DP) di atas tombol; tombol Tutup nonaktif dengan keterangan kalimat penolakan Global Constraints; galat server `unpaid_sales` dipetakan ke kalimat yang sama (bukan pesan generik).
+- [x] **Step 4:** JVM penuh + lint → lulus. Commit: "Tutup musim menampilkan penjualan belum lunas dan menahan Tutup".
 
 ### Task 9: Backup lampiran dan runbook VPS
 
