@@ -106,13 +106,15 @@ $sales = DB::table('sales')->where('recorded_by', $manager->id)->where('farm_sea
 
 if ($mode === 'verify') {
     $out = ['sales' => DB::table('sales')->whereIn('id', $sales)->orderBy('created_at')->get(['id', 'greenhouse_id', 'season_id', 'farm_season_id', 'record_state',
-        'total_amount', 'total_weight_kg', 'version'])->map(fn ($s) => (array) $s)->all()];
+        'total_amount', 'total_weight_kg', 'version', 'payment_status', 'paid_at', 'settled_at', 'down_payment'])->map(fn ($s) => (array) $s)->all()];
     $out['per_greenhouse'] = DB::table('sale_lines')->whereIn('sale_id', $sales)->join('sales', 'sales.id', '=', 'sale_lines.sale_id')
         ->where('sales.record_state', 'active')->groupBy('sale_lines.greenhouse_id')
         ->select('sale_lines.greenhouse_id', DB::raw('SUM(sale_lines.exact_amount) as exact'), DB::raw('SUM(sale_lines.quantity_kg) as kg'))->get()
         ->map(fn ($r) => ['greenhouse' => array_search($r->greenhouse_id, $greenhouses, true), 'exact' => $r->exact, 'kg' => $r->kg])->all();
     $out['lines'] = DB::table('sale_lines')->whereIn('sale_id', $sales)->orderBy('sale_id')->get(['sale_id', 'greenhouse_id', 'quantity_kg', 'price_per_kg'])
         ->map(fn ($r) => ['sale' => $r->sale_id, 'greenhouse' => array_search($r->greenhouse_id, $greenhouses, true), 'kg' => $r->quantity_kg, 'price' => $r->price_per_kg])->all();
+    $out['farm_status'] = DB::table('farm_seasons')->where('id', $farmId)->value('status');
+    $out['archive_count'] = DB::table('farm_season_archives')->where('farm_season_id', $farmId)->count();
     $out['audit'] = DB::table('audit_logs')->where('entity_type', 'sale')->whereIn('entity_id', $sales)->orderBy('id')->pluck('action')->all();
     echo json_encode($out, JSON_PRETTY_PRINT).PHP_EOL;
     exit(0);

@@ -184,10 +184,10 @@
 - Create: `docs/context/SIAP_DEPLOY_VPS_EVIDENCE_20261218.md`
 - Modify: `CLAUDE.md` (satu paragraf di atas), `README.md` bagian "Setelah pull dari main" bila perlu menyebut migration 31
 
-- [ ] **Step 1:** Ulang semua: `composer audit --locked --no-dev` (0 high), `./scripts/test-backend.ps1`, JVM + lint, kontrak, context checker. Catat angka.
-- [ ] **Step 2: Emulator** `Inofarm_Botanical_API30` terhadap `php -S` + `inofarm_test`: buat penjualan DP tanggal bulan lalu → Beranda kas bulan lalu = DP; Catat pelunasan hari ini → kas bulan ini = sisa, kas bulan lalu tetap; detail menampilkan DP dan Pelunasan; tutup musim dengan satu penjualan belum lunas → Tutup nonaktif dan alasan terbaca; sesudah lunas → tutup berhasil. Bandingkan layar dengan SQL (`sales.paid_at`, `settled_at`, `down_payment`) dan CSV cash flow. Huruf 2,0 dan 360 dp untuk dua layar yang berubah. Matikan emulator.
-- [ ] **Step 3:** Tulis bukti (apa diuji, hasil, batas: belum VPS nyata, belum HP fisik, migration 31 belum diterapkan ke `inofarm_finance_local`) dan paragraf `CLAUDE.md`.
-- [ ] **Step 4:** Commit sisa perubahan task ini (`git status` bersih kecuali file yang sengaja tidak di-stage).
+- [x] **Step 1:** Ulang semua: `composer audit --locked --no-dev` (0 high), `./scripts/test-backend.ps1`, JVM + lint, kontrak, context checker. Catat angka.
+- [x] **Step 2: Emulator** `Inofarm_Botanical_API30` terhadap `php -S` + `inofarm_test`: buat penjualan DP tanggal bulan lalu → Beranda kas bulan lalu = DP; Catat pelunasan hari ini → kas bulan ini = sisa, kas bulan lalu tetap; detail menampilkan DP dan Pelunasan; tutup musim dengan satu penjualan belum lunas → Tutup nonaktif dan alasan terbaca; sesudah lunas → tutup berhasil. Bandingkan layar dengan SQL (`sales.paid_at`, `settled_at`, `down_payment`) dan CSV cash flow. Huruf 2,0 dan 360 dp untuk dua layar yang berubah. Matikan emulator.
+- [x] **Step 3:** Tulis bukti (apa diuji, hasil, batas: belum VPS nyata, belum HP fisik, migration 31 belum diterapkan ke `inofarm_finance_local`) dan paragraf `CLAUDE.md`.
+- [x] **Step 4:** Commit sisa perubahan task ini (`git status` bersih kecuali file yang sengaja tidak di-stage).
 - [ ] **Step 5:** `git fetch github`; bila `github/main` maju sejak Task 1, `git merge github/main` ke branch ini (tanpa rebase/force), selesaikan konflik, ulang tes backend + JVM.
 - [ ] **Step 6:** `git push -u github siap-deploy-vps`.
 - [ ] **Step 7:** `gh pr create --base main --head siap-deploy-vps` dengan judul "Siap deploy VPS: dependensi, kas DP, tutup musim, backup lampiran" dan isi: ringkasan per task, angka tes sebelum/sesudah, hasil emulator vs SQL, yang belum diuji, dan langkah pemilik sesudah merge (backup → `php artisan migrate` → pasang APK baru). Laporkan URL PR. **Jangan merge.**

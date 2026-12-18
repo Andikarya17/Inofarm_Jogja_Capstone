@@ -19952,7 +19952,7 @@
     "/reports/farm-feasibility": {
       "get": {
         "operationId": "farm_feasibility",
-        "summary": "Kelayakan kebun (pengelola): modal awal, arus kas per tahun dan NPV/IRR/PP/DPP seluruh kebun, dihitung langsung dari aset, penjualan lunas dan lembar biaya musim kebun. Tidak ada yang disimpan.",
+        "summary": "Kelayakan kebun (pengelola): modal awal, arus kas per tahun dan NPV/IRR/PP/DPP seluruh kebun, dihitung langsung dari aset, kas DP dan pelunasan penjualan, serta lembar biaya musim kebun. Tidak ada yang disimpan.",
         "parameters": [
           {
             "name": "base_date",

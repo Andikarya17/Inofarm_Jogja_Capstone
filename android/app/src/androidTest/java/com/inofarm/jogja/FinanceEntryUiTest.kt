@@ -1990,7 +1990,8 @@ class FinanceEntryUiTest {
         val data = financeReceipts.values.single { financeKinds[it.getString("entity_id")] == "sale" }.getJSONObject("data")
         assertEquals("paid", data.getString("payment_status"))
         assertEquals("transfer", data.getString("payment_method"))
-        assertFalse(data.has("down_payment"))
+        assertEquals("400000.00", data.getString("down_payment"))
+        assertTrue(data.has("settled_at"))
     }
 
     @Test fun depositSaleShowsBalanceAndMethod() {
