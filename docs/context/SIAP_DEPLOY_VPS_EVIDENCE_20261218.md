@@ -1,6 +1,6 @@
 # Bukti siap deploy VPS — 18–19 Desember 2026
 
-Branch `siap-deploy-vps` di worktree terpisah dari checkout pemilik. Basis Task 1 adalah `0c51cc73460ac708c345f014c24a9d48ae419330`, saat `main` sama dengan `github/main`. Scope satu VPS dan APK Android internal yang ditandatangani. Semua pengujian SQL memakai effective MySQL `inofarm_test`.
+Branch `siap-deploy-vps` di worktree terpisah dari checkout pemilik. [PR draft #118](https://github.com/Andikarya17/Inofarm_Jogja_Capstone/pull/118) dibuat setelah verifikasi; `github/main` belum maju saat fetch akhir. Basis Task 1 adalah `0c51cc73460ac708c345f014c24a9d48ae419330`, saat `main` sama dengan `github/main`. Scope satu VPS dan APK Android internal yang ditandatangani. Semua pengujian SQL memakai effective MySQL `inofarm_test`.
 
 ## Verifikasi otomatis
 
@@ -26,7 +26,7 @@ Composer validate dan check-platform-reqs lulus, tanpa kenaikan mayor. Pemeriksa
 | 7 | `30b41a09` | RED field belum ada; GREEN 4 tes; JVM 439 |
 | 8 | `2e2a6550` | RED parser belum ada; GREEN 3 tes; JVM 442 |
 | 9 | `36b0c798` | Backup lampiran dan runbook, context lulus |
-| 10 | Commit dokumen ini | Verifikasi akhir dan uji perangkat |
+| 10 | `08c4a5f5` | Verifikasi akhir dan uji perangkat |
 
 Task 5 memakai helper `unpaidSales()` di `closeCheck()`, `close()` dan jalur penutupan legacy. Pengguna menyetujui penyimpangan dari penempatan awal di `warnings()` karena fungsi tersebut juga dipakai untuk struktur salinan beku. Tes lama `FarmSeasonArchiveTest` dan `FarmSeasonClosingReportTest` untuk struktur/hash lulus tanpa perubahan pada assertion lama. Angka penjualan musim dan kontrak salinan beku dipertahankan.
 
