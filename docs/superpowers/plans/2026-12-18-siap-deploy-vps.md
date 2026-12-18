@@ -126,9 +126,9 @@
 - Modify: `backend/app/Providers/AppServiceProvider.php` (atau tempat listener terdaftar di proyek)
 - Test: `backend/tests/Feature/HealthTest.php` (baru)
 
-- [ ] **Step 1: Tes gagal:** `test_up_reports_database_failure`: ganti koneksi default ke host tak terjangkau di config tes (tanpa menyentuh `inofarm_test`), `GET /up` → 500; dengan koneksi normal → 200.
-- [ ] **Step 2:** Daftarkan listener `Illuminate\Foundation\Events\DiagnosingHealth` yang menjalankan `DB::select('select 1')` (biarkan exception naik).
-- [ ] **Step 3:** Tes lulus; suite penuh lulus. Commit: "Health /up ikut mengecek database".
+- [x] **Step 1: Tes gagal:** `test_up_reports_database_failure`: ganti koneksi default ke host tak terjangkau di config tes (tanpa menyentuh `inofarm_test`), `GET /up` → 500; dengan koneksi normal → 200.
+- [x] **Step 2:** Daftarkan listener `Illuminate\Foundation\Events\DiagnosingHealth` yang menjalankan `DB::select('select 1')` (biarkan exception naik).
+- [x] **Step 3:** Tes lulus; suite penuh lulus. Commit: "Health /up ikut mengecek database".
 
 ### Task 7: Android — pelunasan menyimpan DP dan tanggal transaksi
 
