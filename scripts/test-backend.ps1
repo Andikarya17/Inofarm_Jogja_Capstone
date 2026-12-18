@@ -8,6 +8,6 @@ try {
     & $phpPath vendor/phpunit/phpunit/phpunit tests/Unit/TestDatabaseGuardTest.php --testdox
     if ($LASTEXITCODE -ne 0) { throw 'Isolated database guard tests failed; database tests were not started' }
     if ($GuardOnly) { return }
-    & $phpPath vendor/phpunit/phpunit/phpunit --testdox
+    & $phpPath vendor/phpunit/phpunit/phpunit --testdox @args
     if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed' }
 } finally { Pop-Location }

@@ -1,6 +1,6 @@
 # FIN10 sales
 
-Migration 30 adds optional decimal string down_payment (20,2). Android offers Lunas (paid) and DP (unpaid with 0 < down_payment < rounded total_amount and payment_method cash, transfer or qris). The balance is total_amount minus down_payment. Older unpaid records without DP retain null amount and method. Active sales reserve stock immediately. Reports count the full amount once paid. To settle, update the same sale to paid with the payment time and method, omitting down_payment. The previous amount and method remain in audit history. While unpaid, paid_at records sale time.
+Migration 30 adds optional decimal string down_payment (20,2). Migration 31 adds nullable settled_at, the UTC settlement time. Active sales reserve stock immediately. Season sales count the full amount once paid. Cash counts DP at paid_at (transaction time) and any paid balance at settled_at, or paid_at for a directly paid sale. To settle, update the same sale to paid with settled_at and the latest payment method; paid_at and the stored DP are retained. Older clients may supply the settlement time in paid_at without settled_at. Corrections retain settled_at and DP when omitted; reversing settlement clears settled_at and retains DP. Previous payment methods remain in audit history.
 
 ## Original contract
 

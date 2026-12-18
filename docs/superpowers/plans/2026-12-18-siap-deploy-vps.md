@@ -64,19 +64,19 @@
 **Interfaces:**
 - Produces: kolom `sales.settled_at DATETIME(6) NULL` (UTC); field respons/feed `settled_at` (ISO-8601 UTC atau `null`); payload opsional `settled_at` format `Y-m-d\TH:i:sP`.
 
-- [ ] **Step 1: Tes gagal.** Di `FinanceSaleTest`:
+- [x] **Step 1: Tes gagal.** Di `FinanceSaleTest`:
   - Ubah `test_deposit_must_leave_a_balance_and_have_a_method` yang sekarang mengharapkan `data.down_payment` null sesudah pelunasan (baris ±41–43): kini `assertJsonPath('data.down_payment', '12000.00')`, `data.paid_at` tetap `2026-10-30T02:00:00.000000Z` (sesuaikan format respons yang ada), `data.settled_at` = waktu yang dikirim.
   - `test_settlement_keeps_transaction_date_and_deposit`: buat penjualan unpaid DP `12000` metode `qris` `paid_at 2026-10-30T09:00:00+07:00`; PATCH paid dengan `settled_at 2026-11-05T10:00:00+07:00`, `payment_method transfer` → 200, DB `paid_at` tetap 30 Okt, `down_payment 12000.00`, `settled_at 2026-11-05 03:00:00`.
   - `test_old_client_settlement_moves_sent_date_to_settled_at` (Review Focus 1): PATCH paid tanpa `settled_at` dan tanpa `down_payment`, `paid_at 2026-11-05T10:00:00+07:00` → DB `paid_at` 30 Okt, `settled_at` 5 Nov, DP 12000.
   - `test_settled_at_bounds`: `settled_at` sebelum `paid_at` → 422 `field_errors.settled_at`; sesudah hari ini WIB → 422 (pakai `travelTo`).
   - `test_unsettle_clears_settled_at_keeps_deposit`: lunas → belum lunas → `settled_at` null, DP tetap.
   - `test_new_paid_sale_has_no_settled_at`: penjualan langsung lunas → `settled_at` null; kirim `settled_at` pada create → 422.
-- [ ] **Step 2:** `./scripts/test-backend.ps1 --filter FinanceSaleTest` → gagal karena kolom/field belum ada.
-- [ ] **Step 3: Migration 31.** `up()`: `ALTER TABLE sales ADD settled_at DATETIME(6) NULL`, `DROP CHECK sale_down_payment`, tambah `sale_down_payment` baru: `down_payment IS NULL OR (down_payment > 0 AND down_payment < total_amount AND payment_method IS NOT NULL AND (payment_status = 'unpaid' OR settled_at IS NOT NULL))`, tambah `sale_settled_at CHECK (settled_at IS NULL OR payment_status = 'paid')`. `down()` menolak (`RuntimeException('Masih ada riwayat pelunasan.')`) bila ada `settled_at` terisi, lalu kembalikan CHECK lama dan drop kolom.
-- [ ] **Step 4: SaleService.** Pada update dengan baris tersimpan `unpaid` → payload `paid`: `paid_at` = baris tersimpan, `down_payment` = baris tersimpan, `settled_at` = payload `settled_at` ?? payload `paid_at`. Pada update baris `paid` dengan `settled_at`: pertahankan `settled_at`/DP bila tidak dikirim. Pada `paid` → `unpaid`: `settled_at` null, DP dipertahankan. Validasi DP yang sekarang (`invalid_down_payment`) mengikuti CHECK baru. Respons/feed menyertakan `settled_at`. Controller: `'settled_at' => 'sometimes|nullable|date_format:Y-m-d\TH:i:sP'`; batas tanggal (≥ `paid_at`, ≤ hari ini WIB) sebagai `ValidationException` 422 di service seperti `SpendService::validateDate`.
-- [ ] **Step 5:** OpenAPI: `settled_at` (string date-time, nullable, tidak wajib) di schema sale request dan response. `check-finance-contracts.py` → exit 0.
-- [ ] **Step 6:** Jalankan migration hanya di `inofarm_test` lewat runner tes; `./scripts/test-backend.ps1` → semua lulus.
-- [ ] **Step 7:** Commit: "Simpan tanggal pelunasan dan pertahankan DP penjualan".
+- [x] **Step 2:** `./scripts/test-backend.ps1 --filter FinanceSaleTest` → gagal karena kolom/field belum ada.
+- [x] **Step 3: Migration 31.** `up()`: `ALTER TABLE sales ADD settled_at DATETIME(6) NULL`, `DROP CHECK sale_down_payment`, tambah `sale_down_payment` baru: `down_payment IS NULL OR (down_payment > 0 AND down_payment < total_amount AND payment_method IS NOT NULL AND (payment_status = 'unpaid' OR settled_at IS NOT NULL))`, tambah `sale_settled_at CHECK (settled_at IS NULL OR payment_status = 'paid')`. `down()` menolak (`RuntimeException('Masih ada riwayat pelunasan.')`) bila ada `settled_at` terisi, lalu kembalikan CHECK lama dan drop kolom.
+- [x] **Step 4: SaleService.** Pada update dengan baris tersimpan `unpaid` → payload `paid`: `paid_at` = baris tersimpan, `down_payment` = baris tersimpan, `settled_at` = payload `settled_at` ?? payload `paid_at`. Pada update baris `paid` dengan `settled_at`: pertahankan `settled_at`/DP bila tidak dikirim. Pada `paid` → `unpaid`: `settled_at` null, DP dipertahankan. Validasi DP yang sekarang (`invalid_down_payment`) mengikuti CHECK baru. Respons/feed menyertakan `settled_at`. Controller: `'settled_at' => 'sometimes|nullable|date_format:Y-m-d\TH:i:sP'`; batas tanggal (≥ `paid_at`, ≤ hari ini WIB) sebagai `ValidationException` 422 di service seperti `SpendService::validateDate`.
+- [x] **Step 5:** OpenAPI: `settled_at` (string date-time, nullable, tidak wajib) di schema sale request dan response. `check-finance-contracts.py` → exit 0.
+- [x] **Step 6:** Jalankan migration hanya di `inofarm_test` lewat runner tes; `./scripts/test-backend.ps1` → semua lulus.
+- [x] **Step 7:** Commit: "Simpan tanggal pelunasan dan pertahankan DP penjualan".
 
 ### Task 4: Aturan kas `SaleCash` di Beranda, cash flow, dan Kelayakan kebun
 

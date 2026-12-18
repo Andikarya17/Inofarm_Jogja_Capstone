@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class SaleService
 {
@@ -34,6 +35,7 @@ final class SaleService
         $data['farm_season_name'] = $row->farm_season_id === null ? null : DB::table('farm_seasons')->where('id', $row->farm_season_id)->value('name');
         $greenhouses = DB::table('greenhouses')->whereIn('id', DB::table('sale_lines')->where('sale_id', $row->id)->select('greenhouse_id'))->pluck('name', 'id');
         foreach (['paid_at', 'created_at', 'updated_at'] as $key) {$data[$key] = CarbonImmutable::parse($data[$key], 'UTC')->toISOString();}
+        $data['settled_at'] = ($row->settled_at ?? null) === null ? null : CarbonImmutable::parse($row->settled_at, 'UTC')->toISOString();
         $data['items'] = DB::table('sale_items')->where('sale_id', $row->id)->where('active', true)->orderBy('id')->get()->map(fn ($line) => [...(array) $line, 'active' => (bool) $line->active])->all();
         $allocations = DB::table('sale_items as si')->join('harvests as h', 'h.id', '=', 'si.harvest_id')->where('si.sale_id', $row->id)->where('si.active', true)
             ->orderBy('h.occurred_at')->orderBy('h.id')->orderBy('si.harvest_item_id')->select('si.sale_line_id', 'si.harvest_item_id', 'si.harvest_id', 'si.quantity_kg')->get()->groupBy('sale_line_id');
@@ -119,8 +121,28 @@ final class SaleService
                     $data[$key] = array_key_exists($key, $p) ? $p[$key] : ($row->$key ?? null);
                 }
                 $unpaid = $data['payment_status'] === 'unpaid';
-                $dp = $p['down_payment'] ?? ($unpaid ? ($row->down_payment ?? null) : null);
-                if ($dp !== null && (!$unpaid || !$data['payment_method'] || bccomp($dp, '0', 2) <= 0 || bccomp($dp, $quote['total_amount'], 2) >= 0)) {
+                $settling = $row && $row->payment_status === 'unpaid' && !$unpaid;
+                if (isset($p['settled_at']) && !$settling && !($row && $row->settled_at !== null)) {
+                    throw ValidationException::withMessages(['settled_at' => 'Tanggal pelunasan hanya untuk penjualan yang sudah dicatat.']);
+                }
+                if ($settling) {
+                    $data['paid_at'] = $row->paid_at;
+                }
+                $settled = $settling ? ($p['settled_at'] ?? $p['paid_at']) : ($p['settled_at'] ?? ($row->settled_at ?? null));
+                $data['settled_at'] = null;
+                if (!$unpaid && $settled !== null) {
+                    $at = CarbonImmutable::parse($settled, 'UTC');
+                    if ($at->lt(CarbonImmutable::parse($data['paid_at'], 'UTC'))) {
+                        throw ValidationException::withMessages(['settled_at' => 'Tanggal pelunasan tidak boleh sebelum tanggal penjualan.']);
+                    }
+                    if ($at->setTimezone('Asia/Jakarta')->toDateString() > CarbonImmutable::now('Asia/Jakarta')->toDateString()) {
+                        throw ValidationException::withMessages(['settled_at' => 'Tanggal pelunasan tidak boleh sesudah hari ini.']);
+                    }
+                    $data['settled_at'] = $at->utc()->format('Y-m-d H:i:s.u');
+                }
+                $dp = $settling || ($row && $row->payment_status === 'paid' && $unpaid)
+                    ? $row->down_payment : ($p['down_payment'] ?? (($unpaid || $data['settled_at'] !== null) ? ($row->down_payment ?? null) : null));
+                if ($dp !== null && ((!$unpaid && $data['settled_at'] === null) || !$data['payment_method'] || bccomp($dp, '0', 2) <= 0 || bccomp($dp, $quote['total_amount'], 2) >= 0)) {
                     throw new DomainFailure('invalid_down_payment', 'Pilih metode bayar dan isi DP lebih dari nol serta kurang dari total penjualan.');
                 }
                 $data['down_payment'] = $dp;

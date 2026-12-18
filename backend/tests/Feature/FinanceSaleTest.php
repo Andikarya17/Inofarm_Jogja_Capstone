@@ -38,12 +38,72 @@ class FinanceSaleTest extends FinanceTestCase
         $this->postJson('/api/v2/sales', $op)->assertCreated()->assertJsonPath('data.down_payment', '12000.00')
             ->assertJsonPath('data.payment_method', 'qris');
         unset($op['payload']['down_payment']);
-        $update = $this->operation('sale', [...$op['payload'], 'payment_status' => 'paid', 'payment_method' => 'transfer', 'reason' => 'Pelunasan'], 'update', $op['entity_id'], 1);
-        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $update)->assertOk()->assertJsonPath('data.down_payment', null)
+        $update = $this->operation('sale', [...$op['payload'], 'payment_status' => 'paid', 'payment_method' => 'transfer', 'paid_at' => '2026-11-05T10:00:00+07:00', 'reason' => 'Pelunasan'], 'update', $op['entity_id'], 1);
+        $this->patchJson('/api/v2/sales/'.$op['entity_id'], $update)->assertOk()->assertJsonPath('data.down_payment', '12000.00')
+            ->assertJsonPath('data.paid_at', '2026-10-30T02:00:00.000000Z')->assertJsonPath('data.settled_at', '2026-11-05T03:00:00.000000Z')
             ->assertJsonPath('data.payment_method', 'transfer');
         $this->assertDatabaseHas('harvest_items', ['id' => $ctx['source'], 'sold_weight_kg' => '3.000000']);
     }
 
+    private function depositSale(): array
+    {
+        $ctx = $this->prepared();
+        $op = $this->sale($ctx);
+        $op['payload'] = [...$op['payload'], 'payment_status' => 'unpaid', 'payment_method' => 'qris', 'down_payment' => '12000'];
+        $this->postJson('/api/v2/sales', $op)->assertCreated();
+        unset($op['payload']['down_payment']);
+        return $op;
+    }
+
+    private function changePayment(array $sale, array $changes, int $version = 1)
+    {
+        return $this->patchJson('/api/v2/sales/'.$sale['entity_id'], $this->operation('sale',
+            [...$sale['payload'], 'payment_status' => 'paid', 'payment_method' => 'transfer', 'reason' => 'Pelunasan', ...$changes],
+            'update', $sale['entity_id'], $version));
+    }
+
+    public function test_settlement_keeps_transaction_date_and_deposit(): void
+    {
+        $sale = $this->depositSale();
+        $this->changePayment($sale, ['settled_at' => '2026-11-05T10:00:00+07:00'])->assertOk()
+            ->assertJsonPath('data.paid_at', '2026-10-30T02:00:00.000000Z')
+            ->assertJsonPath('data.down_payment', '12000.00')->assertJsonPath('data.settled_at', '2026-11-05T03:00:00.000000Z');
+        $this->assertDatabaseHas('sales', ['id' => $sale['entity_id'], 'paid_at' => '2026-10-30 02:00:00', 'down_payment' => '12000.00', 'settled_at' => '2026-11-05 03:00:00']);
+    }
+
+    public function test_old_client_settlement_moves_sent_date_to_settled_at(): void
+    {
+        $sale = $this->depositSale();
+        $this->changePayment($sale, ['paid_at' => '2026-11-05T10:00:00+07:00'])->assertOk();
+        $this->assertDatabaseHas('sales', ['id' => $sale['entity_id'], 'paid_at' => '2026-10-30 02:00:00', 'down_payment' => '12000.00', 'settled_at' => '2026-11-05 03:00:00']);
+    }
+
+    public function test_settled_at_bounds(): void
+    {
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-05T12:00:00+07:00'));
+        $sale = $this->depositSale();
+        foreach (['2026-10-29T10:00:00+07:00', '2026-11-06T00:00:00+07:00'] as $at) {
+            $this->changePayment($sale, ['settled_at' => $at])->assertUnprocessable()->assertJsonStructure(['field_errors' => ['settled_at']]);
+        }
+    }
+
+    public function test_unsettle_clears_settled_at_keeps_deposit(): void
+    {
+        $sale = $this->depositSale();
+        $this->changePayment($sale, ['settled_at' => '2026-11-05T10:00:00+07:00'])->assertOk();
+        $this->changePayment($sale, ['payment_status' => 'unpaid'], 2)->assertOk()
+            ->assertJsonPath('data.settled_at', null)->assertJsonPath('data.down_payment', '12000.00');
+    }
+
+    public function test_new_paid_sale_has_no_settled_at(): void
+    {
+        $ctx = $this->prepared();
+        $op = $this->sale($ctx, '1');
+        $this->postJson('/api/v2/sales', $op)->assertCreated()->assertJsonStructure(['data' => ['settled_at']])->assertJsonPath('data.settled_at', null);
+        $op = $this->sale($ctx, '1');
+        $op['payload']['settled_at'] = '2026-11-05T10:00:00+07:00';
+        $this->postJson('/api/v2/sales', $op)->assertUnprocessable();
+    }
     public function test_unpaid_sale_reserves_stock_once_until_settled(): void
     {
         $ctx = $this->prepared();

@@ -163,6 +163,7 @@
             "$ref": "#/$defs/legacyItem"
           }
         },
+        "settled_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
         "down_payment": {"type": "string", "pattern": "^[0-9]{1,18}(\\.[0-9]{1,2})?$"},
         "payment_method": {
           "anyOf": [
@@ -304,6 +305,7 @@
           "maxLength": 1000,
           "pattern": "\\S"
         },
+        "settled_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
         "down_payment": {"type": "string", "pattern": "^[0-9]{1,18}(\\.[0-9]{1,2})?$"},
         "payment_method": {
           "anyOf": [

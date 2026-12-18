@@ -26702,6 +26702,7 @@
           "rounding": {
             "const": "HALF_UP_TRANSACTION"
           },
+          "settled_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
           "down_payment": {
             "anyOf": [
               {"type": "string", "pattern": "^[0-9]{1,18}(\\.[0-9]{1,2})?$"},
