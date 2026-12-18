@@ -91,7 +91,7 @@
   - `SaleCash::parts(Builder $sales, CarbonImmutable $from, CarbonImmutable $until): Collection` — `$sales` sudah disempitkan pemanggil pada cakupan (GH/musim, `counted`) **tanpa** filter `payment_status`/tanggal; mengembalikan baris `{sale_id: string, at: CarbonImmutable (UTC), amount: string(2dp)}` untuk potongan aktif yang `at` ∈ [from, until): DP di `paid_at` (bila `down_payment` tidak null), dan untuk `paid`: `total_amount − COALESCE(down_payment,0)` di `COALESCE(settled_at, paid_at)`. Hanya `record_state = 'active'`.
   - `SaleCash::byGreenhouse(Collection $parts): array<string greenhouse_id, string amount>` — tiap potongan dibagi menurut `SUM(sale_lines.exact_amount)` aktif per GH ÷ `total_amount`, dibulatkan per GH per potongan dengan `SaleShares::round`; penjualan satu GH mendapat potongan utuh.
 
-- [ ] **Step 1: Tes gagal** di `SaleCashTest` (pakai helper `prepared()`/`sale()` seperti `FinanceSaleTest`; total 30000, DP 12000, `paid_at` 2026-10-30, pelunasan 2026-11-05):
+- [x] **Step 1: Tes gagal** di `SaleCashTest` (pakai helper `prepared()`/`sale()` seperti `FinanceSaleTest`; total 30000, DP 12000, `paid_at` 2026-10-30, pelunasan 2026-11-05):
   - `test_cash_flow_splits_deposit_and_settlement_by_month`: `GET reports/cash-flow?from=2026-10&until=2026-11` → Okt `receipts 12000.00`, Nov `18000.00`; sebelum pelunasan: Okt 12000.00, Nov 0.00.
   - `test_manager_home_cash_month_counts_deposit` (`travelTo 2026-10-31`): `manager-home` → `cash.receipts.amount 12000.00`, `records 1`; `travelTo 2026-11-20` sesudah pelunasan → `18000.00`.
   - `test_paid_sale_without_deposit_counts_on_transaction_date`: penjualan lunas langsung → utuh di bulannya; penjualan unpaid tanpa DP lalu lunas 5 Nov → utuh di Nov.
@@ -99,11 +99,11 @@
   - `test_cancelled_sale_with_deposit_has_no_cash` (Review Focus 4).
   - `test_cross_greenhouse_deposit_shares_sum_to_farm` (Review Focus 3): penjualan lintas dua GH (pola `FarmSeasonSaleTest`), DP 10000.01 → jumlah per GH − angka kebun ≤ 0.01 per GH.
   - `test_feasibility_year_uses_cash_dates`: DP Des 2026, pelunasan Jan 2027 → tahun 2026 menerima DP, 2027 sisanya (mengikuti fixture `FarmFeasibilityTest`).
-- [ ] **Step 2:** Jalankan `--filter SaleCashTest` → gagal.
-- [ ] **Step 3:** Implementasi `SaleCash` (satu query `UNION ALL` dua potongan atau dua query lalu digabung; pilih yang paling sederhana dan benar).
-- [ ] **Step 4:** Ganti hitungan penjualan di tiga pemanggil dengan `SaleCash`. `ManagerHome::cash`: `records` = jumlah `sale_id` unik dalam potongan; satu GH memakai `byGreenhouse`. `FieldReports::cashFlow`: kelompokkan potongan per bulan WIB (`at` + 7 jam) dan per GH lewat `byGreenhouse`; CSV mengikuti otomatis. `FarmFeasibility::sales`: jumlah potongan dari `SaleShares::counted(...)` dalam tahun itu.
-- [ ] **Step 5:** `./scripts/test-backend.ps1` → semua lulus, termasuk tes lama `ManagerHomeTest`, `FieldAlignmentTest`, `FarmFeasibilityTest`, `FarmSeason*` (angka penjualan musim tidak berubah).
-- [ ] **Step 6:** Commit: "Hitung kas DP di tanggal diterima dan sisa di tanggal pelunasan".
+- [x] **Step 2:** Jalankan `--filter SaleCashTest` → gagal.
+- [x] **Step 3:** Implementasi `SaleCash` (satu query `UNION ALL` dua potongan atau dua query lalu digabung; pilih yang paling sederhana dan benar).
+- [x] **Step 4:** Ganti hitungan penjualan di tiga pemanggil dengan `SaleCash`. `ManagerHome::cash`: `records` = jumlah `sale_id` unik dalam potongan; satu GH memakai `byGreenhouse`. `FieldReports::cashFlow`: kelompokkan potongan per bulan WIB (`at` + 7 jam) dan per GH lewat `byGreenhouse`; CSV mengikuti otomatis. `FarmFeasibility::sales`: jumlah potongan dari `SaleShares::counted(...)` dalam tahun itu.
+- [x] **Step 5:** `./scripts/test-backend.ps1` → semua lulus, termasuk tes lama `ManagerHomeTest`, `FieldAlignmentTest`, `FarmFeasibilityTest`, `FarmSeason*` (angka penjualan musim tidak berubah).
+- [x] **Step 6:** Commit: "Hitung kas DP di tanggal diterima dan sisa di tanggal pelunasan".
 
 ### Task 5: Tutup musim ditolak bila ada penjualan belum lunas
 

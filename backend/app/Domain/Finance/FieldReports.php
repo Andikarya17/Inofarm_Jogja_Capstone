@@ -13,7 +13,7 @@ final class FieldReports
 {
     public function __construct(private GreenhouseAccess $access, private MasterService $masters, private SeasonReportService $seasonReports) {}
 
-    /** Monthly cash in (paid sales) and cash out (all payments, assets included) by WIB month and greenhouse. */
+    /** Monthly cash in (sale deposits and balances) and cash out (all payments, assets included) by WIB month and greenhouse. */
     public function cashFlow(User $actor, string $from, string $until, ?string $greenhouseId): array
     {
         $this->access->manager($actor);
@@ -24,22 +24,16 @@ final class FieldReports
         $end = CarbonImmutable::parse($until.'-01', 'Asia/Jakarta')->addMonth();
         // WIB is a fixed UTC+7 without daylight saving, so shifting the stored UTC time is exact.
         $sum = fn (string $table, string $amount) => DB::table($table)->whereIn('greenhouse_id', $ids)->where('record_state', 'active')
-            ->when($table === 'sales', fn ($q) => $q->where('payment_status', 'paid'))
             ->where('paid_at', '>=', $start->utc()->format('Y-m-d H:i:s.u'))->where('paid_at', '<', $end->utc()->format('Y-m-d H:i:s.u'))
             ->groupBy('month', 'greenhouse_id')
             ->selectRaw("DATE_FORMAT(DATE_ADD(paid_at, INTERVAL 7 HOUR), '%Y-%m') AS month, greenhouse_id, CAST(SUM($amount) AS CHAR) AS amount")
             ->get()->keyBy(fn ($row) => $row->month.'|'.$row->greenhouse_id);
-        $receipts = $sum('sales', 'total_amount');
-        // Cross-greenhouse sales (musim kebun) carry no sales.greenhouse_id: each greenhouse gets its rounded share per sale.
-        $cross = DB::table('sale_lines as sl')->join('sales', 'sales.id', '=', 'sl.sale_id')->whereNull('sales.greenhouse_id')->whereIn('sl.greenhouse_id', $ids)
-            ->where('sl.active', true)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid')
-            ->where('sales.paid_at', '>=', $start->utc()->format('Y-m-d H:i:s.u'))->where('sales.paid_at', '<', $end->utc()->format('Y-m-d H:i:s.u'))
-            ->groupBy('sales.id', 'month', 'sl.greenhouse_id')
-            ->selectRaw("DATE_FORMAT(DATE_ADD(sales.paid_at, INTERVAL 7 HOUR), '%Y-%m') AS month, sl.greenhouse_id AS greenhouse_id, SUM(sl.exact_amount) AS exact")->get();
-        foreach ($cross as $row) {
-            $key = $row->month.'|'.$row->greenhouse_id;
-            $receipts->put($key, (object) ['month' => $row->month, 'greenhouse_id' => $row->greenhouse_id,
-                'amount' => bcadd($receipts->get($key)->amount ?? '0', SaleShares::round((string) $row->exact), 2)]);
+        $sales = DB::table('sales')->where(fn ($q) => $q->whereIn('sales.greenhouse_id', $ids)
+            ->orWhereIn('sales.id', DB::table('sale_lines')->whereIn('greenhouse_id', $ids)->where('active', true)->select('sale_id')));
+        $parts = SaleCash::parts($sales, $start, $end)->groupBy(fn ($part) => $part['at']->setTimezone('Asia/Jakarta')->format('Y-m'));
+        $receipts = [];
+        foreach ($parts as $month => $monthly) {
+            $receipts[$month] = SaleCash::byGreenhouse($monthly);
         }
         $payments = $sum('expenses', 'amount');
         $months = [];
@@ -48,7 +42,7 @@ final class FieldReports
             $key = $month->format('Y-m');
             $line = ['month' => $key, 'receipts' => '0.00', 'payments' => '0.00', 'greenhouses' => []];
             foreach ($greenhouses as $gh) {
-                $in = bcadd($receipts->get("$key|$gh->id")->amount ?? '0', '0', 2);
+                $in = bcadd($receipts[$key][$gh->id] ?? '0', '0', 2);
                 $out = bcadd($payments->get("$key|$gh->id")->amount ?? '0', '0', 2);
                 if (bccomp($in, '0', 2) === 0 && bccomp($out, '0', 2) === 0) {
                     continue;
@@ -65,7 +59,7 @@ final class FieldReports
 
         return ['from' => $from, 'until' => $until, 'greenhouse_id' => $greenhouseId, 'currency' => 'IDR', 'timezone' => 'Asia/Jakarta',
             'months' => $months, 'totals' => [...$grand, 'net' => bcsub($grand['receipts'], $grand['payments'], 2)],
-            'basis' => 'Uang masuk dari penjualan lunas aktif; uang keluar dari semua pembayaran aktif termasuk pembelian aset. Bukan laba musim.',
+            'basis' => 'Uang masuk dari DP dan pelunasan penjualan aktif; uang keluar dari semua pembayaran aktif termasuk pembelian aset. Bukan laba musim.',
             'as_of' => CarbonImmutable::now('UTC')->toISOString()];
     }
 

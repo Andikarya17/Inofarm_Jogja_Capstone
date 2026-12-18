@@ -4,7 +4,7 @@ namespace App\Domain\Cultivation;
 
 use App\Domain\Activities\ActivityReviewService;
 use App\Domain\Contracts\DomainFailure;
-use App\Domain\Finance\SaleShares;
+use App\Domain\Finance\SaleCash;
 use App\Domain\Identity\GreenhouseAccess;
 use App\Domain\Sync\AcceptedSnapshot;
 use App\Models\User;
@@ -275,7 +275,7 @@ final class ManagerHome
         $start = $at->startOfMonth();
         $end = $start->addMonth();
         // A sale counts once in total_amount for all greenhouses; one greenhouse only gets its share of the lines (musim kebun).
-        $sales = DB::table('sales')->where('payment_status', 'paid')->where(fn ($q) => $q
+        $sales = DB::table('sales')->where(fn ($q) => $q
             ->whereIn('season_id', DB::table('seasons')->select('id')->whereIn('greenhouse_id', $ids))
             ->orWhereIn('id', DB::table('sale_lines')->select('sale_id')->whereIn('greenhouse_id', $ids)->where('active', true)));
         $expenses = DB::table('expenses')->whereIn('greenhouse_id', $ids);
@@ -283,12 +283,10 @@ final class ManagerHome
         $totals = function (Builder $query, string $amount) use ($window): object {
             return $window($query)->selectRaw("COUNT(*) AS records, CAST(COALESCE(SUM($amount),CAST(0 AS DECIMAL(20,2))) AS CHAR) AS amount")->first();
         };
-        if (count($ids) === 1) {
-            $share = SaleShares::byGreenhouse($window($sales))[$ids[0]] ?? null;
-            $receipts = (object) ['records' => $share['count'] ?? 0, 'amount' => $share['amount'] ?? '0.00'];
-        } else {
-            $receipts = $totals($sales, 'total_amount');
-        }
+        $parts = SaleCash::parts($sales, $start, $end);
+        $receipts = ['records' => $parts->pluck('sale_id')->unique()->count(),
+            'amount' => count($ids) === 1 ? (SaleCash::byGreenhouse($parts)[$ids[0]] ?? '0.00')
+                : $parts->reduce(fn ($sum, $part) => bcadd($sum, $part['amount'], 2), '0.00')];
 
         return ['from' => $start->toDateString(), 'until' => $end->subDay()->toDateString(), 'currency' => 'IDR',
             'receipts' => $receipts, 'payments' => $totals($expenses, 'amount')];

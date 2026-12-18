@@ -89,12 +89,10 @@ final class FarmFeasibility
             : bcsub($farm['tc'], bcmul((string) $depreciation, (string) $farm['greenhouse_count'], 2), 2);
     }
 
-    /** Paid active sales dated inside the year, counted as Keuangan counts them: a running farm season has active greenhouses only. */
+    /** Active sale cash received inside the year, counted as Keuangan counts them: a running farm season has active greenhouses only. */
     private function sales(CarbonImmutable $from, CarbonImmutable $to): string
     {
-        $sales = DB::table('sales')->where('sales.record_state', 'active')->where('sales.payment_status', 'paid')
-            ->where('sales.paid_at', '>=', $from->utc()->format('Y-m-d H:i:s'))->where('sales.paid_at', '<', $to->utc()->format('Y-m-d H:i:s'));
-
-        return bcadd((string) SaleShares::counted($sales)->sum('sales.total_amount'), '0', 2);
+        $parts = SaleCash::parts(SaleShares::counted(DB::table('sales')), $from, $to);
+        return $parts->reduce(fn ($sum, $part) => bcadd($sum, $part['amount'], 2), '0.00');
     }
 }
