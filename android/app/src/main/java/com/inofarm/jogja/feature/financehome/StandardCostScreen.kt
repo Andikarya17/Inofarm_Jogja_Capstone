@@ -81,8 +81,8 @@ internal fun CostPage(sheet: CostSheet, costs: SeasonCosts?, message: Pair<Strin
             Text("${sheet.title()} · berlaku utuh untuk setiap GH di musim ini.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), style = Type.note, color = c.muted)
             message?.let { (text, tone) -> BotanicalBanner(text, tone); Spacer(Modifier.height(12.dp)) }
             sheet.copiedNote()?.let { BotanicalBanner(it, BannerTone.Warn, Modifier.testTag("cost-copied-from"), Glyph.Info); Spacer(Modifier.height(12.dp)) }
-            if (sheet.locked) { BotanicalBanner(if (sheet.farmSeasonId != null) "${sheet.title()} sudah ditutup. Buka kembali musim itu dulu untuk mengubah biaya standar."
-                else "${sheet.title()} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah biaya standar.", BannerTone.Info, icon = Glyph.Lock); Spacer(Modifier.height(12.dp)) }
+            if (sheet.locked) { BotanicalBanner(if (sheet.farmSeasonId != null) "${sheet.title()} sudah ditutup. Buka kembali musim itu dulu untuk mengubah Biaya Tetap (Fix Cost)."
+                else "${sheet.title()} sudah ditutup di ${sheet.closedGreenhouses.joinToString(", ")}. Buka kembali musim itu dulu untuk mengubah Biaya Tetap (Fix Cost).", BannerTone.Info, icon = Glyph.Lock); Spacer(Modifier.height(12.dp)) }
             FactsCard("Biaya tetap per GH") {
                 BotanicalHint("Angka rencana. Bukan uang yang sudah dibayar.", Modifier.padding(top = 2.dp, bottom = 4.dp))
                 sheet.lines.filter { it.costClass == "FC" }.forEach { line -> NotedRow(costName(line.name), moneyOrBlank(line.amount), tag = "cost-line-${line.id}"); HorizontalDivider(color = c.outline) }
@@ -110,8 +110,8 @@ internal fun CostPage(sheet: CostSheet, costs: SeasonCosts?, message: Pair<Strin
 @Composable
 internal fun CostForm(title: String, draft: CostDraft, errors: Map<String, String>, message: String?, busy: Boolean, cancel: () -> Unit, review: () -> Unit, edit: (CostDraft) -> Unit) {
     val c = botanical
-    BotanicalForm("Ubah biaya standar", 1, busy, cancel, review, "cost-form", errors = errors, message = message, closeTag = "cost-close", backTag = "cost-cancel", saveTag = "cost-review") {
-        BotanicalScope("Biaya standar $title", "Berlaku utuh untuk setiap GH", Glyph.Doc)
+    BotanicalForm("Ubah Biaya Tetap (Fix Cost)", 1, busy, cancel, review, "cost-form", errors = errors, message = message, closeTag = "cost-close", backTag = "cost-cancel", saveTag = "cost-review") {
+        BotanicalScope("Biaya Tetap (Fix Cost) $title", "Berlaku utuh untuk setiap GH", Glyph.Doc)
         BotanicalFormCard(invalid = errors.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Biaya tetap per GH", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
@@ -153,9 +153,9 @@ internal fun CostForm(title: String, draft: CostDraft, errors: Map<String, Strin
     val scope = rememberCoroutineScope()
     LaunchedEffect(session.scope.key, farmSeasonId, attempt) {
         failure = null
-        try { sheet = repository.sheets(session, ticket, farmSeasonId).maxByOrNull { it.sequence ?: Int.MAX_VALUE } ?: run { failure = "Belum ada musim. Buat musim dulu; biaya standarnya dibuat otomatis."; null } }
+        try { sheet = repository.sheets(session, ticket, farmSeasonId).maxByOrNull { it.sequence ?: Int.MAX_VALUE } ?: run { failure = "Belum ada musim. Buat musim dulu; Biaya Tetap (Fix Cost) dibuat otomatis."; null } }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { failure = "Biaya standar belum bisa dimuat. ${userMessage(error)}" }
+        catch (error: Exception) { failure = "Biaya Tetap (Fix Cost) belum bisa dimuat. ${userMessage(error)}" }
     }
     val loaded = sheet
     Box(with(ShellBleed) { Modifier.bleed(LocalShellInset.current) }.fillMaxSize().background(botanical.background)) {
@@ -165,12 +165,12 @@ internal fun CostForm(title: String, draft: CostDraft, errors: Map<String, Strin
                 val cancel = rememberEntryCancel(busy, { !reviewing && typed != CostDraft.of(loaded) }) { draft = null; message = null }
                 BackHandler(reviewing) { if (!busy) reviewing = false }
                 val errors = typed.errors()
-                if (reviewing) BotanicalForm("Ubah biaya standar", 2, busy, { reviewing = false }, {
+                if (reviewing) BotanicalForm("Ubah Biaya Tetap (Fix Cost)", 2, busy, { reviewing = false }, {
                     busy = true; message = null
                     scope.launch {
                         try {
                             val saved = repository.save(session, ticket, typed.applyTo(loaded))
-                            sheet = saved; draft = null; reviewing = false; message = "Biaya standar ${saved.title()} tersimpan untuk ${saved.greenhouseCount} GH." to BannerTone.Ok
+                            sheet = saved; draft = null; reviewing = false; message = "Biaya Tetap (Fix Cost) ${saved.title()} tersimpan untuk ${saved.greenhouseCount} GH." to BannerTone.Ok
                             // The season totals follow the new plan; without a connection the old ones stay until the next read.
                             runCatching { repository.seasonOverview(session, ticket, farmSeasonId) }.onSuccess { costs = it.selected?.costs }
                         } catch (cancelled: CancellationException) { throw cancelled }
@@ -178,17 +178,17 @@ internal fun CostForm(title: String, draft: CostDraft, errors: Map<String, Strin
                         finally { busy = false }
                     }
                 }, "cost-summary", message = message?.takeIf { it.second == BannerTone.Bad }?.first, closeTag = "cost-close", backTag = "cost-back", saveTag = "cost-save", hint = "Simpan untuk memakai angka ini di semua GH musim ini. Ubah untuk kembali mengisi.") {
-                    BotanicalReviewBody("Biaya standar ${loaded.title()}", "Berlaku utuh untuk setiap GH", typed.entries.map { KvRow(costName(it.name), runCatching { FinanceHomeRepository.amount(it.amount) }.getOrNull()?.let(::rupiah) ?: "Belum diisi") } +
+                    BotanicalReviewBody("Biaya Tetap (Fix Cost) ${loaded.title()}", "Berlaku utuh untuk setiap GH", typed.entries.map { KvRow(costName(it.name), runCatching { FinanceHomeRepository.amount(it.amount) }.getOrNull()?.let(::rupiah) ?: "Belum diisi") } +
                         KvRow("Total per GH", typed.total?.let(::rupiah) ?: "Belum lengkap", strong = true), Glyph.Doc,
                         if (typed.total != null) null else ({ BotanicalBanner("Masih ada baris yang kosong. Total biaya musim tampil sebagai Belum diisi sampai semua terisi.", BannerTone.Warn) }))
                 } else CostForm(loaded.title(), typed, if (checked) errors else emptyMap(), null, busy, cancel, { checked = true; if (errors.isEmpty()) reviewing = true }) { draft = it }
             } else Column(Modifier.fillMaxSize()) {
                 BackHandler(onBack = onBack)
-                BotanicalTop("Biaya standar", onBack, "cost-close")
+                BotanicalTop("Biaya Tetap (Fix Cost)", onBack, "cost-close")
                 when {
                     loaded != null -> CostPage(loaded, costs, message) { message = null; checked = false; draft = CostDraft.of(loaded) }
                     failure != null -> Column(Modifier.padding(horizontal = 20.dp)) { BotanicalBanner(failure!!, BannerTone.Bad); BotanicalLink("Coba lagi", "cost-retry") { attempt++ } }
-                    else -> FarmSkeleton("Memuat biaya standar…", Modifier.padding(horizontal = 20.dp), tag = "standard-cost-loading") { SkeletonBlock(200.dp); SkeletonBlock(140.dp); SkeletonBlock(140.dp) }
+                    else -> FarmSkeleton("Memuat Biaya Tetap (Fix Cost)…", Modifier.padding(horizontal = 20.dp), tag = "standard-cost-loading") { SkeletonBlock(200.dp); SkeletonBlock(140.dp); SkeletonBlock(140.dp) }
                 }
             }
         }

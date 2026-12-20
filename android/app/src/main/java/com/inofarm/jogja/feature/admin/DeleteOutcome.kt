@@ -23,7 +23,7 @@ fun InUseReason.label(): String = when (kind) {
     "last_member_of_farm_season" -> "satu-satunya anggota musim"
     "member_of_closed_farm_season" -> "anggota musim yang sudah ditutup"
     "farm_season_archives" -> "salinan beku"
-    "season_cost_lines" -> "biaya standar terisi"
+    "season_cost_lines" -> "Biaya Tetap (Fix Cost) terisi"
     "running_group" -> "periode berjalan"
     "closed_farm_season" -> "musim sudah ditutup"
     else -> "$count catatan lain"

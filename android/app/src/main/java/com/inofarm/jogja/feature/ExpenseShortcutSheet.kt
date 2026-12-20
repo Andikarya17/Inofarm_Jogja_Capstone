@@ -43,7 +43,7 @@ internal fun ExpenseShortcutSheet(close: () -> Unit, supplies: () -> Unit, asset
                     Glyph.Close.Draw(20)
                 }
             }
-            Text("Gaji dan sewa sudah masuk biaya tetap di Biaya standar, jadi tidak dicatat di sini.",
+            Text("Gaji dan sewa sudah masuk Biaya Tetap (Fix Cost), jadi tidak dicatat di sini.",
                 Modifier.padding(top = 7.dp, bottom = 12.dp), style = Type.saleDetail, color = c.muted)
             val shape = RoundedCornerShape(22.dp)
             Column(Modifier.clip(shape).border(1.dp, c.outline, shape).padding(1.dp)) {

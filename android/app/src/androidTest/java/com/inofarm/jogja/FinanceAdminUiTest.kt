@@ -270,7 +270,7 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("admin-toggle-active").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("deactivate-money").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("deactivate-money").performScrollTo()
-        rule.onNodeWithText("Biaya standar dan penjualan GH Satu tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.").assertIsDisplayed()
+        rule.onNodeWithText("Biaya Tetap (Fix Cost) dan penjualan GH Satu tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.").assertIsDisplayed()
     }
     @Test fun greenhouseSettingsShowCountsAndASheetChangesOneRowThroughItsSummary() {
         val server=KelolaServer()

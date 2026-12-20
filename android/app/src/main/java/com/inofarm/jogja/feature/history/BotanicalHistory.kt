@@ -159,7 +159,7 @@ internal fun HistoryPageView(page: HistoryPage, actions: HistoryActions, list: L
             val shape = RoundedCornerShape(22.dp)
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 22.dp).fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.outline, shape).padding(1.dp)) {
                 Text("Catatan lain di Keuangan", Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), style = Type.label, color = c.muted)
-                BotanicalLinkRow("Pembayaran biaya", "Biaya standar dan belanja bahan", Glyph.Expense, c.terra, c.onTerra, "history-chip-expense", click = actions.payments)
+                BotanicalLinkRow("Pembayaran biaya", "Biaya Tetap (Fix Cost) dan belanja bahan", Glyph.Expense, c.terra, c.onTerra, "history-chip-expense", click = actions.payments)
                 HorizontalDivider(color = c.outline)
                 BotanicalLinkRow("Aset", "Daftar aset dan penyusutannya", Glyph.Asset, c.sky, c.onSky, "history-chip-asset", click = actions.assets)
             }

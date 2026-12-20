@@ -86,7 +86,7 @@ internal val DeletableResources = setOf(AdminResource.GROUP, AdminResource.VARIE
  * finished one keeps it. Null when the greenhouse is in no running season.
  */
 internal fun deactivationMoneyNote(greenhouse: String, farmSeason: String?): String? = farmSeason?.let {
-    "Biaya standar dan penjualan $greenhouse tidak lagi dihitung di Keuangan $it. Musim yang sudah selesai tetap menghitungnya."
+    "Biaya Tetap (Fix Cost) dan penjualan $greenhouse tidak lagi dihitung di Keuangan $it. Musim yang sudah selesai tetap menghitungnya."
 }
 
 internal fun greenhouseDeleteConsequence(farmSeasons: List<String>, materials: Int): String =

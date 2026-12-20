@@ -59,7 +59,7 @@ class BotanicalFinanceTest : BotanicalScreens() {
         farmSeasonId = "m4", farmSeasonName = "Musim 4", copiedFromName = "Musim 2")
 
     @Test fun standardCost() {
-        screen("061", 910) { Column(Modifier.fillMaxSize().background(botanical.background)) { BotanicalTop("Biaya standar", {}); CostPage(sheet, costs, null) { action = "edit" } } }
+        screen("061", 910) { Column(Modifier.fillMaxSize().background(botanical.background)) { BotanicalTop("Biaya Tetap (Fix Cost)", {}); CostPage(sheet, costs, null) { action = "edit" } } }
         rule.onNodeWithTag("cost-edit").performClick(); assertEquals("edit", action)
     }
 
