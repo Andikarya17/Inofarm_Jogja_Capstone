@@ -6,18 +6,16 @@ use App\Domain\Contracts\DomainFailure;
 use App\Domain\Cultivation\MasterService;
 use App\Domain\Identity\AccountDeletion;
 use App\Domain\Identity\GreenhouseAccess;
-use App\Domain\Identity\EntityIdentity;
 use App\Domain\Sync\MutationLedger;
 use App\Domain\Sync\ScopedRead;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 final class UserController extends Controller
 {
-    private function publicUser(User $user, string $gh, ?User $viewer = null): array
+    private function publicUser(User $user, ?string $gh, ?User $viewer = null): array
     {
         return ['id' => $user->public_id, 'greenhouse_id' => $gh, 'name' => $user->name,
             'email' => $user->email, 'role' => $user->role, 'active' => $user->active, 'version' => $user->version,
@@ -28,21 +26,24 @@ final class UserController extends Controller
     {
         return $read->run($request, function (User $actor) use ($request, $access) {
             $access->manager($actor);
-            $input = $request->validate(['greenhouse_id' => 'required|uuid', 'cursor' => 'nullable|uuid', 'limit' => 'sometimes|integer|min:1|max:100', 'for_assignment' => 'sometimes|boolean', 'all_accounts' => 'sometimes|boolean']);
-            $access->require($actor, $input['greenhouse_id']);
+            $input = $request->validate(['greenhouse_id' => 'required_if:for_assignment,1,true|uuid', 'cursor' => 'nullable|uuid', 'limit' => 'sometimes|integer|min:1|max:100', 'for_assignment' => 'sometimes|boolean', 'all_accounts' => 'sometimes|boolean']);
+            $gh = $input['greenhouse_id'] ?? null;
             $limit = (int) ($input['limit'] ?? 50);
-            $assigned = DB::table('greenhouse_assignments')->where('greenhouse_id', $input['greenhouse_id'])->select('user_id');
-            $query = match (true) {
-                (bool) ($input['for_assignment'] ?? false) => $access->manageableUsers($actor)->where('active', true)
-                    ->where('role', 'worker')->whereNotIn('id', $assigned),
-                (bool) ($input['all_accounts'] ?? false) => $access->manageableUsers($actor),
-                default => User::whereIn('id', $assigned),
-            };
+            $query = $access->manageableUsers($actor);
+            if ($gh !== null) {
+                $access->require($actor, $gh);
+                $assigned = DB::table('greenhouse_assignments')->where('greenhouse_id', $gh)->select('user_id');
+                if ($input['for_assignment'] ?? false) {
+                    $query->where('active', true)->where('role', 'worker')->whereNotIn('id', $assigned);
+                } elseif (! ($input['all_accounts'] ?? false)) {
+                    $query->whereIn('id', $assigned);
+                }
+            }
             $rows = $query
                 ->when($input['cursor'] ?? null, fn ($q, $cursor) => $q->where('public_id', '>', $cursor))
                 ->whereNotNull('public_id')->orderBy('public_id')->limit($limit + 1)->get();
 
-            return ['data' => $rows->take($limit)->map(fn ($user) => $this->publicUser($user, $input['greenhouse_id'], $actor))->values(),
+            return ['data' => $rows->take($limit)->map(fn ($user) => $this->publicUser($user, $gh, $actor))->values(),
                 'next_cursor' => $rows->count() > $limit ? $rows[$limit - 1]->public_id : null];
         });
     }
@@ -75,12 +76,14 @@ final class UserController extends Controller
     /** Deletes an account that never acted (AccountDeletion); its assignments and sessions go with it. */
     public function destroy(Request $request, string $id, GreenhouseAccess $access, MutationLedger $ledger)
     {
-        $op = OperationInput::read($request, 'users', 'delete', ['greenhouse_id' => ['required', OperationInput::UUID],
+        $op = OperationInput::read($request, 'users', 'delete', ['greenhouse_id' => ['sometimes', OperationInput::UUID],
             'reason' => OperationInput::reasonRule($request, 'sometimes|nullable|string|max:1000')], $id);
-        $gh = $op['payload']['greenhouse_id'];
+        $gh = $op['payload']['greenhouse_id'] ?? null;
         $result = $ledger->run($request->user(), $op, function (User $actor) use ($access, $op, $gh) {
             $access->manager($actor);
-            $access->require($actor, $gh);
+            if ($gh !== null) {
+                $access->require($actor, $gh);
+            }
             abort_unless($access->manageableUsers($actor)->where('public_id', $op['entity_id'])->exists(), 404, 'Akun tidak ditemukan.');
         }, function (User $actor) use ($ledger, $op, $gh) {
             $user = User::where('public_id', $op['entity_id'])->lockForUpdate()->firstOrFail();
@@ -104,7 +107,7 @@ final class UserController extends Controller
             $user->delete();
 
             return ['before' => $before, 'after' => [...$before, 'version' => $before['version'] + 1, 'deleted' => true],
-                'greenhouse_id' => $gh, 'audience' => 'manager', 'feed' => $feed];
+                'greenhouse_id' => null, 'farm_feed' => true, 'feed' => $feed];
         });
 
         return response()->json($result['body'], $result['status']);
@@ -112,17 +115,19 @@ final class UserController extends Controller
 
     private function mutate(Request $request, GreenhouseAccess $access, MutationLedger $ledger, string $action, ?string $id = null)
     {
-        $rules = ['greenhouse_id' => ['required', OperationInput::UUID], 'name' => 'required|string|max:100', 'role' => 'required|in:worker,manager'];
+        $rules = ['greenhouse_id' => ['sometimes', OperationInput::UUID], 'name' => 'required|string|max:100', 'role' => 'required|in:worker,manager'];
         if ($action === 'create') {
             $rules += ['email' => 'required|email|max:254', 'password' => 'required|string|min:12|max:256'];
         } else {
             $rules += ['active' => 'required|boolean', 'reason' => OperationInput::reasonRule($request, 'required|string|max:1000'), 'email' => 'sometimes|required|email|max:254', 'password' => 'sometimes|string|min:12|max:256'];
         }
         $op = OperationInput::read($request, 'users', $action, $rules, $id);
-        $gh = $op['payload']['greenhouse_id'];
+        $gh = $op['payload']['greenhouse_id'] ?? null;
         $result = $ledger->run($request->user(), $op, function (User $actor) use ($access, $action, $op, $gh) {
             $access->manager($actor);
-            $access->require($actor, $gh);
+            if ($gh !== null) {
+                $access->require($actor, $gh);
+            }
             if ($action !== 'create') {
                 abort_unless($access->manageableUsers($actor)->where('public_id', $op['entity_id'])->exists(), 404, 'Akun tidak ditemukan.');
             }
@@ -133,10 +138,6 @@ final class UserController extends Controller
             if ($action === 'create') {
                 abort_if(User::where('public_id', $op['entity_id'])->orWhere('email', $email)->exists(), 422, 'Email atau identitas akun telah digunakan.');
                 $user = User::create(['public_id' => $op['entity_id'], 'name' => $p['name'], 'email' => $email, 'role' => $p['role'], 'password' => $p['password']]);
-                $assignmentId = (string) Str::uuid();
-                app(EntityIdentity::class)->claim('greenhouse_assignments', $assignmentId);
-                DB::table('greenhouse_assignments')->insert(['id' => $assignmentId, 'greenhouse_id' => $gh, 'user_id' => $user->id,
-                    'created_by' => $actor->id, 'effective_from' => now(), 'created_at' => now(), 'updated_at' => now()]);
             } else {
                 $user = User::where('public_id', $op['entity_id'])->firstOrFail();
                 $before = $this->publicUser($user, $gh);
@@ -153,7 +154,7 @@ final class UserController extends Controller
                 $user->tokens()->delete();
             }
 
-            return ['before' => $before, 'after' => $this->publicUser($user, $gh), 'greenhouse_id' => $gh, 'audience' => 'manager'];
+            return ['before' => $before, 'after' => $this->publicUser($user, $gh), 'greenhouse_id' => null, 'farm_feed' => true];
         });
 
         return response()->json($result['body'], $result['status']);

@@ -17881,7 +17881,8 @@
           {
             "name": "greenhouse_id",
             "in": "query",
-            "required": true,
+            "required": false,
+            "description": "Wajib untuk for_assignment=1. Tanpa greenhouse_id, daftar mencakup semua akun.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -24208,9 +24209,6 @@
                   "payload": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": [
-                      "greenhouse_id"
-                    ],
                     "properties": {
                       "greenhouse_id": {
                         "type": "string",
@@ -34090,7 +34088,7 @@
             "format": "uuid"
           },
           "greenhouse_id": {
-            "type": "string",
+            "type": ["string", "null"],
             "format": "uuid"
           },
           "name": {
@@ -34248,7 +34246,6 @@
               }
             },
             "required": [
-              "greenhouse_id",
               "name",
               "role",
               "email",
@@ -34337,7 +34334,6 @@
               }
             },
             "required": [
-              "greenhouse_id",
               "name",
               "role",
               "active"

@@ -507,7 +507,7 @@ internal fun ColumnScope.MasterListPage(
 internal fun PeoplePage(session: FinanceSession, state: AdminState, back: () -> Unit, push: (String) -> Unit, add: () -> Unit, retry: () -> Unit, resume: @Composable () -> Unit) {
     val rows = if (state.resource == AdminResource.USER && state.listChecked) state.rows.map { AccountView.of(it, session.scope.accountId) }
         .sortedWith(compareBy({ !it.self }, { !it.active }, { !it.manager }, { it.name.lowercase() })) else null
-    AccountListPage(rows, state.message, state.busy, state.greenhouse != null, back, { push("account:$it") }, add, retry, resume)
+    AccountListPage(rows, state.message, state.busy, state.listChecked, back, { push("account:$it") }, add, retry, resume)
 }
 
 /** One account (077, 078, 080). A password just set is kept in memory only and leaves with this page. */

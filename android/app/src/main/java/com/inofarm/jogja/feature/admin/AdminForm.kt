@@ -19,7 +19,7 @@ enum class AdminResource(val path:String,val kind:String,val label:String) {
     fun fields(update:Boolean,action:String):List<AdminField> = buildList {
         // Closing a season with unsold fruit needs the note (server rule), so the label says when it is required.
         if(action in setOf("close","reopen")) { add(AdminField("reason",if(action=="close") "Catatan (wajib bila masih ada buah belum terjual)" else "Catatan",true));return@buildList }
-        if((!update && this@AdminResource !in setOf(GREENHOUSE,GROUP,SCHEDULE,TARGET)) || this@AdminResource==USER)
+        if(!update && this@AdminResource !in setOf(GREENHOUSE,GROUP,SCHEDULE,TARGET,USER))
             add(AdminField("greenhouse_id","Greenhouse",source="greenhouses"))
         when(this@AdminResource) {
             ASSIGNMENT -> {

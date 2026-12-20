@@ -151,7 +151,7 @@ internal fun FinanceLogin(
             BotanicalLink("Lupa password?", "login-forgot", Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) { forgot = true }
         }
     }
-    if (forgot) BotanicalDialog("Lupa password", "Password hanya bisa direset oleh pengelola lain atau pemilik kebun dari Kelola, Pekerja dan akun. Hubungi mereka untuk password baru.", "Mengerti", "Tutup", { forgot = false }, { forgot = false }, "login-forgot-dialog",
+    if (forgot) BotanicalDialog("Lupa password", "Password hanya bisa direset oleh pengelola lain atau pemilik kebun dari menu Kelola akun. Hubungi mereka untuk password baru.", "Mengerti", "Tutup", { forgot = false }, { forgot = false }, "login-forgot-dialog",
         icon = BotanicalIcon.Lock, bg = c.sky, ink = c.onSky, danger = false)
 }
 

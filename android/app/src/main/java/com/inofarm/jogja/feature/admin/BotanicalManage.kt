@@ -162,7 +162,7 @@ internal fun ManageContent(data: KelolaOverview?, farms: List<FarmSeason>?, enab
         Column {
             ManageHeading("Orang")
             BotanicalPanel {
-                ManageLine("Pekerja dan akun", data?.let { "${it.managers + it.workers + it.inactiveAccounts} akun · ${it.inactiveAccounts} nonaktif" },
+                ManageLine("Kelola akun", data?.let { "${it.managers + it.workers + it.inactiveAccounts} akun · ${it.inactiveAccounts} nonaktif" },
                     Glyph.Orang, "manage-users", enabled, c.sky, c.onSky, action = actions.people)
                 HorizontalDivider(color = c.outline)
                 ManageLine("Pembeli", "Perorangan, retail, mitra", Glyph.Receipt, "manage-buyers", enabled, c.honey, c.onHoney, action = actions.buyers)

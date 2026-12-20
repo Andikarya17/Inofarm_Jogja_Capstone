@@ -29,11 +29,34 @@ class FinanceUserDeleteTest extends FinanceTestCase
             $this->operation('users', ['greenhouse_id' => $ctx['gh']['id']], 'delete', $publicId, $version));
     }
 
+    public function test_both_roles_can_be_managed_without_a_greenhouse(): void
+    {
+        $this->asUser($this->account());
+        $this->getJson('/api/v2/users?for_assignment=1')->assertUnprocessable();
+        foreach (['manager', 'worker'] as $role) {
+            $create = $this->operation('users', ['name' => 'Akun baru', 'email' => $role.'@example.invalid',
+                'role' => $role, 'password' => 'synthetic-test-password']);
+            $id = $create['entity_id'];
+            $this->postJson('/api/v2/users', $create)->assertCreated()->assertJsonPath('data.role', $role);
+            $this->getJson('/api/v2/users?all_accounts=1')->assertOk()->assertJsonFragment(['id' => $id]);
+            $this->assertDatabaseMissing('greenhouse_assignments', ['user_id' => User::where('public_id', $id)->value('id')]);
+            $update = $this->operation('users', ['name' => 'Nama baru', 'email' => 'baru-'.$role.'@example.invalid',
+                'role' => $role, 'active' => true], 'update', $id, 1);
+            $this->patchJson('/api/v2/users/'.$id, $update)->assertOk()->assertJsonPath('data.name', 'Nama baru')
+                ->assertJsonPath('data.email', 'baru-'.$role.'@example.invalid');
+            $this->postJson('/api/v2/users/'.$id.'/delete', $this->operation('users', [], 'delete', $id, 2))
+                ->assertOk()->assertJsonPath('data.deleted', true);
+            $this->assertDatabaseMissing('users', ['public_id' => $id]);
+        }
+        $this->asUser($this->account('worker'))->getJson('/api/v2/users')->assertForbidden();
+    }
+
     public function test_fresh_account_is_deletable_and_deleted(): void
     {
         $ctx = $this->context($this->account());
         $account = $this->newAccount($ctx);
         $user = User::where('public_id', $account['id'])->firstOrFail();
+        $this->assertDatabaseMissing('greenhouse_assignments', ['user_id' => $user->id]);
         $user->createToken('synthetic-v2', ['finance-v2']);
         $this->assertTrue($this->listed($ctx, $account['id'])['deletable']);
 

@@ -24,6 +24,11 @@ class BotanicalPeopleTest : BotanicalScreens() {
 
     @Test fun list() {
         screen("076", 852) { AccountListPage(listOf(manager, a, b), null, false, true, {}, { action = it }, { action = "add" }, {}) }
+        rule.onNodeWithTag("accounts-manager").performClick()
+        rule.onNodeWithTag("person-m").assertExists()
+        rule.onNodeWithTag("person-a").assertDoesNotExist()
+        rule.onNodeWithTag("accounts-worker").performClick()
+        rule.onNodeWithTag("person-m").assertDoesNotExist()
         for ((tag, want) in listOf("person-b" to "b", "admin-new" to "add")) { rule.onNodeWithTag(tag).performClick(); assertEquals(want, action) }
     }
 
@@ -38,7 +43,7 @@ class BotanicalPeopleTest : BotanicalScreens() {
     }
     @Test fun used() = screen("080", 852) { Box { Detail(); BotanicalDialogOverlay("Pekerja A tidak bisa dihapus", accountUsedText(a), "Nonaktifkan", "Kembali", {}, {}, bg = botanical.terra, ink = botanical.onTerra, danger = false) } }
 
-    private fun create(name: String) = AdminForm(AdminResource.USER, values = mapOf("greenhouse_id" to "g", "role" to "worker", "name" to name, "email" to "pekerja.c@kebun-contoh.id"))
+    private fun create(name: String) = AdminForm(AdminResource.USER, values = mapOf("role" to "worker", "name" to name, "email" to "pekerja.c@kebun-contoh.id"))
     @Test fun create() {
         var form by mutableStateOf(create("Pekerja C")); var password by mutableStateOf(""); var step by mutableIntStateOf(1); var errors by mutableStateOf(emptyMap<String, String>())
         screen("079", 865) { AccountForm(form, null, step, password, false, false, errors, null, true, { k, v -> form = form.copy(values = form.values + (k to v)) }, { password = it }, { step = 1 },

@@ -38,14 +38,16 @@ class AdminFormTest {
         assertTrue(message,message.startsWith("Waktu rencana belum sesuai"))
     }
     @Test fun userPasswordsNeverEnterDraftAndEditEmailKeepsAccountId() {
-        val form=AdminForm(AdminResource.USER,values=mapOf("greenhouse_id" to id,"name" to "Pekerja","email" to "worker@example.invalid","role" to "worker"))
+        val form=AdminForm(AdminResource.USER,values=mapOf("name" to "Pekerja","email" to "worker@example.invalid","role" to "worker"))
         val password="synthetic-passphrase-only"
+        assertFalse(form.payload(password).has("greenhouse_id"))
         assertEquals(password,form.payload(password).getString("password"));assertFalse(form.json().toString().contains(password))
         assertTrue(runCatching {form.payload()}.isFailure)
         val current=AdminForm.edit(AdminResource.USER,JSONObject().put("id","u").put("version",1).put("greenhouse_id",id).put("name","Pekerja").put("email","old@example.invalid").put("role","worker").put("active",true))
         assertEquals("old@example.invalid",current.values["email"])
         val updated=current.copy(values=current.values+mapOf("email" to " New@example.invalid ", "reason" to "Koreksi email"))
         assertEquals("new@example.invalid",updated.payload().getString("email"))
+        assertFalse(updated.payload().has("greenhouse_id"))
         assertFalse(updated.payload().has("password"))
         assertEquals("u",AdminForm.parse(updated.json()).id)
         assertThrows(IllegalArgumentException::class.java) { updated.copy(values=updated.values+("email" to "salah")).payload() }
