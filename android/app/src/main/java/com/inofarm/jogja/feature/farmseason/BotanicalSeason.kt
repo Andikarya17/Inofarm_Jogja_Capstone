@@ -101,7 +101,7 @@ internal fun SeasonPage(view: SeasonPageView, actions: SeasonPageActions, busy: 
         }
         BotanicalOverline("Isi musim")
         BotanicalPanel {
-            BotanicalLinkRow("Biaya standar", view.costNote, Glyph.Doc, c.sage, c.ink, "farm-season-costs", click = actions.costs)
+            BotanicalLinkRow("Biaya Tetap (Fix Cost)", view.costNote, Glyph.Doc, c.sage, c.ink, "farm-season-costs", click = actions.costs)
             HorizontalDivider(color = c.outline)
             BotanicalLinkRow("Penjualan musim", view.salesNote, Glyph.Receipt, c.honey, c.onHoney, "farm-season-sales", click = actions.sales)
             HorizontalDivider(color = c.outline)
@@ -167,7 +167,7 @@ internal object CloseText {
         else add(CloseLine("Sisa buah ${FarmFormat.kg(left.toPlainString())} belum terjual", check.unsold.joinToString(", ") { "${it.name} ${it.text()}" } + ". Tercatat di laporan sebagai buah belum terjual.", Glyph.Warn, false))
         if (checks != null) add(if (checks == 0) CloseLine("Semua catatan pekerja sudah dicek", "Tidak ada yang menunggu.", Glyph.Check, true)
             else CloseLine("$checks catatan pekerja belum dicek", "Boleh ditutup, tetapi sebaiknya dicek dulu.", Glyph.Cek, false))
-        copiedFrom?.let { add(CloseLine("Biaya standar masih salinan $it", "Periksa dulu supaya angka laporan benar.", Glyph.Doc, false)) }
+        copiedFrom?.let { add(CloseLine("Biaya Tetap (Fix Cost) masih salinan $it", "Periksa dulu supaya angka laporan benar.", Glyph.Doc, false)) }
     }
 }
 
@@ -283,7 +283,7 @@ internal fun SeasonForm(old: FarmSeason?, draft: SeasonDraft, choices: List<Pair
                 if (choices.isEmpty() && addHouse != null) BotanicalLink("Tambah greenhouse", "farm-season-create-gh", icon = Glyph.Plus, enabled = !busy, click = addHouse)
                 errors["greenhouses"]?.let { Spacer(Modifier.height(6.dp)); BotanicalError(it) }
             }
-            BotanicalBanner("Biaya standar musim baru disalin dari musim terakhir. Anda diminta memeriksanya sesudah musim dibuat.", BannerTone.Info, icon = Glyph.Doc)
+            BotanicalBanner("Biaya Tetap (Fix Cost) musim baru disalin dari musim terakhir. Anda diminta memeriksanya sesudah musim dibuat.", BannerTone.Info, icon = Glyph.Doc)
         }
     }
 }

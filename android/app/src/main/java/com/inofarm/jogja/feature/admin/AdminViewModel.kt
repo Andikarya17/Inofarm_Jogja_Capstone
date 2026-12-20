@@ -155,7 +155,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
         viewModelScope.launch {
             mutable.value=state.value.copy(busy=true,deleting=ask.copy(failure=null))
             val results=try {
-                ask.rows.map {row -> rowName(ask.resource,row) to repository.delete(session,ticket,ask.resource,row.getString("id"),row.getLong("version"),state.value.greenhouse)}
+                ask.rows.map {row -> rowName(ask.resource,row) to repository.delete(session,ticket,ask.resource,row.getString("id"),row.getLong("version"))}
             } catch(cancelled:CancellationException) {throw cancelled}
             catch(error:Exception) {listOf(rowName(ask.resource,ask.rows.first()) to DeleteOutcome.Failed(userMessage(error)))}
             mutable.value=state.value.copy(busy=false)
@@ -210,14 +210,14 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
     private suspend fun load(more:Boolean=false) {
         mutable.value=state.value.copy(busy=true,message=null,listChecked=false)
         try {
+            val resource=state.value.resource
+            if(resource==AdminResource.USER) {
+                val accounts=repository.options(session,ticket,"users",null)
+                mutable.value=state.value.copy(rows=accounts,cursor=null,listChecked=true)
+                return
+            }
             val greenhouses=repository.options(session,ticket,"greenhouses",null)
             mutable.value=state.value.copy(options=state.value.options+("greenhouses" to greenhouses))
-            val resource=state.value.resource
-            // Accounts are listed whole; the first greenhouse only satisfies the API's required placement.
-            if(resource==AdminResource.USER && state.value.greenhouse==null) {
-                val placement=(greenhouses.firstOrNull {it.optBoolean("active",true)} ?: greenhouses.firstOrNull())?.getString("id")
-                mutable.value=state.value.copy(greenhouse=placement,listChecked=placement==null)
-            }
             val greenhouse=state.value.greenhouse
             if(resource!=AdminResource.GREENHOUSE && greenhouse==null) return
             val page=repository.list(session,ticket,resource,greenhouse,if(more) state.value.cursor else null)
@@ -238,7 +238,7 @@ class AdminViewModel(private val repository:AdminRepository,private val session:
     fun open(row:JSONObject?=null,action:String="update") {
         if(state.value.busy || !loaded) return
         val target=if(row==null) AdminForm(state.value.resource,values=buildMap {
-            state.value.greenhouse?.let {put("greenhouse_id",it)}
+            if(state.value.resource!=AdminResource.USER) state.value.greenhouse?.let {put("greenhouse_id",it)}
             if(state.value.resource==AdminResource.USER) put("role","worker")
             if(state.value.resource==AdminResource.ASSIGNMENT)
                 put("effective_from",OffsetDateTime.now(ActivityDraft.WIB).withNano(0).toString())

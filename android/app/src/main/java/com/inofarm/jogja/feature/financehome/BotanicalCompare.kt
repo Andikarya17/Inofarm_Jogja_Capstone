@@ -53,7 +53,7 @@ internal fun ComparePage(view: CompareView, pickFirst: (String) -> Unit, pickSec
         CompareCard("Panen", "Semua GH, layak dan cacat", view.a.harvest, view.b.harvest, unread, ::kgLabel)
         CompareCard("Panen layak", "Bisa dijual", view.a.saleable, view.b.saleable, unread, ::kgLabel)
         CompareCard("Penjualan lunas", "Uang masuk dari penjualan", view.a.sales, view.b.sales, unread, ::rupiah)
-        CompareCard("Total biaya musim", "Biaya standar ditambah biaya variabel", view.a.cost, view.b.cost, "Belum diisi", ::rupiah)
+        CompareCard("Total biaya musim", "Biaya Tetap (Fix Cost) ditambah biaya variabel", view.a.cost, view.b.cost, "Belum diisi", ::rupiah)
         CompareCard("Uang keluar nyata", "Pembanding saja, bukan angka resmi", view.a.spent, view.b.spent, unread, ::rupiah)
         BotanicalHint("Laba dan rasio tidak ditampilkan, sesuai keputusan pemilik. Musim berjalan memakai angka sampai hari ini.", Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp))
     }

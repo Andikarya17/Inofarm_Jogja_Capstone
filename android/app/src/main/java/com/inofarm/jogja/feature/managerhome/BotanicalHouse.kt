@@ -243,9 +243,9 @@ internal fun HouseFinance(view: HouseView) {
             val cost = view.cost
             Text(if (cost == null) "Biaya musim ${view.name}" else "Biaya ${cost.season} untuk ${view.name}", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
             fun amount(value: BigDecimal?) = value?.let { FarmFormat.money(it) } ?: "Belum diisi"
-            BotanicalKv(listOf(KvRow("Biaya tetap (biaya standar)", amount(cost?.fixed)), KvRow("Biaya variabel tercatat", amount(cost?.variable)),
+            BotanicalKv(listOf(KvRow("Biaya Tetap (Fix Cost)", amount(cost?.fixed)), KvRow("Biaya variabel tercatat", amount(cost?.variable)),
                 KvRow("Total biaya musim", amount(cost?.total), strong = true)))
-            BotanicalHint("Biaya standar adalah angka rencana per GH. Belanja bahan yang dicatat menambah biaya variabel GH ini.", Modifier.padding(top = 8.dp))
+            BotanicalHint("Biaya Tetap (Fix Cost) adalah angka rencana per GH. Belanja bahan yang dicatat menambah biaya variabel GH ini.", Modifier.padding(top = 8.dp))
         }
     }
 }

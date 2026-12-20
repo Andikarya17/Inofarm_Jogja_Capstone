@@ -24,6 +24,10 @@ import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
 import com.inofarm.jogja.core.design.BotanicalType as Type
 import com.inofarm.jogja.feature.history.BotanicalLinkRow
 import com.inofarm.jogja.feature.history.BotanicalOverline
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.security.SecureRandom
 
@@ -56,7 +60,8 @@ internal object AccountRules {
 
     fun errors(form: AdminForm, password: String, stored: String?): Map<String, String> = buildMap {
         nameError(form.values["name"].orEmpty(), stored)?.let { put("name", it) }
-        if (form.version == null) { emailError(form.values["email"].orEmpty())?.let { put("email", it) }; passwordError(password)?.let { put("password", it) } }
+        emailError(form.values["email"].orEmpty())?.let { put("email", it) }
+        if (form.version == null) passwordError(password)?.let { put("password", it) }
     }
 
     private val words = listOf("melon", "kebun", "daun", "bunga", "semai", "panen", "akar", "buah", "pupuk", "tunas", "sulur", "benih")
@@ -71,19 +76,24 @@ internal object AccountRules {
 /** A long address wraps after its hyphen, never right before ".id". */
 private fun mailBreaks(email: String) = email.replace(".", "\u2060.\u2060").replace("-", "-\u200B")
 
-/** Pekerja dan akun (076). */
+/** Kelola akun (076). */
 @Composable
 internal fun AccountListPage(rows: List<AccountView>?, message: String?, busy: Boolean, canAdd: Boolean, back: () -> Unit, open: (String) -> Unit, add: () -> Unit, retry: () -> Unit, resume: @Composable () -> Unit = {}) {
     val c = botanical
     Column(Modifier.fillMaxSize().background(c.background)) {
-        BotanicalTop("Pekerja dan akun", back, "kelola-back")
+        var filter by rememberSaveable { mutableIntStateOf(0) }
+        BotanicalTop("Kelola akun", back, "kelola-back")
         Column(Modifier.weight(1f).testTag("people-list").verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             resume()
-            Text("Akun dibuat pengelola. Tidak ada pendaftaran sendiri.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), style = Type.note, color = c.muted)
+            Text("Akun bisa dibuat sebelum ada greenhouse.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), style = Type.note, color = c.muted)
             message?.let { BotanicalBanner(it, if (rows == null) BannerTone.Bad else BannerTone.Info, Modifier.padding(bottom = 12.dp)); if (rows == null) BotanicalLink("Coba lagi", "people-retry", enabled = !busy, click = retry) }
             if (rows == null) { if (message == null) FarmSkeleton("Memuat akun…", tag = "people-loading") { SkeletonRows(4, 88.dp) }; return@Column }
-            if (!canAdd) BotanicalBanner("Tambah greenhouse dulu sebelum membuat akun.", BannerTone.Info, Modifier.padding(bottom = 12.dp))
-            BotanicalPanel { rows.forEachIndexed { i, row ->
+            BotanicalSegments(listOf("Semua", "Pengelola", "Pekerja"), filter,
+                tags = listOf("accounts-all", "accounts-manager", "accounts-worker")) { filter = it }
+            Spacer(Modifier.height(12.dp))
+            val visible = rows.filter { filter == 0 || it.manager == (filter == 1) }
+            if (visible.isEmpty()) BotanicalHint("Belum ada akun untuk pilihan ini.")
+            else BotanicalPanel { visible.forEachIndexed { i, row ->
                 if (i > 0) HorizontalDivider(color = c.outline)
                 BotanicalLinkRow(row.name + if (row.self) " (Anda)" else "", "${row.role} · ${mailBreaks(row.email)}", Glyph.User, if (row.manager) c.sage else c.sky, if (row.manager) c.ink else c.onSky, "person-${row.id}", !busy,
                     badge = row.status, badgeGood = row.active) { open(row.id) }
@@ -142,7 +152,7 @@ internal fun AccountForm(form: AdminForm, stored: AccountView?, step: Int, passw
         }
         BotanicalFormCard(invalid = "name" in errors || "email" in errors) {
             BotanicalField("Nama", form.values["name"].orEmpty(), { edit("name", it.take(100)) }, "admin-name", placeholder = "Nama lengkap", enabled = enabled, error = errors["name"])
-            if (stored == null) BotanicalField("Email", form.values["email"].orEmpty(), { edit("email", it.take(254)) }, "admin-email", placeholder = "nama@contoh.id", enabled = enabled, error = errors["email"], keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+            BotanicalField("Email", form.values["email"].orEmpty(), { edit("email", it.take(254)) }, "admin-email", placeholder = "nama@contoh.id", enabled = enabled, error = errors["email"], keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
         }
         BotanicalFormCard(gap = 0.dp) {
             val free = enabled && stored?.self != true

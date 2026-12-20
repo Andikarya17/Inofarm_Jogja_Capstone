@@ -27,7 +27,7 @@ class DeleteOutcomeTest {
         assertEquals("1 kegiatan", InUseReason("activities", 1).label())
         assertEquals("anggota musim yang sudah ditutup", InUseReason("member_of_closed_farm_season", 1).label())
         assertEquals("salinan beku", InUseReason("farm_season_archives", 1).label())
-        assertEquals("biaya standar terisi", InUseReason("season_cost_lines", 7).label())
+        assertEquals("Biaya Tetap (Fix Cost) terisi", InUseReason("season_cost_lines", 7).label())
         assertEquals("periode berjalan", InUseReason("running_group", 1).label())
         assertEquals("musim sudah ditutup", InUseReason("closed_farm_season", 1).label())
         assertEquals("5 riwayat perubahan", InUseReason("audit_logs", 5).label())

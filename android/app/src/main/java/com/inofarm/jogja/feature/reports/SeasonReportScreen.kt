@@ -134,7 +134,7 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant,androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal=14.dp,vertical=12.dp),
                     horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(18.dp)) {com.inofarm.jogja.core.design.FarmControlIcon(com.inofarm.jogja.core.design.FarmIcon.AlertTriangle,null)}
-                    Text("Laporan akhir hanya bisa terbit bila semua baris biaya standar terisi dan tidak ada catatan belum terkirim.",
+                    Text("Laporan akhir hanya bisa terbit bila semua baris Biaya Tetap (Fix Cost) terisi dan tidak ada catatan belum terkirim.",
                         style=MaterialTheme.typography.bodyMedium.copy(fontSize=13.sp,lineHeight=19.sp))
                 }
             }
@@ -188,7 +188,7 @@ data class SeasonReportWorkspace(val state:SeasonReportState,val vm:SeasonReport
             }
             val start=season?.takeUnless {it.isNull("start_date")}?.let {com.inofarm.jogja.feature.dayText(it.getString("start_date"))}
             val end=season?.takeUnless {it.isNull("end_date")}?.let {com.inofarm.jogja.feature.dayText(it.getString("end_date"))} ?: "sekarang"
-            Text(listOfNotNull(start?.let {"$it sampai $end"},"dasar: biaya standar".takeIf {body.optString("formula_version")==SeasonReportContract.VERSION}).joinToString(" · "),
+            Text(listOfNotNull(start?.let {"$it sampai $end"},"dasar: Biaya Tetap (Fix Cost)".takeIf {body.optString("formula_version")==SeasonReportContract.VERSION}).joinToString(" · "),
                 style=MaterialTheme.typography.bodySmall.copy(fontSize=12.5.sp),color=muted)
         }
         val cells=listOf("FC","VC","TC","TR")
@@ -273,7 +273,7 @@ private fun option(id:String,name:String)=JSONObject().put("id",id).put("name",n
         val start = if (season.isNull("start_date")) "Awal belum tersedia" else com.inofarm.jogja.feature.dayText(season.getString("start_date"))
         val end = if (season.isNull("end_date")) "belum selesai" else com.inofarm.jogja.feature.dayText(season.getString("end_date"))
         FarmFact("Periode musim", "$start sampai $end")
-        val basis = if (data.optString("formula_version") == SeasonReportContract.VERSION) "biaya standar musim" else "biaya yang dibayar"
+        val basis = if (data.optString("formula_version") == SeasonReportContract.VERSION) "Biaya Tetap (Fix Cost) musim" else "biaya yang dibayar"
         FarmFact("Dihitung dari", "${data.getInt("source_count")} catatan · $basis")
         Text("Biaya dan alokasi ${coverageLabel(coverage.getString("costs"))}. Penjualan ${coverageLabel(coverage.getString("sales"))}.")
         if (accepted) {

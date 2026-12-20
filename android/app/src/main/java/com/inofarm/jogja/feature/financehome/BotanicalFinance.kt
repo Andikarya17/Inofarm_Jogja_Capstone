@@ -80,7 +80,7 @@ internal fun FinancePageView(view: FinanceView, actions: FinanceActions) {
         if (view.stale) { Spacer(Modifier.height(12.dp)); BotanicalBanner("Angka dari pembukaan terakhir. Belum bisa diperbarui karena tidak ada koneksi.", BannerTone.Warn, Modifier.testTag("finance-stale"), Glyph.Cloudoff) }
         when {
             view.overview == null && view.error == null -> FarmSkeleton("Memuat keuangan musim…", Modifier.padding(top = 26.dp), tag = "finance-loading") { SkeletonBlock(300.dp); SkeletonBlock(180.dp); SkeletonBlock(160.dp) }
-            view.overview != null && selected == null -> { SectionHead("Biaya musim"); BotanicalPanel { BotanicalEmpty(Glyph.Musim, "Belum ada musim", "Buat musim dan masukkan greenhouse dulu. Biaya standar dan penjualan musim itu muncul di sini.") } }
+            view.overview != null && selected == null -> { SectionHead("Biaya musim"); BotanicalPanel { BotanicalEmpty(Glyph.Musim, "Belum ada musim", "Buat musim dan masukkan greenhouse dulu. Biaya Tetap (Fix Cost) dan penjualan musim itu muncul di sini.") } }
             selected != null -> {
                 val running = view.overview.seasons.filter { it.running }.sortedByDescending { it.start }
                 // With one running season the page is simply that season; otherwise the manager picks which.
@@ -183,9 +183,9 @@ private fun CostSection(detail: SeasonDetail, houses: Int, actions: FinanceActio
         if (per != null) per.forEach { gh -> HorizontalDivider(color = c.outline); NotedRow("Total biaya ${gh.name}", moneyOrBlank(gh.cost.tc), tag = "finance-tc-gh-${gh.greenhouseId}") }
         else { HorizontalDivider(color = c.outline); NotedRow("Total biaya per GH", moneyOrBlank(costs.perGreenhouse.tc)) }
         Spacer(Modifier.height(10.dp))
-        BotanicalBanner(", angka rencana per GH yang sudah memuat sewa dan upah. Biaya variabel naik setiap Anda mencatat belanja bahan (Variabel Cost).", BannerTone.Info, lead = "Biaya tetap memakai biaya standar", tight = true)
+        BotanicalBanner(", angka rencana per GH yang sudah memuat sewa dan upah. Biaya variabel naik setiap Anda mencatat belanja bahan (Variabel Cost).", BannerTone.Info, lead = "Biaya Tetap (Fix Cost)", tight = true)
         costs.copiedNote()?.let { Spacer(Modifier.height(10.dp)); BotanicalBanner(it, BannerTone.Warn) }
-        BotanicalButton("Lihat dan ubah biaya standar", "finance-edit-costs", modifier = Modifier.padding(top = 12.dp).fillMaxWidth(), icon = Glyph.Doc, outline = true, compact = true, click = actions.standard)
+        BotanicalButton("Lihat dan ubah Biaya Tetap (Fix Cost)", "finance-edit-costs", modifier = Modifier.padding(top = 12.dp).fillMaxWidth(), icon = Glyph.Doc, outline = true, compact = true, click = actions.standard)
     } }
 }
 

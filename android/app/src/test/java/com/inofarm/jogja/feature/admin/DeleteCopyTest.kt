@@ -6,7 +6,7 @@ import org.junit.Test
 
 class DeleteCopyTest {
     @Test fun deactivationMoneyNoteNamesTheRunningSeason() {
-        assertEquals("Biaya standar dan penjualan GH3 tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.",
+        assertEquals("Biaya Tetap (Fix Cost) dan penjualan GH3 tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.",
             deactivationMoneyNote("GH3", "Musim 1"))
         // A greenhouse outside any running season has nothing to warn about.
         assertNull(deactivationMoneyNote("GH5", null))

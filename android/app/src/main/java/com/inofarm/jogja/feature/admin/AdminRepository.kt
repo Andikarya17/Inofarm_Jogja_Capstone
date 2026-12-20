@@ -33,10 +33,8 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
     }
     suspend fun list(session:FinanceSession,ticket:Long,resource:AdminResource,greenhouse:String?,cursor:String?=null,forAssignment:Boolean=false):JSONObject=withContext(Dispatchers.IO) {
         current(session,ticket)
-        if(resource==AdminResource.USER) require(!greenhouse.isNullOrBlank()) {"Pilih greenhouse untuk daftar akun."}
         val query=mutableMapOf("limit" to "100")
         if(forAssignment) query["for_assignment"]="1"
-        // Every account, not only those assigned to the greenhouse; the API still needs a greenhouse to place the record.
         else if(resource==AdminResource.USER) query["all_accounts"]="1"
         if(resource !in setOf(AdminResource.SCHEDULE,AdminResource.TARGET) && !greenhouse.isNullOrBlank()) query["greenhouse_id"]=greenhouse
         cursor?.let {query["cursor"]=it}
@@ -85,7 +83,7 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
     }
     /** Everything the Kelola home lists: greenhouses with their status, and how many accounts there are. */
     suspend fun overview(session: FinanceSession, ticket: Long): KelolaOverview = coroutineScope {
-        // Independent reads run together; only the account list waits for a greenhouse to place the query.
+        val accounts = async { options(session, ticket, "users", null) }
         val assignments = async { options(session, ticket, "assignments", null) }
         val targets = async { options(session, ticket, "targets", null) }
         val periods = async { periods(session, ticket) }
@@ -93,8 +91,7 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
         val groups = async { options(session, ticket, "planting-groups", null) }
         val varieties = async { options(session, ticket, "varieties", null) }
         val greenhouses = options(session, ticket, "greenhouses", null)
-        val placement = (greenhouses.firstOrNull { it.optBoolean("active", true) } ?: greenhouses.firstOrNull())?.getString("id")
-        val users = placement?.let { options(session, ticket, "users", it) }.orEmpty()
+        val users = accounts.await()
         buildKelolaOverview(greenhouses, if (greenhouses.isEmpty()) emptyMap() else periods.await(),
             assignments.await(), targets.await(), users, seasons = seasons.await(), groups = groups.await(), varieties = varieties.await())
     }
@@ -183,12 +180,12 @@ class AdminRepository(context:Context,val vault:FinanceSessionVault,private val 
         require(result.getString("operation_id")==operation.getString("operation_id"))
         result
     }
-    /** Permanent delete of unused master data (online only). Accounts also name the greenhouse the list was read for. */
-    suspend fun delete(session:FinanceSession,ticket:Long,resource:AdminResource,id:String,version:Long,greenhouse:String?=null):DeleteOutcome=withContext(Dispatchers.IO) {
+    /** Permanent delete of unused master data (online only). */
+    suspend fun delete(session:FinanceSession,ticket:Long,resource:AdminResource,id:String,version:Long):DeleteOutcome=withContext(Dispatchers.IO) {
         current(session,ticket)
         runDelete {
             val epoch=api.request(session.scope.server,session.token,"sync/status").getString("sync_epoch");WireContract.uuid(epoch)
-            val payload=JSONObject().also { if(resource==AdminResource.USER) it.put("greenhouse_id",requireNotNull(greenhouse) {"Pilih greenhouse akun ini."}) }
+            val payload=JSONObject()
             val operation=deleteOperation(epoch,id,resource.kind,version,payload)
             val result=api.request(session.scope.server,session.token,"${resource.path}/$id/delete","POST",operation)
             current(session,ticket)

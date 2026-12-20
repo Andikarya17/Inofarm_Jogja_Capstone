@@ -270,7 +270,7 @@ class FinanceAdminUiTest {
         rule.onNodeWithTag("admin-toggle-active").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("deactivate-money").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithTag("deactivate-money").performScrollTo()
-        rule.onNodeWithText("Biaya standar dan penjualan GH Satu tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.").assertIsDisplayed()
+        rule.onNodeWithText("Biaya Tetap (Fix Cost) dan penjualan GH Satu tidak lagi dihitung di Keuangan Musim 1. Musim yang sudah selesai tetap menghitungnya.").assertIsDisplayed()
     }
     @Test fun greenhouseSettingsShowCountsAndASheetChangesOneRowThroughItsSummary() {
         val server=KelolaServer()
@@ -315,6 +315,24 @@ class FinanceAdminUiTest {
         // Accepted: the page leaves itself and the settings page is back.
         rule.waitUntil(10000) {rule.onAllNodesWithTag("deactivate-page").fetchSemanticsNodes().isEmpty() &&
             rule.onAllNodesWithTag("gh-settings").fetchSemanticsNodes().isNotEmpty()}
+    }
+    @Test fun createBothRolesWithoutPlacement() {
+        val server=KelolaServer()
+        rule.setContent {com.inofarm.jogja.core.design.InofarmTheme {AdminHost(session,server.repository(),{},AdminResource.USER,onClose={})}}
+        for (role in listOf("manager","worker")) {
+            rule.waitUntil(10000) { rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("admin-new").performClick()
+            rule.onNodeWithTag("admin-name").performScrollTo().performTextInput("Akun Uji")
+            rule.onNodeWithTag("admin-email").performScrollTo().performTextInput("$role@example.invalid")
+            Espresso.closeSoftKeyboard()
+            rule.onNodeWithTag("admin-role-$role").performScrollTo().performClick()
+            rule.onNodeWithTag("admin-password").performScrollTo().performTextInput("synthetic-password")
+            Espresso.closeSoftKeyboard()
+            rule.onNodeWithTag("admin-submit").performClick()
+            rule.onNodeWithTag("admin-save").performClick()
+            rule.waitUntil(10000) { server.sent.any { it.second=="users" && it.third.getJSONObject("payload").getString("role")==role } }
+            assertFalse(server.sent.last().third.getJSONObject("payload").has("greenhouse_id"))
+        }
     }
     @Test fun accountsMarkTheManagerAndKeepRoleChangesOffTheirOwnAccount() {
         val server=KelolaServer()
@@ -474,8 +492,7 @@ class FinanceAdminUiTest {
         rule.waitUntil(10000) {server.sent.any {it.second=="users/W2/delete"}}
         val body=server.sent.single {it.second=="users/W2/delete"}.third
         assertEquals("users",body.getString("entity_type"));assertEquals(1,body.getInt("base_version"))
-        // The account list is read for the first active greenhouse; the delete names the same placement.
-        assertEquals("G1",body.getJSONObject("payload").getString("greenhouse_id"))
+        assertFalse(body.getJSONObject("payload").has("greenhouse_id"))
         rule.waitUntil(10000) {rule.onAllNodesWithTag("person-W1").fetchSemanticsNodes().isNotEmpty()}
         rule.onAllNodesWithTag("person-W2").assertCountEquals(0)
     }

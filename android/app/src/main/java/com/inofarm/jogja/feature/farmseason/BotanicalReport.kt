@@ -60,9 +60,9 @@ internal fun ReportPage(view: ArchiveView, downloading: String?, failure: String
             rows(listOfNotNull(ArchiveLine("Layak", view.saleable.kg2()), ArchiveLine("Cacat", view.defective.kg2()), view.unknown.takeIf { it.signum() > 0 }?.let { ArchiveLine("Belum dinilai", it.kg2()) }))
         }
         Spacer(Modifier.height(12.dp)); FactsCard("Penjualan", Modifier.testTag("farm-season-archive-sales")) { rows(view.saleFacts) }
-        Spacer(Modifier.height(12.dp)); FactsCard("Biaya musim (biaya standar)", Modifier.testTag("farm-season-archive-costs")) { rows(view.costFacts, true) }
+        Spacer(Modifier.height(12.dp)); FactsCard("Biaya Tetap (Fix Cost)", Modifier.testTag("farm-season-archive-costs")) { rows(view.costFacts, true) }
         view.spending?.let { spent -> Spacer(Modifier.height(12.dp)); FactsCard("Uang keluar nyata", Modifier.testTag("farm-season-archive-spending")) {
-            BotanicalHint("Pembanding saja. Angka resmi memakai biaya standar di atas.", Modifier.padding(top = 2.dp, bottom = 4.dp))
+            BotanicalHint("Pembanding saja. Angka resmi memakai Biaya Tetap (Fix Cost) di atas.", Modifier.padding(top = 2.dp, bottom = 4.dp))
             rows(listOf(ArchiveLine("Belanja tercatat", spent.total.value)) + spent.besides.map { if (it.label == "Penyusutan") ArchiveLine("Penyusutan penutupan", it.value) else it })
         } }
         Spacer(Modifier.height(12.dp)); FactsCard("Kegiatan tercatat", Modifier.testTag("farm-season-archive-activities")) { rows(view.activities.ifEmpty { listOf(ArchiveLine("Belum ada kegiatan tercatat", "0")) }) }
