@@ -81,7 +81,10 @@ internal fun BotanicalTop(title: String, back: (() -> Unit)? = null, tag: String
             Spacer(Modifier.width(8.dp))
         } else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            FontCap { Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink) }
+            val headingText: @Composable () -> Unit = {
+                Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink)
+            }
+            if (LocalBotanicalWorker.current) headingText() else FontCap { headingText() }
             if (subtitle != null) Text(subtitle, style = Type.saleDetail, color = botanical.muted)
         }
         actions()

@@ -52,9 +52,10 @@ internal fun NutritionRunReview(
     saved: List<NutritionRunItem>, skipped: List<String>, notReady: List<String>, busy: Boolean, onExit: () -> Unit, onSend: () -> Unit,
 ) {
     FarmFormFrame(
-        header = {
-            FarmPageTitle("Periksa semua greenhouse", "Pastikan isinya benar. Setelah dikirim, tiap catatan terkirim otomatis saat ada internet.")
+        fixedHeader = {
+            BotanicalFormTop("Periksa semua greenhouse", "nutrition-run-close", "Simpan draf dan kembali", !busy, onExit)
         },
+        header = { BotanicalHint("Catatan dikirim saat ada koneksi.") },
         bar = {
             FarmFormBar("nutrition-run-exit", onExit, "nutrition-run-send", "Kirim semua", onSend, enabled = !busy, busy = busy, busyLabel = "Mengirim…", mainEnabled = saved.isNotEmpty(),
                 mainIcon = true, saveLabel = "Simpan sebagai draf")
@@ -69,7 +70,7 @@ internal fun NutritionRunReview(
                 }
             }
         }
-        (skipped.map { "$it dilewati." } + notReady.map { "$it dilewati karena tanam saat ini belum dipilih pengelola." }).forEach { message ->
+        (skipped.map { "$it dilewati." } + notReady.map { "$it belum siap untuk dicatat." }).forEach { message ->
             BotanicalBanner(message, BannerTone.Warn)
         }
     }

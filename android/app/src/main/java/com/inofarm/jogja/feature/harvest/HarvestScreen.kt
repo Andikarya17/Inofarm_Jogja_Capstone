@@ -65,8 +65,8 @@ import java.math.BigDecimal
         // Workers keep their draft; a manager form has only Batal and Simpan, and Simpan opens the summary.
         val cancel = if (worker) null else rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
         FarmFormFrame(errors = state.errors,
-            header = { if (cancel == null) FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", vm::saveAndClose, !state.busy, step = 1)
-                else FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", cancel, !state.busy, showDraftStatus = false, closeLabel = "Batal", step = 1) },
+            fixedHeader = { FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", vm::saveAndClose, !state.busy) },
+            header = { FarmEntrySteps(1) },
             bar = { if (cancel == null) FarmFormBar("harvest-save-draft", vm::saveAndClose, "harvest-review", "Periksa", vm::review, enabled = !state.busy, busy = state.busy,
                     saveLabel = "Simpan sebagai draf")
                 else FarmFormBar("harvest-cancel", cancel, "harvest-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal",
@@ -74,7 +74,7 @@ import java.math.BigDecimal
         ) {
             val ghName = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
             FarmContextStrip(if (worker) ghName else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, group?.optString("season_id"), ghName),
-                group?.optString("name"), typedAge?.substringBefore(" · "))
+                harvestScope(context, group), typedAge?.substringBefore(" · "))
             HarvestFormBody(state, context, vm, draft, group, worker = worker, typedAge = typedAge)
         }
     }
@@ -278,7 +278,9 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
     }
     val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
     FarmReviewFrame("panen", "$greenhouse · ${harvestDay(draft.date)}", FarmIcon.Basket, busy, "harvest-queue", "harvest-back", onBack, onQueue,
-        mainLabel = "Kirim", hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
+        mainLabel = "Kirim", hint = "Catatan dikirim saat ada koneksi.",
+        strip = greenhouse to listOfNotNull(harvestScope(context, context.groups.find { it.optString("id") == draft.groupId }),
+            harvestDay(draft.date)).joinToString(" · ")) {
         FarmFormSection("Waktu", icon = FarmIcon.Calendar, tone = FarmTone.Neutral) { HarvestReviewTime(draft, context, readable = true) }
         HarvestReviewParts(draft, context)
         if(draft.replaceValidationRejected) Notice("Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.")

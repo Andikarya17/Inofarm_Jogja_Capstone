@@ -93,8 +93,9 @@ internal fun QueueScreen(
                     Text(title, Modifier.semantics { heading() },
                         style = if (worker) BotanicalType.sheetTitle else MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                         fontWeight = if (worker) null else FontWeight.Bold)
-                    Text(if (waiting > 0) "$waiting catatan tersimpan aman di perangkat ini" else "Tersimpan aman di perangkat ini",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!worker || waiting > 0) Text(if (worker) "$waiting catatan menunggu dikirim"
+                        else if (waiting > 0) "$waiting catatan tersimpan aman di perangkat ini" else "Tersimpan aman di perangkat ini",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 onClose?.let { dismiss ->
                     IconButton(dismiss, Modifier.testTag("worker-queue-close").semantics { contentDescription = "Tutup" }) {
@@ -137,7 +138,7 @@ internal fun QueueScreen(
             // Mockup: the connection state as one amber note.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Amber only when something is wrong (no signal, a failed send); a plain update reads teal.
-                context.message?.let { message ->
+                context.message?.takeUnless { worker && it == "Semua sudah terbaru." }?.let { message ->
                     val trouble = listOf("belum", "tidak", "gagal", "sinyal", "offline", "koneksi").any { message.lowercase().contains(it) }
                     if (worker) BotanicalBanner(message, if (trouble) BannerTone.Warn else BannerTone.Info,
                         Modifier.testTag("finance-sync-message"))
@@ -175,17 +176,19 @@ internal fun QueueScreen(
             displayOrder.groupBy<_, Boolean?> { it.syncState()?.needsReview == true } else mapOf<Boolean?, _>(null to displayOrder)
         groups.forEach { (needsReview, operations) ->
             if (needsReview != null) item("queue-heading-$needsReview") {
-                FarmSectionHeading(if (needsReview) "Ditolak, perlu dicek" else "Menunggu dikirim", Modifier.animateItem())
+                FarmSectionHeading(if (needsReview) "Perlu ditangani" else "Menunggu dikirim", Modifier.animateItem())
             }
             items(operations, key = { it.id }) { operation ->
                 // Rows fade and slide into place when the list changes, instead of jumping.
                 Column(Modifier.animateItem()) {
                     QueueRecord(operation, opening, reviewError.takeIf { reviewOperation == operation.id },
-                        if (canReview(operation)) ({ onReview(operation) }) else null, operation.id == focusOperation, worker)
+                        if (canReview(operation)) ({ onReview(operation) }) else null, operation.id == focusOperation, worker, context)
                 }
             }
         }
-        if (worker && activity.queueLoaded && queue.isNotEmpty()) item("queue-footnote") {
+        if (worker && activity.queueLoaded && queue.isNotEmpty() &&
+            context.message?.contains("terkirim otomatis", ignoreCase = true) != true
+        ) item("queue-footnote") {
             Text("Catatan dikirim otomatis saat ada internet.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -193,7 +196,7 @@ internal fun QueueScreen(
 }
 
 @Composable
-private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewError: String?, onReview: (() -> Unit)?, initiallyExpanded: Boolean, worker: Boolean) {
+private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewError: String?, onReview: (() -> Unit)?, initiallyExpanded: Boolean, worker: Boolean, context: CultivationUiState) {
     val kind = operation.envelope.optString("entity_type")
     val state = operation.syncState()
     val label = OperationalKind.entries.find { it.wire == kind }?.label ?: when (kind) {
@@ -207,6 +210,17 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
         else -> "catatan"
     }
     val payload = operation.envelope.optJSONObject("payload")
+    fun field(key: String) = payload?.optString(key)?.takeUnless { payload.isNull(key) || it.isBlank() }
+    val workerTitle = if (worker && kind == OperationalKind.ACTIVITY.wire) {
+        com.inofarm.jogja.feature.activities.domain.ActivityType.entries.firstOrNull { it.wire == field("activity_type") }?.label
+    } else null
+    val group = if (worker) context.groups.find { it.optString("id") == field("planting_group_id") } else null
+    val season = if (worker) context.seasons.find { it.optString("id") == (field("season_id") ?: group?.optString("season_id")) } else null
+    val house = if (worker) context.greenhouses.find { it.optString("id") == (field("greenhouse_id") ?: season?.optString("greenhouse_id")) } else null
+    val workerContext = listOfNotNull(house?.optString("name") ?: field("greenhouse_name"), group?.optString("name") ?: season?.optString("name"))
+        .filter(String::isNotBlank).distinct().joinToString(" · ")
+    val reading = if (worker) listOfNotNull(field("manual_ec")?.let { "EC ${it.replace('.', ',')} mS/cm" },
+        field("manual_ppm")?.let { "PPM ${it.replace('.', ',')} ppm" }).joinToString(" · ") else ""
     val time = listOf("occurred_at", "paid_at").firstNotNullOfOrNull { key ->
         payload?.optString(key)?.takeUnless { payload.isNull(key) || it.isBlank() }
     }
@@ -229,14 +243,25 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
         else -> (if (operation.state == "SUPERSEDED") "Sudah diganti" else "Perlu dicek") to FarmTone.Neutral
     }
     FarmRecordCard(Modifier.animateContentSize(tween(FarmMotion.State))) {
-        val stackStatus = worker && LocalDensity.current.fontScale > 1.3f
+        val stackStatus = worker
         val status: @Composable () -> Unit = {
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { FarmStatusChip(chip.first, tone = chip.second) }
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (worker) Text(chip.first, style = BotanicalType.action,
+                    color = if (chip.second == FarmTone.Error) botanical.error else botanical.muted)
+                else FarmStatusChip(chip.first, tone = chip.second)
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FarmIconTile(tileIcon, tone = tileTone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label.replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+                Text((workerTitle ?: label).replaceFirstChar { it.uppercaseChar() },
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+                if (workerContext.isNotBlank()) Text(workerContext, style = BotanicalType.note, color = botanical.muted)
+                if (reading.isNotBlank()) Text(reading, style = BotanicalType.note, color = botanical.muted)
+                if (worker && reading.isBlank()) field("notes")?.let {
+                    Text(it, style = BotanicalType.note, color = botanical.muted, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
                 time?.let { Text(timeLabel(it), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (!stackStatus) status()

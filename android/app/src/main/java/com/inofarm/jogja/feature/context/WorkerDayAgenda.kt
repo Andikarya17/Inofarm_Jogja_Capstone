@@ -130,7 +130,7 @@ internal fun WorkerDayAgenda(
     }
     val day = snapshot
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-        if (failed) Text("Catatan tersimpan gagal dibaca kembali.")
+        if (failed) BotanicalBanner("Catatan tersimpan belum bisa dibaca. Perbarui untuk mencoba lagi.", BannerTone.Bad)
         if (day == null) {
             if (!failed) Text("Memeriksa catatan tersimpan…")
             return@Column
@@ -140,8 +140,10 @@ internal fun WorkerDayAgenda(
                 dateWib(it.optString("planned_at")) == today
         }.sortedBy { it.optString("planned_at") }
         TodayScheduleCard(due, day, canRecord, onSchedule)
-        FarmPanel(title = "Catatan saya") {
-            if (day.notes.isEmpty()) Text("Belum ada catatan akun ini untuk hari ini di perangkat.")
+        if (day.notes.isEmpty() && day.corrections.isEmpty() && day.held == 0) {
+            Text("Belum ada catatan saya hari ini.", style = BotanicalType.note, color = botanical.muted)
+        } else FarmPanel(title = "Catatan saya") {
+            if (day.notes.isEmpty()) Text("Belum ada catatan saya hari ini.", style = BotanicalType.note, color = botanical.muted)
             day.notes.forEach { row -> WorkerNoteRow(row, row.syncState.label(), onRecord) }
             if (day.corrections.isNotEmpty()) {
                 HorizontalDivider()
@@ -190,7 +192,7 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
         HeadWithNote("Jadwal hari ini", rows.takeIf { it.isNotEmpty() }?.let {
             "${it.count { row -> row.state != TaskState.PENDING }} dari ${it.size} selesai"
         }, BotanicalType.heading, BotanicalType.note, botanical.ink, botanical.muted)
-        if (rows.isEmpty()) Text("Belum ada jadwal hari ini. Kegiatan spontan tetap dapat dicatat.", style = MaterialTheme.typography.bodyMedium)
+        if (rows.isEmpty()) Text("Belum ada jadwal hari ini", style = BotanicalType.note, color = botanical.muted)
         else BotanicalPanel {
             Column {
                 rows.forEachIndexed { index, row ->
@@ -208,16 +210,13 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
                         Column(Modifier.weight(1f)) {
                             Text(row.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(row.detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            if (row.state == TaskState.PENDING && enabled) Text("Catat", style = BotanicalType.action, color = colors.primary)
                         }
-                        if (row.state == TaskState.PENDING && enabled) Text("Catat",
-                            Modifier.heightIn(min = 44.dp).wrapContentHeight(Alignment.CenterVertically)
-                                .background(colors.secondaryContainer, FarmShape.Control).padding(horizontal = FarmSpace.Large),
-                            style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
                     }
                 }
             }
         }
-        Text("Catat dari jadwal membuka form kegiatan greenhouse ini dan menandai jadwalnya selesai setelah dikirim.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+
     }
 }
 

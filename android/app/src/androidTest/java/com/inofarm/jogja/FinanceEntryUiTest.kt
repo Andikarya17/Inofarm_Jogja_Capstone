@@ -116,6 +116,7 @@ class FinanceEntryUiTest {
     private val category=UUID.randomUUID().toString();private val financeReceipts=ConcurrentHashMap<String,JSONObject>();private val financeKinds=ConcurrentHashMap<String,String>();private val financePosts=AtomicInteger()
     @Before fun prepare() {
         assertTrue(rule.activity.packageName.endsWith(".finance") || rule.activity.packageName.endsWith(".finance.performance"))
+        longNames.set(InstrumentationRegistry.getArguments().getString("longWorkerNames") == "true")
         rule.runOnUiThread {rule.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
         rule.waitUntil(10000) {rule.activity.resources.configuration.orientation==Configuration.ORIENTATION_PORTRAIT}
         server.start()
@@ -460,6 +461,43 @@ class FinanceEntryUiTest {
         readyNode("entry-ec").assertExists()
     }
 
+    @Test fun workerFixedFormHeaderAndRecordScopeAtLargeText() {
+        if (InstrumentationRegistry.getArguments().getString("darkWorkerForm") == "true" &&
+            rule.onAllNodesWithContentDescription("Ganti ke tampilan gelap").fetchSemanticsNodes().isNotEmpty()
+        ) readyNode("theme-toggle").performClick()
+        val home = rule.onNodeWithTag("finance-home-list")
+        rule.waitUntil(15_000) {
+            runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh")) }.isSuccess
+        }
+        readyNode("worker-greenhouse-$gh").performClick()
+        home.performScrollToNode(hasTestTag("worker-greenhouse-hero"))
+        if (longNames.get()) {
+            home.performScrollToIndex(0)
+            rule.onNodeWithText(longGreenhouseName).assertIsDisplayed()
+        }
+        rule.onNodeWithText("Pengelola belum menetapkan kelompok aktif.").assertExists()
+        captureSecondary("worker-sol62-greenhouse")
+        readyNode("finance-record-fab").assertHeightIsAtLeast(48.dp).performClick()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithText("Greenhouse untuk kegiatan dan panen").assertExists()
+        captureSecondary("worker-sol62-record-sheet")
+        readyNode("record-activity").performScrollTo().performClick()
+        readyNode("finance-close").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("theme-toggle").assertDoesNotExist()
+        rule.onNodeWithTag("finance-account").assertDoesNotExist()
+        readyNode("entry-notes").performScrollTo()
+        rule.onNodeWithText("Catat kegiatan").assertIsDisplayed()
+        readyNode("finance-review").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        readyNode("finance-save-draft").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        captureSecondary("worker-sol62-form")
+        Espresso.pressBack()
+        readyNode("finance-record-fab").assertIsDisplayed()
+        rule.selectFinanceTab(1)
+        readyNode("history-chip-activity").assertIsSelected()
+        readyNode("history-chip-mine").assertIsOn().assertHeightIsAtLeast(48.dp)
+        captureSecondary("worker-sol62-history")
+    }
+
     @Test fun workerNativePickersAndImeKeepDraftOnNavigation() {
         val home = rule.onNodeWithTag("finance-home-list")
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh")) }.isSuccess }
@@ -512,6 +550,10 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("entry-notes").performScrollTo().performTextReplacement("Catatan belum terkirim sintetis")
         hideKeyboard()
         rule.onNodeWithTag("finance-review").scrollIfScrollable().performClick()
+        readyNode("finance-back-close").assertIsDisplayed()
+        captureSecondary("worker-sol62-review")
+        Espresso.pressBack()
+        readyNode("finance-review").scrollIfScrollable().performClick()
         readyNode("finance-queue").scrollIfScrollable().performClick()
         rule.openFinanceOutbox()
         readyNode("queue-send-now").assertIsDisplayed()

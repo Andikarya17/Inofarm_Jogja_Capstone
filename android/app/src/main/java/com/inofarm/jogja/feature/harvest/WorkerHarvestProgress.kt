@@ -35,7 +35,7 @@ private val harvestQualities = listOf("saleable" to "Layak", "defective" to "Cac
 internal fun WorkerHarvestProgress(
     session: FinanceSession, ticket: Long, context: CultivationUiState, repository: HarvestRepository,
     defaultGreenhouse: String?, defaultGroup: String?, syncRevision: Long,
-    onClose: () -> Unit, onSource: (String, Long) -> Unit, sourceSelectionError: String?,
+    onSource: (String, Long) -> Unit, sourceSelectionError: String?,
 ) {
     var greenhouse by rememberSaveable { mutableStateOf(defaultGreenhouse) }
     var group by rememberSaveable { mutableStateOf(defaultGroup) }
@@ -107,9 +107,6 @@ internal fun WorkerHarvestProgress(
 
     FarmMenuList(Modifier.testTag("worker-harvest-progress")) {
         item {
-            BotanicalTop("Progres panen", onClose, "worker-progress-back")
-        }
-        item {
             Choice("Greenhouse", greenhouse, context.greenhouses, "worker-progress-gh", loading = context.loading) {
                 greenhouse = it
                 group = null
@@ -127,10 +124,12 @@ internal fun WorkerHarvestProgress(
                 if (groups.isEmpty()) Text("Belum ada kelompok tanam di greenhouse ini.")
             } else Text("Pilih greenhouse Anda.")
         }
-        if (loading) item { Text("Memeriksa progres panen…") }
+        if (loading && progress == null) item {
+            FarmSkeleton("Memuat progres panen…", tag = "worker-harvest-progress-loading") { SkeletonRows(2, FarmSpace.Touch) }
+        }
         error?.let { message -> item {
-            FarmAttention(message)
-            TextButton(onClick = { refresh++ }) { Text("Periksa kembali") }
+            BotanicalBanner(message, if (progress == null) BannerTone.Bad else BannerTone.Warn)
+            BotanicalLink("Periksa kembali", "worker-progress-retry") { refresh++ }
         } }
         progress?.let { data -> item("summary") {
             ProgressSummary(data, savedOnly, showSources) { showSources = !showSources }
@@ -153,7 +152,10 @@ internal fun WorkerHarvestProgress(
             if (rows.isEmpty() && !sourceLoading && sourceError == null) item { Text("Belum ada panen pada status ini.") }
             items(rows, key = { it.getString("id") }) { row ->
                 val status = harvestStatuses.find { it.first == row.optString("verification_status") }?.second.orEmpty()
-                FarmActionRow(timeLabel(row.getString("occurred_at")), "$status · revisi ${row.getLong("version")}", FarmIcon.Report,
+                val detail = listOfNotNull(status.takeIf(String::isNotBlank),
+                    row.optString("recorded_by_name").takeUnless { row.isNull("recorded_by_name") || it.isBlank() },
+                    "Revisi ${row.getLong("version")}").joinToString(" · ")
+                FarmActionRow(timeLabel(row.getString("occurred_at")), detail, FarmIcon.Report,
                     Modifier.testTag("worker-progress-source-${row.getString("id")}")) {
                     onSource(row.getString("id"), row.getLong("version"))
                 }

@@ -92,7 +92,7 @@ internal fun BotanicalTheme(enabled: Boolean = true, content: @Composable () -> 
 @Composable
 internal fun BotanicalLink(label: String, tag: String, modifier: Modifier = Modifier, color: Color = botanical.ink,
     icon: Glyph? = null, enabled: Boolean = true, click: () -> Unit) {
-    Row(modifier.heightIn(min = 44.dp).testTag(tag).then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = .45f })
+    Row(modifier.heightIn(min = if (LocalBotanicalWorker.current) FarmSpace.Touch else 44.dp).testTag(tag).then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = .45f })
         .clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, role = Role.Button, onClick = click).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         icon?.Draw(18, color, line = true)
@@ -105,14 +105,18 @@ internal fun BotanicalChip(label: String, tag: String, selected: Boolean, enable
     modifier: Modifier = Modifier, invalid: Boolean = false, pick: () -> Unit) {
     val c = botanical
     val shape = RoundedCornerShape(14.dp)
-    Column(modifier.heightIn(min = 44.dp).clip(shape)
+    Column(modifier.sizeIn(minWidth = if (LocalBotanicalWorker.current) FarmSpace.Touch else 0.dp,
+        minHeight = if (LocalBotanicalWorker.current) FarmSpace.Touch else 44.dp).clip(shape)
         .background(if (selected) c.sage else if (enabled) c.surface else Color.Transparent)
         .then(if (enabled || selected) Modifier.border(if (selected) 2.dp else 1.5.dp, if (selected) c.ink else if (invalid) c.error else c.outline, shape)
             else Modifier.dashedEdge(c.outline))
         .testTag(tag).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = pick)
         .padding(horizontal = if (selected) 16.dp else 15.5.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
-        Text(label, style = Type.chip, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (enabled) c.ink else c.muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selected && LocalBotanicalWorker.current) Glyph.Check.Draw(16)
+            Text(label, style = Type.chip, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (enabled) c.ink else c.muted)
+        }
         if (detail != null) Text(detail, style = Type.chipDetail, color = c.muted)
     }
 }
@@ -140,8 +144,16 @@ internal fun BotanicalChoices(label: String?, selected: String?, options: List<P
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BotanicalLabel(label: String, optional: Boolean = false) {
+    if (LocalBotanicalWorker.current && optional) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = Type.fieldLabel, color = botanical.ink)
+            Text("opsional", style = Type.optional, color = botanical.muted)
+        }
+        return
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = Type.fieldLabel, color = botanical.ink)
         if (optional) Text("opsional", style = Type.optional, color = botanical.muted)
@@ -263,15 +275,21 @@ internal fun BotanicalKv(rows: List<KvRow>, modifier: Modifier = Modifier, label
 internal fun BotanicalFormTop(title: String, closeTag: String, closeLabel: String, enabled: Boolean, close: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(close, Modifier.testTag(closeTag).semantics { contentDescription = closeLabel }, enabled = enabled) { Glyph.Close.Draw() }
-        Box(Modifier.weight(1f)) { FontCap { Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink) } }
+        val closeSize = if (LocalBotanicalWorker.current) Modifier.size(FarmSpace.Touch) else Modifier
+        IconButton(close, closeSize.testTag(closeTag).semantics { contentDescription = closeLabel }, enabled = enabled) { Glyph.Close.Draw() }
+        Box(Modifier.weight(1f)) {
+            val headingText: @Composable () -> Unit = {
+                Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink)
+            }
+            if (LocalBotanicalWorker.current) headingText() else FontCap { headingText() }
+        }
     }
 }
 
 @Composable
 internal fun BotanicalSteps(step: Int, modifier: Modifier = Modifier) {
     val c = botanical
-    val names = listOf("Isi data", "Ringkasan")
+    val names = listOf("Isi data", if (LocalBotanicalWorker.current) "Periksa" else "Ringkasan")
     Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Langkah $step dari 2, ${names[step - 1].lowercase()}" },
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEachIndexed { index, label ->

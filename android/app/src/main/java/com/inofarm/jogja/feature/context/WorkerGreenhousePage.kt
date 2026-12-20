@@ -54,20 +54,31 @@ internal fun WorkerGreenhouseHero(
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(listOfNotNull(dateLabel(today), season?.optString("name")?.takeIf { it.isNotBlank() }).joinToString(" · "),
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val designated = data.greenhouses.find { it.optString("id") == greenhouse }?.optString("running_group_id")
-            ?.let { it.isNotBlank() && it != "null" } == true
-        Text(if (group == null) "Kelompok tanam belum dipilih" else if (!designated) "Tanam saat ini belum dipilih" else listOfNotNull(
-            com.inofarm.jogja.feature.harvest.varietyName(data, group), group.optString("name").takeUnless { group.isNull("name") })
-            .map(String::trim).filter(String::isNotEmpty).distinct().joinToString(" · ").ifEmpty { "Kelompok tanam" },
-            Modifier.semantics { heading() }, style = BotanicalType.heading)
+        val activeId = data.greenhouses.find { it.optString("id") == greenhouse }
+            ?.takeUnless { it.isNull("running_group_id") }?.optString("running_group_id")?.takeIf(String::isNotBlank)
+        val activeGroup = data.groups.find { it.optString("id") == activeId }
+        val title = when {
+            group != null -> groupHeading(data, group)
+            season == null -> "Belum ada musim aktif"
+            eligibleGroups(data, selected, today).isEmpty() -> "Belum ada kelompok tanam yang siap"
+            else -> "Kelompok tanam belum dipilih"
+        }
+        Text(title, Modifier.semantics { heading() }, style = BotanicalType.heading)
+        val assignment = when {
+            activeId == null -> "Pengelola belum menetapkan kelompok aktif."
+            activeId == selected.group && group != null -> "Kelompok aktif yang ditetapkan pengelola."
+            activeGroup != null -> "Kelompok aktif: ${groupHeading(data, activeGroup)}"
+            else -> "Nama kelompok aktif belum tersedia di perangkat."
+        }
+        Text(assignment, style = BotanicalType.note, color = botanical.muted)
         if (group != null) {
             val typed = age
             val ageTile: @Composable (Modifier) -> Unit = { modifier ->
-                HeroTile(typed?.let { "${it.first.uppercase()} ${it.second}" } ?: "-",
-                    typed?.let { "umur diisi ${shortDate(it.third)}" } ?: "umur belum dicatat", modifier.testTag("worker-hero-age"))
+                HeroTile(typed?.let { "${it.first.uppercase()} ${it.second}" } ?: "Belum dicatat",
+                    typed?.let { "Umur terakhir di greenhouse ini · ${shortDate(it.third)}" } ?: "Umur greenhouse", modifier.testTag("worker-hero-age"))
             }
             val stageTile: @Composable (Modifier) -> Unit = { modifier ->
-                HeroTile(stage ?: "-", if (stage != null) "stadia tercatat" else "stadia belum dicatat", modifier)
+                HeroTile(stage ?: "Belum dicatat", if (stage == null) "Stadia" else "Stadia tercatat", modifier)
             }
             if (LocalDensity.current.fontScale > 1.3f) {
                 ageTile(Modifier.fillMaxWidth())
@@ -97,9 +108,18 @@ private fun HeroTile(value: String, label: String, modifier: Modifier) {
 /** Chips to pick between several active groups of the open season; the hero shows only the chosen one. */
 @Composable
 internal fun WorkerGroupChips(data: CultivationUiState, selected: HomeContext, today: LocalDate, onSelect: (String) -> Unit) {
-    val groups = data.groups.filter {
+    val groups = eligibleGroups(data, selected, today)
+    if (groups.size > 1) BotanicalChoices("Kelompok yang dilihat", selected.group,
+        groups.map { it.getString("id") to groupHeading(data, it) }, "worker-group", pick = onSelect)
+}
+
+private fun eligibleGroups(data: CultivationUiState, selected: HomeContext, today: LocalDate) =
+    data.groups.filter {
         it.optString("season_id") == selected.season && it.optBoolean("active", true) &&
             runCatching { LocalDate.parse(it.getString("sowing_date")) <= today }.getOrDefault(false)
     }
-    if (groups.size > 1) FarmChoiceChips("Kelompok tanam", selected.group, groups, "worker-group", scroll = true, onSelect = onSelect)
-}
+
+private fun groupHeading(data: CultivationUiState, group: org.json.JSONObject): String =
+    listOfNotNull(group.optString("name").takeUnless { group.isNull("name") },
+        com.inofarm.jogja.feature.harvest.varietyName(data, group))
+        .map(String::trim).filter(String::isNotEmpty).distinct().joinToString(" · ").ifBlank { "Kelompok tanam" }

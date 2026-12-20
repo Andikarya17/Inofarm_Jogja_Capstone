@@ -62,6 +62,21 @@ private fun KindTile(kind: HistoryKind, active: Boolean, modifier: Modifier, pic
 }
 
 @Composable
+internal fun WorkerHistoryKinds(selected: String, pick: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+        val columns = if (maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.5f) 3 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            listOf(HistoryKind.Activity, HistoryKind.Measurement, HistoryKind.Harvest).chunked(columns).forEach { kinds ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                    kinds.forEach { kind -> KindTile(kind, selected == kind.id, Modifier.weight(1f)) { pick(kind.id) } }
+                    repeat(columns - kinds.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HistoryKinds(selected: HistoryKind, pick: (HistoryKind) -> Unit) {
     val c = botanical
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -173,7 +188,8 @@ internal fun FilterButton(count: Int, tag: String, spoken: String, click: () -> 
     val c = botanical
     val on = count > 0
     val shape = RoundedCornerShape(14.dp)
-    Row(Modifier.heightIn(min = 44.dp).clip(shape).background(if (on) c.sage else c.surface).border(if (on) 2.dp else 1.5.dp, if (on) c.ink else c.outline, shape)
+    Row(Modifier.heightIn(min = if (LocalBotanicalWorker.current) FarmSpace.Touch else 44.dp)
+        .clip(shape).background(if (on) c.sage else c.surface).border(if (on) 2.dp else 1.5.dp, if (on) c.ink else c.outline, shape)
         .testTag(tag).clickable(role = Role.Button, onClick = click).semantics { contentDescription = if (on) "$spoken, $count aktif" else spoken }
         .padding(horizontal = if (on) 16.dp else 15.5.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Glyph.Filter.Draw(20)

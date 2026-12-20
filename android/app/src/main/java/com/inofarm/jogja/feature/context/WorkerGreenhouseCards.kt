@@ -177,31 +177,22 @@ internal fun WorkerHomeGreeting(name: String, now: ZonedDateTime, modifier: Modi
 /** Completed tasks for today across greenhouses visible to the worker. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WorkerSummaryCard(state: WorkerHomeState, data: CultivationUiState) {
+internal fun WorkerSummaryCard(state: WorkerHomeState) {
     val colors = botanical
     val active = state.days?.filter { it.active }.orEmpty()
     val total = active.sumOf { it.tasks.size }
     val done = active.sumOf { day -> day.tasks.count { it.done } }
+    if (total == 0) {
+        if (state.days != null && active.isNotEmpty()) Text("Belum ada jadwal hari ini",
+            Modifier.testTag("worker-home-summary"), style = BotanicalType.note, color = colors.muted)
+        return
+    }
     BotanicalPanel(Modifier.testTag("worker-home-summary").farmStaggerEntrance(0, "worker-summary")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BotanicalCardHead("Pekerjaan hari ini · ${active.size} greenhouse", BotanicalIcon.Cal)
-            when {
-                state.days == null -> Text(if (state.failed) "Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi." else "Memuat data perangkat…",
-                    style = MaterialTheme.typography.bodyLarge)
-                total == 0 -> Text("Belum ada jadwal hari ini. Kegiatan tetap bisa dicatat lewat Catat.", style = MaterialTheme.typography.bodyLarge)
-                else -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("$done", Modifier.alignByBaseline(), style = BotanicalType.page, color = colors.ink)
-                        Text("dari $total tugas", Modifier.alignByBaseline(), style = BotanicalType.cardTitle, color = colors.ink)
-                    }
-                    Box(Modifier.fillMaxWidth().height(8.dp).background(colors.variant, FarmShape.Chip)
-                        .semantics { contentDescription = "$done dari $total tugas selesai" }) {
-                        Box(Modifier.fillMaxWidth(done.toFloat() / total).fillMaxHeight().background(colors.leaf, FarmShape.Chip))
-                    }
-                }
-            }
-            Text(data.lastSyncedAt?.let { "Diperbarui ${clock(Instant.ofEpochMilli(it))} WIB dari perangkat" } ?: "Belum ada data tersimpan.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$done dari $total tugas selesai", style = BotanicalType.cardTitle, color = colors.ink)
+            LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth(),
+                color = colors.leaf, trackColor = colors.variant)
         }
     }
 }
@@ -212,8 +203,11 @@ internal fun WorkerGreenhouseList(state: WorkerHomeState, data: CultivationUiSta
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Greenhouse", Modifier.semantics { heading() }, style = BotanicalType.heading, color = botanical.ink)
-            if (!state.days.isNullOrEmpty()) Text("Urut dari yang belum selesai", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val updated = data.lastSyncedAt?.let { "Diperbarui ${clock(Instant.ofEpochMilli(it))} WIB" }
+            val order = "Urut dari yang belum selesai".takeIf { (state.days?.size ?: 0) > 1 }
+            listOfNotNull(updated, order).joinToString(" · ").takeIf(String::isNotBlank)?.let {
+                Text(it, style = BotanicalType.note, color = botanical.muted)
+            }
         }
         val days = state.days
         when {
@@ -221,7 +215,8 @@ internal fun WorkerGreenhouseList(state: WorkerHomeState, data: CultivationUiSta
                 BotanicalEmpty(BotanicalIcon.Gh, "Belum ada greenhouse aktif.", "Hubungi pengelola.")
             }
             data.greenhouses.isEmpty() -> {
-                data.greenhouseAvailability()?.let { BotanicalBanner(it, BannerTone.Info) }
+                val tone = if (data.check in setOf(ContextCheck.OFFLINE, ContextCheck.FAILED)) BannerTone.Warn else BannerTone.Info
+                data.greenhouseAvailability()?.let { BotanicalBanner(it, tone) }
                     ?: Text("Memuat data perangkat…", style = BotanicalType.note, color = botanical.muted)
             }
             days == null && state.failed -> BotanicalBanner("Data perangkat belum bisa dibaca. Perbarui untuk mencoba lagi.", BannerTone.Bad)
@@ -242,8 +237,11 @@ internal fun WorkerGreenhouseList(state: WorkerHomeState, data: CultivationUiSta
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 repeat(data.greenhouses.size.coerceIn(1, 3)) { WorkerGreenhousePlaceholder() }
                             }
-                            HomeListStage.Cards -> days.orEmpty().forEachIndexed { index, day ->
-                                WorkerGreenhouseCard(day, index + 1) { onSelect(day.greenhouse) }
+                            HomeListStage.Cards -> {
+                                val hasSchedule = days.orEmpty().any { it.tasks.isNotEmpty() }
+                                days.orEmpty().forEachIndexed { index, day ->
+                                    WorkerGreenhouseCard(day, index + 1, showEmptySchedule = hasSchedule) { onSelect(day.greenhouse) }
+                                }
                             }
                         }
                     }
@@ -281,7 +279,7 @@ private fun WorkerGreenhousePlaceholder() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> Unit) {
+private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, showEmptySchedule: Boolean, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val stacked = LocalDensity.current.fontScale > 1.3f
     val modifier = Modifier.testTag("worker-greenhouse-${day.id}").farmStaggerEntrance(index.coerceAtMost(6), "worker-gh-${day.id}")
@@ -293,9 +291,7 @@ private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> U
                     val detail = when {
                         !day.active -> "Greenhouse nonaktif. Belum bisa dicatat."
                         day.unreadable -> "Belum bisa dibaca dari perangkat"
-                        // The manager decides the current planting; until then the worker reads the same words the manager does.
-                        day.hasGroup && !day.designated -> "Tanam saat ini belum dipilih"
-                        day.hasGroup -> listOfNotNull(day.variety, day.groupName).joinToString(" · ")
+                        day.hasGroup -> listOfNotNull(day.groupName, day.variety).distinct().joinToString(" · ")
                         else -> null
                     }
                     detail?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
@@ -315,30 +311,29 @@ private fun WorkerGreenhouseCard(day: GreenhouseDay, index: Int, onOpen: () -> U
             }
             if (stacked) age()
             if (day.active && !day.hasGroup && !day.unreadable) {
-                BotanicalBanner("Tanam saat ini belum dipilih pengelola", BannerTone.Warn)
+                Text("Belum ada kelompok tanam yang siap", style = BotanicalType.note, color = botanical.muted)
             }
             if (day.active && day.hasGroup) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                    if (day.checkedToday) FarmStatusChip("Nutrisi dicek ${clock(day.measurement!!.at)}", tone = FarmTone.Good)
-                    else FarmStatusChip("Nutrisi belum dicek", tone = FarmTone.Amber)
-                    if (day.tasks.isNotEmpty()) FarmStatusChip("${day.tasks.size - day.tasksLeft} dari ${day.tasks.size} tugas",
-                        tone = if (day.tasksLeft == 0) FarmTone.Good else FarmTone.Neutral)
-                    when (day.ppm) {
-                        PpmPosition.BELOW -> FarmStatusChip("PPM di bawah acuan", tone = FarmTone.Amber)
-                        PpmPosition.ABOVE -> FarmStatusChip("PPM di atas acuan", tone = FarmTone.Amber)
-                        else -> Unit
-                    }
-                    if (day.unsent > 0) FarmStatusChip("${day.unsent} belum terkirim", tone = FarmTone.Amber)
+                if (!day.designated) Text("Pengelola belum menetapkan kelompok aktif.", style = BotanicalType.note, color = botanical.muted)
+                if (day.checkedToday) Text("Nutrisi dicek ${clock(day.measurement!!.at)} WIB", style = BotanicalType.note, color = botanical.muted)
+                else BotanicalTag("Nutrisi belum dicek", botanical.honey, botanical.onHoney)
+                val ppm = when (day.ppm) {
+                    PpmPosition.BELOW -> "PPM hasil ukur terakhir di bawah acuan"
+                    PpmPosition.ABOVE -> "PPM hasil ukur terakhir di atas acuan"
+                    else -> null
                 }
-                HorizontalDivider(color = colors.outlineVariant)
-                val next = day.tasks.firstOrNull { !it.done }
-                Text(when {
-                    next != null -> "Berikutnya · ${next.title} · ${daySession(runCatching {
-                        OffsetDateTime.parse(next.plannedAt).atZoneSameInstant(ActivityDraft.WIB).hour }.getOrDefault(0))}"
-                    day.tasks.isNotEmpty() -> "Semua tugas hari ini selesai"
-                    else -> "Belum ada jadwal hari ini"
-                }, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                ppm?.let { Text(it, style = BotanicalType.action, color = botanical.onHoney,
+                    modifier = Modifier.background(botanical.honey, FarmShape.Control).padding(FarmSpace.Small)) }
+                if (day.tasks.isNotEmpty()) {
+                    HorizontalDivider(color = colors.outlineVariant)
+                    val next = day.tasks.firstOrNull { !it.done }
+                    val progress = "${day.tasks.size - day.tasksLeft} dari ${day.tasks.size} tugas selesai"
+                    Text(if (next == null) "Semua tugas hari ini selesai" else "$progress · Berikutnya: ${next.title} · ${daySession(runCatching {
+                        OffsetDateTime.parse(next.plannedAt).atZoneSameInstant(ActivityDraft.WIB).hour }.getOrDefault(0))}",
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                } else if (showEmptySchedule) Text("Belum ada jadwal hari ini", style = BotanicalType.note, color = botanical.muted)
             }
+            if (day.unsent > 0) Text("${day.unsent} belum terkirim", style = BotanicalType.action, color = botanical.ink)
         }
     }
 }

@@ -29,6 +29,7 @@ import com.inofarm.jogja.feature.FarmContextStrip
 import com.inofarm.jogja.feature.FarmDetailCard
 import com.inofarm.jogja.feature.FarmFieldPair
 import com.inofarm.jogja.feature.FarmFormBar
+import com.inofarm.jogja.feature.FarmEntrySteps
 import com.inofarm.jogja.feature.FarmFormFrame
 import com.inofarm.jogja.feature.FarmFormHeader
 import com.inofarm.jogja.feature.FarmFormSection
@@ -145,10 +146,11 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
         return
     }
     FarmFormFrame(errors = state.errors, scrollKey = "activity-${entry.id}",
-        header = {
+        fixedHeader = {
             FarmFormHeader(if (run != null) "Cek nutrisi semua greenhouse" else "Catat kegiatan", state.saved, "finance-draft-status",
-                "finance-close", vm::saveEntryAndClose, !state.busy, step = 1.takeIf { worker && run == null })
+                "finance-close", vm::saveEntryAndClose, !state.busy)
         },
+        header = { if (run == null) FarmEntrySteps(1) },
         bar = {
             if (run != null) FarmFormBar("nutrition-run-skip", run.onSkip, "nutrition-run-next", run.mainLabel, run.onMain,
                 enabled = !state.busy, busy = state.busy, saveLabel = "Lewati")
@@ -158,7 +160,8 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
     ) {
         if (run != null) Text("Greenhouse ${run.step} dari ${run.names.size}", style = MaterialTheme.typography.labelLarge)
         FarmContextStrip(if (worker) greenhouse else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, entry.seasonId, greenhouse),
-            varieties.joinToString(" dan ") { it.getString("name") }.ifBlank { null }, null)
+            listOfNotNull(entrySeasonDetail(context, entry), varieties.joinToString(" dan ") { it.getString("name") }.ifBlank { null })
+                .distinct().joinToString(" · ").ifBlank { null }, null)
         if (entry.scheduleId.isNotBlank()) {
             val type = com.inofarm.jogja.feature.activities.domain.ActivityType.entries.find { it.wire == entry.scheduleType }?.label ?: "Kegiatan"
             Text("Dari jadwal: $type. Isi bagian ${EntryDraft.scheduleSection(entry.scheduleType)} supaya jadwal tercatat selesai.",
@@ -416,7 +419,8 @@ internal fun EntryReview(state: ActivityUiState, context: CultivationUiState, vm
     fun material(row: MaterialDraft) = entryMaterialText(context, row)
     FarmReviewFrame("kegiatan", "$greenhouse · ${whenLabel(entry.date, entry.time)}", FarmIcon.CheckList, state.busy, "finance-queue", "finance-back",
         vm::backToForm, vm::queueEntry, mainLabel = "Kirim", summary = false,
-        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
+        hint = "Catatan dikirim saat ada koneksi.",
+        strip = greenhouse to listOfNotNull(entrySeasonDetail(context, entry), whenLabel(entry.date, entry.time)).joinToString(" · ")) {
         state.message?.let { Notice(it, true) }
         FarmFormSection("Umur tanaman dan waktu", icon = FarmIcon.Leaf, tone = FarmTone.Good) {
             FarmFact("Umur tanaman", "${entry.ageBasis.uppercase()} ${entry.ageDay}")
