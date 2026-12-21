@@ -70,7 +70,7 @@ final class ExpenseController extends Controller
             }
             $page = $q->orderByDesc($date)->orderByDesc('id')->cursorPaginate((int) ($input['limit'] ?? 50));
 
-            return ['data' => collect($page->items())->map(fn ($row) => app(AcceptedSnapshot::class)->read($this->kind($financeResource), $row)),
+            return ['data' => array_values(app(AcceptedSnapshot::class)->readMany($this->kind($financeResource), $page->items())),
                 'next_cursor' => $page->nextCursor()?->encode()];
         });
     }

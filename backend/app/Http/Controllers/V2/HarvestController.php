@@ -72,7 +72,7 @@ final class HarvestController extends Controller
             }
             $page = $q->orderByDesc('occurred_at')->orderByDesc('id')->cursorPaginate((int) ($input['limit'] ?? 50));
 
-            return ['data' => collect($page->items())->map(fn ($row) => app(AcceptedSnapshot::class)->read('harvest', $row)), 'next_cursor' => $page->nextCursor()?->encode()];
+            return ['data' => array_values(app(AcceptedSnapshot::class)->readMany('harvest', $page->items())), 'next_cursor' => $page->nextCursor()?->encode()];
         });
     }
 

@@ -108,9 +108,11 @@ class FinanceSyncCoordinator(private val api: FinanceApi, private val vault: Fin
         }
     }
     private suspend fun pull(session: FinanceSession,ticket: Long) {
-        repeat(100) {
+        // The server fixes the end of the feed when a pull starts, so this ends; a cursor that stands still is a server fault.
+        while(true) {
             if(!vault.matches(ticket,session.scope)) return
-            val params=store.pullCursor(session.scope.key)?.let { mapOf("cursor" to it) } ?: emptyMap()
+            val cursor=store.pullCursor(session.scope.key)
+            val params=mapOf("limit" to "100") + (cursor?.let { mapOf("cursor" to it) } ?: emptyMap())
             // farm_rows changes the server's scope key, so a manager's old cursor replays the feed once; applyPull upserts.
             val farm=if(session.role==UserRole.MANAGER) mapOf("farm_rows" to "1") else emptyMap()
             val page=api.request(session.scope.server,session.token,"sync/changes",
@@ -118,7 +120,7 @@ class FinanceSyncCoordinator(private val api: FinanceApi, private val vault: Fin
             if(!vault.matches(ticket,session.scope)) return
             store.applyPull(session.scope.key,page)
             if(!page.getBoolean("has_more")) return
+            check(page.getString("next_cursor")!=cursor) {"Data belum selesai dimuat. Perbarui lagi."}
         }
-        error("Data belum selesai dimuat. Perbarui lagi.")
     }
 }
