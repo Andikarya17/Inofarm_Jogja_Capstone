@@ -106,11 +106,12 @@ try {
     if ($expected) {
         $row = $rows[0];
         $full = json_decode($row->content, true, flags: JSON_THROW_ON_ERROR);
-        if (! hash_equals($row->snapshot_hash, CanonicalJson::hash($full)) || $full['metrics']['TC']['value'] !== '113.33') {
+        if (! hash_equals($row->snapshot_hash, CanonicalJson::hash($full)) || $full['metrics']['TC']['value'] !== null) {
             throw new RuntimeException('Report mixed source states or integrity mismatch');
         }
         $dep = array_values(array_filter($full['sources'], fn ($s) => $s['kind'] === 'depreciation_allocation'))[0];
-        if ($dep['version'] !== 1 || ! $dep['included']) {
+        // Standard costs (21 Nov 2026): TC is unknown on a blank sheet and real costs are references only.
+        if ($dep['version'] !== 1 || $dep['included'] || $dep['data']['record_state'] !== 'active') {
             throw new RuntimeException('Concurrent report source was not frozen consistently');
         }
     }

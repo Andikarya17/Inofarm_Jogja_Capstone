@@ -69,14 +69,15 @@ try {
 } finally {
     foreach ($children as $process) {if (proc_get_status($process)['running']) {proc_terminate($process);}proc_close($process);}
     DB::transaction(function () use ($ids, $actor) {
-        $registry = [...array_values($ids), $actor->public_id, ...DB::table('greenhouse_assignments')->where('user_id', $actor->id)->pluck('id')->all(),
+        // A new greenhouse gets the shared spray material list (18 Nov 2026).
+        $registry = [...array_values($ids), $actor->public_id, ...DB::table('materials')->where('greenhouse_id', $ids['gh'] ?? '')->pluck('id')->all(), ...DB::table('greenhouse_assignments')->where('user_id', $actor->id)->pluck('id')->all(),
             ...DB::table('expenses')->where('id', $ids['expense'] ?? '')->pluck('balance_id')->all(), ...DB::table('record_attachments')->where('owner_id', $ids['expense'] ?? '')->where('recorded_by', $actor->id)->pluck('id')->all()];
         DB::table('record_attachments')->where('owner_id', $ids['expense'] ?? '')->where('recorded_by', $actor->id)->delete();
         DB::table('entity_identities')->whereIn('entity_id', array_unique($registry))->delete();
         DB::table('expenses')->where('id', $ids['expense'] ?? '')->where('recorded_by', $actor->id)->delete();
         DB::table('audit_logs')->where('actor_id', $actor->id)->delete();DB::table('sync_operations')->where('actor_id', $actor->id)->delete();
         DB::table('change_feed')->where('greenhouse_id', $ids['gh'] ?? '')->delete();DB::table('expense_categories')->where('id', $ids['category'] ?? '')->delete();
-        DB::table('greenhouse_assignments')->where('user_id', $actor->id)->delete();DB::table('greenhouses')->where('id', $ids['gh'] ?? '')->where('created_by', $actor->id)->delete();$actor->delete();
+        DB::table('greenhouse_assignments')->where('user_id', $actor->id)->delete();DB::table('materials')->where('greenhouse_id', $ids['gh'] ?? '')->delete();DB::table('greenhouses')->where('id', $ids['gh'] ?? '')->where('created_by', $actor->id)->delete();$actor->delete();
     });
     // Known files in this newly generated workspace/tmp fixture only; no recursive deletion.
     $blob = $private.'/blobs/'.substr($sha, 0, 2).'/'.$sha;

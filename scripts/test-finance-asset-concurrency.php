@@ -118,6 +118,8 @@ try {
         DB::table('sync_state')->where('id', 1)->lockForUpdate()->first();
         $ids = DB::table('sync_operations')->where('actor_id', $actor->id)->pluck('entity_id')->all();
         $ids = [...$ids, $actor->public_id, ...DB::table('greenhouse_assignments')->where('user_id', $actor->id)->pluck('id')->all(), ...DB::table('expenses')->where('recorded_by', $actor->id)->pluck('balance_id')->all()];
+        // A new greenhouse gets the shared spray material list (18 Nov 2026).
+        $ids = [...$ids, ...DB::table('materials')->where('greenhouse_id', $gh)->pluck('id')->all()];
         foreach (['depreciation_allocations', 'assets', 'expenses'] as $table) {
             DB::table($table)->where('recorded_by', $actor->id)->delete();
         }
@@ -128,6 +130,7 @@ try {
         DB::table('seasons')->where('greenhouse_id', $gh)->delete();
         DB::table('expense_categories')->where('greenhouse_id', $gh)->delete();
         DB::table('greenhouse_assignments')->where('user_id', $actor->id)->delete();
+        DB::table('materials')->where('greenhouse_id', $gh)->delete();
         DB::table('greenhouses')->where('id', $gh)->where('created_by', $actor->id)->delete();
         DB::table('entity_identities')->whereIn('entity_id', $ids)->delete();
         $actor->delete();

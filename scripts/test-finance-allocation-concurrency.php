@@ -36,9 +36,11 @@ try {
         return app(MasterService::class)->mutate($actor, $kind, $operation($kind, $payload))['body']['entity_id'];
     };
     $ids['gh'] = $create('greenhouses', ['name' => 'Synthetic allocation race GH']);
+    // One greenhouse joins only one running season, so the second season belongs to another greenhouse.
+    $ids['gh1'] = $create('greenhouses', ['name' => 'Synthetic allocation race GH 2']);
     $ids['category'] = $create('expense_categories', ['greenhouse_id' => $ids['gh'], 'name' => 'Synthetic category']);
     foreach ([0, 1] as $index) {
-        $ids['season'.$index] = $create('seasons', ['greenhouse_id' => $ids['gh'], 'name' => 'Synthetic season '.$index, 'start_date' => '2026-10-01', 'end_date' => null]);
+        $ids['season'.$index] = $create('seasons', ['greenhouse_id' => $ids[$index ? 'gh1' : 'gh'], 'name' => 'Synthetic season '.$index, 'start_date' => '2026-10-01', 'end_date' => null]);
     }
     $expense = $operation('expense', ['greenhouse_id' => $ids['gh'], 'category_id' => $ids['category'], 'amount' => '100.00',
         'paid_at' => '2026-10-30T00:00:00+07:00', 'payment_kind' => 'operating', 'notes' => 'Synthetic concurrency source']);
@@ -106,7 +108,10 @@ try {
         proc_close($process);
     }
     DB::transaction(function () use ($ids, $actor) {
+        $houses = [$ids['gh'] ?? '', $ids['gh1'] ?? ''];
         $registryIds = [...array_values($ids), $actor->public_id,
+            // A new greenhouse gets the shared spray material list (18 Nov 2026).
+            ...DB::table('materials')->whereIn('greenhouse_id', $houses)->pluck('id')->all(),
             ...DB::table('greenhouse_assignments')->where('user_id', $actor->id)->pluck('id')->all(),
             ...DB::table('expenses')->where('id', $ids['expense'] ?? '')->pluck('balance_id')->all(),
             ...DB::table('cost_allocations')->where('expense_id', $ids['expense'] ?? '')->pluck('id')->all()];
@@ -117,13 +122,14 @@ try {
         }
         DB::table('audit_logs')->where('actor_id', $actor->id)->delete();
         DB::table('sync_operations')->where('actor_id', $actor->id)->delete();
-        DB::table('change_feed')->where('greenhouse_id', $ids['gh'] ?? '')->delete();
+        DB::table('change_feed')->whereIn('greenhouse_id', $houses)->delete();
         foreach (['season0', 'season1'] as $key) {
             DB::table('seasons')->where('id', $ids[$key] ?? '')->delete();
         }
         DB::table('expense_categories')->where('id', $ids['category'] ?? '')->delete();
         DB::table('greenhouse_assignments')->where('user_id', $actor->id)->delete();
-        DB::table('greenhouses')->where('id', $ids['gh'] ?? '')->where('created_by', $actor->id)->delete();
+        DB::table('materials')->whereIn('greenhouse_id', $houses)->delete();
+        DB::table('greenhouses')->whereIn('id', $houses)->where('created_by', $actor->id)->delete();
         $actor->delete();
     });
     foreach ($files as $file) {

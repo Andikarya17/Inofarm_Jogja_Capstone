@@ -112,6 +112,8 @@ if ($mode !== 'cleanup') {
 DB::transaction(function () use ($actors, $manager, $f) {
     DB::table('sync_state')->where('id', 1)->lockForUpdate()->first();
     $ids = [...$actors->pluck('public_id')->all(), ...DB::table('sync_operations')->whereIn('actor_id', $actors->pluck('id'))->pluck('entity_id')->all(),
+        // A new greenhouse gets the shared spray material list (18 Nov 2026).
+        ...DB::table('materials')->where('greenhouse_id', $f['greenhouse_id'])->pluck('id')->all(),
         ...DB::table('greenhouse_assignments')->where('greenhouse_id', $f['greenhouse_id'])->pluck('id')->all(), ...DB::table('expenses')->where('greenhouse_id', $f['greenhouse_id'])->pluck('balance_id')->all()];
     DB::table('report_snapshots')->where('greenhouse_id', $f['greenhouse_id'])->where('recorded_by', $manager->id)->delete();
     DB::table('cost_allocations')->whereIn('expense_id', DB::table('expenses')->where('greenhouse_id', $f['greenhouse_id'])->select('id'))->delete();
@@ -125,6 +127,7 @@ DB::transaction(function () use ($actors, $manager, $f) {
     DB::table('expense_categories')->where('greenhouse_id', $f['greenhouse_id'])->delete();
     DB::table('seasons')->where('id', $f['season_id'])->delete();
     DB::table('greenhouse_assignments')->where('greenhouse_id', $f['greenhouse_id'])->delete();
+    DB::table('materials')->where('greenhouse_id', $f['greenhouse_id'])->delete();
     DB::table('greenhouses')->where('id', $f['greenhouse_id'])->where('created_by', $manager->id)->delete();
     DB::table('entity_identities')->whereIn('entity_id', $ids)->delete();
     User::whereIn('id', $actors->pluck('id'))->delete();
