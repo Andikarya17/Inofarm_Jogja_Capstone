@@ -19,11 +19,6 @@ import com.inofarm.jogja.feature.FarmFormSection
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** What the activity form needs to act as one step of "Cek nutrisi semua greenhouse". */
-internal class NutritionRunForm(
-    val step: Int, val names: List<String>, val mainLabel: String, val onSkip: () -> Unit, val onMain: () -> Unit,
-)
-
 internal class NutritionRunItem(val greenhouse: String, val summary: String)
 
 /** Label of the main button: it names the next greenhouse, or says the run goes to review after the last one. */
@@ -51,22 +46,18 @@ internal fun nutritionRunTargets(data: CultivationUiState, today: LocalDate): Pa
 internal fun NutritionRunReview(
     saved: List<NutritionRunItem>, skipped: List<String>, notReady: List<String>, busy: Boolean, onExit: () -> Unit, onSend: () -> Unit,
 ) {
-    FarmFormFrame(
-        fixedHeader = {
-            BotanicalFormTop("Periksa semua greenhouse", "nutrition-run-close", "Simpan draf dan kembali", !busy, onExit)
-        },
-        header = { BotanicalHint("Catatan dikirim saat ada koneksi.") },
-        bar = {
-            FarmFormBar("nutrition-run-exit", onExit, "nutrition-run-send", "Kirim semua", onSend, enabled = !busy, busy = busy, busyLabel = "Mengirim…", mainEnabled = saved.isNotEmpty(),
-                mainIcon = true, saveLabel = "Simpan sebagai draf")
-        }
-    ) {
-        FarmFormSection("Pengukuran yang akan dikirim", icon = FarmIcon.Droplet, tone = FarmTone.Info) {
-            if (saved.isEmpty()) Text("Belum ada pengukuran yang disimpan.", style = MaterialTheme.typography.bodyMedium)
+    BotanicalForm("Periksa semua greenhouse", 2, busy, onExit, onSend, "nutrition-run-review",
+        hint = "Catatan dikirim saat ada koneksi.", closeTag = "nutrition-run-close",
+        steps = false, saveEnabled = saved.isNotEmpty(),
+        workerActions = WorkerFormActions(onExit, "Simpan sebagai draf", "nutrition-run-exit", "Kirim semua", "nutrition-run-send",
+            closeLabel = "Simpan draf dan kembali")) {
+        BotanicalFormCard {
+            BotanicalCardHead("Pengukuran yang akan dikirim", BotanicalIcon.Drop, botanical.sky, botanical.onSky)
+            if (saved.isEmpty()) Text("Belum ada pengukuran yang disimpan.", style = BotanicalType.body, color = botanical.ink)
             saved.forEach { item ->
                 Column(Modifier.testTag("nutrition-run-item"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.greenhouse, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(item.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(item.greenhouse, style = BotanicalType.action, color = botanical.ink)
+                    Text(item.summary, style = BotanicalType.note, color = botanical.muted)
                 }
             }
         }

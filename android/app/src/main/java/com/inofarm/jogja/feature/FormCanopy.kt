@@ -178,12 +178,6 @@ private fun Modifier.problemTap(onClick: () -> Unit): Modifier =
 @Composable
 internal fun FarmFormHeader(title: String, saved: Boolean, statusTag: String, closeTag: String, onClose: () -> Unit, enabled: Boolean = true,
                             showDraftStatus: Boolean = true, closeLabel: String = "Simpan draf dan kembali", step: Int? = null) {
-    if (LocalBotanicalWorker.current) {
-        com.inofarm.jogja.core.design.BotanicalFormTop(title, closeTag, closeLabel, enabled, onClose)
-        if (showDraftStatus) FarmDraftStatus(saved, Modifier.padding(start = 56.dp).testTag(statusTag))
-        step?.let { FarmEntrySteps(it) }
-        return
-    }
     Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
             IconButton(onClick = onClose, enabled = enabled, modifier = Modifier.testTag(closeTag)) {
@@ -201,10 +195,6 @@ internal fun FarmFormHeader(title: String, saved: Boolean, statusTag: String, cl
 /** The two steps of a manager entry: fill in, then the summary that saves. TalkBack reads the step as one sentence. */
 @Composable
 internal fun FarmEntrySteps(step: Int) {
-    if (LocalBotanicalWorker.current) {
-        com.inofarm.jogja.core.design.BotanicalSteps(step, Modifier.padding(bottom = FarmSpace.Small))
-        return
-    }
     val names = listOf("Isi data", "Ringkasan")
     // Mockup `.steps`: 20 px from the screen edge (the page already pads 16) and 38 px from the labels to the next card,
     // 12 of which the form column already adds (user edit on the canvas, 29 Nov 2026).
@@ -331,9 +321,6 @@ internal fun FarmFormSection(
 ) {
     if (com.inofarm.jogja.core.design.LocalBotanicalUi.current) {
         com.inofarm.jogja.core.design.BotanicalFormCard(invalid = status == FormSectionStatus.Problem) {
-            if (LocalBotanicalWorker.current) {
-                FarmFormSectionHeader(title, status, icon, tone, idleLabel, trailing)
-            } else {
             val (bg, ink) = farmToneColors(tone)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
@@ -342,7 +329,6 @@ internal fun FarmFormSection(
                     else Text(title, Modifier.semantics { heading() }, style = com.inofarm.jogja.core.design.BotanicalType.cardTitle)
                 }
                 trailing?.invoke()
-            }
             }
             content()
         }
@@ -409,8 +395,7 @@ internal fun FarmFormBar(
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = com.inofarm.jogja.core.design.LocalFarmTheme.current.dark
-    val workerBotanical = com.inofarm.jogja.core.design.LocalBotanicalWorker.current
-    val buttonShape = androidx.compose.foundation.shape.RoundedCornerShape(if (workerBotanical) 14.dp else 16.dp)
+    val buttonShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     // A local save usually ends within a frame or two; the status only appears when it does not.
     var showBusy by remember { mutableStateOf(false) }
     // At large font sizes the status word needs the whole button, so the indicator and some padding give way to it.
@@ -423,19 +408,19 @@ internal fun FarmFormBar(
         listOf(com.inofarm.jogja.core.design.FarmShadowLayer((-6).dp, 18.dp, 0.08f)), colors.surface)
     Surface(Modifier.fullBleed(FarmSpace.Page).then(lift), color = colors.surface) {
         Column {
-        if (dark || workerBotanical) HorizontalDivider(color = colors.outlineVariant)
+        if (dark) HorizontalDivider(color = colors.outlineVariant)
         // Both buttons take the taller one's height, so a label that wraps at large font sizes does not leave them uneven.
-        Row(Modifier.padding(start = FarmSpace.Page, end = FarmSpace.Page, top = FarmSpace.Medium, bottom = if (workerBotanical) FarmSpace.Medium else 18.dp).height(IntrinsicSize.Min),
+        Row(Modifier.padding(start = FarmSpace.Page, end = FarmSpace.Page, top = FarmSpace.Medium, bottom = 18.dp).height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             total?.let { Box(Modifier.weight(1f)) { it() } }
             if (showSave) OutlinedButton(onClick = onSave, enabled = enabled && !busy, shape = buttonShape,
-                border = BorderStroke(if (workerBotanical) 1.5.dp else 1.dp, if (workerBotanical) colors.onSurface else colors.outline),
+                border = BorderStroke(1.dp, colors.outline),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 // At large font sizes "Simpan sebagai draf" needs three lines and the narrower padding, or a word breaks mid-way.
-                contentPadding = if (workerBotanical || largeFont) PaddingValues(horizontal = FarmSpace.Small, vertical = FarmSpace.Small)
+                contentPadding = if (largeFont) PaddingValues(horizontal = FarmSpace.Small, vertical = FarmSpace.Small)
                     else ButtonDefaults.ContentPadding,
                 modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).testTag(saveTag)) {
-                Text(saveLabel, maxLines = if (workerBotanical) Int.MAX_VALUE else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                Text(saveLabel, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
             }
             Button(onClick = onMain, enabled = mainEnabled && !busy, shape = buttonShape,
@@ -451,7 +436,7 @@ internal fun FarmFormBar(
                         if (working && !largeFont) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                         else if (!working && mainIcon) FarmControlIcon(FarmIcon.Check, null)
                         // A third line at large font sizes keeps "Simpan dan selesai" whole; anything longer ends in "…", never cut off.
-                        Text(if (working) busyLabel else mainLabel, maxLines = if (workerBotanical) Int.MAX_VALUE else if (largeFont) 3 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        Text(if (working) busyLabel else mainLabel, maxLines = if (largeFont) 3 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
                     }
@@ -501,15 +486,9 @@ internal fun FarmReviewFrame(
     val content: @Composable ColumnScope.() -> Unit = if (!summary) rawContent else ({
         CompositionLocalProvider(com.inofarm.jogja.core.design.LocalFarmFactsInline provides true) { rawContent() }
     })
-    val worker = LocalBotanicalWorker.current
     FarmFormFrame(
-        fixedHeader = if (worker) ({
-            com.inofarm.jogja.core.design.BotanicalFormTop("Periksa $title", "$backTag-close", "Ubah isian", !busy, onBack)
-        }) else null,
         header = {
-            if (worker) {
-                FarmEntrySteps(2)
-            } else if (summary) {
+            if (summary) {
                 FarmPageTitle("Ringkasan $title", summaryHint.takeIf { strip == null })
                 FarmEntrySteps(2)
             } else {
@@ -517,7 +496,6 @@ internal fun FarmReviewFrame(
             }
             if (strip != null) FarmContextStrip(strip.first, strip.second, null, icon)
             else FarmContextStrip(title.replaceFirstChar { it.uppercase() }, subtitle, null, icon)
-            if (worker) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },
         bar = { FarmFormBar(backTag, onBack, queueTag, mainLabel, onQueue, enabled = !busy, mainIcon = true, saveLabel = if (summary) "Ubah" else "Ubah isian",
             busy = busy, busyLabel = if (mainLabel.startsWith("Kirim")) "Mengirim…" else "Menyimpan…") },

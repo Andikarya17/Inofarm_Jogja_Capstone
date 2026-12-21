@@ -24,6 +24,13 @@ import java.time.OffsetDateTime
 internal fun latestStage(stages: List<Pair<String, String>>): String? =
     stages.filter { it.second.isNotBlank() }.maxByOrNull { runCatching { OffsetDateTime.parse(it.first).toInstant() }.getOrNull() ?: java.time.Instant.MIN }?.second?.trim()
 
+internal fun latestStageForGroup(store: com.inofarm.jogja.core.database.LocalFinanceStore, scope: String,
+    greenhouse: String, season: String?, group: String): String? =
+    latestStage(store.cachedAll(scope, "activity", greenhouse)
+        .filter { (it.optString("planting_group_id") == group || it.optString("season_id") == season) &&
+            it.optString("record_state", "active") == "active" }
+        .map { it.optString("occurred_at") to if (it.isNull("actual_stage")) "" else it.optString("actual_stage") })
+
 /** Season, variety, and the last recorded age and stage for this greenhouse. */
 @Composable
 internal fun WorkerGreenhouseHero(
@@ -37,10 +44,7 @@ internal fun WorkerGreenhouseHero(
     val stage by produceState<String?>(null, session.scope.key, greenhouse, selected.season, selected.group, changed, syncUpdate) {
         value = if (greenhouse == null || selected.group == null) null else withContext(Dispatchers.IO) {
             runCatching {
-                latestStage(runtime.store.cachedAll(session.scope.key, "activity", greenhouse)
-                    .filter { (it.optString("planting_group_id") == selected.group || it.optString("season_id") == selected.season) &&
-                        it.optString("record_state", "active") == "active" }
-                    .map { it.optString("occurred_at") to if (it.isNull("actual_stage")) "" else it.optString("actual_stage") })
+                latestStageForGroup(runtime.store, session.scope.key, greenhouse, selected.season, selected.group)
             }.getOrNull()
         }
     }
@@ -53,7 +57,7 @@ internal fun WorkerGreenhouseHero(
     BotanicalPanel(Modifier.testTag("worker-greenhouse-hero")) {
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(listOfNotNull(dateLabel(today), season?.optString("name")?.takeIf { it.isNotBlank() }).joinToString(" · "),
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = BotanicalType.action, color = botanical.muted)
         val activeId = data.greenhouses.find { it.optString("id") == greenhouse }
             ?.takeUnless { it.isNull("running_group_id") }?.optString("running_group_id")?.takeIf(String::isNotBlank)
         val activeGroup = data.groups.find { it.optString("id") == activeId }

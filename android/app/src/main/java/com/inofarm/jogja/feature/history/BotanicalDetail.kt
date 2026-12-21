@@ -178,7 +178,8 @@ internal class ConflictPage(val scope: String, val mineBy: String, val mine: Lis
 }
 
 @Composable
-internal fun ConflictPageView(page: ConflictPage, note: String, busy: Boolean, message: String?, edit: (String) -> Unit, useServer: () -> Unit, useMine: () -> Unit) {
+internal fun ConflictPageView(page: ConflictPage, note: String, busy: Boolean, message: String?, edit: (String) -> Unit,
+    useServer: () -> Unit, useMine: () -> Unit, worker: Boolean = false, canKeep: Boolean = true) {
     val c = botanical
     Column(with(ShellBleed) { Modifier.bleed(LocalShellInset.current) }.fillMaxSize().testTag("conflict-page")) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -192,11 +193,12 @@ internal fun ConflictPageView(page: ConflictPage, note: String, busy: Boolean, m
                 else Text("Data terbaru belum tersedia. Perbarui lalu buka perbandingan lagi.", style = Type.note, color = c.muted)
             }
             Spacer(Modifier.height(14.dp))
-            BotanicalField("Catatan", note, { edit(it.take(1000)) }, "conflict-reason", optional = true, placeholder = "Contoh: angka saya dari alat ukur")
+            BotanicalField(if (worker) "Alasan memakai isian saya" else "Catatan", note, { edit(it.take(1000)) },
+                "conflict-reason", optional = !worker, placeholder = "Contoh: angka saya dari alat ukur", singleLine = !worker)
         }
         BotanicalBottom {
             BotanicalButton("Pakai data terbaru", "conflict-use-server", !busy && page.ready, Modifier.weight(1f), outline = true, click = useServer)
-            BotanicalButton("Pakai isian saya", "conflict-keep-local", !busy && page.ready, Modifier.weight(1.305f), click = useMine)
+            BotanicalButton("Pakai isian saya", "conflict-keep-local", !busy && page.ready && canKeep, Modifier.weight(1.305f), click = useMine)
         }
     }
 }
@@ -236,7 +238,7 @@ internal fun RecordConflictScreen(reviewed: LocalRecord, context: CultivationUiS
     }
     // The reference of the correction follows the event time, as for a worker: only a moved time is judged again.
     val policy = CorrectionReference.policyBetween(reviewed.body.optString("occurred_at").takeIf { it.isNotBlank() }, reviewed.serverBody?.optString("occurred_at"))
-    ConflictPageView(page, note, busy, message, { note = it }, { ask = true }) { onResolve(true, note, policy) }
+    ConflictPageView(page, note, busy, message, { note = it }, { ask = true }, { onResolve(true, note, policy) })
     if (ask) BotanicalDialog("Pakai data terbaru?", "Isian Anda diganti dengan data terbaru. Isian lama tetap ada di riwayat.", "Pakai data terbaru", "Kembali", { ask = false; onResolve(false, "", "") }, { ask = false },
         "conflict-dialog", "conflict-confirm-server", danger = false)
 }

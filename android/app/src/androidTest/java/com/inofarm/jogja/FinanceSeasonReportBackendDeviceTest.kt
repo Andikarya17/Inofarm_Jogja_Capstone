@@ -109,7 +109,7 @@ class FinanceSeasonReportBackendDeviceTest {
             .put("payload",JSONObject().put("reason","Koreksi sumber sintetis untuk menguji laporan tetap"))
         model.api.request(session.scope.server,session.token,"depreciation-allocations/${f.getString("depreciation_id")}/cancel","POST",cancellation)
         click("report-queue");rule.waitUntil(10000) {!reports().state.value.busy && reports().state.value.draft==null};click("report-back")
-        rule.onNodeWithTag("finance-sync").performClick();rule.waitUntil(25000) {model.store.record(session.scope.key,draft.id)?.syncState==SyncState.REJECTED}
+        rule.sendQueuedNow();rule.waitUntil(25000) {model.store.record(session.scope.key,draft.id)?.syncState==SyncState.REJECTED}
         val rejected=model.store.outbox(session.scope.key).single {it.entityId==draft.id};assertEquals("report_sources_changed",rejected.error!!.getString("code"))
         proof.put("rejected_op",rejected.id);proof.put("rejected_hash",rejected.hash)
         rule.openFinanceOutbox();rule.onNodeWithTag("finance-review-${rejected.id}").performScrollTo().performClick()

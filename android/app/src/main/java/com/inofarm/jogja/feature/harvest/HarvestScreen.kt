@@ -32,7 +32,7 @@ import com.inofarm.jogja.core.session.FinanceSession
 import com.inofarm.jogja.feature.*
 import com.inofarm.jogja.feature.activities.domain.CorrectionReference
 import com.inofarm.jogja.feature.context.CultivationUiState
-import com.inofarm.jogja.feature.context.WorkerEventTime
+import com.inofarm.jogja.feature.context.WorkerEventReference
 import com.inofarm.jogja.feature.harvest.domain.HarvestDraft
 import com.inofarm.jogja.feature.harvest.domain.HarvestLine
 import com.inofarm.jogja.feature.harvest.domain.HarvestQuality
@@ -40,44 +40,34 @@ import com.inofarm.jogja.feature.managerhome.ManagerDraftParents
 import org.json.JSONObject
 import java.math.BigDecimal
 
-/** [typedAge]: the plant age as Inofarm last typed it ("HSS 27 · diisi 21 Nov"); the app no longer derives it from the sowing date (20 Nov 2026). */
-@Composable internal fun HarvestForm(state:HarvestUiState,context:CultivationUiState,vm:HarvestViewModel,worker:Boolean,typedAge:String?=null) {
-    val draft=state.draft ?: return
+@Composable
+internal fun HarvestForm(state: HarvestUiState, context: CultivationUiState, vm: HarvestViewModel, worker: Boolean) {
+    val draft = state.draft ?: return
     val group = context.groups.find { it.optString("id") == draft.groupId }
-    if (worker && draft.baseVersion != null) {
-        val policy = CorrectionReference.policy(draft.date, draft.time, state.records.find { it.id == draft.id }?.serverBody?.optString("occurred_at"))
+    val original = state.records.find { it.id == draft.id }?.serverBody
+    if (draft.baseVersion != null) {
+        val policy = CorrectionReference.policy(draft.date, draft.time, original?.optString("occurred_at"))
         LaunchedEffect(policy, draft.referencePolicy) { if (draft.referencePolicy != policy) vm.edit { it.copy(referencePolicy = policy) } }
     }
-    if (!worker) {
-        // The manager's correction follows the same rule as the worker's: the old reference stays unless the date moved.
-        if (draft.baseVersion != null) {
-            val policy = CorrectionReference.policy(draft.date, draft.time, state.records.find { it.id == draft.id }?.serverBody?.optString("occurred_at"))
-            LaunchedEffect(policy, draft.referencePolicy) { if (draft.referencePolicy != policy) vm.edit { it.copy(referencePolicy = policy) } }
-        }
-        BotanicalHarvestContent(draft, state.errors, state.message, state.busy, harvestHouse(context, draft), harvestScope(context, group),
-            harvestNames(context, draft), rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel), vm::review, vm::edit,
-            graded = { part -> Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
-                HarvestLines(state, context, part, emptyList(), vm::edit, "", "harvest-") } })
-        return
-    }
-    val title = if (draft.baseVersion == null) "Catat panen" else "Koreksi panen"
-    run {
-        // Workers keep their draft; a manager form has only Batal and Simpan, and Simpan opens the summary.
-        val cancel = if (worker) null else rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
-        FarmFormFrame(errors = state.errors,
-            fixedHeader = { FarmFormHeader(title, state.saved, "harvest-draft-status", "harvest-close", vm::saveAndClose, !state.busy) },
-            header = { FarmEntrySteps(1) },
-            bar = { if (cancel == null) FarmFormBar("harvest-save-draft", vm::saveAndClose, "harvest-review", "Periksa", vm::review, enabled = !state.busy, busy = state.busy,
-                    saveLabel = "Simpan sebagai draf")
-                else FarmFormBar("harvest-cancel", cancel, "harvest-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal",
-                    total = { BarTotal(harvestWeight(draft)) }) }
-        ) {
-            val ghName = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
-            FarmContextStrip(if (worker) ghName else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, group?.optString("season_id"), ghName),
-                harvestScope(context, group), typedAge?.substringBefore(" · "))
-            HarvestFormBody(state, context, vm, draft, group, worker = worker, typedAge = typedAge)
-        }
-    }
+    val cancel = if (worker) vm::saveAndClose else rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
+    BotanicalHarvestContent(draft, state.errors, state.message, state.busy, harvestHouse(context, draft), harvestScope(context, group),
+        harvestNames(context, draft), cancel, vm::review, vm::edit,
+        workerActions = if (worker) WorkerFormActions(vm::saveAndClose, "Simpan sebagai draf", "harvest-save-draft",
+            "Periksa", "harvest-review", state.saved, "harvest-draft-status") else null,
+        workerReference = if (worker && draft.baseVersion != null) ({
+            WorkerEventReference(context, draft.groupId, draft.date, draft.time, draft.referencePolicy == "preserve",
+                original?.optJSONObject("reference_snapshot")?.optJSONObject("age"))
+        }) else null,
+        graded = { part -> Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+            val companion = part.groupId != draft.groupId
+            val edit: ((HarvestDraft) -> HarvestDraft) -> Unit = if (companion) { change ->
+                vm.edit { it.copy(companion = change(it.companion ?: part)) }
+            } else vm::edit
+            val grades = if (worker) context.grades.filter { it.optString("greenhouse_id") == draft.greenhouseId && it.optBoolean("active", true) }
+                else emptyList()
+            HarvestLines(state, context, part, grades, edit, if (companion) "companion." else "",
+                if (companion) "harvest-v2-" else "harvest-")
+        } })
 }
 
 private fun harvestHouse(context: CultivationUiState, draft: HarvestDraft) =
@@ -96,63 +86,6 @@ private fun harvestScope(context: CultivationUiState, group: JSONObject?): Strin
     return "$name · stok saat ini ${stock.kgText()}"
 }
 
-@Composable private fun HarvestFormGroup(canopy:Boolean,title:String,content:@Composable ColumnScope.()->Unit) {
-    if (canopy) FarmFormSection(title, content = content) else FarmSection(title = title, content = content)
-}
-
-/** Fields shared by the worker and manager layouts. Only the manager layout (canopy) changes shape; the worker body is as before. */
-@Composable private fun ColumnScope.HarvestFormBody(state:HarvestUiState,context:CultivationUiState,vm:HarvestViewModel,draft:HarvestDraft,group:JSONObject?,worker:Boolean,typedAge:String?) {
-    val canopy = true
-    val grades=context.grades.filter {it.optString("greenhouse_id")==draft.greenhouseId && it.optBoolean("active",true)}
-    if (worker && draft.baseVersion != null) {
-        // The correction reason comes first so nobody scrolls past it.
-        HarvestFormGroup(canopy, "Alasan koreksi") {
-            FinanceField(vm.reasonLabel,draft.reason,{value -> vm.edit {it.copy(reason=value)}},"harvest-reason",state.errors["reason"],singleLine=false)
-            if (draft.referencePolicy == "preserve") FarmInfoCard { Text("Waktu panen tidak berubah, acuan lama dipakai otomatis.") }
-        }
-    }
-    FarmFormSection(if (worker) "Waktu" else "Tanggal panen", com.inofarm.jogja.feature.sectionStatus(listOf("occurred_at"), state.errors, draft.date.isNotBlank()),
-        FarmIcon.Calendar, FarmTone.Neutral, "Wajib") {
-        if (worker) {
-            WorkerEventTime(context, draft.greenhouseId, draft.groupId, draft.date, draft.time,
-                { value -> vm.edit { it.copy(date = value) } }, { value -> vm.edit { it.copy(time = value) } },
-                "harvest", state.errors["occurred_at"], draft.baseVersion != null && draft.referencePolicy == "preserve",
-                state.records.find { it.id == draft.id }?.serverBody?.optJSONObject("reference_snapshot")?.optJSONObject("age"), showTime = false)
-        } else {
-            // Recorded by date only (Inofarm, 20 Nov 2026); a correction keeps the time it already has.
-            FinanceDateField("Tanggal panen",draft.date,{value -> vm.edit {it.copy(date=value)}},"harvest-date",state.errors["occurred_at"])
-        }
-        if (draft.companion == null) FarmFact("Varietas", plantingLabel(context, draft.groupId) ?: "Belum tersedia")
-        group?.optJSONObject("harvest_target")?.fruitText()?.let { FarmFact("Target buah", it) }
-    }
-    // One editor for each variety: the second variety of a greenhouse edits its own lines through the companion (17 Nov 2026).
-    val second = draft.companion
-    // Mockup Form panen: each variety is one card (sage tile, name, its kilograms on the right) holding its Layak and
-    // Cacat panels.
-    VarietySection(plantingLabel(context, draft.groupId) ?: if (second == null) "Varietas" else "Varietas pertama", draft, state.errors, "",
-        if (second != null) "Kosongkan bila varietas ini tidak dipanen." else null) {
-        HarvestLines(state, context, draft, grades, vm::edit, "", "harvest-")
-    }
-    if (second != null) VarietySection(plantingLabel(context, second.groupId) ?: "Varietas kedua", second, state.errors, "companion.",
-        "Dicatat sebagai panen tersendiri untuk varietas ini. Kosongkan bila tidak dipanen.") {
-        HarvestLines(state, context, second, grades, { change -> vm.edit { it.copy(companion = change(it.companion ?: second)) } }, "companion.", "harvest-v2-")
-    }
-    if (worker) HarvestTotalCard(draft)
-    val notes: @Composable () -> Unit = {
-        FinanceField("Keterangan panen",draft.notes,{value -> vm.edit {it.copy(notes=value)}},"harvest-notes",state.errors["notes"],singleLine=false)
-    }
-    if (canopy) FarmFormSection("Keterangan", com.inofarm.jogja.feature.sectionStatus(listOf("notes"), state.errors, draft.notes.isNotBlank()), FarmIcon.Edit, FarmTone.Neutral, "Opsional") { notes() } else notes()
-    if(draft.baseVersion!=null) {
-        if (!worker) FinanceField(vm.reasonLabel,draft.reason,{value -> vm.edit {it.copy(reason=value)}},"harvest-reason",state.errors["reason"],singleLine=false)
-        if(!worker) Choice("Acuan koreksi",draft.referencePolicy,listOf(org.json.JSONObject().put("id","preserve").put("name","Pertahankan tanggal/grade historis"),org.json.JSONObject().put("id","refresh").put("name","Nilai ulang dengan acuan terkini")),"harvest-reference-policy") {value -> vm.edit {it.copy(referencePolicy=value)}}
-    }
-    if(!worker && (draft.baseVersion==null || draft.referencePolicy=="refresh")) {
-        FarmInfoCard {Text(typedAge?.let {"Umur tanaman terakhir dicatat: $it"} ?: "Umur tanaman belum dicatat. Isi lewat Catat kegiatan.")}
-    } else if (!worker && draft.baseVersion != null && draft.referencePolicy == "preserve") {
-        Notice("Perubahan waktu panen memerlukan pilihan nilai ulang.")
-    }
-    state.errors.values.distinct().forEach {Notice(it,true)};state.message?.let {Notice(it,true)}
-}
 
 /**
  * Lines of one variety. [edit] changes that variety's draft; errors and tags are prefixed per variety. A harvest
@@ -220,25 +153,6 @@ private fun harvestScope(context: CultivationUiState, group: JSONObject?): Strin
     }}
 }
 
-/** One variety of a harvest: its card with the typed kilograms on the right; complete once a weight is typed. */
-@Composable private fun VarietySection(title: String, part: HarvestDraft, errors: Map<String, String>, errorPrefix: String, note: String?,
-                                       content: @Composable ColumnScope.() -> Unit) {
-    val weight = harvestWeight(part.copy(companion = null))
-    val typed = part.items.any { it.weightKg.isNotBlank() }
-    FarmFormSection(title, com.inofarm.jogja.feature.sectionStatus(listOf("${errorPrefix}items"), errors.filterKeys { errorPrefix.isNotEmpty() || !it.startsWith("companion.") }, typed),
-        FarmIcon.Basket, FarmTone.Good, "Belum diisi",
-        trailing = if (typed) ({ Text("${weight.stripTrailingZeros().toPlainString().replace('.', ',')} kg", style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold) }) else null) {
-        note?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        content()
-    }
-}
-
-/** Typed kilograms of a harvest and its second variety; blank or invalid lines count as zero until review. */
-private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draft.companion?.items.orEmpty())
-    .fold(BigDecimal.ZERO) { total, line -> total + (runCatching { HarvestDraft.number(line.weightKg) }.getOrNull() ?: BigDecimal.ZERO) }
-
-/** The running total at the left of the form bar (mockup `.bar` with Total). */
 @Composable internal fun BarTotal(weight: BigDecimal) {
     Column {
         Text("Total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -248,74 +162,15 @@ private fun harvestWeight(draft: HarvestDraft): BigDecimal = (draft.items + draf
 }
 
 /** Preview only: the sums of what is typed so far. Blank or invalid lines count as zero until the review validates them. */
-@Composable private fun HarvestTotalCard(draft:HarvestDraft) {
-    val lines = draft.items + draft.companion?.items.orEmpty()
-    val counts = lines.mapNotNull { HarvestDraft.count(it.fruitCount)?.toLong() }
-    val weight = lines.fold(BigDecimal.ZERO) { total, line -> total + (runCatching { HarvestDraft.number(line.weightKg) }.getOrNull() ?: BigDecimal.ZERO) }
-    val title = if (draft.companion != null) "Total isian semua varietas" else "Total isian"
-    val summary: @Composable () -> Unit = {
-        // Counts are optional, so only the counted fruit is summed; the weight is the measure Inofarm records.
-        Text(listOfNotNull("${weight.stripTrailingZeros().toPlainString().replace('.', ',')} kg", counts.takeIf { it.isNotEmpty() }?.let { "${it.sum()} buah" })
-            .joinToString(" · "), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-    }
-    if (LocalBotanicalWorker.current) BotanicalPanel {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotanicalCardHead(title, BotanicalIcon.Harvest, botanical.honey, botanical.onHoney)
-            summary()
-        }
-    } else FarmInfoCard {
-        Text(title, style = MaterialTheme.typography.labelLarge)
-        summary()
-    }
+
+@Composable
+internal fun HarvestReview(draft: HarvestDraft, context: CultivationUiState, busy: Boolean, onBack: () -> Unit,
+    onQueue: () -> Unit, worker: Boolean, message: String? = null) {
+    val group = context.groups.find { it.optString("id") == draft.groupId }
+    BotanicalHarvestReview(draft, harvestHouse(context, draft), harvestScope(context, group), harvestNames(context, draft),
+        busy, onBack, onQueue, worker = worker, message = message.takeIf { worker }) { gradeName(it, context) }
 }
 
-@Composable internal fun HarvestReview(draft:HarvestDraft,context:CultivationUiState,busy:Boolean,onBack:()->Unit,onQueue:()->Unit,worker:Boolean) {
-    if (!worker) {
-        val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
-        val group = context.groups.find { it.optString("id") == draft.groupId }
-        BotanicalHarvestReview(draft, greenhouse, harvestScope(context, group), harvestNames(context, draft), busy, onBack, onQueue) { gradeName(it, context) }
-        return
-    }
-    val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
-    FarmReviewFrame("panen", "$greenhouse · ${harvestDay(draft.date)}", FarmIcon.Basket, busy, "harvest-queue", "harvest-back", onBack, onQueue,
-        mainLabel = "Kirim", hint = "Catatan dikirim saat ada koneksi.",
-        strip = greenhouse to listOfNotNull(harvestScope(context, context.groups.find { it.optString("id") == draft.groupId }),
-            harvestDay(draft.date)).joinToString(" · ")) {
-        FarmFormSection("Waktu", icon = FarmIcon.Calendar, tone = FarmTone.Neutral) { HarvestReviewTime(draft, context, readable = true) }
-        HarvestReviewParts(draft, context)
-        if(draft.replaceValidationRejected) Notice("Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.")
-        if (draft.baseVersion != null) Notice("Hasil panen yang sudah dijual perlu dicek pengelola sebelum diubah.")
-        FarmInfoCard { Text("Muncul di Riwayat dengan label Belum terkirim sampai diterima, lalu menunggu cek pengelola.") }
-    }
-}
-
-@Composable private fun ColumnScope.HarvestReviewTime(draft:HarvestDraft,context:CultivationUiState,readable:Boolean=false) {
-    if (draft.runningPeriodVersion != null && draft.companion == null) ManagerDraftParents(context, draft.greenhouseId, draft.groupId)
-    FarmFact("Tanggal panen", harvestDay(draft.date))
-    // Varieties, not planting groups (K2); with two varieties each has its own section below.
-    if (draft.companion == null) FarmFact("Varietas", plantingLabel(context, draft.groupId) ?: "Belum tersedia")
-}
-
-/** One results section per variety that has lines; a single-variety harvest keeps its "Hasil per grade" section. */
-@Composable private fun HarvestReviewParts(draft:HarvestDraft,context:CultivationUiState) {
-    if (draft.companion == null) { FarmFormSection("Hasil panen", icon = FarmIcon.Basket, tone = FarmTone.Good) { HarvestReviewResults(draft, context) }; return }
-    draft.parts().forEach { part ->
-        FarmFormSection(plantingLabel(context, part.groupId) ?: "Varietas", icon = FarmIcon.Basket, tone = FarmTone.Good) { HarvestReviewResults(part, context) }
-    }
-}
-
-@Composable private fun ColumnScope.HarvestReviewResults(draft:HarvestDraft,context:CultivationUiState) {
-    draft.items.filter { it.sent }.forEachIndexed { index, line ->
-        if (index > 0) HorizontalDivider()
-        FarmFact(gradeName(line, context), listOfNotNull(line.fruitCount.takeIf { it.isNotBlank() }?.let { "$it buah" }, "${com.inofarm.jogja.core.design.measureText(line.weightKg.replace(',', '.'))} kg",
-            line.quality?.label ?: "Kondisi belum diketahui").joinToString(" · "), prominent = true)
-    }
-    val counts = draft.items.filter { it.sent }.mapNotNull { HarvestDraft.count(it.fruitCount)?.toLong() }
-    val weight = draft.items.filter { it.sent }.fold(BigDecimal.ZERO) { total, line -> total + HarvestDraft.number(line.weightKg) }
-    FarmFact("Total panen", listOfNotNull("${harvestDecimal(weight.toPlainString())} kg", counts.takeIf { it.isNotEmpty() }?.let { "${it.sum()} buah" }).joinToString(" · "))
-    if(draft.notes.isNotBlank()) FarmFact("Keterangan", draft.notes)
-    if(draft.reason.isNotBlank()) FarmFact("Alasan koreksi", draft.reason)
-}
 
 @Composable fun HarvestFacts(record:LocalRecord,session:FinanceSession,context:CultivationUiState) {
     if(session.role==UserRole.MANAGER && com.inofarm.jogja.feature.LocalRecordHeaderShown.current) { ManagerHarvestFacts(record,session,context); return }

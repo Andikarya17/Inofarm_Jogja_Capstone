@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.core.contracts.SyncState
+import com.inofarm.jogja.core.contracts.OperationalKind
 import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.design.*
 import com.inofarm.jogja.core.design.BotanicalIcon as Glyph
@@ -138,6 +139,40 @@ internal fun harvestLine(record: LocalRecord, context: CultivationUiState, check
         "$label ${weight(row).kgText()}" }
     return RecordLine(record.id, "Panen ${variety ?: house(listOf(record), context).orEmpty()} ${total.kgText()}", detail.ifBlank { "Berat belum diisi" }, house(listOf(record), context),
         record.body.filled("recorded_by_name"), record.body.moment(), status, tone, RowMark.Harvest, cancelled = listOf(record).cancelled())
+}
+
+internal fun workerRecordLine(record: LocalRecord, kind: OperationalKind, context: CultivationUiState,
+    checks: Map<String, String>, mine: Boolean): RecordLine {
+    val line = if (kind == OperationalKind.HARVEST) harvestLine(record, context, checks)
+        else activityLine(listOf(record), context, checks, measurementOnly = false)
+    val facts = record.body.optJSONObject("_local_form") ?: record.body
+    val skipped = facts.optBoolean("skipped") || record.body.optString("work_state") == "skipped"
+    val (status, tone) = when {
+        line.cancelled -> "Dibatalkan" to RowTone.Plain
+        record.syncState == SyncState.LOCAL -> "Draf" to RowTone.Plain
+        record.syncState == SyncState.QUEUED -> "Belum terkirim" to RowTone.Warn
+        record.syncState == SyncState.REJECTED -> "Ditolak" to RowTone.Bad
+        record.syncState == SyncState.CONFLICT -> "Konflik" to RowTone.Bad
+        record.syncState != SyncState.ACCEPTED -> line.status to line.tone
+        checks["${record.id}#${record.serverVersion}"] == "invalid" -> "Perlu diperbaiki" to RowTone.Bad
+        checks["${record.id}#${record.serverVersion}"] == "valid" -> "Sesuai" to RowTone.Good
+        record.body.optString("recorded_by_role") == "manager" -> "Terkirim" to RowTone.Plain
+        else -> "Belum dicek" to RowTone.Info
+    }
+    val title = if (record.syncState == SyncState.LOCAL && kind == OperationalKind.ACTIVITY &&
+        record.body.optString("activity_type").isBlank()) "Draf kegiatan" else line.title
+    val detail = when {
+        skipped -> listOfNotNull("Kegiatan dilewati", facts.filled("skipped_reason")).joinToString(" · ")
+        kind == OperationalKind.HARVEST -> {
+            val items = facts.optJSONArray("items")
+            val fruit = (0 until (items?.length() ?: 0)).mapNotNull { items?.optJSONObject(it)?.filled("fruit_count")?.toLongOrNull() }
+            listOfNotNull(line.detail, fruit.takeIf { it.isNotEmpty() }?.let { "${it.sum()} buah" }).joinToString(" · ")
+        }
+        else -> line.detail
+    }
+    val mark = if (record.body.optString("activity_type") == "measurement") RowMark.Measurement else line.mark
+    return RecordLine(line.id, title, detail, line.house, line.recorder.takeUnless { mine }, line.at,
+        status, tone, mark, line.amount, line.cancelled, line.batch)
 }
 
 internal fun saleLine(record: LocalRecord, context: CultivationUiState): RecordLine {

@@ -82,13 +82,14 @@ internal fun ManagerRecordSheet(
     houses: List<RecordHouse>, preferred: String?, lastSeason: String?,
     onDismiss: () -> Unit, onPick: (RecordChoice, RecordHouse) -> Unit, onAsset: (RecordHouse) -> Unit,
     onOpenSeason: (String?) -> Unit, onSow: (String) -> Unit,
+    worker: Boolean = false, onNutritionRun: (() -> Unit)? = null,
 ) {
     val c = botanical
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val current = houses.find { it.id == (picked ?: preferred) }
-        ?: houses.find { it.planted && it.warning == null && it.seasonId == lastSeason }
-        ?: houses.find { it.planted && it.warning == null }
-        ?: houses.firstOrNull()
+        ?: if (worker) null else houses.find { it.planted && it.warning == null && it.seasonId == lastSeason }
+            ?: houses.find { it.planted && it.warning == null }
+            ?: houses.firstOrNull()
     val moneyEnabled = current != null && current.warning == null && (current.planted || current.seasonId != null)
     val enabled = moneyEnabled && current?.planted == true
     val density = LocalDensity.current
@@ -102,16 +103,25 @@ internal fun ManagerRecordSheet(
         contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) }) {
         SheetWindowBars()
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
-            .testTag("manager-record-sheet").verticalScroll(rememberScrollState())
+            .testTag(if (worker) "worker-record-sheet" else "manager-record-sheet").verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp)) {
             Spacer(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 4.dp).background(c.outline, CircleShape))
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Mau mencatat apa?", Modifier.weight(1f).semantics { heading() }, style = Type.sheetTitle)
                 Box(Modifier.size(48.dp).clip(CircleShape).background(c.variant)
+                    .then(if (worker) Modifier.testTag("worker-record-close") else Modifier)
                     .clickable(role = Role.Button, onClick = onDismiss).semantics { contentDescription = "Tutup" },
                     contentAlignment = Alignment.Center) { BotanicalGlyph(BotanicalIcon.Close, 20, c.ink, c.duo) }
             }
-            if (!enabled) {
+            if (worker && !enabled) {
+                val warning = when {
+                    current?.warning != null -> current.warning
+                    current != null -> "Pengelola perlu memulai semai sebelum pekerja bisa mencatat."
+                    houses.isEmpty() -> "Belum ada greenhouse aktif."
+                    else -> "Pilih greenhouse untuk mulai mencatat."
+                }
+                BotanicalBanner(warning, BannerTone.Warn, Modifier.padding(top = 10.dp).testTag("record-greenhouse-caption"))
+            } else if (!enabled) {
                 val sow = current?.takeIf { it.warning == null && it.seasonId != null }
                 Row(Modifier.padding(top = 10.dp).fillMaxWidth().background(c.honey, RoundedCornerShape(16.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -128,8 +138,9 @@ internal fun ManagerRecordSheet(
             }
             Text("Greenhouse untuk kegiatan dan panen", Modifier.padding(top = 12.dp, bottom = 8.dp),
                 color = c.muted, style = Type.label)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val columns = if (large) 1 else 3
+            Column(Modifier.selectableGroup().then(if (worker) Modifier.testTag("record-greenhouse") else Modifier),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val columns = if (large) 1 else if (worker) houses.size.coerceIn(1, 3) else 3
                 houses.chunked(columns).forEach { row ->
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { house ->
@@ -145,6 +156,11 @@ internal fun ManagerRecordSheet(
             }, {
                 FieldCard(false, enabled, it, current) { current?.let { onPick(RecordChoice.HARVEST, it) } }
             })
+            if (worker) {
+                HorizontalDivider(Modifier.padding(top = 14.dp, bottom = 6.dp), color = c.outline)
+                NutritionRunRow(onNutritionRun)
+                return@Column
+            }
             Section("Soal uang")
             Column(Modifier.fillMaxWidth().background(c.background, RoundedCornerShape(22.dp)).padding(12.dp)) {
                 Row(Modifier.padding(start = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,

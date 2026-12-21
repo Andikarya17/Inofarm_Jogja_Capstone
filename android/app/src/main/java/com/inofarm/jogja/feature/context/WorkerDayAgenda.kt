@@ -164,7 +164,7 @@ private class TaskLine(val schedule: JSONObject, val type: ActivityType?, val ti
 
 @Composable
 private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: Boolean, onSchedule: (ActivityType, String) -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val colors = botanical
     val clock = java.time.format.DateTimeFormatter.ofPattern("HH.mm")
     val rows = due.map { schedule ->
         val id = schedule.getString("id")
@@ -196,7 +196,7 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
         else BotanicalPanel {
             Column {
                 rows.forEachIndexed { index, row ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Large), color = colors.outlineVariant)
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Large), color = colors.outline)
                     val id = row.schedule.getString("id")
                     val enabled = canRecord && row.type != null
                     Row(
@@ -208,8 +208,8 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
                     ) {
                         TaskMark(row.state)
                         Column(Modifier.weight(1f)) {
-                            Text(row.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(row.detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            Text(row.title, style = BotanicalType.action, color = colors.ink)
+                            Text(row.detail, style = BotanicalType.note, color = colors.muted)
                             if (row.state == TaskState.PENDING && enabled) Text("Catat", style = BotanicalType.action, color = colors.primary)
                         }
                     }
@@ -222,15 +222,14 @@ private fun TodayScheduleCard(due: List<JSONObject>, day: WorkerDay, canRecord: 
 
 @Composable
 private fun TaskMark(state: TaskState) {
-    val colors = MaterialTheme.colorScheme
-    val (good, goodContent) = farmToneColors(FarmTone.Good)
-    val amber = farmToneColors(FarmTone.Amber).second
+    val colors = botanical
     val mark = Modifier.size(28.dp)
     when (state) {
-        TaskState.DONE -> Box(mark.background(good, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            CompositionLocalProvider(LocalContentColor provides goodContent) { FarmControlIcon(FarmIcon.Check, "Selesai") }
+        TaskState.DONE -> Box(mark.background(colors.successContainer, androidx.compose.foundation.shape.CircleShape)
+            .semantics { contentDescription = "Selesai" }, contentAlignment = Alignment.Center) {
+            BotanicalIcon.Check.Draw(18, colors.success, line = true)
         }
-        TaskState.SKIPPED -> Box(mark.border(2.dp, amber, androidx.compose.foundation.shape.CircleShape).semantics { contentDescription = "Dilewati" })
+        TaskState.SKIPPED -> Box(mark.border(2.dp, colors.onHoney, androidx.compose.foundation.shape.CircleShape).semantics { contentDescription = "Dilewati" })
         TaskState.PENDING -> Box(mark.border(2.dp, colors.outline, androidx.compose.foundation.shape.CircleShape).semantics { contentDescription = "Belum dicatat" })
     }
 }

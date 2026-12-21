@@ -304,6 +304,28 @@ internal fun BotanicalSteps(step: Int, modifier: Modifier = Modifier) {
 
 internal const val FORM_HINT = "Simpan membuka Ringkasan dulu. Data belum tersimpan sebelum Anda menekan Simpan di sana."
 
+internal data class WorkerFormActions(
+    val onClose: () -> Unit,
+    val backLabel: String,
+    val backTag: String,
+    val primaryLabel: String,
+    val primaryTag: String,
+    val draftSaved: Boolean? = null,
+    val draftTag: String = "finance-draft-status",
+    val closeLabel: String? = null,
+)
+
+internal fun workerReviewActions(onBack: () -> Unit, prefix: String = "finance") =
+    WorkerFormActions(onBack, "Ubah isian", "$prefix-back", "Kirim", "$prefix-queue")
+
+@Composable
+internal fun WorkerCorrectionCard(reason: String, error: String?, tag: String, changed: (String) -> Unit) {
+    BotanicalFormCard(invalid = error != null) {
+        BotanicalCardHead("Alasan koreksi", Glyph.Pencil, tag = "Wajib")
+        BotanicalField("Alasan koreksi", reason, changed, tag, error = error, singleLine = false)
+    }
+}
+
 /**
  * A manager entry page: X and title, two steps, the scrolling body, a note and Batal/Simpan (step 1) or Ubah/Simpan
  * (step 2). [errors] puts the count on top; each field brings itself into view through [farmErrorAnchor].
@@ -319,7 +341,7 @@ internal fun BotanicalForm(
     backLabel: String = if (step == 2) "Ubah" else "Batal", errorTag: String = "form-problems",
     saveEnabled: Boolean = true, steps: Boolean = true, danger: Boolean = false, scroll: ScrollState? = null,
     /** True when [errors] may also hold format problems found while typing; the banner then waits for Simpan. */
-    liveErrors: Boolean = false, top: Dp = 18.5.dp,
+    liveErrors: Boolean = false, top: Dp = 18.5.dp, workerActions: WorkerFormActions? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val c = botanical
@@ -331,14 +353,30 @@ internal fun BotanicalForm(
     val problems = errors.values.filter { it.isNotBlank() }
     // At large fonts the note would take the room of two fields, so it scrolls with the form.
     val largeFont = LocalDensity.current.fontScale > 1.4f
+    val density = LocalDensity.current
+    val windowHeight = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val scrollDraft = density.fontScale > 1.3f || with(density) { windowHeight.toDp() } < 700.dp
+    val draftStatus: @Composable () -> Unit = {
+        workerActions?.draftSaved?.let { saved ->
+            Text(if (saved) "Draf tersimpan di perangkat." else "Perubahan belum selesai disimpan.",
+                Modifier.testTag(workerActions.draftTag).semantics { liveRegion = LiveRegionMode.Polite },
+                style = Type.hint, color = c.muted)
+        }
+    }
     // The banner sits above the fields, so a form left scrolled down would hide why the server refused.
     LaunchedEffect(message) { if (message != null && problems.isEmpty()) own.animateScrollTo(0) }
     CompositionLocalProvider(LocalFirstErrorFocus provides focus) {
         Column(Modifier.fullBleed(LocalShellInset.current).fillMaxSize().background(c.background).testTag(tag)) {
-            BotanicalFormTop(title, closeTag, backLabel, !busy, back)
+            BotanicalFormTop(title, closeTag,
+                workerActions?.closeLabel ?: if (workerActions != null && step == 1) "Simpan draf dan kembali" else workerActions?.backLabel ?: backLabel,
+                !busy, workerActions?.onClose ?: back)
+            if (!scrollDraft && workerActions?.draftSaved != null) Box(Modifier.padding(start = 64.dp, end = 20.dp, bottom = 8.dp)) {
+                draftStatus()
+            }
             if (steps) BotanicalSteps(step, Modifier.padding(horizontal = 20.dp).padding(bottom = 6.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(own).padding(horizontal = 20.dp)
                 .padding(top = top, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (scrollDraft) draftStatus()
                 if (problems.isNotEmpty() && (attempted || !liveErrors)) BotanicalBanner("Periksa ${problems.size} isian yang ditandai merah.",
                     BannerTone.Bad, lead = "Belum bisa disimpan.", modifier = Modifier.hugScope().testTag(errorTag).clickable { focus.request() })
                 message?.let { BotanicalBanner(it, BannerTone.Bad) }
@@ -346,7 +384,10 @@ internal fun BotanicalForm(
                 if (largeFont && hint.isNotBlank()) BotanicalHint(hint)
             }
             if (!largeFont && hint.isNotBlank()) BotanicalHint(hint, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 21.dp))
-            BotanicalFormBar(if (busy) "Menyimpan…" else saveLabel, saveTag, backLabel, backTag, busy, saveEnabled, step == 2, danger, back) {
+            BotanicalFormBar(if (busy) if (workerActions != null && step == 2) "Mengirim…" else "Menyimpan…"
+                else workerActions?.primaryLabel ?: saveLabel, workerActions?.primaryTag ?: saveTag,
+                workerActions?.backLabel ?: backLabel, workerActions?.backTag ?: backTag,
+                busy, saveEnabled, step == 2, danger, back, worker = workerActions != null) {
                 attempted = true; save()
                 // A problem already marked while typing does not change on Simpan, so every field is asked again.
                 focus.request()
@@ -363,11 +404,20 @@ private fun Modifier.hugScope(): Modifier = layout { item, limits ->
 
 @Composable
 internal fun BotanicalFormBar(saveLabel: String, saveTag: String, backLabel: String, backTag: String, busy: Boolean,
-    saveEnabled: Boolean = true, check: Boolean = false, danger: Boolean = false, back: () -> Unit, save: () -> Unit) {
-    BotanicalBottom {
-        BotanicalButton(backLabel, backTag, !busy, Modifier.weight(1f), outline = true, click = back)
-        BotanicalButton(saveLabel, saveTag, !busy && saveEnabled, Modifier.weight(1.305f), icon = if (check && !busy) Glyph.Check else null,
-            danger = danger, click = save)
+    saveEnabled: Boolean = true, check: Boolean = false, danger: Boolean = false, back: () -> Unit,
+    worker: Boolean = false, save: () -> Unit) {
+    val expand = if (worker) Modifier.fillMaxHeight() else Modifier
+    val fontScale = LocalDensity.current.fontScale
+    val horizontal = when {
+        worker && fontScale > 1.75f -> 2.dp
+        worker && fontScale > 1.3f -> 8.dp
+        else -> 18.dp
+    }
+    BotanicalBottom(equalHeight = worker) {
+        BotanicalButton(backLabel, backTag, !busy, Modifier.weight(1f).then(expand), outline = true,
+            horizontalPadding = horizontal, click = back)
+        BotanicalButton(saveLabel, saveTag, !busy && saveEnabled, Modifier.weight(if (worker) 1.4f else 1.305f).then(expand),
+            icon = if (check && !busy) Glyph.Check else null, danger = danger, horizontalPadding = horizontal, click = save)
     }
 }
 

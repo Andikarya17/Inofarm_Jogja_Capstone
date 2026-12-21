@@ -198,7 +198,16 @@ private fun NoRunningSeason(onCreate: (() -> Unit)?) {
 
 /** Sage row that starts the greenhouse-by-greenhouse nutrition check. */
 @Composable
-private fun NutritionRunRow(onClick: () -> Unit) {
+internal fun NutritionRunRow(onClick: (() -> Unit)?) {
+    if (LocalBotanicalWorker.current) {
+        com.inofarm.jogja.feature.history.BotanicalLinkRow(
+            "Cek nutrisi semua greenhouse",
+            if (onClick == null) "Belum ada greenhouse siap dicatat" else "Isi berurutan, satu catatan per greenhouse",
+            BotanicalIcon.Drop, botanical.sky, botanical.onSky, "record-nutrition-run", enabled = onClick != null,
+        ) { onClick?.invoke() }
+        return
+    }
+    if (onClick == null) return
     if (LocalBotanicalUi.current) {
         BotanicalPanel(Modifier.testTag("record-nutrition-run"), color = botanical.variant, onClick = onClick) {
             Row(Modifier.heightIn(min = 64.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),

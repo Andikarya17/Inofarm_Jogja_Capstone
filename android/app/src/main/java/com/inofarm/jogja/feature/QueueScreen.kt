@@ -95,7 +95,8 @@ internal fun QueueScreen(
                         fontWeight = if (worker) null else FontWeight.Bold)
                     if (!worker || waiting > 0) Text(if (worker) "$waiting catatan menunggu dikirim"
                         else if (waiting > 0) "$waiting catatan tersimpan aman di perangkat ini" else "Tersimpan aman di perangkat ini",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = if (worker) BotanicalType.note else MaterialTheme.typography.bodySmall,
+                        color = if (worker) botanical.muted else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 onClose?.let { dismiss ->
                     IconButton(dismiss, Modifier.testTag("worker-queue-close").semantics { contentDescription = "Tutup" }) {
@@ -128,7 +129,8 @@ internal fun QueueScreen(
                             FarmStatusChip("$count ${label.lowercase()}", tone = when (label) { "Perlu dicek" -> FarmTone.Error; "Menunggu" -> FarmTone.Amber; else -> FarmTone.Good })
                         }
                     }
-                    if (queue.size == 1000) Text("Menampilkan 1.000 catatan terbaru.", style = MaterialTheme.typography.bodySmall)
+                    if (queue.size == 1000) Text("Menampilkan 1.000 catatan terbaru.",
+                        style = if (worker) BotanicalType.note else MaterialTheme.typography.bodySmall)
                 }
             }
             }
@@ -146,7 +148,8 @@ internal fun QueueScreen(
                 }
                 context.lastSyncedAt?.let {
                     Text("Diperbarui ${timeLabel(Instant.ofEpochMilli(it).toString())}", Modifier.padding(start = 4.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = if (worker) BotanicalType.note else MaterialTheme.typography.bodySmall,
+                        color = if (worker) botanical.muted else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -189,8 +192,7 @@ internal fun QueueScreen(
         if (worker && activity.queueLoaded && queue.isNotEmpty() &&
             context.message?.contains("terkirim otomatis", ignoreCase = true) != true
         ) item("queue-footnote") {
-            Text("Catatan dikirim otomatis saat ada internet.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Catatan dikirim otomatis saat ada internet.", style = BotanicalType.note, color = botanical.muted)
         }
     }
 }
@@ -252,22 +254,33 @@ private fun QueueRecord(operation: QueuedOperation, opening: Boolean, reviewErro
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FarmIconTile(tileIcon, tone = tileTone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            if (worker) {
+                val glyph = when {
+                    kind == OperationalKind.HARVEST.wire -> BotanicalIcon.Harvest
+                    reading.isNotBlank() -> BotanicalIcon.Drop
+                    else -> BotanicalIcon.Activity
+                }
+                BotanicalMedal(glyph, if (glyph == BotanicalIcon.Drop) botanical.sky else if (glyph == BotanicalIcon.Harvest) botanical.honey else botanical.sage,
+                    if (glyph == BotanicalIcon.Drop) botanical.onSky else if (glyph == BotanicalIcon.Harvest) botanical.onHoney else botanical.ink)
+            } else FarmIconTile(tileIcon, tone = tileTone, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text((workerTitle ?: label).replaceFirstChar { it.uppercaseChar() },
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp), fontWeight = FontWeight.Bold)
+                    style = if (worker) BotanicalType.cardTitle else MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
+                    fontWeight = FontWeight.Bold)
                 if (workerContext.isNotBlank()) Text(workerContext, style = BotanicalType.note, color = botanical.muted)
                 if (reading.isNotBlank()) Text(reading, style = BotanicalType.note, color = botanical.muted)
                 if (worker && reading.isBlank()) field("notes")?.let {
                     Text(it, style = BotanicalType.note, color = botanical.muted, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                time?.let { Text(timeLabel(it), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                time?.let { Text(timeLabel(it), style = if (worker) BotanicalType.hint else MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                    color = if (worker) botanical.muted else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (!stackStatus) status()
         }
         if (stackStatus) status()
-        if (state == SyncState.ACCEPTED && reviewReceipt) Text("Catatan sebelum data dipulihkan", style = MaterialTheme.typography.labelMedium)
+        if (state == SyncState.ACCEPTED && reviewReceipt) Text("Catatan sebelum data dipulihkan",
+            style = if (worker) BotanicalType.note else MaterialTheme.typography.labelMedium)
         operation.error?.let { ErrorReasons(it) }
         reviewError?.let { Notice(it,true) }
         when (state) {

@@ -137,7 +137,7 @@ internal fun WorkerHarvestProgress(
         if (showSources && ghId != null && progress != null) {
             item {
                 FarmSectionHeading("Revisi panen yang aktif")
-                Text("Daftar mencerminkan revisi yang aktif saat dibaca.", style = MaterialTheme.typography.bodySmall)
+                Text("Daftar mencerminkan revisi yang aktif saat dibaca.", style = BotanicalType.note, color = botanical.muted)
                 sourceSelectionError?.let { FarmAttention(it) }
                 val statuses = listOf("" to "Semua status") + harvestStatuses
                 Choice("Status sumber", sourceStatus, statuses.map { (id, label) ->
@@ -182,7 +182,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
         if (data.optString("season_status") == "closed") Text("Musim ditutup")
         if (data.optBoolean("completed")) Text("Panen kelompok ditandai selesai")
         Text(if (saved) "Data tersimpan · ${timeLabel(data.getString("as_of"))}"
-            else "Diperbarui ${timeLabel(data.getString("as_of"))}", style = MaterialTheme.typography.bodySmall)
+            else "Diperbarui ${timeLabel(data.getString("as_of"))}", style = BotanicalType.note, color = botanical.muted)
         BotanicalPanel {
             Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 BotanicalCardHead("Hasil layak tercatat", BotanicalIcon.Harvest, botanical.honey, botanical.onHoney)
@@ -191,7 +191,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
                 else {
                     Text("Target layak ${target.fruitText() ?: "tanpa jumlah buah"}" +
                         if (target.isNull("weight_kg")) "" else " · ${harvestDecimal(target.getString("weight_kg"))} kg")
-                    Text(target.getString("basis"), style = MaterialTheme.typography.bodySmall)
+                    Text(target.getString("basis"), style = BotanicalType.note, color = botanical.muted)
                     if (percent != null) {
                         Text("${harvestDecimal(percent.toPlainString())}% target buah" +
                             if (percent > BigDecimal("100")) " · target terlampaui" else "")
@@ -207,7 +207,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
         }
         HorizontalDivider()
         FarmSectionHeading("Hasil menurut cek pengelola")
-        Text("Tercatat mencakup semua revisi aktif yang sudah terkirim.", style = MaterialTheme.typography.bodySmall)
+        Text("Tercatat mencakup semua revisi aktif yang sudah terkirim.", style = BotanicalType.note, color = botanical.muted)
         harvestQualities.forEach { (key, label) -> FarmFact("Tercatat · $label", formatHarvestAmount(totals.getJSONObject(key))) }
         val verification = data.getJSONObject("verification")
         harvestStatuses.forEach { (status, label) ->

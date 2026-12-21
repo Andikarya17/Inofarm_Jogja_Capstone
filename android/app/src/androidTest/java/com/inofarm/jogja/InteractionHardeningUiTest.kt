@@ -104,7 +104,7 @@ class InteractionHardeningUiTest {
         var state by mutableStateOf(WorkerHomeState(null, false))
         rule.mainClock.autoAdvance = false
         rule.setContent { InofarmTheme { Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(FarmSpace.Page)) {
-            WorkerGreenhouseList(state, data) {}
+            WorkerGreenhouseList(state, data, onSync = {}) {}
         } } } }
         rule.mainClock.advanceTimeBy(FarmMotion.PlaceholderReveal - 50)
         rule.onNodeWithText("Memuat data perangkat…").assertDoesNotExist()

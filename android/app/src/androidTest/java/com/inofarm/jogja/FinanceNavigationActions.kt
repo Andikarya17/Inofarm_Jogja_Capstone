@@ -34,6 +34,17 @@ internal fun FinanceTestRule.selectFinanceTab(index: Int) {
     onNodeWithTag("finance-tab-$index").performClick()
 }
 
+internal fun FinanceTestRule.refreshWorkerData() {
+    val list = hasTestTag("finance-home-list") or hasTestTag("finance-history-list")
+    waitUntil(10_000) {
+        onAllNodes(list).fetchSemanticsNodes().any { node ->
+            node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Perbarui data" } == true
+        }
+    }
+    val action = onNode(list).fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Perbarui data" }
+    runOnIdle { check(action.action()) }
+}
+
 /** Worker Riwayat holds activity, measurement and harvest behind chips; this opens the harvest list. */
 internal fun FinanceTestRule.openWorkerHarvestHistory() {
     selectFinanceTab(1)
@@ -58,7 +69,7 @@ internal fun FinanceTestRule.openRecordIn(choice: String, greenhouse: String) {
     if (onAllNodesWithTag("record-greenhouse-$greenhouse").fetchSemanticsNodes().isNotEmpty()) onNodeWithTag("record-greenhouse-$greenhouse").performClick()
 }
 
-/** The "N belum terkirim" button in the top bar opens the outbox sheet; it only exists while something is unsent. */
+/** The "N belum terkirim" status opens the outbox sheet. */
 internal fun FinanceTestRule.openFinanceOutbox() {
     waitUntil(10_000) { onAllNodesWithTag("finance-unsent").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()

@@ -92,7 +92,7 @@ class FinanceBackendDeviceTest {
         rule.onNodeWithTag("worker-greenhouse-$greenhouse").performClick()
         rule.captureBotanicalWindow("worker-harvest-real-home")
         rule.openRecord("harvest")
-        waitTag("harvest-pick-date")
+        waitTag("harvest-date-picker")
         rule.captureBotanicalWindow("worker-harvest-real-form")
         repeat(2) { index ->
             rule.onNodeWithTag("harvest-add-item").performScrollTo().performClick()
@@ -237,8 +237,8 @@ class FinanceBackendDeviceTest {
         login(fixture, "manager")
         val expense = create("expense", "expenses", JSONObject().put("greenhouse_id", gh).put("category_id", first.getString("category_id"))
             .put("amount", "100.01").put("paid_at", eventAt).put("payment_kind", "asset_acquisition").put("notes", "MANAGER HOME ${fixture.getString("fixture_id")}"))
-        rule.onNodeWithTag("finance-sync").performClick()
         val home = rule.onNodeWithTag("finance-home-list")
+        home.performTouchInput { swipeDown() }
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("manager-greenhouse-$gh").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Ringkasan kebun").assertIsDisplayed()
         rule.captureBotanicalWindow("real-overview")

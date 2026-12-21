@@ -180,7 +180,7 @@ internal fun CostForm(title: String, draft: CostDraft, errors: Map<String, Strin
                 }, "cost-summary", message = message?.takeIf { it.second == BannerTone.Bad }?.first, closeTag = "cost-close", backTag = "cost-back", saveTag = "cost-save", hint = "Simpan untuk memakai angka ini di semua GH musim ini. Ubah untuk kembali mengisi.") {
                     BotanicalReviewBody("Biaya Tetap (Fix Cost) ${loaded.title()}", "Berlaku utuh untuk setiap GH", typed.entries.map { KvRow(costName(it.name), runCatching { FinanceHomeRepository.amount(it.amount) }.getOrNull()?.let(::rupiah) ?: "Belum diisi") } +
                         KvRow("Total per GH", typed.total?.let(::rupiah) ?: "Belum lengkap", strong = true), Glyph.Doc,
-                        if (typed.total != null) null else ({ BotanicalBanner("Masih ada baris yang kosong. Total biaya musim tampil sebagai Belum diisi sampai semua terisi.", BannerTone.Warn) }))
+                        note = if (typed.total != null) null else ({ BotanicalBanner("Masih ada baris yang kosong. Total biaya musim tampil sebagai Belum diisi sampai semua terisi.", BannerTone.Warn) }))
                 } else CostForm(loaded.title(), typed, if (checked) errors else emptyMap(), null, busy, cancel, { checked = true; if (errors.isEmpty()) reviewing = true }) { draft = it }
             } else Column(Modifier.fillMaxSize()) {
                 BackHandler(onBack = onBack)
