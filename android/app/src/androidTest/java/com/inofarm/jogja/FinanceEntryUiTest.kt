@@ -1270,7 +1270,8 @@ class FinanceEntryUiTest {
         offline.set(false)
         rule.refreshWorkerData()
         rule.waitUntil(10000) {posts.get()==1}
-        rule.onNodeWithTag("finance-history-list").performScrollToNode(hasText("Belum dicek"))
+        // The server has the record before the phone has stored its answer.
+        rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("finance-history-list").performScrollToNode(hasText("Belum dicek"))}.isSuccess}
         assertEquals(1,posts.get())
         rule.logoutFromAccount();login("manager@example.invalid")
         rule.onNodeWithTag("finance-tab-1").performClick();rule.waitUntil(10000) {rule.onAllNodesWithText("Catatan offline UI sintetis").fetchSemanticsNodes().isNotEmpty()}

@@ -33,6 +33,8 @@ Perbandingan mencakup Beranda, Catat, form kegiatan, form panen, Riwayat dan det
 
 Baseline JVM 442 tes. Pada APK QA baseline yang sudah terpasang, empat skenario Beranda, Catat, formulir dan Riwayat lulus setelah layar emulator dibuka. Putaran QA implementasi pertama lulus 35 dari 37. Dua perbedaan ditemukan pada pembukaan akordeon varietas kedua dan jumlah buah pada baris Riwayat panen.
 
+Pemeriksaan sebelum digabung ke `main`, 21 Desember 2026: putaran QA terakhir di `qa-focused.txt` lulus 42 dari 45. Pada hasil gabungan dengan `main`, 45 tes yang sama lulus 44. Satu sisanya, status Belum dicek setelah kirim, memeriksa daftar sebelum ponsel menyimpan jawaban server. Tes itu kini menunggu dan lulus tiga kali berturut-turut. JVM 442 lulus dan lint 0 error. Gambar render dan tumpuk disimpan di laptop, tidak di repo; repo hanya memuat dua matriks dan catatan uji.
+
 ## Audit ulang Impeccable
 
 | Dimensi | Skor | Pemeriksaan dan batas |
