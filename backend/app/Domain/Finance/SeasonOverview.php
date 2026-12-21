@@ -24,9 +24,7 @@ final class SeasonOverview
         $rows = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
             ->where('greenhouses.active', true)->whereNotNull('seasons.sequence')->orderBy('greenhouses.name')
             ->get(['seasons.id', 'seasons.greenhouse_id', 'greenhouses.name', 'seasons.status', 'seasons.start_date', 'seasons.end_date', 'seasons.sequence'])->all();
-        foreach (array_unique(array_map(fn ($row) => (int) $row->sequence, $rows)) as $sequence) {
-            $this->sheets->ensureFor($sequence, $actor);
-        }
+        $this->sheets->ensureSequences(array_unique(array_map(fn ($row) => (int) $row->sequence, $rows)), $actor);
 
         return $rows;
     }
@@ -96,6 +94,7 @@ final class SeasonOverview
         }
         krsort($bySequence);
         $sales = $this->sales(array_column($seasons, 'id'));
+        $sheets = array_column($this->sheets->publicSheets(DB::table('season_cost_sheets')->whereIn('sequence', array_keys($bySequence))->get()->all()), null, 'sequence');
         $out = [];
         foreach ($bySequence as $sequence => $group) {
             $sold = self::slot();
@@ -104,8 +103,7 @@ final class SeasonOverview
                     self::add($sold, $sale);
                 }
             }
-            $totals = $this->sheets->publicSheet($this->sheets->ensureFor($sequence, $actor))['totals'];
-            $farm = self::farm($totals, count($group));
+            $farm = self::farm($sheets[$sequence]['totals'], count($group));
             $out[] = ['sequence' => $sequence, 'status' => in_array('open', array_column($group, 'status'), true) ? 'running' : 'closed',
                 'greenhouse_count' => count($group), ...$farm, 'sales_amount' => $sold['amount'], 'sales_kg' => $sold['kg']];
         }
@@ -182,18 +180,18 @@ final class SeasonOverview
         $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
             ->join('farm_seasons', 'farm_seasons.id', '=', 'seasons.farm_season_id')
             ->where(fn ($q) => $q->where('greenhouses.active', true)->orWhere('farm_seasons.status', 'closed'))
-            ->whereIn('seasons.farm_season_id', $ids)->groupBy('seasons.farm_season_id')
-            ->selectRaw('seasons.farm_season_id, COUNT(*) AS n')->pluck('n', 'farm_season_id');
+            ->whereIn('seasons.farm_season_id', $ids)->get(['seasons.farm_season_id', 'seasons.greenhouse_id'])
+            ->groupBy('farm_season_id')->map(fn ($rows) => $rows->pluck('greenhouse_id')->all())->all();
         $sold = SaleShares::counted(DB::table('sales')->whereIn('sales.farm_season_id', $ids)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'))
             ->groupBy('sales.farm_season_id')->selectRaw('sales.farm_season_id, CAST(SUM(sales.total_amount) AS DECIMAL(20,2)) AS amount, CAST(SUM(sales.total_weight_kg) AS DECIMAL(20,6)) AS kg')
             ->get()->keyBy('farm_season_id');
+        $sheets = array_column($this->sheets->publicSheets(DB::table('season_cost_sheets')->whereIn('farm_season_id', $ids)->get()->all()), null, 'farm_season_id');
+        $vc = SeasonCostSheetService::variableByFarm($members);
         $out = [];
         foreach ($farms as $farm) {
-            $count = (int) ($members[$farm->id] ?? 0);
-            $sheet = DB::table('season_cost_sheets')->where('farm_season_id', $farm->id)->first();
-            $costs = $sheet
-                ? self::farmFromSpend($this->sheets->publicSheet($sheet)['totals']['FC'],
-                    SeasonCostSheetService::variableByGreenhouse($farm->id, $this->sheets->countedGreenhouseIds($sheet)), $count)
+            $count = count($members[$farm->id] ?? []);
+            $costs = isset($sheets[$farm->id])
+                ? self::farmFromSpend($sheets[$farm->id]['totals']['FC'], $vc[$farm->id] ?? [], $count)
                 : ['fc' => null, 'vc' => null, 'tc' => null];
             $out[] = ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'status' => $farm->status === 'open' ? 'running' : 'closed',
                 'greenhouse_count' => $count, ...$costs,

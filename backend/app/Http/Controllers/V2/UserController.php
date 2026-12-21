@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\DB;
 
 final class UserController extends Controller
 {
-    private function publicUser(User $user, ?string $gh, ?User $viewer = null): array
+    private function publicUser(User $user, ?string $gh, ?bool $deletable = null): array
     {
         return ['id' => $user->public_id, 'greenhouse_id' => $gh, 'name' => $user->name,
             'email' => $user->email, 'role' => $user->role, 'active' => $user->active, 'version' => $user->version,
-            ...($viewer === null ? [] : ['deletable' => app(AccountDeletion::class)->deletable($user, $viewer)])];
+            ...($deletable === null ? [] : ['deletable' => $deletable])];
     }
 
     public function index(Request $request, GreenhouseAccess $access, ScopedRead $read)
@@ -42,8 +42,9 @@ final class UserController extends Controller
             $rows = $query
                 ->when($input['cursor'] ?? null, fn ($q, $cursor) => $q->where('public_id', '>', $cursor))
                 ->whereNotNull('public_id')->orderBy('public_id')->limit($limit + 1)->get();
+            $deletable = app(AccountDeletion::class)->deletable($rows->pluck('id')->all(), $actor);
 
-            return ['data' => $rows->take($limit)->map(fn ($user) => $this->publicUser($user, $gh, $actor))->values(),
+            return ['data' => $rows->take($limit)->map(fn ($user) => $this->publicUser($user, $gh, isset($deletable[$user->id])))->values(),
                 'next_cursor' => $rows->count() > $limit ? $rows[$limit - 1]->public_id : null];
         });
     }

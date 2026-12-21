@@ -33,7 +33,7 @@ final class SaleController extends Controller
             if (isset($input['from'])) {$q->where('paid_at', '>=', CarbonImmutable::parse($input['from'], 'Asia/Jakarta')->utc()->format('Y-m-d H:i:s'));}
             if (isset($input['until'])) {$q->where('paid_at', '<', CarbonImmutable::parse($input['until'], 'Asia/Jakarta')->addDay()->utc()->format('Y-m-d H:i:s'));}
             $page = $q->orderByDesc('paid_at')->orderByDesc('id')->cursorPaginate((int) ($input['limit'] ?? 50));
-            return ['data' => collect($page->items())->map(fn ($row) => app(AcceptedSnapshot::class)->read('sale', $row)), 'next_cursor' => $page->nextCursor()?->encode()];
+            return ['data' => array_values(app(AcceptedSnapshot::class)->readMany('sale', $page->items())), 'next_cursor' => $page->nextCursor()?->encode()];
         });
     }
     public function show(Request $request, string $id)

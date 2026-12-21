@@ -9,6 +9,7 @@ use App\Domain\Sync\MutationLedger;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -172,45 +173,63 @@ final class SeasonCostSheetService
     public function all(User $actor): array
     {
         $this->access->manager($actor);
-        foreach (DB::table('seasons')->whereNotNull('sequence')->distinct()->orderBy('sequence')->pluck('sequence') as $sequence) {
-            $this->ensureFor((int) $sequence, $actor);
-        }
+        $this->ensureSequences(DB::table('seasons')->whereNotNull('sequence')->distinct()->orderBy('sequence')->pluck('sequence')->all(), $actor);
 
         // Farm-only sheets (no number) stay out of this list: the installed Android reads `sequence` as an int.
-        return DB::table('season_cost_sheets')->whereNotNull('sequence')->orderByDesc('sequence')->get()->map(fn ($sheet) => $this->publicSheet($sheet))->all();
+        return $this->publicSheets(DB::table('season_cost_sheets')->whereNotNull('sequence')->orderByDesc('sequence')->get()->all());
+    }
+
+    /** Creates the missing numbered sheets, in the order given. Caller owns a transaction. */
+    public function ensureSequences(array $sequences, User $actor): void
+    {
+        $existing = DB::table('season_cost_sheets')->whereIn('sequence', $sequences)->pluck('sequence')->all();
+        foreach (array_diff($sequences, $existing) as $sequence) {
+            $this->ensureFor((int) $sequence, $actor);
+        }
     }
 
     public function publicSheet(object $sheet): array
     {
-        $lines = DB::table('season_cost_lines')->where('sheet_id', $sheet->id)->where('active', true)->orderBy('sort_order')->get()
-            ->map(fn ($line) => ['id' => $line->id, 'name' => $line->name, 'cost_class' => $line->cost_class,
+        return $this->publicSheets([$sheet])[0];
+    }
+
+    /**
+     * The same few queries for one sheet or all of them.
+     *
+     * @param  list<object>  $sheets
+     */
+    public function publicSheets(array $sheets): array
+    {
+        $farmIds = array_filter(array_column($sheets, 'farm_season_id'));
+        $lines = DB::table('season_cost_lines')->whereIn('sheet_id', array_column($sheets, 'id'))->where('active', true)->orderBy('sort_order')->get()->groupBy('sheet_id');
+        $farms = DB::table('farm_seasons')->whereIn('id', $farmIds)->get()->keyBy('id');
+        $seasons = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
+            ->where(fn ($q) => $q->whereIn('seasons.farm_season_id', $farmIds)->orWhereIn('seasons.sequence', array_filter(array_column($sheets, 'sequence'))))
+            ->orderBy('greenhouses.name')->get(['seasons.farm_season_id', 'seasons.sequence', 'seasons.status', 'greenhouses.name', 'greenhouses.active']);
+
+        return array_map(fn ($sheet) => self::publicBody($sheet, $lines[$sheet->id] ?? collect(), $farms[$sheet->farm_season_id ?? ''] ?? null, $seasons), $sheets);
+    }
+
+    private static function publicBody(object $sheet, Collection $lines, ?object $farm, Collection $seasons): array
+    {
+        $lines = $lines->map(fn ($line) => ['id' => $line->id, 'name' => $line->name, 'cost_class' => $line->cost_class,
                 'amount' => $line->amount === null ? null : (string) $line->amount, 'is_required' => (bool) $line->is_required, 'sort_order' => (int) $line->sort_order])->all();
-        $farm = $sheet->farm_season_id ? DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first() : null;
-        // Only active greenhouses count, for a farm-season sheet as for a numbered one (owner ruling 1 Dec 2026), except that a
-        // closed farm season counts every member (owner ruling 3 Dec 2026), as SeasonOverview::selectedFarm.
-        $members = $this->countedMembers($sheet, $farm);
-        $seasons = $members->orderBy('greenhouses.name')->get(['greenhouses.name', 'seasons.status']);
-        $closed = $seasons->where('status', 'closed')->pluck('name')->values()->all();
         $farmClosed = $farm !== null && $farm->status === 'closed';
+        $numbered = $sheet->sequence === null ? collect() : $seasons->where('sequence', $sheet->sequence)->where('active', 1);
+        // Only active greenhouses count, for a farm-season sheet as for a numbered one (owner ruling 1 Dec 2026), except that a
+        // closed farm season counts every member (owner ruling 3 Dec 2026), as countedMembers and SeasonOverview::selectedFarm.
+        $members = $farm === null ? $numbered : $seasons->where('farm_season_id', $farm->id)->filter(fn ($season) => $farmClosed || $season->active);
+        $closed = $members->where('status', 'closed')->pluck('name')->values()->all();
         // A numbered sheet keeps the per-number rule even when a farm season has claimed it.
-        $numberClosed = $sheet->sequence !== null && DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
-            ->where('seasons.sequence', $sheet->sequence)->where('greenhouses.active', true)->where('seasons.status', 'closed')->exists();
+        $numberClosed = $numbered->contains('status', 'closed');
 
         return ['id' => $sheet->id, 'sequence' => $sheet->sequence === null ? null : (int) $sheet->sequence,
             'farm_season_id' => $farm?->id, 'farm_season_name' => $farm?->name, 'version' => (int) $sheet->version, 'lines' => $lines,
-            'totals' => self::totals($lines), 'greenhouse_count' => $seasons->count(),
-            'open_greenhouse_names' => $seasons->where('status', 'open')->pluck('name')->values()->all(),
+            'totals' => self::totals($lines), 'greenhouse_count' => $members->count(),
+            'open_greenhouse_names' => $members->where('status', 'open')->pluck('name')->values()->all(),
             // Editing is refused while an active greenhouse has closed this season number; inactive greenhouses do not lock it.
             'locked' => $farmClosed || $numberClosed, 'closed_greenhouse_names' => $closed,
             'updated_at' => CarbonImmutable::parse($sheet->updated_at, 'UTC')->toISOString()];
-    }
-
-    /** Greenhouses whose costs count on this sheet, as Keuangan counts them (see countedMembers). */
-    public function countedGreenhouseIds(object $sheet): array
-    {
-        $farm = $sheet->farm_season_id ? DB::table('farm_seasons')->where('id', $sheet->farm_season_id)->first() : null;
-
-        return $this->countedMembers($sheet, $farm)->distinct()->pluck('seasons.greenhouse_id')->all();
     }
 
     /**
@@ -222,17 +241,28 @@ final class SeasonCostSheetService
      */
     public static function variableByGreenhouse(string $farmSeasonId, array $greenhouseIds): array
     {
-        $out = array_fill_keys($greenhouseIds, '0.00');
-        if ($greenhouseIds === []) {
-            return $out;
-        }
+        return self::variableByFarm([$farmSeasonId => $greenhouseIds])[$farmSeasonId];
+    }
+
+    /**
+     * variableByGreenhouse for several farm seasons at once.
+     *
+     * @param  array<string, list<string>>  $greenhouseIds  farm season id => counted greenhouse ids
+     * @return array<string, array<string,string>> farm season id => greenhouse id => VC
+     */
+    public static function variableByFarm(array $greenhouseIds): array
+    {
+        $out = array_map(fn ($ids) => array_fill_keys($ids, '0.00'), $greenhouseIds);
         $sums = DB::table('cost_allocations')->join('expenses', 'expenses.id', '=', 'cost_allocations.expense_id')
             ->where('cost_allocations.origin', 'auto')->where('cost_allocations.record_state', 'active')
             ->where('expenses.record_state', 'active')->where('expenses.cost_class', 'VC')
-            ->where('expenses.farm_season_id', $farmSeasonId)->whereIn('expenses.greenhouse_id', $greenhouseIds)
-            ->groupBy('expenses.greenhouse_id')->selectRaw('expenses.greenhouse_id as gh, SUM(cost_allocations.amount) as total')->pluck('total', 'gh');
-        foreach ($sums as $gh => $total) {
-            $out[$gh] = bcadd((string) $total, '0', 2);
+            ->whereIn('expenses.farm_season_id', array_keys($greenhouseIds))
+            ->groupBy('expenses.farm_season_id', 'expenses.greenhouse_id')
+            ->selectRaw('expenses.farm_season_id as farm, expenses.greenhouse_id as gh, SUM(cost_allocations.amount) as total')->get();
+        foreach ($sums as $sum) {
+            if (isset($out[$sum->farm][$sum->gh])) {
+                $out[$sum->farm][$sum->gh] = bcadd((string) $sum->total, '0', 2);
+            }
         }
 
         return $out;
