@@ -48,10 +48,14 @@ Data uji: 9 musim, 4 greenhouse (1 nonaktif), 12 akun. Isi jawaban 67 permintaan
 
 PHPUnit akhir: 572 tes dalam tiga bagian paralel. Dua tes lampiran dan pemulihan bertabrakan karena memakai folder uji yang sama, lalu lulus saat dijalankan sendiri.
 
+## Lanjutan: BE-07, migration 32 dan emulator
+
+- **BE-07:** riwayat lembar biaya punya skema sendiri, `SeasonCostSheetAuditEntry`, termasuk `changes.source` saat lembar disalin dari musim sebelumnya. Server tidak berubah. Tes baru di `OpenApiParityTest` membandingkan jawaban nyata untuk create, update dan salinan dengan skema itu, dan gagal pada kontrak lama.
+- **Migration 32** diterapkan ke `inofarm_finance_local` pada 21 Desember 2026 dengan backup (62 tabel, 37 migration). Jumlah baris dan checksum semua tabel lain sama sebelum dan sesudahnya.
+- **Emulator:** aplikasi utama `com.inofarm.jogja.finance` di `Inofarm_Botanical_API30` diperbarui di tempat dengan gabungan `main` dan pekerjaan Konsep A yang belum di-commit. Aplikasi terbuka tanpa crash dan data lokal tetap ada. JVM gabungan 442 lulus. Server lokal mati saat pemeriksaan, sehingga sinkronisasi tidak dicoba.
+
 ## Belum
 
-- BE-07 (skema OpenAPI riwayat lembar biaya) belum diperbaiki.
-- Migration 32 belum dijalankan di `inofarm_finance_local`. Backup dulu.
 - Sync lebih dari 5.000 perubahan belum dicoba dari emulator ke Laravel nyata; tesnya memakai server tiruan.
 - `memory_limit` dan gzip belum diuji di VPS karena VPS belum ada.
 - Memakai banyak ponsel dengan akun yang sama untuk sync pertama bisa menyentuh batas 600 permintaan per menit. Sync berikutnya melanjutkan dari kursor terakhir.
