@@ -1,0 +1,971 @@
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalWorkerTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.BotanicalWorkerTest:
+INSTRUMENTATION_STATUS: test=skippedGreenhouseDoesNotEnableSendingAnEmptyRun
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalWorkerTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=skippedGreenhouseDoesNotEnableSendingAnEmptyRun
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalWorkerTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=emptyCorrectionsKeepTheirExplanation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalWorkerTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=emptyCorrectionsKeepTheirExplanation
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalWorkerTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=loadingGreenhousesUseBotanicalPlaceholder
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalWorkerTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=loadingGreenhousesUseBotanicalPlaceholder
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.WorkerContextUiTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.WorkerContextUiTest:
+INSTRUMENTATION_STATUS: test=checkedEmptyAndOfflineAreDistinctAndRecordingKeepsItsDestination
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.WorkerContextUiTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=checkedEmptyAndOfflineAreDistinctAndRecordingKeepsItsDestination
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.BotanicalRecordTest:
+INSTRUMENTATION_STATUS: test=cancelRecord
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=cancelRecord
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=unpaidSale
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=unpaidSale
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=sharedCost
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=sharedCost
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=cancelEntry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=cancelEntry
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=wholeEntry
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=wholeEntry
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=conflict
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=conflict
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=files
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=files
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerActivity
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerActivity
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=reading
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=reading
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=harvestRecord
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalRecordTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=harvestRecord
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.BotanicalActivityTest:
+INSTRUMENTATION_STATUS: test=spraying
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=spraying
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=limits
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=limits
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=review
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=review
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=nutrition
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=nutrition
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=validation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=validation
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=form
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalActivityTest
+INSTRUMENTATION_STATUS: current=20
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=form
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.BotanicalHarvestTest:
+INSTRUMENTATION_STATUS: test=review
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=21
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=review
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=otherHouse
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=22
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=otherHouse
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=two
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=23
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=two
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=empty
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.BotanicalHarvestTest
+INSTRUMENTATION_STATUS: current=24
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=empty
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.ManagerRecordSheetTest:
+INSTRUMENTATION_STATUS: test=closedSeasonLocksRecording
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=25
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=closedSeasonLocksRecording
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=dark
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=26
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=dark
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=light
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=27
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=light
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=notPlantedOffersSowing
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.ManagerRecordSheetTest
+INSTRUMENTATION_STATUS: current=28
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=notPlantedOffersSowing
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+com.inofarm.jogja.FinanceEntryUiTest:
+INSTRUMENTATION_STATUS: test=workerHistoryShowsCheckStatusFiltersToOwnRecordsAndPicksDates
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=29
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerHistoryShowsCheckStatusFiltersToOwnRecordsAndPicksDates
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=30
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: No node found that matches Text + InputText + EditableText contains 'Belum dicek' (ignoreCase: false) in scrollable container
+Semantics of the node:
+Node #4649 at (l=44.0, t=487.0, r=1036.0, b=1976.0)px, Tag: 'finance-history-list'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@5ee9fc4'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 8 children, 4 siblings
+Selector used: (TestTag = 'finance-history-list')
+
+	at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:257)
+	at com.inofarm.jogja.FinanceEntryUiTest.offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus(FinanceEntryUiTest.kt:1273)
+
+INSTRUMENTATION_STATUS: stream=
+Error in offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus(com.inofarm.jogja.FinanceEntryUiTest):
+java.lang.AssertionError: No node found that matches Text + InputText + EditableText contains 'Belum dicek' (ignoreCase: false) in scrollable container
+Semantics of the node:
+Node #4649 at (l=44.0, t=487.0, r=1036.0, b=1976.0)px, Tag: 'finance-history-list'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@5ee9fc4'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 8 children, 4 siblings
+Selector used: (TestTag = 'finance-history-list')
+
+	at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:257)
+	at com.inofarm.jogja.FinanceEntryUiTest.offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus(FinanceEntryUiTest.kt:1273)
+
+INSTRUMENTATION_STATUS: test=offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=31
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerBotanicalHomeLightAndDark
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=31
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerBotanicalHomeLightAndDark
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=32
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=harvestBalanceRejectionCanBeCorrectedAfterExplicitReview
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=32
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=harvestBalanceRejectionCanBeCorrectedAfterExplicitReview
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=33
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=harvestOwnCorrectionConflictUsesNewVersionAndRetainsLocalArchive
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=33
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=harvestOwnCorrectionConflictUsesNewVersionAndRetainsLocalArchive
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=34
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerNavigationHasTwoTabsRecordButtonAndUnsentSheet
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=34
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerNavigationHasTwoTabsRecordButtonAndUnsentSheet
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=35
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerAgendaDistinguishesRealizationsAndSkippedRecords
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=35
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerAgendaDistinguishesRealizationsAndSkippedRecords
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=36
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=catatAsksOnlyForTheGreenhouseForBothRoles
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=36
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stack=java.lang.RuntimeException: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:357)
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:378)
+	at androidx.compose.ui.test.EspressoLink_androidKt.runEspressoOnIdle(EspressoLink.android.kt:88)
+	at androidx.compose.ui.test.EspressoLink.runUntilIdle(EspressoLink.android.kt:82)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.waitForIdle(ComposeUiTest.android.kt:596)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$waitForIdle(ComposeUiTest.android.kt:391)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidTestOwner.getRoots(ComposeUiTest.android.kt:822)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:81)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:74)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+	at com.inofarm.jogja.FinanceEntryUiTest.prepare$lambda$10(FinanceEntryUiTest.kt:235)
+	at com.inofarm.jogja.FinanceEntryUiTest$$ExternalSyntheticLambda150.invoke(D8$$SyntheticClass:0)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:747)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:362)
+	at com.inofarm.jogja.FinanceEntryUiTest.prepare(FinanceEntryUiTest.kt:233)
+	... 66 trimmed
+	Suppressed: java.lang.IllegalArgumentException: Detected multithreaded access to SnapshotStateObserver: previousThreadId=630), currentThread={id=2, name=main}. Note that observation on multiple threads in layout/draw is not supported. Make sure your measure/layout/draw for each Owner (AndroidComposeView) is executed on the same thread.
+Caused by: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at java.util.concurrent.FutureTask.report(FutureTask.java:123)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:349)
+	... 82 more
+Caused by: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalArgumentException(InlineClassHelper.kt:36)
+	at androidx.compose.ui.node.MeasureAndLayoutDelegate.measureAndLayout(MeasureAndLayoutDelegate.kt:831)
+	at androidx.compose.ui.platform.AndroidComposeView.measureAndLayout(AndroidComposeView.android.kt:1558)
+	at androidx.compose.ui.node.Owner.measureAndLayout$default(Owner.kt:243)
+	at androidx.compose.ui.platform.AndroidComposeView.dispatchDraw(AndroidComposeView.android.kt:1898)
+	at android.view.View.draw(View.java:22353)
+	at android.view.View.updateDisplayListIfDirty(View.java:21226)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ThreadedRenderer.updateViewTreeDisplayList(ThreadedRenderer.java:559)
+	at android.view.ThreadedRenderer.updateRootDisplayList(ThreadedRenderer.java:565)
+	at android.view.ThreadedRenderer.draw(ThreadedRenderer.java:642)
+	at android.view.ViewRootImpl.draw(ViewRootImpl.java:4101)
+	at android.view.ViewRootImpl.performDraw(ViewRootImpl.java:3828)
+	at android.view.ViewRootImpl.performTraversals(ViewRootImpl.java:3099)
+	at android.view.ViewRootImpl.doTraversal(ViewRootImpl.java:1952)
+	at android.view.ViewRootImpl$TraversalRunnable.run(ViewRootImpl.java:8171)
+	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:972)
+	at android.view.Choreographer.doCallbacks(Choreographer.java:796)
+	at android.view.Choreographer.doFrame(Choreographer.java:731)
+	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:957)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at androidx.test.espresso.base.TestLooperManagerCompat.execute(TestLooperManagerCompat.java:121)
+	at androidx.test.espresso.base.Interrogator.loopAndInterrogate(Interrogator.java:128)
+	at androidx.test.espresso.base.UiControllerImpl.loopUntil(UiControllerImpl.java:513)
+	at androidx.test.espresso.base.UiControllerImpl.loopMainThreadUntilIdle(UiControllerImpl.java:434)
+	at androidx.test.espresso.Espresso.lambda$onIdle$2(Espresso.java:340)
+	at androidx.test.espresso.Espresso$$ExternalSyntheticLambda1.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at android.os.Looper.loop(Looper.java:223)
+	at android.app.ActivityThread.main(ActivityThread.java:7656)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+
+INSTRUMENTATION_STATUS: stream=
+Error in catatAsksOnlyForTheGreenhouseForBothRoles(com.inofarm.jogja.FinanceEntryUiTest):
+java.lang.RuntimeException: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:357)
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:378)
+	at androidx.compose.ui.test.EspressoLink_androidKt.runEspressoOnIdle(EspressoLink.android.kt:88)
+	at androidx.compose.ui.test.EspressoLink.runUntilIdle(EspressoLink.android.kt:82)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.waitForIdle(ComposeUiTest.android.kt:596)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$waitForIdle(ComposeUiTest.android.kt:391)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidTestOwner.getRoots(ComposeUiTest.android.kt:822)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:81)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:74)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+	at com.inofarm.jogja.FinanceEntryUiTest.prepare$lambda$10(FinanceEntryUiTest.kt:235)
+	at com.inofarm.jogja.FinanceEntryUiTest$$ExternalSyntheticLambda150.invoke(D8$$SyntheticClass:0)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:747)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:362)
+	at com.inofarm.jogja.FinanceEntryUiTest.prepare(FinanceEntryUiTest.kt:233)
+	... 66 trimmed
+	Suppressed: java.lang.IllegalArgumentException: Detected multithreaded access to SnapshotStateObserver: previousThreadId=630), currentThread={id=2, name=main}. Note that observation on multiple threads in layout/draw is not supported. Make sure your measure/layout/draw for each Owner (AndroidComposeView) is executed on the same thread.
+Caused by: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at java.util.concurrent.FutureTask.report(FutureTask.java:123)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:349)
+	... 82 more
+Caused by: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalArgumentException(InlineClassHelper.kt:36)
+	at androidx.compose.ui.node.MeasureAndLayoutDelegate.measureAndLayout(MeasureAndLayoutDelegate.kt:831)
+	at androidx.compose.ui.platform.AndroidComposeView.measureAndLayout(AndroidComposeView.android.kt:1558)
+	at androidx.compose.ui.node.Owner.measureAndLayout$default(Owner.kt:243)
+	at androidx.compose.ui.platform.AndroidComposeView.dispatchDraw(AndroidComposeView.android.kt:1898)
+	at android.view.View.draw(View.java:22353)
+	at android.view.View.updateDisplayListIfDirty(View.java:21226)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ThreadedRenderer.updateViewTreeDisplayList(ThreadedRenderer.java:559)
+	at android.view.ThreadedRenderer.updateRootDisplayList(ThreadedRenderer.java:565)
+	at android.view.ThreadedRenderer.draw(ThreadedRenderer.java:642)
+	at android.view.ViewRootImpl.draw(ViewRootImpl.java:4101)
+	at android.view.ViewRootImpl.performDraw(ViewRootImpl.java:3828)
+	at android.view.ViewRootImpl.performTraversals(ViewRootImpl.java:3099)
+	at android.view.ViewRootImpl.doTraversal(ViewRootImpl.java:1952)
+	at android.view.ViewRootImpl$TraversalRunnable.run(ViewRootImpl.java:8171)
+	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:972)
+	at android.view.Choreographer.doCallbacks(Choreographer.java:796)
+	at android.view.Choreographer.doFrame(Choreographer.java:731)
+	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:957)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at androidx.test.espresso.base.TestLooperManagerCompat.execute(TestLooperManagerCompat.java:121)
+	at androidx.test.espresso.base.Interrogator.loopAndInterrogate(Interrogator.java:128)
+	at androidx.test.espresso.base.UiControllerImpl.loopUntil(UiControllerImpl.java:513)
+	at androidx.test.espresso.base.UiControllerImpl.loopMainThreadUntilIdle(UiControllerImpl.java:434)
+	at androidx.test.espresso.Espresso.lambda$onIdle$2(Espresso.java:340)
+	at androidx.test.espresso.Espresso$$ExternalSyntheticLambda1.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at android.os.Looper.loop(Looper.java:223)
+	at android.app.ActivityThread.main(ActivityThread.java:7656)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+
+INSTRUMENTATION_STATUS: test=catatAsksOnlyForTheGreenhouseForBothRoles
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=37
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=harvestTwoVarietiesSideBySideSendsOneHarvestEach
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=37
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=harvestTwoVarietiesSideBySideSendsOneHarvestEach
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=38
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerHomeCardShowsLastMeasurementAndSaveMessageAfterRecording
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=38
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerHomeCardShowsLastMeasurementAndSaveMessageAfterRecording
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=39
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=nutritionRunSavesOneMeasurementPerGreenhouseSkipsOneAndSendsSeparately
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=39
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=nutritionRunSavesOneMeasurementPerGreenhouseSkipsOneAndSendsSeparately
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=40
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerCorrectionHasNoReferenceChoiceAndUsesPlainButtons
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=40
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerCorrectionHasNoReferenceChoiceAndUsesPlainButtons
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=41
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerNativePickersAndImeKeepDraftOnNavigation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=41
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerNativePickersAndImeKeepDraftOnNavigation
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=42
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=offlineMultigradeHarvestRecreationReconnectManagerAuditAndCancel
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=42
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=offlineMultigradeHarvestRecreationReconnectManagerAuditAndCancel
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=43
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=entryFormSendsOneRecordPerSectionForBothRoles
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=43
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=entryFormSendsOneRecordPerSectionForBothRoles
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=44
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=managerScreensForBotanicalComparison
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=44
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'entry-notes')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.inofarm.jogja.FinanceEntryUiTest.createAccepted(FinanceEntryUiTest.kt:1280)
+	at com.inofarm.jogja.FinanceEntryUiTest.managerScreensForBotanicalComparison(FinanceEntryUiTest.kt:1952)
+
+INSTRUMENTATION_STATUS: stream=
+Error in managerScreensForBotanicalComparison(com.inofarm.jogja.FinanceEntryUiTest):
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'entry-notes')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.inofarm.jogja.FinanceEntryUiTest.createAccepted(FinanceEntryUiTest.kt:1280)
+	at com.inofarm.jogja.FinanceEntryUiTest.managerScreensForBotanicalComparison(FinanceEntryUiTest.kt:1952)
+
+INSTRUMENTATION_STATUS: test=managerScreensForBotanicalComparison
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=45
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=workerFixedFormHeaderAndRecordScopeAtLargeText
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.inofarm.jogja.FinanceEntryUiTest
+INSTRUMENTATION_STATUS: current=45
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=45
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=workerFixedFormHeaderAndRecordScopeAtLargeText
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 346.891
+There were 3 failures:
+1) offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus(com.inofarm.jogja.FinanceEntryUiTest)
+java.lang.AssertionError: No node found that matches Text + InputText + EditableText contains 'Belum dicek' (ignoreCase: false) in scrollable container
+Semantics of the node:
+Node #4649 at (l=44.0, t=487.0, r=1036.0, b=1976.0)px, Tag: 'finance-history-list'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@5ee9fc4'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 8 children, 4 siblings
+Selector used: (TestTag = 'finance-history-list')
+
+	at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:257)
+	at com.inofarm.jogja.FinanceEntryUiTest.offlineQueueRecreationReconnectAndManagerHistoryKeepHonestStatus(FinanceEntryUiTest.kt:1273)
+2) catatAsksOnlyForTheGreenhouseForBothRoles(com.inofarm.jogja.FinanceEntryUiTest)
+java.lang.RuntimeException: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:357)
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:378)
+	at androidx.compose.ui.test.EspressoLink_androidKt.runEspressoOnIdle(EspressoLink.android.kt:88)
+	at androidx.compose.ui.test.EspressoLink.runUntilIdle(EspressoLink.android.kt:82)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.waitForIdle(ComposeUiTest.android.kt:596)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$waitForIdle(ComposeUiTest.android.kt:391)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidTestOwner.getRoots(ComposeUiTest.android.kt:822)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:81)
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:74)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+	at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+	at com.inofarm.jogja.FinanceEntryUiTest.prepare$lambda$10(FinanceEntryUiTest.kt:235)
+	at com.inofarm.jogja.FinanceEntryUiTest$$ExternalSyntheticLambda150.invoke(D8$$SyntheticClass:0)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:747)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:362)
+	at com.inofarm.jogja.FinanceEntryUiTest.prepare(FinanceEntryUiTest.kt:233)
+	... 66 trimmed
+	Suppressed: java.lang.IllegalArgumentException: Detected multithreaded access to SnapshotStateObserver: previousThreadId=630), currentThread={id=2, name=main}. Note that observation on multiple threads in layout/draw is not supported. Make sure your measure/layout/draw for each Owner (AndroidComposeView) is executed on the same thread.
+		at androidx.compose.runtime.PreconditionsKt.throwIllegalArgumentException(Preconditions.kt:26)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver.observeReads(SnapshotStateObserver.kt:649)
+		at androidx.compose.ui.node.OwnerSnapshotObserver.observeReads$ui_release(OwnerSnapshotObserver.kt:124)
+		at androidx.compose.ui.node.OwnerSnapshotObserver.observeSemanticsReads$ui_release(OwnerSnapshotObserver.kt:112)
+		at androidx.compose.ui.node.LayoutNode.calculateSemanticsConfiguration(LayoutNode.kt:480)
+		at androidx.compose.ui.node.LayoutNode.invalidateSemantics$ui_release(LayoutNode.kt:445)
+		at androidx.compose.ui.node.OwnerSnapshotObserver$onCommitAffectingSemantics$1.invoke(OwnerSnapshotObserver.kt:44)
+		at androidx.compose.ui.node.OwnerSnapshotObserver$onCommitAffectingSemantics$1.invoke(OwnerSnapshotObserver.kt:42)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver$ObservedScopeMap.notifyInvalidatedScopes(SnapshotStateObserver.kt:1085)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver.sendNotifications$lambda$5(SnapshotStateObserver.kt:90)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+		at androidx.compose.ui.platform.AndroidComposeView$snapshotObserver$1.invoke(AndroidComposeView.android.kt:614)
+		at androidx.compose.ui.platform.AndroidComposeView$snapshotObserver$1.invoke(AndroidComposeView.android.kt:612)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver.sendNotifications(SnapshotStateObserver.kt:83)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver.applyObserver$lambda$0(SnapshotStateObserver.kt:51)
+		at androidx.compose.runtime.snapshots.SnapshotStateObserver$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+		at androidx.compose.runtime.snapshots.SnapshotKt.advanceGlobalSnapshot(Snapshot.kt:1980)
+		at androidx.compose.runtime.snapshots.SnapshotKt.advanceGlobalSnapshot(Snapshot.kt:1994)
+		at androidx.compose.runtime.snapshots.SnapshotKt.access$advanceGlobalSnapshot(Snapshot.kt:1)
+		at androidx.compose.runtime.snapshots.Snapshot$Companion.sendApplyNotifications(Snapshot.kt:680)
+		at androidx.compose.ui.platform.GlobalSnapshotManager$ensureStarted$1.invokeSuspend(GlobalSnapshotManager.android.kt:48)
+		at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+		at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:104)
+		at androidx.compose.ui.platform.AndroidUiDispatcher.performTrampolineDispatch(AndroidUiDispatcher.android.kt:79)
+		at androidx.compose.ui.platform.AndroidUiDispatcher.access$performTrampolineDispatch(AndroidUiDispatcher.android.kt:41)
+		at androidx.compose.ui.platform.AndroidUiDispatcher$dispatchCallback$1.run(AndroidUiDispatcher.android.kt:57)
+		at android.os.Handler.handleCallback(Handler.java:938)
+		at android.os.Handler.dispatchMessage(Handler.java:99)
+		at android.os.Looper.loop(Looper.java:223)
+		at android.app.ActivityThread.main(ActivityThread.java:7656)
+		at java.lang.reflect.Method.invoke(Native Method)
+		at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+		at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+Caused by: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at java.util.concurrent.FutureTask.report(FutureTask.java:123)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at androidx.test.espresso.Espresso.onIdle(Espresso.java:349)
+	... 82 more
+Caused by: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+	at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalArgumentException(InlineClassHelper.kt:36)
+	at androidx.compose.ui.node.MeasureAndLayoutDelegate.measureAndLayout(MeasureAndLayoutDelegate.kt:831)
+	at androidx.compose.ui.platform.AndroidComposeView.measureAndLayout(AndroidComposeView.android.kt:1558)
+	at androidx.compose.ui.node.Owner.measureAndLayout$default(Owner.kt:243)
+	at androidx.compose.ui.platform.AndroidComposeView.dispatchDraw(AndroidComposeView.android.kt:1898)
+	at android.view.View.draw(View.java:22353)
+	at android.view.View.updateDisplayListIfDirty(View.java:21226)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ViewGroup.recreateChildDisplayList(ViewGroup.java:4500)
+	at android.view.ViewGroup.dispatchGetDisplayList(ViewGroup.java:4473)
+	at android.view.View.updateDisplayListIfDirty(View.java:21186)
+	at android.view.ThreadedRenderer.updateViewTreeDisplayList(ThreadedRenderer.java:559)
+	at android.view.ThreadedRenderer.updateRootDisplayList(ThreadedRenderer.java:565)
+	at android.view.ThreadedRenderer.draw(ThreadedRenderer.java:642)
+	at android.view.ViewRootImpl.draw(ViewRootImpl.java:4101)
+	at android.view.ViewRootImpl.performDraw(ViewRootImpl.java:3828)
+	at android.view.ViewRootImpl.performTraversals(ViewRootImpl.java:3099)
+	at android.view.ViewRootImpl.doTraversal(ViewRootImpl.java:1952)
+	at android.view.ViewRootImpl$TraversalRunnable.run(ViewRootImpl.java:8171)
+	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:972)
+	at android.view.Choreographer.doCallbacks(Choreographer.java:796)
+	at android.view.Choreographer.doFrame(Choreographer.java:731)
+	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:957)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at androidx.test.espresso.base.TestLooperManagerCompat.execute(TestLooperManagerCompat.java:121)
+	at androidx.test.espresso.base.Interrogator.loopAndInterrogate(Interrogator.java:128)
+	at androidx.test.espresso.base.UiControllerImpl.loopUntil(UiControllerImpl.java:513)
+	at androidx.test.espresso.base.UiControllerImpl.loopMainThreadUntilIdle(UiControllerImpl.java:434)
+	at androidx.test.espresso.Espresso.lambda$onIdle$2(Espresso.java:340)
+	at androidx.test.espresso.Espresso$$ExternalSyntheticLambda1.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at android.os.Looper.loop(Looper.java:223)
+	at android.app.ActivityThread.main(ActivityThread.java:7656)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+3) managerScreensForBotanicalComparison(com.inofarm.jogja.FinanceEntryUiTest)
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'entry-notes')
+
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+	at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:81)
+	at com.inofarm.jogja.FinanceEntryUiTest.createAccepted(FinanceEntryUiTest.kt:1280)
+	at com.inofarm.jogja.FinanceEntryUiTest.managerScreensForBotanicalComparison(FinanceEntryUiTest.kt:1952)
+
+FAILURES!!!
+Tests run: 45,  Failures: 3
+
+
+INSTRUMENTATION_CODE: -1

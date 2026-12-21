@@ -1,5 +1,9 @@
 # Status implementasi nyata, 11 November 2026
 
+## Penyelarasan pekerja Konsep A, 20 Desember 2026
+
+Branch `selaraskan-pekerja-konsep-a` menggunakan kerangka Botanical pada isian dan langkah Periksa, lembar Catat bersama, tag Riwayat, dan kartu Beranda berbasis cache. Laporan audit mencatat hasil build, pengujian Android, bukti visual dan batas pemeriksaan. [Tindak lanjut audit 002](../../anti-slop/tindak-lanjut-audit-002-konsep-a.md).
+
 ## SOL 6.2 UI pekerja, 20 Desember 2026
 
 SOL 6.2 menerapkan audit UI pekerja 01–07. Perubahan berada di lapisan tampilan Android. Pemetaan kriteria, cakupan uji, hasil per skenario, dan batas verifikasi dicatat pada laporan tindak lanjut. [Laporan dan bukti](../../anti-slop/tindak-lanjut-audit-001-sol-6-2.md).
