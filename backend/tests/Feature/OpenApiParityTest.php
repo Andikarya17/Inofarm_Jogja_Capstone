@@ -14,6 +14,43 @@ class OpenApiParityTest extends FinanceTestCase
         return json_decode(file_get_contents(base_path('../contracts/v2/openapi.json')), true, flags: JSON_THROW_ON_ERROR);
     }
 
+    /** Audit BE-07: this history was published with the sale shape. */
+    public function test_cost_sheet_history_uses_the_cost_sheet_shape(): void
+    {
+        $this->asUser($this->account());
+        $gh = $this->createMaster('greenhouses', ['name' => 'GH'])['id'];
+        $farms = [];
+        foreach (['2026-01-01', '2026-06-01'] as $start) {
+            $farm = $this->postJson('/api/v2/farm-seasons', $this->operation('farm_season', ['name' => $start, 'start_date' => $start, 'greenhouse_ids' => [$gh], 'notes' => null]))->assertCreated()->json('data');
+            $sheet = $this->getJson('/api/v2/season-cost-sheets?farm_season_id='.$farm['id'])->assertOk()->json('data.0');
+            $farms[] = $sheet['id'];
+            if (count($farms) === 1) {
+                $lines = array_map(fn ($line) => [...array_diff_key($line, ['sort_order' => 1]), 'amount' => '1000.00'], $sheet['lines']);
+                $this->patchJson('/api/v2/season-cost-sheets/'.$sheet['id'], $this->operation('season_cost_sheet', ['lines' => $lines], 'update', $sheet['id'], $sheet['version']))->assertOk();
+                $this->postJson('/api/v2/farm-seasons/'.$farm['id'].'/close', $this->operation('farm_season', ['notes' => ''], 'close', $farm['id'], $farm['version']))->assertOk();
+            }
+        }
+        $schemas = $this->specification()['components']['schemas'];
+        $entry = $schemas[basename($schemas['SeasonCostSheetAuditPage']['properties']['data']['items']['$ref'])];
+        $changes = $entry['properties']['changes'];
+        $sheetSchema = $schemas[basename($changes['properties']['after']['$ref'])];
+        $rows = array_merge(...array_map(fn ($id) => $this->getJson('/api/v2/season-cost-sheets/'.$id.'/audit')->assertOk()->json('data'), $farms));
+        $this->assertContains('update', array_column($rows, 'action'));
+        $this->assertCount(1, array_filter($rows, fn ($row) => isset($row['changes']['source'])));
+        foreach ($rows as $row) {
+            $this->assertEqualsCanonicalizing($entry['required'], array_keys($row));
+            $this->assertContains($row['action'], $entry['properties']['action']['enum']);
+            $this->assertSame([], array_diff(array_keys($row['changes']), array_keys($changes['properties'])));
+            foreach (array_filter([$row['changes']['before'], $row['changes']['after']]) as $sheet) {
+                $this->assertSame([], array_diff($sheetSchema['required'], array_keys($sheet)));
+                $this->assertSame([], array_diff(array_keys($sheet), array_keys($sheetSchema['properties'])));
+            }
+            if (isset($row['changes']['source'])) {
+                $this->assertEqualsCanonicalizing($changes['properties']['source']['required'], array_keys($row['changes']['source']));
+            }
+        }
+    }
+
     public function test_published_operations_cover_runtime_routes_in_both_directions(): void
     {
         $runtime = [];
