@@ -15,7 +15,7 @@ Rahasia (password database, `APP_KEY`, keystore, token) tidak pernah ditulis ke 
 |---|---|---|
 | PHP | **8.4.1 atau lebih baru** (8.4 atau 8.5), CLI dan FPM | Laravel 13.x, Symfony 8.x dalam `composer.lock` |
 | Extension PHP | `bcmath`, `pdo_mysql`, `zip`, `mbstring`, `fileinfo`, `xml`/`dom`, `openssl`, `gd`, `curl`, serta `ctype`, `filter`, `hash`, `iconv`, `json`, `libxml`, `pcre`, `session`, `tokenizer` | Jalankan `composer check-platform-reqs --lock --no-dev`; ekstensi langsung sudah dideklarasikan di `composer.json`. GD diperlukan untuk gambar PDF. |
-| Database | MySQL 8.0 (laptop memakai 8.0.30), `utf8mb4` | 36 migration / 62 tabel setelah finance 31 |
+| Database | MySQL 8.0 (laptop memakai 8.0.30), `utf8mb4` | 37 migration / 62 tabel setelah finance 32 |
 | Web | Nginx + PHP-FPM, document root `backend/public` | |
 | TLS | Sertifikat Let's Encrypt (certbot) untuk domain pilot | APK rilis hanya menerima `https://` (`ApiBaseUrl.kt`) |
 | Composer | 2.x | |
@@ -55,7 +55,7 @@ php -m                    # periksa ekstensi pada bagian 1
 sudo -u inofarm composer audit --locked --no-dev
 ```
 
-Gunakan tag atau commit dari `main` yang sudah memuat PR siap deploy VPS, termasuk migration 31 `sale_settled_at`.
+Gunakan tag atau commit dari `main` yang sudah memuat PR siap deploy VPS, termasuk migration 31 `sale_settled_at` dan 32 `index_activities_by_time`.
 
 ## 4. `.env` produksi
 
@@ -93,7 +93,7 @@ sudo -u inofarm php artisan migrate --force
 sudo -u inofarm php artisan migrate:status --pending=1 && echo "schema bersih"
 ```
 
-Database yang sudah berisi data: **backup database dan lampiran dulu** (bagian 7), simpan hash-nya, baru jalankan urutan di atas. Migration 31 menambah tanggal pelunasan secara additive, tanpa backfill. Setelah migrate, harapkan 36 migration dan 62 tabel.
+Database yang sudah berisi data: **backup database dan lampiran dulu** (bagian 7), simpan hash-nya, baru jalankan urutan di atas. Migration 31 menambah tanggal pelunasan secara additive, tanpa backfill. Migration 32 menambah satu indeks pada `activities`, tanpa mengubah data. Setelah migrate, harapkan 37 migration dan 62 tabel.
 
 Untuk pemasangan awal, pilih database kosong dan masukkan data nyata lewat aplikasi, atau bawa data lama yang sudah dibersihkan pada **salinan** database beserta lampiran terkait. Rekonsiliasi akun, stok, kas, audit dan lampiran sebelum mengalihkan aplikasi. Pertahankan `APP_KEY` dari instalasi yang datanya dibawa. Simpan database sumber asli dan cadangannya.
 
@@ -115,7 +115,7 @@ sudo ufw status verbose
 
 Pertahankan MySQL pada loopback. Atur `PasswordAuthentication no` dan `KbdInteractiveAuthentication no` di konfigurasi SSH efektif (`/etc/ssh/sshd_config` atau drop-in yang berlaku), uji `sudo sshd -t`, kemudian `sudo systemctl reload ssh`. Uji sesi key baru sebelum menutup sesi sebelumnya.
 
-Gunakan pool PHP-FPM khusus Inofarm dengan `user = inofarm`, `group = inofarm`, `listen = /run/php/php8.4-fpm-inofarm.sock`, `listen.owner = www-data`, `listen.group = www-data`, dan `listen.mode = 0660`. Dengan demikian proses aplikasi dan cron sama-sama dapat membaca lampiran privat serta `.env` mode 600. Set `upload_max_filesize = 6M` dan `post_max_size = 8M` pada konfigurasi FPM/pool aktif; reload FPM. Buat folder lampiran privat, meskipun belum ada file.
+Gunakan pool PHP-FPM khusus Inofarm dengan `user = inofarm`, `group = inofarm`, `listen = /run/php/php8.4-fpm-inofarm.sock`, `listen.owner = www-data`, `listen.group = www-data`, dan `listen.mode = 0660`. Dengan demikian proses aplikasi dan cron sama-sama dapat membaca lampiran privat serta `.env` mode 600. Set `upload_max_filesize = 6M` dan `post_max_size = 8M` pada konfigurasi FPM/pool aktif, dan `php_admin_value[memory_limit] = 256M` di pool ini. Bawaan `php.ini-production` hanya 128 MB, sedangkan pembuatan PDF dan Excel menyusun seluruh berkas di memori. Reload FPM, lalu unduh satu PDF dan satu Excel Laporan musim untuk memastikan keduanya berhasil. Buat folder lampiran privat, meskipun belum ada file.
 
 ```bash
 sudo install -d -o inofarm -g inofarm -m 0700 /var/www/inofarm/app/backend/storage/app/private/finance-v2
@@ -132,6 +132,8 @@ server {
     root /var/www/inofarm/app/backend/public;
     index index.php;
     client_max_body_size 8m;   # sesuai post_max_size FPM; lampiran aplikasi tetap maksimum 5 MB
+    gzip on;                         # sinkronisasi pertama di ponsel baru bisa puluhan MB JSON
+    gzip_types application/json;     # hanya JSON: unduhan PDF, Excel dan CSV diperiksa ukurannya oleh aplikasi
 
     location / { try_files $uri $uri/ /index.php?$query_string; }
     location ~ \.php$ {
@@ -148,6 +150,7 @@ sudo ln -s /etc/nginx/sites-available/inofarm /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d <domain-pilot>
 curl -s -o /dev/null -w '%{http_code}\n' https://<domain-pilot>/api/v2/me    # harus 401 tanpa token
+curl -s -o /dev/null -D - -H 'Accept: application/json' -H 'Accept-Encoding: gzip' https://<domain-pilot>/api/v2/tidak-ada | grep -i content-encoding    # harus gzip
 ```
 
 Lampiran disimpan privat di `storage/app/private/finance-v2` (atau `FINANCE_PRIVATE_ROOT`), di luar `public`. Jangan menjalankan `php artisan storage:link` untuk folder itu.
@@ -211,7 +214,7 @@ mysql -u inofarm_app -p -N -B inofarm_restore_check -e "SELECT DISTINCT sha256, 
 mysql -u root -p -e "DROP DATABASE inofarm_restore_check;"
 ```
 
-Catat tanggal, hash, jumlah tabel (62 setelah migration 31), jumlah migration (36), hash/ukuran seluruh lampiran dan hasil perbandingan di dokumen bukti pilot.
+Catat tanggal, hash, jumlah tabel (62 setelah migration 32), jumlah migration (37), hash/ukuran seluruh lampiran dan hasil perbandingan di dokumen bukti pilot.
 
 ## 9. Pemantauan log
 
@@ -253,7 +256,7 @@ Belum dirakit dengan keystore asli pemilik; konfigurasi signing tersedia di `and
 
 ## 12. Checklist sebelum mengundang Inofarm
 
-- [ ] PR siap deploy VPS sudah digabung dan tag rilis mencakup migration 31.
+- [ ] PR siap deploy VPS sudah digabung dan tag rilis mencakup migration 31 dan 32.
 - [ ] `composer check-platform-reqs --lock --no-dev` lulus dan ekstensi bagian 1 tersedia. `composer audit --locked --no-dev` tidak memiliki advisori high.
 - [ ] `.env` produksi terisi, `APP_DEBUG=false`, `APP_URL` https, `APP_KEY` dibuat dan disalin ke pengelola rahasia pemilik.
 - [ ] `php artisan migrate:status --pending=1` keluar 0.
