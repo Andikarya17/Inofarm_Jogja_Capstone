@@ -38,6 +38,9 @@ final class FarmFeasibility
             ->map(fn ($asset) => (array) $asset)->all();
         $outlay = array_reduce($assets, fn ($sum, $asset) => bcadd($sum, $asset['cost'], 2), '0.00');
 
+        $depreciation = DB::table('season_cost_lines')->join('season_cost_sheets', 'season_cost_sheets.id', '=', 'season_cost_lines.sheet_id')
+            ->whereIn('season_cost_sheets.farm_season_id', array_column($farms, 'id'))->where('season_cost_lines.active', true)
+            ->where('season_cost_lines.name', StandardCostCatalog::REQUIRED[0]['name'])->pluck('season_cost_lines.amount', 'season_cost_sheets.farm_season_id');
         $years = [];
         for ($year = 1; $year <= $horizonYears; $year++) {
             // Counted from the base date each time, so 29 February never drifts into March.
@@ -48,7 +51,7 @@ final class FarmFeasibility
             $cost = '0.00';
             $reasons = [];
             foreach ($inside as $farm) {
-                $own = $this->standardCost($farm);
+                $own = self::standardCost($farm, $depreciation[$farm['id']] ?? null);
                 if ($own === null) {
                     $reasons[] = 'Lembar biaya '.$farm['name'].' belum lengkap.';
                 }
@@ -79,14 +82,10 @@ final class FarmFeasibility
      * (TC per greenhouse − Biaya penyusutan) × the greenhouses Keuangan counts; null while the sheet is missing or has a
      * blank line. Depreciation is left out because the assets already count as money out.
      */
-    private function standardCost(array $farm): ?string
+    private static function standardCost(array $farm, ?string $depreciation): ?string
     {
-        $depreciation = DB::table('season_cost_lines')->join('season_cost_sheets', 'season_cost_sheets.id', '=', 'season_cost_lines.sheet_id')
-            ->where('season_cost_sheets.farm_season_id', $farm['id'])->where('season_cost_lines.active', true)
-            ->where('season_cost_lines.name', StandardCostCatalog::REQUIRED[0]['name'])->value('season_cost_lines.amount');
-
         return $farm['tc'] === null || $depreciation === null ? null
-            : bcsub($farm['tc'], bcmul((string) $depreciation, (string) $farm['greenhouse_count'], 2), 2);
+            : bcsub($farm['tc'], bcmul($depreciation, (string) $farm['greenhouse_count'], 2), 2);
     }
 
     /** Active sale cash received inside the year, counted as Keuangan counts them: a running farm season has active greenhouses only. */

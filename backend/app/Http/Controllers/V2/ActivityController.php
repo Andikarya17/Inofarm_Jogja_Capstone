@@ -61,7 +61,7 @@ final class ActivityController extends Controller
             }
             $page = $q->orderByDesc('occurred_at')->orderByDesc('id')->cursorPaginate((int) ($input['limit'] ?? 50));
 
-            return ['data' => collect($page->items())->map(fn ($row) => app(AcceptedSnapshot::class)->read('activity', $row)), 'next_cursor' => $page->nextCursor()?->encode()];
+            return ['data' => array_values(app(AcceptedSnapshot::class)->readMany('activity', $page->items())), 'next_cursor' => $page->nextCursor()?->encode()];
         });
     }
 

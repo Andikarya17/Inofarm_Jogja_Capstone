@@ -25,7 +25,7 @@ final class FarmSeasonService
     {
         $this->access->manager($actor);
 
-        return DB::table('farm_seasons')->orderByDesc('start_date')->orderBy('name')->get()->map(fn ($farm) => $this->publicRow($farm))->all();
+        return $this->publicRows(DB::table('farm_seasons')->orderByDesc('start_date')->orderBy('name')->get()->all());
     }
 
     public function show(User $actor, string $id): array
@@ -37,9 +37,20 @@ final class FarmSeasonService
 
     public function publicRow(object $farm): array
     {
+        return $this->publicRows([$farm])[0];
+    }
+
+    /**
+     * The same few queries for one farm season or all of them.
+     *
+     * @param  list<object>  $farms
+     */
+    private function publicRows(array $farms): array
+    {
+        $ids = array_column($farms, 'id');
         $members = DB::table('seasons')->join('greenhouses', 'greenhouses.id', '=', 'seasons.greenhouse_id')
-            ->where('seasons.farm_season_id', $farm->id)->orderBy('greenhouses.name')->orderBy('seasons.id')
-            ->get(['seasons.id', 'seasons.greenhouse_id', 'seasons.status', 'greenhouses.name as greenhouse_name', 'greenhouses.active as greenhouse_active']);
+            ->whereIn('seasons.farm_season_id', $ids)->orderBy('greenhouses.name')->orderBy('seasons.id')
+            ->get(['seasons.id', 'seasons.farm_season_id', 'seasons.greenhouse_id', 'seasons.status', 'greenhouses.name as greenhouse_name', 'greenhouses.active as greenhouse_active']);
         $seasonIds = $members->pluck('id')->all();
         $groups = DB::table('planting_groups')->join('varieties', 'varieties.id', '=', 'planting_groups.variety_id')
             // Only active groups: "sown" in the apps means an active group in the membership (owner, 2 Dec 2026).
@@ -50,20 +61,22 @@ final class FarmSeasonService
             ->where('harvest.record_state', 'active')->where('item.active', true)->groupBy('grp.season_id')
             ->selectRaw('grp.season_id, CAST(SUM(item.weight_kg) AS DECIMAL(20,6)) AS kg')->pluck('kg', 'season_id');
         // Members include inactive greenhouses; the sales total counts as Keuangan does (SaleShares::counted).
-        $sales = SaleShares::counted(DB::table('sales')->where('sales.farm_season_id', $farm->id)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'))
-            ->selectRaw('CAST(COALESCE(SUM(sales.total_amount), 0) AS DECIMAL(20,2)) AS total')->value('total');
+        $sales = SaleShares::counted(DB::table('sales')->whereIn('sales.farm_season_id', $ids)->where('sales.record_state', 'active')->where('sales.payment_status', 'paid'))
+            ->groupBy('sales.farm_season_id')->selectRaw('sales.farm_season_id, CAST(SUM(sales.total_amount) AS DECIMAL(20,2)) AS total')->pluck('total', 'farm_season_id');
+        $closers = DB::table('users')->whereIn('id', array_filter(array_column($farms, 'closed_by')))->pluck('name', 'id');
+        $members = $members->groupBy('farm_season_id');
 
-        return ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'notes' => $farm->notes, 'status' => $farm->status,
+        return array_map(fn ($farm) => ['id' => $farm->id, 'name' => $farm->name, 'start_date' => $farm->start_date, 'notes' => $farm->notes, 'status' => $farm->status,
             'closed_at' => $farm->closed_at === null ? null : CarbonImmutable::parse($farm->closed_at, 'UTC')->toISOString(),
-            'closed_by_name' => $farm->closed_by === null ? null : DB::table('users')->where('id', $farm->closed_by)->value('name'),
+            'closed_by_name' => $closers[$farm->closed_by ?? 0] ?? null,
             'version' => (int) $farm->version,
             'created_at' => CarbonImmutable::parse($farm->created_at, 'UTC')->toISOString(),
             'updated_at' => CarbonImmutable::parse($farm->updated_at, 'UTC')->toISOString(),
-            'members' => $members->map(fn ($m) => ['season_id' => $m->id, 'greenhouse_id' => $m->greenhouse_id, 'greenhouse_name' => $m->greenhouse_name,
+            'members' => ($members[$farm->id] ?? collect())->map(fn ($m) => ['season_id' => $m->id, 'greenhouse_id' => $m->greenhouse_id, 'greenhouse_name' => $m->greenhouse_name,
                 'greenhouse_active' => (bool) $m->greenhouse_active, 'status' => $m->status,
                 'groups' => ($groups[$m->id] ?? collect())->map(fn ($g) => ['id' => $g->id, 'variety_name' => $g->variety_name, 'sowing_date' => $g->sowing_date])->values()->all(),
                 'harvested_kg' => (string) ($harvested[$m->id] ?? '0.000000')])->values()->all(),
-            'sales_amount' => (string) ($sales ?? '0.00')];
+            'sales_amount' => (string) ($sales[$farm->id] ?? '0.00')], $farms);
     }
 
     public function mutate(User $actor, array $op): array

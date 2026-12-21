@@ -70,6 +70,36 @@ class FinanceSyncCoordinatorTest {
         FinanceSyncCoordinator(api,vault,store).run()
         assertEquals(1,commits);assertEquals(attempts[0],attempts[1]);assertEquals(SyncState.ACCEPTED,store.record(scope.key,id)!!.syncState)
     }
+    @Test fun longFeedIsPulledToTheEndInOneRunBeforeTheQueueIsSent() = runBlocking {
+        val id=queue();val pages=150;var pulled=0;var sentAfter=-1;val limits=mutableSetOf<String?>()
+        val api=object : FinanceApi {
+            override fun validateBase(base:String)=base
+            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject = when(path) {
+                "sync/status" -> JSONObject().put("sync_epoch",epoch)
+                "sync/changes" -> {limits+=query["limit"];pulled++;page().put("next_cursor","page-$pulled").put("has_more",pulled<pages)}
+                else -> {
+                    sentAfter=pulled
+                    JSONObject().put("operation_id",body!!.getString("operation_id")).put("entity_id",id).put("version",1)
+                        .put("data",JSONObject(body.getJSONObject("payload").toString()).put("id",id).put("version",1))
+                }
+            }
+        }
+        val outcome=FinanceSyncCoordinator(api,vault,store).run()
+        assertEquals(1,outcome.accepted);assertEquals(pages,sentAfter);assertEquals(setOf<String?>("100"),limits)
+        assertEquals(SyncState.ACCEPTED,store.record(scope.key,id)!!.syncState)
+    }
+    @Test fun feedThatDoesNotMoveStopsInsteadOfLooping() = runBlocking {
+        val id=queue();var pulled=0
+        val api=object : FinanceApi {
+            override fun validateBase(base:String)=base
+            override suspend fun request(base:String,token:String?,path:String,method:String,body:JSONObject?,query:Map<String,String>):JSONObject = when(path) {
+                "sync/status" -> JSONObject().put("sync_epoch",epoch)
+                else -> {pulled++;page().put("has_more",true)}
+            }
+        }
+        assertTrue(runCatching {FinanceSyncCoordinator(api,vault,store).run()}.exceptionOrNull() is IllegalStateException)
+        assertEquals(1,pulled);assertEquals("QUEUED",store.outbox(scope.key).single().state);assertNotNull(store.record(scope.key,id))
+    }
     @Test fun oldAccountFailureCannotHoldNewAccountQueue() = runBlocking {
         val id=queue();val newScope=AccountScope(scope.server,UUID.randomUUID().toString())
         val api=object : FinanceApi {

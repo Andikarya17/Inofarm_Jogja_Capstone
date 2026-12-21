@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /** Caller must first authorize the parent; this class is not an authorization shortcut. */
 final class AcceptedSnapshot
 {
-    /** Bounded batches avoid one ledger query per report source. Caller authorizes every row first. */
+    /** Bounded batches avoid one ledger query per row; keyed by id in the order given. Caller authorizes every row first. */
     public function readMany(string $kind, array $rows): array
     {
         $result = [];
@@ -21,11 +21,11 @@ final class AcceptedSnapshot
             foreach ($batch as $row) {
                 $versions = $logs->get($row->id, collect());
                 if ($versions->count() !== 1) {
-                    throw new DomainFailure('record_snapshot_missing', 'Revisi sumber laporan belum lengkap atau ambigu.', 500);
+                    throw new DomainFailure('record_snapshot_missing', 'Revisi catatan belum lengkap atau ambigu.', 500);
                 }
                 $body = json_decode($versions[0]->changes, true, flags: JSON_THROW_ON_ERROR)['after'] ?? null;
                 if (! is_array($body) || ($body['id'] ?? null) !== $row->id || ($body['version'] ?? null) !== $row->version) {
-                    throw new DomainFailure('record_snapshot_missing', 'Identitas revisi sumber laporan tidak sesuai.', 500);
+                    throw new DomainFailure('record_snapshot_missing', 'Identitas revisi catatan tidak sesuai.', 500);
                 }
                 $result[$row->id] = $body;
             }

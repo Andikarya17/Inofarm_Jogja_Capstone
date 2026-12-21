@@ -42,8 +42,20 @@ final class AccountDeletion
             && ! User::where('role', 'manager')->where('active', true)->whereKeyNot($user->id)->exists();
     }
 
-    public function deletable(User $user, User $actor): bool
+    /**
+     * Which of these accounts an active manager may delete, in one query for the whole list. The actor counts as another
+     * active manager, so nobody else here can be the last one.
+     *
+     * @param  list<int>  $userIds
+     * @return array<int, true> keyed by user id
+     */
+    public function deletable(array $userIds, User $actor): array
     {
-        return $user->id !== $actor->id && ! $this->lastActiveManager($user) && $this->history($user) === [];
+        $query = User::whereIn('id', $userIds)->whereKeyNot($actor->id);
+        foreach (self::ACTOR_COLUMNS as [$table, $column]) {
+            $query->whereNotExists(fn ($trace) => $trace->selectRaw('1')->from($table)->whereColumn("$table.$column", 'users.id'));
+        }
+
+        return $query->pluck('id')->mapWithKeys(fn ($id) => [$id => true])->all();
     }
 }
