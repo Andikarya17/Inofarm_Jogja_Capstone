@@ -1,5 +1,13 @@
 # Status implementasi nyata, 11 November 2026
 
+## Penyelarasan pekerja Konsep A, 20 Desember 2026
+
+Branch `selaraskan-pekerja-konsep-a` menggunakan kerangka Botanical pada isian dan langkah Periksa, lembar Catat bersama, tag Riwayat, dan kartu Beranda berbasis cache. Laporan audit mencatat hasil build, pengujian Android, bukti visual dan batas pemeriksaan. [Tindak lanjut audit 002](../../anti-slop/tindak-lanjut-audit-002-konsep-a.md).
+
+## SOL 6.2 UI pekerja, 20 Desember 2026
+
+SOL 6.2 menerapkan audit UI pekerja 01–07. Perubahan berada di lapisan tampilan Android. Pemetaan kriteria, cakupan uji, hasil per skenario, dan batas verifikasi dicatat pada laporan tindak lanjut. [Laporan dan bukti](../../anti-slop/tindak-lanjut-audit-001-sol-6-2.md).
+
 ## Keuangan per musim dan penjualan per baris, 26 November 2026
 
 Dari source branch `keuangan-per-musim-penjualan`: tab Keuangan Android per Musim ke-n tanpa laba, R/C atau BEP; form penjualan per varietas + Layak/Cacat untuk Perorangan, Retail dan Mitra dengan alokasi FIFO di server (`sale_lines`), harga perorangan di Kelola, daftar penjualan musim dan unduhan Excel. Migration 24 di source dan `inofarm_test`; `inofarm_finance_local` tetap di 23. Tes sesudah perbaikan review akhir 26 November: backend 266, JVM 227, lint 0 error; `FinanceOverviewUiTest` 7/7 dan 8 tes penjualan `FinanceEntryUiTest` di emulator dengan fixture; sebelumnya emulator terhadap backend nyata. Celah: fase `sale-verify` `FinanceBackendDeviceTest` gagal di navigasi riwayat lama, dan `verify` fixture (`scripts/finance-device-fixture.php verify`) tidak dijalankan. [Bukti dan batas](FINANCE_SEASON_SALES_EVIDENCE_20261125.md).

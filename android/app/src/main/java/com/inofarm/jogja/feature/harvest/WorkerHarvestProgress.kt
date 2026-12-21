@@ -35,7 +35,7 @@ private val harvestQualities = listOf("saleable" to "Layak", "defective" to "Cac
 internal fun WorkerHarvestProgress(
     session: FinanceSession, ticket: Long, context: CultivationUiState, repository: HarvestRepository,
     defaultGreenhouse: String?, defaultGroup: String?, syncRevision: Long,
-    onClose: () -> Unit, onSource: (String, Long) -> Unit, sourceSelectionError: String?,
+    onSource: (String, Long) -> Unit, sourceSelectionError: String?,
 ) {
     var greenhouse by rememberSaveable { mutableStateOf(defaultGreenhouse) }
     var group by rememberSaveable { mutableStateOf(defaultGroup) }
@@ -107,9 +107,6 @@ internal fun WorkerHarvestProgress(
 
     FarmMenuList(Modifier.testTag("worker-harvest-progress")) {
         item {
-            BotanicalTop("Progres panen", onClose, "worker-progress-back")
-        }
-        item {
             Choice("Greenhouse", greenhouse, context.greenhouses, "worker-progress-gh", loading = context.loading) {
                 greenhouse = it
                 group = null
@@ -127,10 +124,12 @@ internal fun WorkerHarvestProgress(
                 if (groups.isEmpty()) Text("Belum ada kelompok tanam di greenhouse ini.")
             } else Text("Pilih greenhouse Anda.")
         }
-        if (loading) item { Text("Memeriksa progres panen…") }
+        if (loading && progress == null) item {
+            FarmSkeleton("Memuat progres panen…", tag = "worker-harvest-progress-loading") { SkeletonRows(2, FarmSpace.Touch) }
+        }
         error?.let { message -> item {
-            FarmAttention(message)
-            TextButton(onClick = { refresh++ }) { Text("Periksa kembali") }
+            BotanicalBanner(message, if (progress == null) BannerTone.Bad else BannerTone.Warn)
+            BotanicalLink("Periksa kembali", "worker-progress-retry") { refresh++ }
         } }
         progress?.let { data -> item("summary") {
             ProgressSummary(data, savedOnly, showSources) { showSources = !showSources }
@@ -138,7 +137,7 @@ internal fun WorkerHarvestProgress(
         if (showSources && ghId != null && progress != null) {
             item {
                 FarmSectionHeading("Revisi panen yang aktif")
-                Text("Daftar mencerminkan revisi yang aktif saat dibaca.", style = MaterialTheme.typography.bodySmall)
+                Text("Daftar mencerminkan revisi yang aktif saat dibaca.", style = BotanicalType.note, color = botanical.muted)
                 sourceSelectionError?.let { FarmAttention(it) }
                 val statuses = listOf("" to "Semua status") + harvestStatuses
                 Choice("Status sumber", sourceStatus, statuses.map { (id, label) ->
@@ -153,7 +152,10 @@ internal fun WorkerHarvestProgress(
             if (rows.isEmpty() && !sourceLoading && sourceError == null) item { Text("Belum ada panen pada status ini.") }
             items(rows, key = { it.getString("id") }) { row ->
                 val status = harvestStatuses.find { it.first == row.optString("verification_status") }?.second.orEmpty()
-                FarmActionRow(timeLabel(row.getString("occurred_at")), "$status · revisi ${row.getLong("version")}", FarmIcon.Report,
+                val detail = listOfNotNull(status.takeIf(String::isNotBlank),
+                    row.optString("recorded_by_name").takeUnless { row.isNull("recorded_by_name") || it.isBlank() },
+                    "Revisi ${row.getLong("version")}").joinToString(" · ")
+                FarmActionRow(timeLabel(row.getString("occurred_at")), detail, FarmIcon.Report,
                     Modifier.testTag("worker-progress-source-${row.getString("id")}")) {
                     onSource(row.getString("id"), row.getLong("version"))
                 }
@@ -180,7 +182,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
         if (data.optString("season_status") == "closed") Text("Musim ditutup")
         if (data.optBoolean("completed")) Text("Panen kelompok ditandai selesai")
         Text(if (saved) "Data tersimpan · ${timeLabel(data.getString("as_of"))}"
-            else "Diperbarui ${timeLabel(data.getString("as_of"))}", style = MaterialTheme.typography.bodySmall)
+            else "Diperbarui ${timeLabel(data.getString("as_of"))}", style = BotanicalType.note, color = botanical.muted)
         BotanicalPanel {
             Column(Modifier.padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
                 BotanicalCardHead("Hasil layak tercatat", BotanicalIcon.Harvest, botanical.honey, botanical.onHoney)
@@ -189,7 +191,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
                 else {
                     Text("Target layak ${target.fruitText() ?: "tanpa jumlah buah"}" +
                         if (target.isNull("weight_kg")) "" else " · ${harvestDecimal(target.getString("weight_kg"))} kg")
-                    Text(target.getString("basis"), style = MaterialTheme.typography.bodySmall)
+                    Text(target.getString("basis"), style = BotanicalType.note, color = botanical.muted)
                     if (percent != null) {
                         Text("${harvestDecimal(percent.toPlainString())}% target buah" +
                             if (percent > BigDecimal("100")) " · target terlampaui" else "")
@@ -205,7 +207,7 @@ private fun ProgressSummary(data: JSONObject, saved: Boolean, showSources: Boole
         }
         HorizontalDivider()
         FarmSectionHeading("Hasil menurut cek pengelola")
-        Text("Tercatat mencakup semua revisi aktif yang sudah terkirim.", style = MaterialTheme.typography.bodySmall)
+        Text("Tercatat mencakup semua revisi aktif yang sudah terkirim.", style = BotanicalType.note, color = botanical.muted)
         harvestQualities.forEach { (key, label) -> FarmFact("Tercatat · $label", formatHarvestAmount(totals.getJSONObject(key))) }
         val verification = data.getJSONObject("verification")
         harvestStatuses.forEach { (status, label) ->

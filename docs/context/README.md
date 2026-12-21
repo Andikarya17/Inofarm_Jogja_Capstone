@@ -1,5 +1,13 @@
 # Context pack aktif: operasional dan evaluasi keuangan
 
+## Penyelarasan pekerja Konsep A, 20 Desember 2026
+
+Tindak lanjut audit 002 menerapkan komponen Botanical untuk form, Riwayat, Catat, kartu greenhouse dan pil pengiriman pekerja. Acuan visual mengikuti paket `docs/design/claude-inofarm/`. Hasil dan batas pemeriksaan tercatat di [laporan audit 002](../../anti-slop/tindak-lanjut-audit-002-konsep-a.md).
+
+## SOL 6.2 UI pekerja, 20 Desember 2026
+
+Polesan UI pekerja menyelaraskan header formulir, konteks greenhouse, Catat, Riwayat, dan status pengiriman dengan Botanical Premium. [Laporan dan bukti](../../anti-slop/tindak-lanjut-audit-001-sol-6-2.md).
+
 ## Input pengelola Batal / Simpan → Ringkasan, 17 November 2026
 
 Semua input pengelola kini Batal / Simpan, lalu Ringkasan dengan Ubah / Simpan; tidak ada draf pengelola. Pekerja tidak berubah. [Bukti dan batas](MANAGER_SAVE_SUMMARY_EVIDENCE_20261117.md).

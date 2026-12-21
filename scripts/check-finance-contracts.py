@@ -202,6 +202,13 @@ public=json.loads((root/'fixtures/season-report-public.json').read_text(encoding
 for name,body in [('SeasonReportPreview',public['preview']),('SeasonReportReceipt',public['receipt'])]:
     Draft202012Validator({'$ref':'#/components/schemas/'+name,'components':api['components']},format_checker=wire_formats).validate(body)
 assert hashlib.sha256(json.dumps(public['full'],sort_keys=True,separators=(',', ':'),ensure_ascii=False).encode()).hexdigest()==public['receipt']['data']['snapshot_hash']
+# Formula v2 (standard costs): the cost fields are required; v1 snapshots above stay valid without them.
+preview=Draft202012Validator({'$ref':'#/components/schemas/SeasonReportPreview','components':api['components']},format_checker=wire_formats)
+v2=json.loads(json.dumps(public['preview']))|{'formula_version':'season-standard-cost-rational-half-up-v2'}
+assert not preview.is_valid(v2)
+v2|={'cost_basis':'standard','cost_sheet':None,'cost_gaps':['Benih']}
+v2['source_counts']['allocations']=0
+preview.validate(v2)
 print('FIN12 request and actual report snapshot contracts: PASS')
 
 # FIN13 separate typed DTOs preserve the narrower published FIN12 schemas.

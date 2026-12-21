@@ -119,50 +119,13 @@ internal fun HomeHouse(card: JSONObject, farm: FarmSeason?, member: FarmSeasonMe
     }
     BotanicalPanel(modifier, if (future) c.background else c.surface, open) {
         Column(Modifier.padding(if (future) 16.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (future) BotanicalMedal(Glyph.Musim, c.honey, c.onHoney)
-                else Box(Modifier.size(56.dp).background(c.sage, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                    Glyph.Tunas.Draw(32, line = true)
-                }
-                Column(Modifier.weight(1f)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(name, style = Type.page, color = c.ink)
-                        if (variety != null) Text(variety, Modifier.padding(top = 6.dp), style = Type.body,
-                            fontWeight = FontWeight.SemiBold, color = c.ink)
-                    }
-                    val date = if (future) "tanggal semai ${sowing?.label()}, belum tiba" else sowing?.let { "semai ${it.label("d MMM yyyy")}" }
-                    Text(listOfNotNull(season ?: "Belum ikut musim", date).joinToString(" · "), style = Type.saleDetail, color = c.muted)
-                }
-                Glyph.Next.Draw(20)
-            }
+            val date = if (future) "tanggal semai ${sowing?.label()}, belum tiba" else sowing?.let { "semai ${it.label("d MMM yyyy")}" }
+            GreenhouseCardHead(name, variety, listOfNotNull(season ?: "Belum ikut musim", date).joinToString(" · "), future)
             if (!future) {
                 val age = period.optJSONObject("manual_age")
                 val last = age?.text("occurred_at").date()
                 val ageText = age?.text("day")?.let { "${age.text("basis").orEmpty().uppercase()} $it" }
-                val stats = listOf(
-                    Triple("Umur terakhir", ageText ?: "Belum", last?.let { "dicatat ${it.label()}" } ?: if (ageText == null) "dicatat" else ""),
-                    Triple("Fase", period.optJSONObject("phase")?.text("value") ?: "—", ""),
-                    Triple("EC terakhir", measurement?.ec?.replace('.', ',') ?: "—", measurement?.let {
-                        "mS/cm · PPM ${it.ppm ?: "kosong"}" } ?: "Belum tersedia"))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stats.chunked(if (large) 1 else 3).forEach { row ->
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (label, value, hint) ->
-                                val sky = label == "EC terakhir"
-                                val ink = if (sky) c.onSky else c.muted
-                                Column(Modifier.weight(1f).fillMaxHeight().background(if (sky) c.sky else c.background, RoundedCornerShape(14.dp))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                    Text(label, style = Type.caption, color = ink)
-                                    // A third of the card is narrower than "pembesaran", so a long phase name goes word by word.
-                                    if (label == "Fase" && !large && value.split(' ').any { it.length > 8 })
-                                        value.split(' ').forEach { FitText(it, Type.cardTitle.copy(fontSize = 13.5.sp, lineHeight = 18.sp), c.ink) }
-                                    else Text(value, style = if (label == "Fase") Type.cardTitle else Type.action.copy(fontSize = 18.sp, lineHeight = 25.sp), color = c.ink)
-                                    if (hint.isNotBlank()) Text(hint, style = Type.caption, color = ink)
-                                }
-                            }
-                        }
-                    }
-                }
+                GreenhouseCardStats(ageText, last, period.optJSONObject("phase")?.text("value"), measurement, large)
                 val measured = measurement?.at?.atZone(ActivityDraft.WIB)?.toLocalDate() == today
                 val status = when {
                     measurement?.queued == true -> "Pengukuran belum terkirim"
@@ -176,6 +139,58 @@ internal fun HomeHouse(card: JSONObject, farm: FarmSeason?, member: FarmSeasonMe
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (if (ok) Glyph.Check else Glyph.Alert).Draw(18, ink)
                         Text(status, style = Type.fieldLabel, color = ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GreenhouseCardHead(name: String, variety: String?, detail: String, future: Boolean = false,
+    showNext: Boolean = true, worker: Boolean = false) {
+    val c = botanical
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (future) BotanicalMedal(Glyph.Musim, c.honey, c.onHoney)
+        else Box(Modifier.size(56.dp).background(c.sage, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+            Glyph.Tunas.Draw(32, line = true)
+        }
+        Column(Modifier.weight(1f)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, if (worker) Modifier.semantics { heading() } else Modifier, style = Type.page, color = c.ink)
+                if (variety != null) Text(variety, Modifier.padding(top = 6.dp), style = Type.body,
+                    fontWeight = FontWeight.SemiBold, color = c.ink)
+            }
+            Text(detail, style = Type.saleDetail, color = c.muted)
+        }
+        if (showNext) Glyph.Next.Draw(20)
+    }
+}
+
+@Composable
+internal fun GreenhouseCardStats(age: String?, ageDate: LocalDate?, phase: String?, measurement: ManualMeasurement?,
+    large: Boolean, worker: Boolean = false) {
+    val c = botanical
+    val stats = listOf(
+        Triple("Umur terakhir", age ?: "Belum", ageDate?.let { "dicatat ${it.label()}" } ?: if (age == null) "dicatat" else ""),
+        Triple("Fase", phase ?: "—", ""),
+        Triple("EC terakhir", measurement?.ec?.replace('.', ',') ?: "—", measurement?.takeIf { !worker || it.ec != null }?.let {
+            "mS/cm · PPM ${it.ppm ?: "kosong"}" } ?: "Belum tersedia"),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.chunked(if (large) 1 else 3).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (label, value, hint) ->
+                    val sky = label == "EC terakhir"
+                    val ink = if (sky) c.onSky else c.muted
+                    Column(Modifier.weight(1f).fillMaxHeight().background(if (sky) c.sky else c.background, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(label, style = Type.caption, color = ink)
+                        // A third of the card is narrower than "pembesaran", so a long phase name goes word by word.
+                        if (label == "Fase" && !large && value.split(' ').any { it.length > 8 })
+                            value.split(' ').forEach { FitText(it, Type.cardTitle.copy(fontSize = 13.5.sp, lineHeight = 18.sp), c.ink) }
+                        else Text(value, style = if (label == "Fase") Type.cardTitle else Type.action.copy(fontSize = 18.sp, lineHeight = 25.sp), color = c.ink)
+                        if (hint.isNotBlank()) Text(hint, style = Type.caption, color = ink)
                     }
                 }
             }

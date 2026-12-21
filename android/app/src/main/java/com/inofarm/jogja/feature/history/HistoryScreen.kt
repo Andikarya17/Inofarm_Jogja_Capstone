@@ -72,9 +72,12 @@ import java.util.Locale
     /** Manager "Ubah isian" on a whole Catat kegiatan entry (revisi pengguna 11 Des 2026); null keeps the per-part detail. */
     onEditEntry:((String)->Unit)?=null,
     financeLinks:((String)->Unit)?=null,
-    header:LazyListScope.()->Unit={}) {
+    header:LazyListScope.()->Unit={},
+    afterFilters:LazyListScope.()->Unit={}) {
     // After a kind chip changes, the chips and filters stay put and only the list under them fades in.
     val ledger = canopy && kind.financial && session.role == UserRole.MANAGER
+    val worker = session.role == UserRole.WORKER
+    val initialLoading = state.records.isEmpty() && (state.loading || !state.loaded && state.loadError == null)
     val fadeIn = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (contentFade) 0f else 1f) }
     androidx.compose.runtime.LaunchedEffect(Unit) { fadeIn.animateTo(1f, androidx.compose.animation.core.tween(com.inofarm.jogja.core.design.FarmMotion.State)) }
     val fade = { fadeIn.value }
@@ -83,7 +86,9 @@ import java.util.Locale
         state.comparison!=null -> ConflictReview(state.comparison,session,context,state.busy,state.message,vm::resolve,vm::closeComparison,kind)
         state.selected!=null && session.role==UserRole.MANAGER -> RecordDetailScreen(state.selected,session,context,state,vm,kind,returnToQueue,onEdit,onEditEntry)
         state.selected!=null -> HistoryDetail(state.selected,session,context,state,vm,queue,onEdit,kind,returnToQueue)
-        else -> FarmMenuList(Modifier.testTag("finance-history-list")) {
+        else -> FarmMenuList(Modifier.testTag("finance-history-list").then(
+            if (worker && onSync != null) Modifier.workerRefreshAction(context.loading, onSync) else Modifier
+        )) {
             // A worker picks "Pengukuran" with a chip but other kinds in the filter sheet, so only the chip's type is left out of "filtered".
             val chipType = canopy && (session.role != UserRole.WORKER || state.filter.type == ActivityType.MEASUREMENT.wire)
             if (!kind.financial && !canopy) item("history-heading") {
@@ -94,26 +99,33 @@ import java.util.Locale
                 Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
                     historyKindPicker?.invoke()
                     val updated = context.lastSyncedAt?.let { "diperbarui " + Instant.ofEpochMilli(it).atZone(ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm 'WIB'")) }
-                    val scope = listOfNotNull(historyScope(context, state, kind, chipGreenhouse = session.role == UserRole.WORKER).ifBlank { null }, updated)
-                        .joinToString(" · ").replaceFirstChar { it.uppercase() }
+                    val scope = listOfNotNull(historyScope(context, state, kind, includeType = !worker || !chipType).ifBlank { null },
+                        if (worker) if (state.mine) "Catatan saya" else "Semua pencatat" else null,
+                        updated.takeUnless { worker && onSync != null }).joinToString(" · ").replaceFirstChar { it.uppercase() }
                     val filters: @Composable () -> Unit = {
-                        HistoryFilters(context, state.filter, state.filterSeason, vm::filter, kind, pickDates = session.role == UserRole.WORKER,
-                            ledger = ledger, badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
+                        HistoryFilters(context, state.filter, state.filterSeason, vm::filter, kind, pickDates = worker,
+                            ledger = ledger || worker, badge = activeFilterCount(state.filter, state.filterSeason), keepType = state.filter.type.takeIf { chipType })
                     }
                     if ((ledger || LocalBotanicalWorker.current) && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
                         Text(scope, style = BotanicalType.note, color = botanical.muted)
                         filters()
                     } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                        Text(scope, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (worker) Text(scope, Modifier.weight(1f), style = BotanicalType.note, color = botanical.muted)
+                        else Text(scope, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         filters()
                     }
+                    if (worker && onSync != null) WorkerRefresh(updated?.replaceFirstChar { it.uppercase() }, context.loading, onSync)
                     // An active filter is always visible with a one-tap way out; one carried over from another screen
                     // used to hide today's records without notice (QA 28 Nov 2026).
-                    if (activeFilterCount(state.filter, state.filterSeason) > 0) TextButton(
-                        // The season chip above stays as it is: only the filters of the Filter sheet are cleared.
-                        onClick = { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }, memberSeasons = state.filter.memberSeasons,
-                            memberGroups = state.filter.memberGroups), null) },
-                        modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("history-clear-filter")) { Text("Hapus filter, tampilkan semua") }
+                    if (activeFilterCount(state.filter, state.filterSeason) > 0) {
+                        // The season chip stays selected when filters from the sheet are cleared.
+                        val clear = { vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }, memberSeasons = state.filter.memberSeasons,
+                            memberGroups = state.filter.memberGroups), null) }
+                        if (worker) BotanicalLink("Hapus filter, tampilkan semua", "history-clear-filter", click = clear)
+                        else TextButton(onClick = clear, modifier = Modifier.heightIn(min = FarmSpace.Touch).testTag("history-clear-filter")) {
+                            Text("Hapus filter, tampilkan semua")
+                        }
+                    }
                 }
             } else item("history-filters") {
                 FarmRecordCard {
@@ -131,12 +143,15 @@ import java.util.Locale
                     }
                 }
             }
+            afterFilters()
             if (session.expired()) item("history-session") { Faded(fade) { ExpiredSessionNotice() }}
             // "Semua sudah terbaru." is the normal outcome of a sync, not news; the Canopy list keeps only messages that matter.
-            else if ((context.message != null && !(canopy && context.message == "Semua sudah terbaru.")) || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
+            else if ((context.message != null && !(canopy && context.message == "Semua sudah terbaru.") &&
+                !(worker && context.loading && (initialLoading || state.records.isNotEmpty()))) || (!canopy && context.lastSyncedAt != null)) item("history-sync") { Faded(fade) {
                 FarmRecordCard {
                     context.message?.let { Text(it, Modifier.testTag("finance-sync-message"),
-                        style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                        style = if (worker) BotanicalType.note else MaterialTheme.typography.bodySmall,
+                        color = if (worker) botanical.muted else MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (!canopy) context.lastSyncedAt?.let {
                         Text("Diperbarui ${timeLabel(Instant.ofEpochMilli(it).toString())}",
                             style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,14 +161,16 @@ import java.util.Locale
             state.message?.let { item("history-message") { Faded(fade) { Notice(it,true) }} }
             val filtered = (if (chipType) state.filter.copy(type = null) else state.filter) != LocalHistoryFilter()
             when {
-                state.loading || !state.loaded && state.loadError == null -> item("history-loading") { Faded(fade) {
+                (if (worker) initialLoading else state.loading || !state.loaded && state.loadError == null) -> item("history-loading") { Faded(fade) {
                     com.inofarm.jogja.core.design.FarmSkeleton("Memuat riwayat…", tag = "history-loading") {
                         com.inofarm.jogja.core.design.SkeletonRows(5, 76.dp)
                     }
                 }}
                 state.loadError != null -> item("history-error") { Faded(fade) {
-                    if (LocalBotanicalWorker.current) FarmEmptyState(FarmIcon.Report, "Riwayat belum bisa dimuat", state.loadError,
-                        tone = FarmTone.Error, action = "Coba lagi" to vm::reload)
+                    if (worker) BotanicalEmpty(BotanicalIcon.Doc, "Riwayat belum bisa dimuat", state.loadError,
+                        bg = botanical.errorContainer, ink = botanical.error) {
+                        BotanicalButton("Coba lagi", "history-retry", outline = true, compact = true, click = vm::reload)
+                    }
                     else FarmPanel(title="Riwayat belum bisa dimuat") {
                         Text(state.loadError)
                         OutlinedButton(onClick=vm::reload,shape=FarmShape.Control,
@@ -162,7 +179,14 @@ import java.util.Locale
                 }}
                 state.records.isEmpty() -> item("history-empty") { Faded(fade) {
                     // Same empty-state language as the rest of the manager pages (U8).
-                    if (ledger) BotanicalEmpty(BotanicalIcon.Expense,
+                    if (worker) BotanicalEmpty(if (kind == OperationalKind.HARVEST) BotanicalIcon.Harvest else BotanicalIcon.Activity,
+                        if (filtered) "Belum ada catatan yang cocok dengan filter ini." else "Belum ada catatan ${kind.label}.",
+                        if (filtered) "Ubah atau hapus filter untuk melihat catatan lain." else "Catatan baru dari Catat muncul di sini.") {
+                        if (filtered) BotanicalButton("Hapus filter", "worker-history-reset", outline = true, compact = true) {
+                            vm.filter(LocalHistoryFilter(type = state.filter.type.takeIf { chipType }))
+                        }
+                    }
+                    else if (ledger) BotanicalEmpty(BotanicalIcon.Expense,
                         if (filtered) "Belum ada catatan yang cocok dengan filter ini." else "Belum ada catatan ${kind.label}.",
                         if (filtered) "Ubah atau hapus filter untuk melihat catatan lain." else "Catatan baru muncul di sini setelah disimpan.") {
                         if (filtered) BotanicalButton("Hapus filter", "ledger-reset", outline = true, compact = true) {
@@ -188,10 +212,15 @@ import java.util.Locale
                 }
                 days.forEach { (heading, rows) ->
                     stickyHeader(key = "day-$heading-${rows.first().id}") { Faded(fade) {
-                        if (ledger) Box(Modifier.fillMaxWidth().background(botanical.background)) { BotanicalOverline(heading) }
+                        if (ledger || worker) Box(Modifier.fillMaxWidth().background(botanical.background)) { BotanicalOverline(heading) }
                         else CanopyDayHeader(heading)
                     }}
                     item(key = "day-rows-$heading-${rows.first().id}") { Faded(fade) {
+                        if (worker) {
+                            RecordCard(rows.map { workerRecordLine(it, kind, context, state.checks, state.mine) },
+                                RecordLine::meta) { vm.select(it.id) }
+                            return@Faded
+                        }
                         Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.surface)) {
                             val grouped = groupEntries(rows, kind)
@@ -312,20 +341,20 @@ private fun WorkerRecordStatus(record: LocalRecord, account: String, checks: Map
 private fun activeFilterCount(filter: LocalHistoryFilter, season: String?): Int =
     listOfNotNull(filter.greenhouseId, season ?: filter.seasonId, filter.groupId, filter.from, filter.until, filter.recordState).size
 
-/** The filter in words. A worker picks the greenhouse with chips above, so [chipGreenhouse] leaves it out and blank means no filter. */
-private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:OperationalKind,chipGreenhouse:Boolean=false):String {
+/** Human-readable scope for the active filters. The measurement tile already names its type. */
+private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:OperationalKind,includeType:Boolean=true):String {
     val filter=state.filter
     fun name(rows:List<JSONObject>,id:String?,fallback:String) =
         id?.let { rows.find { row -> row.optString("id")==it }?.optString("name") ?: fallback }
     val season=name(context.seasons,state.filterSeason,"Musim terpilih")
-    val greenhouse=if(chipGreenhouse) null else name(context.greenhouses,filter.greenhouseId,"Greenhouse terpilih")
+    val greenhouse=name(context.greenhouses,filter.greenhouseId,"Greenhouse terpilih")
     val group=name(context.groups,filter.groupId,"Kelompok terpilih")
     val period=listOfNotNull(filter.from?.let { "Dari ${com.inofarm.jogja.core.design.FarmFormat.date(it)}" },filter.until?.let { "Sampai ${com.inofarm.jogja.core.design.FarmFormat.date(it)}" })
         .joinToString(" · ").takeIf { it.isNotEmpty() }?.plus(" WIB")
-    val type=ActivityType.entries.find { it.wire==filter.type }?.label
+    val type=ActivityType.entries.find { includeType && it.wire==filter.type }?.label
     val status=when(filter.recordState) {"active" -> "Aktif"; "cancelled" -> "Dibatalkan"; else -> null}
     val scope=listOfNotNull(greenhouse,season,group,type,status,period).joinToString(" · ")
-    if(scope.isBlank()) return if(chipGreenhouse) "" else "Semua greenhouse"
+    if(scope.isBlank()) return "Semua greenhouse"
     return when {
         season!=null && kind==OperationalKind.EXPENSE -> "Pembayaran yang dialokasikan · $scope"
         season!=null && kind==OperationalKind.ASSET -> "Aset dengan alokasi penyusutan · $scope"
@@ -440,7 +469,8 @@ private fun historyScope(context:CultivationUiState,state:HistoryUiState,kind:Op
     val pending=state.pending
     val reviewable=pending.isNotEmpty() && pending.all {it.state=="REJECTED" && ReviewableRejections.mayReplace(kind.wire,it.error?.optString("code"),it.envelope.optString("action"))}
     val own=record.recorderId().let {it.isBlank() || it==session.scope.accountId}
-    RecordDetail(record,session,context,vm::close,onEdit={onEdit(record,reviewable)},kind=kind,returnToQueue=returnToQueue) {
+    RecordDetail(record,session,context,vm::close,onEdit={onEdit(record,reviewable)},kind=kind,returnToQueue=returnToQueue,
+        checks = state.checks) {
         if (kind == OperationalKind.ACTIVITY) com.inofarm.jogja.feature.verification.ActivityVerificationFeedback(session, record)
         if (kind == OperationalKind.HARVEST) com.inofarm.jogja.feature.verification.ActivityVerificationFeedback(
             session, record, com.inofarm.jogja.feature.verification.ReviewKind.HARVEST)
@@ -612,6 +642,25 @@ internal fun assetBatchSiblings(record:LocalRecord,context:CultivationUiState):L
     val worker=session.role==UserRole.WORKER
     // A worker is never asked for the reference: it is refreshed only when the event time differs from the server revision.
     val chosenPolicy=if(worker) CorrectionReference.policyBetween(reviewed.body.optString("occurred_at").takeIf {it.isNotBlank()},reviewed.serverBody?.optString("occurred_at")) else policy
+    if (worker) {
+        val server = reviewed.serverBody
+        val line = workerRecordLine(reviewed, kind, context, emptyMap(), mine = false)
+        val page = ConflictPage(line.house.orEmpty(), session.name, RecordFactsRows.of(listOf(reviewed), kind, context),
+            server?.optString("recorded_by_name")?.takeIf(String::isNotBlank).orEmpty(),
+            server?.let { RecordFactsRows.of(listOf(reviewed.copy(body = it)), kind, context) }.orEmpty(), ready = server != null)
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                ConflictPageView(page, reason, busy, message, { reason = it }, { useServer = true },
+                    { onResolve(true, reason, chosenPolicy) }, worker = true,
+                    canKeep = reason.isNotBlank() && (kind.financial || chosenPolicy.isNotBlank()))
+            }
+            BotanicalLink("Kembali", "conflict-back", enabled = !busy, click = onClose)
+        }
+        if (useServer) BotanicalDialog("Pakai data terbaru?", "Isian Anda diganti dengan data terbaru. Isian lama tetap ada di riwayat.",
+            "Pakai data terbaru", "Kembali", { useServer = false; onResolve(false, "", "") }, { useServer = false },
+            confirmTag = "conflict-confirm-server", danger = false)
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         com.inofarm.jogja.core.design.FarmPageTitle("Catatan ini baru diubah di HP lain")
         FarmFormSection(if(worker) "Isian saya" else "Isian saya · versi ${reviewed.baseVersion ?: "belum terkirim"}", icon = FarmIcon.Edit) {

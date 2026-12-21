@@ -81,7 +81,10 @@ internal fun BotanicalTop(title: String, back: (() -> Unit)? = null, tag: String
             Spacer(Modifier.width(8.dp))
         } else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            FontCap { Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink) }
+            val headingText: @Composable () -> Unit = {
+                Text(title, Modifier.semantics { heading() }, style = Type.page, color = botanical.ink)
+            }
+            if (LocalBotanicalWorker.current) headingText() else FontCap { headingText() }
             if (subtitle != null) Text(subtitle, style = Type.saleDetail, color = botanical.muted)
         }
         actions()
@@ -135,17 +138,19 @@ internal fun BotanicalSegments(labels: List<String>, selected: Int, icons: List<
 }
 
 @Composable
-internal fun BotanicalBottom(content: @Composable RowScope.() -> Unit) {
+internal fun BotanicalBottom(equalHeight: Boolean = false, content: @Composable RowScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(botanical.surface).navigationBarsPadding()) {
         HorizontalDivider(color = botanical.outline)
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
+            .then(if (equalHeight) Modifier.height(IntrinsicSize.Min) else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 
 @Composable
 internal fun BotanicalButton(label: String, tag: String, enabled: Boolean = true, modifier: Modifier = Modifier,
-    icon: Glyph? = null, outline: Boolean = false, danger: Boolean = false, compact: Boolean = false, click: () -> Unit) {
+    icon: Glyph? = null, outline: Boolean = false, danger: Boolean = false, compact: Boolean = false,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 18.dp, click: () -> Unit) {
     val c = botanical
     val fill = if (danger) c.error else if (outline) c.ink else c.primary
     val color = if (outline) fill else if (danger && !LocalFarmTheme.current.dark) Color.White else c.onPrimary
@@ -153,7 +158,7 @@ internal fun BotanicalButton(label: String, tag: String, enabled: Boolean = true
     Row(modifier.heightIn(min = if (compact) 48.dp else 52.dp).testTag(tag)
         .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = .45f })
         .clip(shape).then(if (outline) Modifier.border(1.5.dp, fill, shape) else Modifier.background(fill))
-        .clickable(enabled = enabled, role = Role.Button, onClick = click).padding(horizontal = 18.dp, vertical = 3.dp),
+        .clickable(enabled = enabled, role = Role.Button, onClick = click).padding(horizontal = horizontalPadding, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         icon?.Draw(20, color)
         Text(label, style = Type.action, color = color, textAlign = TextAlign.Center)

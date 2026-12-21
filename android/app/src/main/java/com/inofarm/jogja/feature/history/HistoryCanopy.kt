@@ -229,7 +229,8 @@ internal fun CanopyRecordRow(
     }
     val meta = listOfNotNull(greenhouse, group, recorder).joinToString(" · ")
     val summary = listOfNotNull(title, spoken ?: grades.firstOrNull() ?: notes, meta.ifBlank { null }, clock, chipText).joinToString(", ")
-    val large = LocalDensity.current.fontScale > 1.3f || kind == OperationalKind.SALE && (signed?.length ?: 0) > 13
+    val worker = LocalBotanicalWorker.current
+    val large = worker || LocalDensity.current.fontScale > 1.3f || kind == OperationalKind.SALE && (signed?.length ?: 0) > 13
     val (icon, tone) = tileFor(kind, type)
     // Mockup Riwayat: a harvest reads "Panen · GH2", its conditions on one line and the total kilograms on the right.
     val harvestLine = if (kind == OperationalKind.HARVEST) facts.optJSONArray("items")?.let { arr ->
@@ -277,16 +278,19 @@ internal fun CanopyRecordRow(
             FarmIconTile(icon, tone = if (record.syncState == SyncState.LOCAL) FarmTone.Amber else tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(heading, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, textDecoration = struck), fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (worker) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
                 line?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), color = colors.onSurfaceVariant, maxLines = if (sale == null) 2 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis) }
-                if (metaLine.isNotBlank()) Text(metaLine, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2)
+                if (metaLine.isNotBlank()) Text(metaLine, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    maxLines = if (worker) Int.MAX_VALUE else 2)
                 if (skipped) Text("Kegiatan dilewati", style = MaterialTheme.typography.labelMedium)
                 if (clock == null) Text("Waktu belum tersedia", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 if (large) {
                     figure?.let { Text(it, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, textDecoration = struck), fontWeight = FontWeight.ExtraBold,
                         color = if (cancelled) colors.onSurfaceVariant else colors.onSurface) }
-                    FarmStatusChip(chipText, tone = chipTone)
+                    if (worker) Text(chipText, style = BotanicalType.action,
+                        color = if (chipTone == FarmTone.Error) botanical.error else botanical.muted)
+                    else FarmStatusChip(chipText, tone = chipTone)
                 }
             }
             if (!large) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -295,28 +299,27 @@ internal fun CanopyRecordRow(
                     fontWeight = FontWeight.ExtraBold, color = if (cancelled) colors.onSurfaceVariant else colors.onSurface) }
                 FarmStatusChip(chipText, tone = chipTone)
             }
-            if (!large) Box(Modifier.size(16.dp)) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+            if (worker) BotanicalIcon.Next.Draw(18)
+            else if (!large) Box(Modifier.size(16.dp)) { FarmControlIcon(FarmIcon.ChevronRight, null) }
         }
         if (!last) HorizontalDivider(Modifier.padding(start = 72.dp, end = FarmSpace.Large), color = colors.surfaceVariant)
     }
 }
 
-/** One row of greenhouse chips for the worker's Riwayat: all greenhouses, then one chip per assigned greenhouse. Tags are history-gh-*. */
+/** Quick location filter, with full greenhouse names at large text sizes. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkerGreenhouseChips(context: CultivationUiState, selected: String?, onSelect: (String?) -> Unit) {
     val greenhouses = context.greenhouses.filter { it.optBoolean("active", true) }
     if (greenhouses.size < 2) return
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-        (listOf<String?>(null) + greenhouses.map { it.optString("id") }).forEach { id ->
-            val on = selected == id
-            val label = if (id == null) "Semua greenhouse" else greenhouses.first { it.optString("id") == id }.optString("name")
-            Surface(Modifier.heightIn(min = FarmSpace.Touch).testTag("history-gh-${id ?: "all"}").selectable(on, role = Role.RadioButton) { onSelect(id) },
-                shape = FarmShape.Control, color = if (on) colors.primary else colors.surface,
-                contentColor = if (on) colors.onPrimary else colors.onSurface, border = if (on) null else BorderStroke(1.dp, colors.outline)) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+        Text("Greenhouse", style = BotanicalType.note, color = botanical.muted)
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small),
+            verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+            BotanicalChip("Semua", "history-gh-all", selected == null) { onSelect(null) }
+            greenhouses.forEach { row ->
+                val id = row.optString("id")
+                BotanicalChip(row.optString("name"), "history-gh-$id", selected == id) { onSelect(id) }
             }
         }
     }

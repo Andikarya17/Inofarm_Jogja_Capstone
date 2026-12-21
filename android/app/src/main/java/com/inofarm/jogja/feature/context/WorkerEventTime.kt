@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +20,9 @@ import com.inofarm.jogja.core.cultivation.ManualTime
 import com.inofarm.jogja.core.cultivation.PlantAge
 import com.inofarm.jogja.core.design.FarmShape
 import com.inofarm.jogja.core.design.FarmSpace
+import com.inofarm.jogja.core.design.BotanicalHint
+import com.inofarm.jogja.core.design.BotanicalType
+import com.inofarm.jogja.core.design.botanical
 import com.inofarm.jogja.feature.FinanceField
 import com.inofarm.jogja.feature.Notice
 import org.json.JSONObject
@@ -41,21 +43,8 @@ internal fun WorkerEventTime(
     val group = context.groups.find { it.optString("id") == groupId }
     val season = context.seasons.find { it.optString("id") == group?.optString("season_id") }
     val parents = listOfNotNull(greenhouse?.optString("name"), season?.optString("name"), group?.optString("name"))
-    Text(parents.joinToString(" · ").ifBlank { "Pilihan belum tersimpan" }, style = MaterialTheme.typography.titleMedium)
-    val age = remember(group, date, time, preserveAge) {
-        if (preserveAge || group == null) null else runCatching {
-            PlantAge.calculate(group.getString("sowing_date"), group.optString("transplant_date").takeUnless { group.isNull("transplant_date") },
-                ManualTime.encode(date, time))
-        }.getOrNull()
-    }
-    if (preserveAge) {
-        val hss = historicalAge?.takeUnless { it.isNull("hss") }?.optString("hss") ?: "belum tersedia"
-        val hst = historicalAge?.takeUnless { it.isNull("hst") }?.optString("hst") ?: "belum berlaku"
-        Text("Umur saat dicatat · HSS $hss · HST $hst", style = MaterialTheme.typography.bodySmall)
-    } else {
-        Text("HSS ${age?.hss ?: "belum tersedia"} · HST ${age?.hst ?: "belum berlaku"}", style = MaterialTheme.typography.bodySmall)
-        age?.reasons?.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-    }
+    Text(parents.joinToString(" · ").ifBlank { "Pilihan belum tersimpan" }, style = BotanicalType.cardTitle, color = botanical.ink)
+    WorkerEventReference(context, groupId, date, time, preserveAge, historicalAge)
     val day = remember(date) { runCatching { LocalDate.parse(date) }.getOrNull() }
     val clock = remember(time) { runCatching { LocalTime.parse(time) }.getOrNull() }
     val dayLabel = day?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("id-ID"))) ?: "Pilih tanggal"
@@ -107,5 +96,26 @@ internal fun WorkerEventTime(
             dialog?.setOnDismissListener(null)
             dialog?.dismiss()
         }
+    }
+}
+
+@Composable
+internal fun WorkerEventReference(context: CultivationUiState, groupId: String, date: String, time: String,
+    preserveAge: Boolean, historicalAge: JSONObject?) {
+    val group = context.groups.find { it.optString("id") == groupId }
+    if (preserveAge) {
+        val hss = historicalAge?.takeUnless { it.isNull("hss") }?.optString("hss") ?: "belum tersedia"
+        val hst = historicalAge?.takeUnless { it.isNull("hst") }?.optString("hst") ?: "belum berlaku"
+        BotanicalHint("Waktu kejadian tidak berubah. Acuan lama dipakai otomatis.")
+        BotanicalHint("Umur saat dicatat · HSS $hss · HST $hst")
+    } else {
+        val age = remember(group, date, time) {
+            group?.let { row -> runCatching {
+                PlantAge.calculate(row.getString("sowing_date"), row.optString("transplant_date").takeUnless { row.isNull("transplant_date") },
+                    ManualTime.encode(date, time))
+            }.getOrNull() }
+        }
+        BotanicalHint("HSS ${age?.hss ?: "belum tersedia"} · HST ${age?.hst ?: "belum berlaku"}")
+        age?.reasons?.forEach { BotanicalHint(it) }
     }
 }

@@ -70,7 +70,8 @@ internal fun share(part: BigDecimal, total: BigDecimal) =
     if (total.signum() == 0) 0 else part.multiply(BigDecimal(100)).divide(total, 0, RoundingMode.HALF_UP).toInt()
 
 @Composable
-private fun VarietyFields(part: HarvestDraft, errors: Map<String, String>, prefix: String, tag: String, edit: ((HarvestDraft) -> HarvestDraft) -> Unit) {
+private fun VarietyFields(part: HarvestDraft, errors: Map<String, String>, prefix: String, tag: String,
+    worker: Boolean = false, edit: ((HarvestDraft) -> HarvestDraft) -> Unit) {
     fun change(index: Int, line: HarvestLine) = edit { it.copy(items = it.items.mapIndexed { i, old -> if (i == index) line else old }) }
     val good = part.items.indexOfFirst { it.quality == HarvestQuality.SALEABLE }
     val bad = part.items.indexOfFirst { it.quality == HarvestQuality.DEFECTIVE }
@@ -88,7 +89,7 @@ private fun VarietyFields(part: HarvestDraft, errors: Map<String, String>, prefi
         if (good >= 0) BotanicalField("Jumlah buah", part.items[good].fruitCount, { change(good, part.items[good].copy(fruitCount = it.filter(Char::isDigit))) },
             "${tag}count-$good", optional = true, error = errors["${prefix}items.$good.count"],
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = "buah")
-        if (bad >= 0 && part.items[bad].fruitCount.isNotBlank()) BotanicalField("Jumlah buah cacat", part.items[bad].fruitCount,
+        if (bad >= 0 && (worker || part.items[bad].fruitCount.isNotBlank())) BotanicalField("Jumlah buah cacat", part.items[bad].fruitCount,
             { change(bad, part.items[bad].copy(fruitCount = it.filter(Char::isDigit))) }, "${tag}count-$bad", optional = true,
             error = errors["${prefix}items.$bad.count"], keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = "buah")
         val total = part.kgTotal()
@@ -108,27 +109,36 @@ private fun VarietyFields(part: HarvestDraft, errors: Map<String, String>, prefi
 @Composable
 internal fun BotanicalHarvestContent(draft: HarvestDraft, errors: Map<String, String>, message: String?, busy: Boolean, house: String,
     detail: String?, names: Pair<String, String?>, cancel: () -> Unit, review: () -> Unit, edit: ((HarvestDraft) -> HarvestDraft) -> Unit,
+    workerActions: WorkerFormActions? = null, workerReference: (@Composable () -> Unit)? = null,
     graded: (@Composable (HarvestDraft) -> Unit)? = null) {
     val c = botanical
+    val worker = workerActions != null
     val second = draft.companion
     val secondError = errors.keys.any { it.startsWith("companion.") }
     var openSecond by rememberSaveable(draft.id) { mutableStateOf(second?.items.orEmpty().any { it.sent }) }
     BotanicalForm(if (draft.baseVersion == null) "Catat panen" else "Koreksi panen", 1, busy, cancel, review, "botanical-harvest", errors = errors,
-        message = message, scrollKey = "harvest-${draft.id}", closeTag = "harvest-close", backTag = "harvest-cancel", saveTag = "harvest-review", liveErrors = true) {
-        if (draft.baseVersion != null) BotanicalBanner("Mengoreksi panen ${names.first}. Catatan lama tetap tersimpan sebagai jejak.", BannerTone.Info, icon = Glyph.Pencil)
+        hint = if (worker) "Periksa membuka ringkasan dulu. Catatan dikirim saat ada koneksi." else FORM_HINT,
+        message = message, scrollKey = "harvest-${draft.id}", closeTag = "harvest-close",
+        backTag = "harvest-cancel", saveTag = "harvest-review", liveErrors = true, workerActions = workerActions) {
+        if (draft.baseVersion != null) {
+            if (worker) WorkerCorrectionCard(draft.reason, errors["reason"], "harvest-reason") { reason -> edit { it.copy(reason = reason) } }
+            else BotanicalBanner("Mengoreksi panen ${names.first}. Catatan lama tetap tersimpan sebagai jejak.", BannerTone.Info, icon = Glyph.Pencil)
+        }
         BotanicalScope(listOfNotNull(house, listOfNotNull(names.first, names.second).joinToString(" dan ")).joinToString(" · "), detail, Glyph.Harvest)
         BotanicalFormCard(invalid = errors["occurred_at"] != null, gap = 6.dp) {
             BotanicalDate("Tanggal panen", draft.date, "harvest-date", errors["occurred_at"] != null) { value -> edit { it.copy(date = value) } }
             errors["occurred_at"]?.let { Box(Modifier.farmErrorAnchor(it)) { BotanicalError(it) } }
             if (draft.time == HarvestDraft.NOON) BotanicalHint("Jam panen dicatat 12.00 WIB.")
+            workerReference?.invoke()
         }
         BotanicalFormCard(invalid = errors.keys.any { it.startsWith("items") }) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("${names.first}, hasil petik", Modifier.semantics { heading() }, style = Type.cardTitle, color = c.ink)
-                Text("Pisahkan buah layak jual dan cacat. Grade penjualan dipilih saat menjual.", style = Type.note, color = c.muted)
+                Text(if (worker) "Pisahkan buah layak jual dan cacat." else "Pisahkan buah layak jual dan cacat. Grade penjualan dipilih saat menjual.",
+                    style = Type.note, color = c.muted)
             }
             if (graded != null && draft.items.any { it.legacy }) graded(draft)
-            else VarietyFields(draft, errors, "", "harvest-", edit)
+            else VarietyFields(draft, errors, "", "harvest-", worker, edit)
         }
         if (second != null) BotanicalFormCard(invalid = secondError, gap = 10.dp) {
             val open = openSecond || secondError
@@ -142,10 +152,15 @@ internal fun BotanicalHarvestContent(draft: HarvestDraft, errors: Map<String, St
                 }
                 (if (open) Glyph.Cu else Glyph.Cd).Draw(20, c.ink, line = true)
             }
-            if (open) VarietyFields(second, errors, "companion.", "harvest-v2-") { change -> edit { it.copy(companion = change(it.companion ?: second)) } }
+            if (open) {
+                if (worker && graded != null && second.items.any { it.legacy }) graded(second)
+                else VarietyFields(second, errors, "companion.", "harvest-v2-", worker) { change ->
+                    edit { it.copy(companion = change(it.companion ?: second)) }
+                }
+            }
         }
         if (second != null) BotanicalBanner("Total panen $house:", BannerTone.Ok, icon = Glyph.Harvest, strong = (draft.kgTotal() + second.kgTotal()).kgText())
-        if (draft.notes.isNotBlank()) BotanicalFormCard {
+        if (worker || draft.notes.isNotBlank()) BotanicalFormCard {
             BotanicalField("Keterangan", draft.notes, { value -> edit { it.copy(notes = value) } }, "harvest-notes", optional = true, error = errors["notes"], singleLine = false)
         }
         (errors["group"] ?: errors["reference_policy"] ?: errors["reason"])?.let { BotanicalBanner(it, BannerTone.Bad) }
@@ -154,12 +169,14 @@ internal fun BotanicalHarvestContent(draft: HarvestDraft, errors: Map<String, St
 
 @Composable
 internal fun BotanicalHarvestReview(draft: HarvestDraft, house: String, detail: String?, names: Pair<String, String?>, busy: Boolean,
-    back: () -> Unit, save: () -> Unit, lineName: (HarvestLine) -> String) {
+    back: () -> Unit, save: () -> Unit, worker: Boolean = false, message: String? = null, lineName: (HarvestLine) -> String) {
     BotanicalForm(if (draft.baseVersion == null) "Catat panen" else "Koreksi panen", 2, busy, back, save, "botanical-harvest-review",
-        closeTag = "harvest-close", backTag = "harvest-back", saveTag = "harvest-queue") {
+        hint = if (worker) "Catatan dikirim saat ada koneksi." else "Simpan untuk menyimpan catatan ini. Ubah untuk kembali mengisi.",
+        closeTag = if (worker) "harvest-back-close" else "harvest-close", backTag = "harvest-back", saveTag = "harvest-queue",
+        message = message, workerActions = if (worker) workerReviewActions(back, "harvest") else null) {
         val parts = draft.parts()
         val rows = buildList {
-            add(KvRow("Greenhouse", house))
+            if (!worker) add(KvRow("Greenhouse", house))
             add(KvRow("Tanggal", whenText(draft.date, draft.time)))
             parts.forEach { part ->
                 val name = if (part.groupId == draft.groupId) names.first else names.second ?: "Varietas"
@@ -170,9 +187,11 @@ internal fun BotanicalHarvestReview(draft: HarvestDraft, house: String, detail: 
             add(KvRow("Total", parts.fold(BigDecimal.ZERO) { sum, part -> sum + part.kgTotal() }.kgText()))
             if (draft.notes.isNotBlank()) add(KvRow("Keterangan", draft.notes))
         }
-        BotanicalReviewBody("$house · ${listOfNotNull(names.first, names.second).joinToString(" dan ")}", detail, rows, Glyph.Harvest,
-            note = if (draft.replaceValidationRejected) ({
-                BotanicalBanner("Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.", BannerTone.Info)
-            }) else null)
+        BotanicalReviewBody("$house · ${listOfNotNull(names.first, names.second).joinToString(" dan ")}", detail, rows, Glyph.Harvest, worker = worker) {
+            if (draft.replaceValidationRejected) BotanicalBanner(
+                "Panen yang ditolak diganti dengan catatan ini. Catatan lama tetap ada di riwayat.", BannerTone.Info)
+            if (worker && draft.baseVersion != null) BotanicalBanner(
+                "Hasil panen yang sudah dijual perlu dicek pengelola sebelum diubah.", BannerTone.Info)
+        }
     }
 }

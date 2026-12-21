@@ -144,13 +144,24 @@ internal fun BotanicalHomeLandscape(modifier: Modifier, height: androidx.compose
 }
 
 @Composable
-internal fun HomeLoading() {
+internal fun botanicalLoadingFill(respectMotion: Boolean = true): Modifier {
     val c = botanical
+    var animate by remember { mutableStateOf(!respectMotion) }
+    LaunchedEffect(respectMotion) {
+        if (respectMotion) animate = (coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor ?: 1f) > 0f
+    }
+    if (!animate) return Modifier.background(c.outline)
     val motion = rememberInfiniteTransition(label = "Memuat")
     val x by motion.animateFloat(-.5f, -2.5f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "Kilau")
-    val fill = Modifier.drawBehind {
+    return Modifier.drawBehind {
         drawRect(Brush.horizontalGradient(listOf(c.outline, c.variant, c.outline, c.variant, c.outline), size.width * x, size.width * (x + 4f)))
     }
+}
+
+@Composable
+internal fun HomeLoading() {
+    val c = botanical
+    val fill = botanicalLoadingFill(respectMotion = false)
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 22.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
             repeat(4) { Spacer(Modifier.size(62.dp).clip(CircleShape).then(fill)) }

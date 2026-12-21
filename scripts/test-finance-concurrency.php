@@ -60,9 +60,8 @@ try {
     }
     if ($kind === 'period') {
         $ids['period_first_group'] = $group;
-        $ids['period_first_season'] = $season;
-        $secondSeason = $create('seasons', ['greenhouse_id' => $gh, 'name' => 'Second synthetic season', 'start_date' => '2026-10-15', 'end_date' => null]);
-        $secondGroup = $create('planting_groups', ['season_id' => $secondSeason, 'variety_id' => $variety, 'name' => 'Second synthetic group',
+        // One greenhouse joins only one running season, so both groups belong to it.
+        $secondGroup = $create('planting_groups', ['season_id' => $season, 'variety_id' => $variety, 'name' => 'Second synthetic group',
             'population' => 8, 'sowing_date' => '2026-10-15', 'transplant_date' => null]);
         $entity = $gh;
     } elseif ($kind === 'identity') {
@@ -140,7 +139,7 @@ try {
     if ($kind === 'period') {
         $winner = $results[0]['status'] === 'accepted' ? $group : $secondGroup;
         if (DB::table('greenhouses')->where('id', $gh)->value('running_group_id') !== $winner
-            || DB::table('seasons')->whereIn('id', [$season, $secondSeason])->where('status', 'open')->count() !== 2) {
+            || DB::table('seasons')->where('id', $season)->value('status') !== 'open') {
             throw new RuntimeException('Designation winner or independent transaction status did not reconcile.');
         }
     }
@@ -159,6 +158,8 @@ try {
     }
     DB::transaction(function () use ($ids, $actor) {
         $registryIds = [...array_values($ids), $actor->public_id,
+            // A new greenhouse gets the shared spray material list (18 Nov 2026).
+            ...DB::table('materials')->where('greenhouse_id', $ids['greenhouses'] ?? '')->pluck('id')->all(),
             ...DB::table('greenhouse_assignments')->where('user_id', $actor->id)->pluck('id')->all(),
             ...DB::table('harvest_items')->where('harvest_id', $ids['harvests'] ?? '')->pluck('id')->all()];
         DB::table('entity_identities')->whereIn('entity_id', array_unique($registryIds))->delete();
@@ -183,12 +184,10 @@ try {
             if ($table === 'planting_groups' && isset($ids['period_first_group'])) {
                 DB::table($table)->where('id', $ids['period_first_group'])->delete();
             }
-            if ($table === 'seasons' && isset($ids['period_first_season'])) {
-                DB::table($table)->where('id', $ids['period_first_season'])->delete();
-            }
         }
         DB::table('greenhouse_assignments')->where('user_id', $actor->id)->delete();
         if (isset($ids['greenhouses'])) {
+            DB::table('materials')->where('greenhouse_id', $ids['greenhouses'])->delete();
             DB::table('greenhouses')->where('id', $ids['greenhouses'])->delete();
         }
         $actor->delete();

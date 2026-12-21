@@ -10,7 +10,9 @@ internal fun botanicalEvidenceDirectory(context: Context): File {
     val run = InstrumentationRegistry.getArguments().getString("evidenceRun")
     require(run == null || run.matches(Regex("[a-z0-9-]+")))
     val folder = if (run == null) "frontend-botanical" else "frontend-secondary-$run"
-    return File(context.getExternalFilesDir(null), folder).apply { mkdirs() }
+    val root = if (InstrumentationRegistry.getArguments().getString("privateEvidence") == "true") context.cacheDir
+        else context.getExternalFilesDir(null)
+    return File(root, folder).apply { mkdirs() }
 }
 
 internal fun ComposeTestRule.captureBotanicalWindow(name: String, outputDir: File? = null) {

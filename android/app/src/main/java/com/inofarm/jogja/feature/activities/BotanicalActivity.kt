@@ -97,7 +97,8 @@ internal fun PickerCell(label: String, value: String, tag: String, icon: Glyph, 
 }
 
 @Composable
-internal fun BotanicalAge(entry: EntryDraft, lastAge: String?, error: String?, dayError: String? = null, edit: ((EntryDraft) -> EntryDraft) -> Unit) {
+internal fun BotanicalAge(entry: EntryDraft, lastAge: String?, error: String?, dayError: String? = null,
+    worker: Boolean = false, edit: ((EntryDraft) -> EntryDraft) -> Unit) {
     val c = botanical
     val selected = listOf("hss", "hst").indexOf(entry.ageBasis)
     BotanicalFormCard(invalid = error != null || dayError != null, gap = 12.dp) {
@@ -110,7 +111,8 @@ internal fun BotanicalAge(entry: EntryDraft, lastAge: String?, error: String?, d
                 }, Modifier.testTag("entry-age-last"), style = Type.note, color = c.muted)
             }
         }
-        Column(Modifier.farmErrorAnchor(error?.takeIf { selected == -1 }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.farmErrorAnchor(error?.takeIf { selected == -1 }).then(
+            if (worker) Modifier.testTag("entry-age-basis") else Modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BotanicalLabel("Dihitung dari")
             BotanicalSegments(listOf("HSS · sejak semai", "HST · sejak tanam"), selected,
                 tags = listOf("entry-age-basis-option-hss", "entry-age-basis-option-hst")) { i ->
@@ -120,7 +122,8 @@ internal fun BotanicalAge(entry: EntryDraft, lastAge: String?, error: String?, d
         }
         BotanicalField("Hari ke", entry.ageDay, { value -> edit { it.copy(ageDay = value.filter(Char::isDigit).take(4)) } },
             "entry-age-day", placeholder = "Contoh: 9", error = dayError ?: error?.takeIf { selected != -1 },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = entry.ageBasis.uppercase(Locale.ROOT).ifBlank { "hari" },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            suffix = if (worker) "hari" else entry.ageBasis.uppercase(Locale.ROOT).ifBlank { "hari" },
             hint = "Ketik sesuai catatan lapangan. Aplikasi tidak menghitungnya otomatis.")
     }
 }
@@ -224,6 +227,7 @@ private val DoseUnits = listOf("L" to "Liter", "mL" to "mL", "gram" to "gram")
 @Composable
 internal fun BotanicalNutrition(entry: EntryDraft, errors: Map<String, String>, materialName: (String) -> String?, unitName: (String) -> String?,
     edit: ((EntryDraft) -> EntryDraft) -> Unit) {
+    val worker = LocalBotanicalWorker.current
     var unit by rememberSaveable(entry.id) { mutableStateOf(entry.abMixUnit.ifBlank { "L" }) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,7 +257,7 @@ internal fun BotanicalNutrition(entry: EntryDraft, errors: Map<String, String>, 
                 error = errors["nutrition.$index"]?.let { "Tulis nama, jumlah dan satuan. Contoh: Kalsium 200 gram." })
         }
         if (entry.nutrition.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (rows.size < 4 && rows.last().let { it.name.isNotBlank() || it.materialId.isNotBlank() })
+            if (rows.size < (if (worker) 29 else 4) && rows.last().let { it.name.isNotBlank() || it.materialId.isNotBlank() })
                 BotanicalLink("Tambah nutrisi", "entry-nutrition-add", icon = Glyph.Plus) { edit { it.copy(nutrition = it.nutrition + MaterialDraft()) } }
             if (rows.size > 1) BotanicalLink("Hapus yang terakhir", "entry-nutrition-remove", color = botanical.error) {
                 edit { it.copy(nutrition = it.nutrition.dropLast(1)) }
@@ -268,7 +272,19 @@ internal fun BotanicalNutrition(entry: EntryDraft, errors: Map<String, String>, 
 internal fun BotanicalSpray(entry: EntryDraft, errors: Map<String, String>, sprayMaterials: List<Pair<String, String>>,
     varieties: List<Pair<String, String>>, unitName: (String) -> String?, edit: ((EntryDraft) -> EntryDraft) -> Unit) {
     val c = botanical
+    val worker = LocalBotanicalWorker.current
     Column {
+        if (worker) {
+            BotanicalPair({
+                BotanicalDate("Tanggal semprot", entry.sprayDate, "entry-spray-date", errors["spray_date"] != null) { date ->
+                    edit { it.copy(sprayDate = date) }
+                }
+            }, {
+                BotanicalChoices("Waktu semprot", entry.sprayPeriod, SprayPeriods.toList(),
+                    "entry-spray-period", error = errors["spray_period"]) { period -> edit { it.copy(sprayPeriod = period) } }
+            })
+            Spacer(Modifier.height(12.dp))
+        }
         entry.spray.forEachIndexed { index, row ->
             fun change(next: MaterialDraft) = edit { it.copy(spray = it.spray.mapIndexed { i, old -> if (i == index) next else old }) }
             val saved = sprayMaterials.firstOrNull { it.first == row.materialId }?.second
@@ -308,7 +324,7 @@ internal fun BotanicalSpray(entry: EntryDraft, errors: Map<String, String>, spra
                 change(row.copy(unitId = "", unitName = if (row.quantity.isBlank()) "" else value))
             }
         }
-        if (entry.spray.size < 4) BotanicalLink("Tambah bahan", "entry-spray-add", Modifier.padding(top = 10.dp), icon = Glyph.Plus) {
+        if (entry.spray.size < (if (worker) 30 else 4)) BotanicalLink("Tambah bahan", "entry-spray-add", Modifier.padding(top = 10.dp), icon = Glyph.Plus) {
             edit { it.copy(spray = it.spray + MaterialDraft()) }
         }
         errors["spray"]?.let { BotanicalError(it) }
@@ -327,7 +343,9 @@ internal fun BotanicalSpray(entry: EntryDraft, errors: Map<String, String>, spra
             }
             errors["spray_groups"]?.let { BotanicalError(it) }
         }
-        BotanicalHint(if (entry.sprayDate == entry.date) "Tanggal semprot mengikuti tanggal kegiatan." else "Disemprot ${dayText(entry.sprayDate)}.",
+        if (worker) BotanicalLink("Hapus penyemprotan", "entry-spray-close", color = c.error) {
+            edit { it.copy(sprayOpen = false, spray = emptyList(), sprayGroups = emptySet(), sprayPeriod = "") }
+        } else BotanicalHint(if (entry.sprayDate == entry.date) "Tanggal semprot mengikuti tanggal kegiatan." else "Disemprot ${dayText(entry.sprayDate)}.",
             Modifier.padding(top = 6.dp))
         errors["spray_date"]?.let { BotanicalError(it) }
     }
@@ -336,15 +354,22 @@ internal fun BotanicalSpray(entry: EntryDraft, errors: Map<String, String>, spra
 @Composable
 internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, String>, message: String?, busy: Boolean,
     scope: String, detail: String?, lastAge: String?, cancel: () -> Unit, review: () -> Unit, edit: ((EntryDraft) -> EntryDraft) -> Unit,
-    varieties: Set<String> = emptySet(), nutrition: @Composable () -> Unit, spray: @Composable () -> Unit) {
+    varieties: Set<String> = emptySet(), workerActions: WorkerFormActions? = null, run: EntryRun? = null,
+    nutrition: @Composable () -> Unit, spray: @Composable () -> Unit) {
     val c = botanical
-    var openMeasure by rememberSaveable(entry.id) { mutableStateOf(entry.hasMeasurement || entry.measurements.any { it.moment.isNotBlank() }) }
+    var openMeasure by rememberSaveable(entry.id) { mutableStateOf(run != null || entry.hasMeasurement || entry.measurements.any { it.moment.isNotBlank() }) }
     var openNutrition by rememberSaveable(entry.id) { mutableStateOf(entry.nutritionMaterials.isNotEmpty()) }
     var openSpray by rememberSaveable(entry.id) { mutableStateOf(entry.sprayOpen) }
     var openStage by rememberSaveable(entry.id) { mutableStateOf(entry.stage.isNotBlank()) }
     var openNotes by rememberSaveable(entry.id) { mutableStateOf(entry.notes.isNotBlank()) }
-    BotanicalForm(if (entry.editing) "Ubah isian" else "Catat kegiatan", 1, busy, cancel, review, "botanical-activity",
-        errors = errors, message = message, scrollKey = "activity-${entry.id}", errorTag = "entry-validation", liveErrors = true) {
+    val worker = workerActions != null
+    val title = if (run != null) "Cek nutrisi semua greenhouse" else if (entry.editing && !worker) "Ubah isian" else "Catat kegiatan"
+    BotanicalForm(title, 1, busy, cancel, review, "botanical-activity",
+        hint = if (run != null) "" else if (worker) "Periksa membuka ringkasan dulu. Catatan dikirim saat ada koneksi." else FORM_HINT,
+        errors = errors, message = message, scrollKey = "activity-${entry.id}", errorTag = "entry-validation",
+        liveErrors = true, steps = run == null, workerActions = workerActions) {
+        if (run != null) Text("Greenhouse ${run.step} dari ${run.names.size}", Modifier.semantics { heading() },
+            style = Type.cardTitle, color = c.ink)
         BotanicalScope(scope, detail)
         if (entry.scheduleId.isNotBlank()) {
             val type = ActivityType.entries.find { it.wire == entry.scheduleType }?.label ?: "Kegiatan"
@@ -352,8 +377,8 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
                 BannerTone.Info, Modifier.testTag("entry-schedule"))
         }
         BotanicalTimeDate(entry.date, entry.time, errors["occurred_at"], { value -> edit { it.withDate(value) } },
-            { value -> edit { it.copy(time = value, sprayPeriod = if (it.sprayOpen) EntryRules.sprayPeriod(value) else it.sprayPeriod) } })
-        BotanicalAge(entry, lastAge, errors["age"], errors["age_day"], edit)
+            { value -> edit { it.copy(time = value, sprayPeriod = if (it.sprayOpen && !worker) EntryRules.sprayPeriod(value) else it.sprayPeriod) } })
+        BotanicalAge(entry, lastAge, errors["age"], errors["age_day"], worker, edit)
         BotanicalFormCard(invalid = errors["entry"] != null, gap = 4.dp) {
             Column(Modifier.padding(bottom = 1.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Isi kegiatan", style = Type.cardTitle, color = c.ink)
@@ -378,9 +403,11 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
                     openNutrition || errors.keys.any { it.startsWith("nutrition") }, "entry-section-nutrition", { openNutrition = !openNutrition }, nutrition)
                 HorizontalDivider(color = c.outline)
                 ActivityAccordion("Penyemprotan", "Bahan dan tanggal semprot", Glyph.Drop, c.terra, c.onTerra,
-                    openSpray || errors.keys.any { it.startsWith("spray") }, "entry-section-spray", {
-                        openSpray = !openSpray
-                        if (openSpray && !entry.sprayOpen) edit { it.copy(sprayOpen = true, sprayDate = it.date, sprayPeriod = EntryRules.sprayPeriod(it.time),
+                    (openSpray && (!worker || entry.sprayOpen)) || errors.keys.any { it.startsWith("spray") }, "entry-section-spray", {
+                        openSpray = if (worker && !entry.sprayOpen) true else !openSpray
+                        if (openSpray && !entry.sprayOpen) edit { it.copy(sprayOpen = true,
+                            sprayDate = if (worker) it.sprayDate.ifBlank { it.date } else it.date,
+                            sprayPeriod = EntryRules.sprayPeriod(it.time),
                             sprayGroups = it.sprayGroups.ifEmpty { varieties }, spray = it.spray.ifEmpty { listOf(MaterialDraft()) }) }
                         // A section closed without anything typed in it is not a spray.
                         else if (!openSpray && entry.spray.all { it.materialId.isBlank() && it.name.isBlank() && it.quantity.isBlank() })
@@ -390,13 +417,13 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
                 ActivityAccordion("Stadia atau fase", "Ketik fase yang terlihat", Glyph.Tunas, c.honey, c.onHoney,
                     openStage || errors["actual_stage"] != null, "entry-section-stage", { openStage = !openStage }) {
                     BotanicalField("Fase yang diamati", entry.stage, { value -> edit { it.copy(stage = value.take(100)) } }, "entry-stage",
-                        optional = true, placeholder = "Contoh: pembesaran buah", error = errors["actual_stage"])
+                        optional = !worker, placeholder = "Contoh: pembesaran buah", error = errors["actual_stage"])
                 }
                 HorizontalDivider(color = c.outline)
                 ActivityAccordion("Catatan", "Teks bebas", Glyph.Pencil, c.variant, c.ink,
                     openNotes || errors["notes"] != null, "entry-section-notes", { openNotes = !openNotes }) {
                     BotanicalField("Catatan", entry.notes, { value -> edit { it.copy(notes = value) } }, "entry-notes",
-                        optional = true, error = errors["notes"], singleLine = false)
+                        optional = !worker, error = errors["notes"], singleLine = false)
                 }
             }
         }
@@ -405,21 +432,26 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
 
 @Composable
 internal fun BotanicalActivityReview(entry: EntryDraft, scope: String, detail: String?, busy: Boolean, message: String?,
-    rows: List<KvRow>, edit: () -> Unit, save: () -> Unit) {
-    BotanicalForm(if (entry.editing) "Ubah isian" else "Catat kegiatan", 2, busy, edit, save, "botanical-activity-review", message = message) {
-        BotanicalReviewBody(scope, detail, rows)
+    rows: List<KvRow>, edit: () -> Unit, save: () -> Unit, workerActions: WorkerFormActions? = null) {
+    BotanicalForm(if (entry.editing && workerActions == null) "Ubah isian" else "Catat kegiatan", 2, busy, edit, save, "botanical-activity-review",
+        hint = if (workerActions != null) "Catatan dikirim saat ada koneksi." else "Simpan untuk menyimpan catatan ini. Ubah untuk kembali mengisi.",
+        message = message, closeTag = if (workerActions != null) "finance-back-close" else "finance-close",
+        workerActions = workerActions) {
+        BotanicalReviewBody(scope, detail, rows, worker = workerActions != null)
     }
 }
 
 /** Step 2 of every manager form: the scope strip and one card of label and value rows. */
 @Composable
-internal fun BotanicalReviewBody(scope: String, detail: String?, rows: List<KvRow>, icon: Glyph = Glyph.Gh, note: (@Composable () -> Unit)? = null) {
+internal fun BotanicalReviewBody(scope: String, detail: String?, rows: List<KvRow>, icon: Glyph = Glyph.Gh,
+    worker: Boolean = false, note: (@Composable () -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BotanicalScope(scope, detail, icon)
         BotanicalPanel {
             Column(Modifier.fillMaxWidth().padding(16.dp).testTag("review-summary")) {
-                Text("Periksa sebelum disimpan", Modifier.semantics { heading() }, style = Type.cardTitle, color = botanical.ink)
-                BotanicalKv(rows)
+                Text(if (worker) "Periksa sebelum dikirim" else "Periksa sebelum disimpan",
+                    Modifier.semantics { heading() }, style = Type.cardTitle, color = botanical.ink)
+                BotanicalKv(if (worker) rows.filter { it.value.isNotBlank() } else rows)
             }
         }
         note?.invoke()

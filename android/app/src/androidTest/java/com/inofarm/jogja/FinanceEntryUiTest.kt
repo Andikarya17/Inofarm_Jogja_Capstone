@@ -116,6 +116,7 @@ class FinanceEntryUiTest {
     private val category=UUID.randomUUID().toString();private val financeReceipts=ConcurrentHashMap<String,JSONObject>();private val financeKinds=ConcurrentHashMap<String,String>();private val financePosts=AtomicInteger()
     @Before fun prepare() {
         assertTrue(rule.activity.packageName.endsWith(".finance") || rule.activity.packageName.endsWith(".finance.performance"))
+        longNames.set(InstrumentationRegistry.getArguments().getString("longWorkerNames") == "true")
         rule.runOnUiThread {rule.activity.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}
         rule.waitUntil(10000) {rule.activity.resources.configuration.orientation==Configuration.ORIENTATION_PORTRAIT}
         server.start()
@@ -457,7 +458,46 @@ class FinanceEntryUiTest {
         readyNode("worker-greenhouse-$gh").performClick()
         capture("worker-alignment-selected")
         rule.openRecord("activity")
+        readyNode("entry-section-measure").performScrollTo().performClick()
         readyNode("entry-ec").assertExists()
+    }
+
+    @Test fun workerFixedFormHeaderAndRecordScopeAtLargeText() {
+        if (InstrumentationRegistry.getArguments().getString("darkWorkerForm") == "true" &&
+            rule.onAllNodesWithContentDescription("Ganti ke tampilan gelap").fetchSemanticsNodes().isNotEmpty()
+        ) readyNode("theme-toggle").performClick()
+        val home = rule.onNodeWithTag("finance-home-list")
+        rule.waitUntil(15_000) {
+            runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh")) }.isSuccess
+        }
+        readyNode("worker-greenhouse-$gh").performClick()
+        home.performScrollToNode(hasTestTag("worker-greenhouse-hero"))
+        if (longNames.get()) {
+            home.performScrollToIndex(0)
+            rule.onNodeWithText(longGreenhouseName).assertIsDisplayed()
+        }
+        rule.onNodeWithText("Pengelola belum menetapkan kelompok aktif.").assertExists()
+        captureSecondary("worker-sol62-greenhouse")
+        readyNode("finance-record-fab").assertHeightIsAtLeast(48.dp).performClick()
+        readyNode("record-greenhouse-option-$gh").performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithText("Greenhouse untuk kegiatan dan panen").assertExists()
+        captureSecondary("worker-sol62-record-sheet")
+        readyNode("record-activity").performScrollTo().performClick()
+        readyNode("finance-close").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("theme-toggle").assertDoesNotExist()
+        rule.onNodeWithTag("finance-account").assertDoesNotExist()
+        readyNode("entry-section-notes").performScrollTo().performClick()
+        readyNode("entry-notes").performScrollTo()
+        rule.onNodeWithText("Catat kegiatan").assertIsDisplayed()
+        readyNode("finance-review").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        readyNode("finance-save-draft").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        captureSecondary("worker-sol62-form")
+        Espresso.pressBack()
+        readyNode("finance-record-fab").assertIsDisplayed()
+        rule.selectFinanceTab(1)
+        readyNode("history-chip-activity").assertIsSelected()
+        readyNode("history-chip-mine").assertIsOn().assertHeightIsAtLeast(48.dp)
+        captureSecondary("worker-sol62-history")
     }
 
     @Test fun workerNativePickersAndImeKeepDraftOnNavigation() {
@@ -475,6 +515,7 @@ class FinanceEntryUiTest {
         captureWindow("worker-native-time")
         Espresso.pressBack()
         // The greenhouse entry form (F4) picks the time with the native picker only; typed readings survive recreation.
+        readyNode("entry-section-measure").performScrollTo().performClick()
         readyNode("entry-ec").performScrollTo().performTextReplacement("1,25")
         captureWindow("worker-measurement-ime")
         hideKeyboard()
@@ -512,6 +553,10 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("entry-notes").performScrollTo().performTextReplacement("Catatan belum terkirim sintetis")
         hideKeyboard()
         rule.onNodeWithTag("finance-review").scrollIfScrollable().performClick()
+        readyNode("finance-back-close").assertIsDisplayed()
+        captureSecondary("worker-sol62-review")
+        Espresso.pressBack()
+        readyNode("finance-review").scrollIfScrollable().performClick()
         readyNode("finance-queue").scrollIfScrollable().performClick()
         rule.openFinanceOutbox()
         readyNode("queue-send-now").assertIsDisplayed()
@@ -540,7 +585,13 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("finance-tab-1").assertTextEquals("Riwayat").assertIsDisplayed()
         rule.onNodeWithTag("finance-tab-2").assertDoesNotExist()
         rule.onNodeWithTag("finance-tab-3").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Perbarui").assertHasClickAction()
+        rule.onNodeWithTag("finance-sync").assertDoesNotExist()
+        home.performScrollToNode(hasTestTag("worker-refresh"))
+        rule.onNodeWithTag("worker-refresh").assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        home.performScrollToIndex(0)
+        home.assert(SemanticsMatcher("Aksi Perbarui data") { node ->
+            node.config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].any { it.label == "Perbarui data" }
+        })
         rule.onNodeWithContentDescription("Menu akun").assertHasClickAction()
 
         fun captureHome(mode: String) {
@@ -568,15 +619,103 @@ class FinanceEntryUiTest {
         }
     }
 
+    @Test fun workerConceptAReferenceScreens() {
+        val args = InstrumentationRegistry.getArguments()
+        val dark = args.getString("conceptDark") == "true"
+        val theme = (rule.activity.application as InofarmApplication).theme
+        rule.runOnIdle { theme.select(if (dark) com.inofarm.jogja.core.design.ThemeMode.DARK else com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
+        val home = rule.onNodeWithTag("finance-home-list")
+        val history = rule.onNodeWithTag("finance-history-list")
+        val snapshot = { name: String -> if (args.getString("capture") == "true") captureWindow("konsep-$name") }
+        agenda.set(true)
+        rule.refreshWorkerData()
+        readyListNode("worker-greenhouse-$gh")
+        home.performScrollToIndex(0)
+        readyNode("worker-home-greeting").assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
+        snapshot("005")
+        home.performScrollToNode(hasTestTag("worker-greenhouse-$gh"))
+        snapshot("005-kartu")
+        readyNode("finance-record-fab").performClick()
+        readyNode("worker-record-close").assertHeightIsAtLeast(48.dp).assertContentDescriptionEquals("Tutup")
+        snapshot("011")
+        readyNode("record-activity").performScrollTo().performClick()
+        readyNode("finance-close").assertContentDescriptionEquals("Simpan draf dan kembali")
+        snapshot("014")
+        readyNode("entry-section-measure").performScrollTo().performClick()
+        readyNode("entry-date-picker").performScrollTo()
+        snapshot("014-pengukuran")
+        readyNode("entry-age-basis-option-hst").performScrollTo().performClick()
+        readyNode("entry-age-day").performScrollTo().performTextReplacement("30")
+        hideKeyboard()
+        readyNode("entry-ec").performScrollTo().performTextReplacement("1,8")
+        readyNode("entry-ppm").performScrollTo().performTextReplacement("1250")
+        hideKeyboard()
+        readyNode("entry-section-nutrition").performScrollTo().performClick()
+        readyNode("entry-ab-mix-quantity").performScrollTo().performTextReplacement("2")
+        hideKeyboard()
+        snapshot("132")
+        readyNode("entry-section-spray").performScrollTo().performClick()
+        readyNode("entry-spray-name-0").performScrollTo().performTextReplacement("Bahan semprot sintetis A")
+        hideKeyboard()
+        readyNode("entry-spray-add").performScrollTo().performClick()
+        readyNode("entry-spray-name-1").performScrollTo().performTextReplacement("Bahan semprot sintetis B")
+        hideKeyboard()
+        snapshot("017")
+        readyNode("entry-spray-close").performScrollTo().performClick()
+        readyNode("finance-review").assertIsDisplayed().performClick()
+        readyNode("review-summary").assertExists()
+        readyNode("finance-back").assertTextContains("Ubah isian")
+        readyNode("finance-queue").assertTextContains("Kirim")
+        snapshot("016")
+        offline.set(true)
+        readyNode("finance-queue").performClick()
+        rule.selectFinanceTab(0)
+        readyNode("manager-back").performClick()
+        home.performScrollToIndex(0)
+        readyNode("finance-unsent").assertHasClickAction()
+        snapshot("008")
+        offline.set(false)
+        rule.refreshWorkerData()
+        rule.waitUntil(15_000) { posts.get() >= 1 }
+        readyText("Semua catatan terkirim").assertExists()
+        snapshot("009")
+        rule.selectFinanceTab(1)
+        readyNode("history-chip-activity").assertIsSelected()
+        history.performScrollToIndex(0)
+        snapshot("033")
+        readyNode("history-chip-measurement").performClick()
+        history.performScrollToNode(hasText("EC 1,8 mS/cm"))
+        history.performScrollToIndex(0)
+        snapshot("034")
+        rule.selectFinanceTab(0)
+        rule.openRecord("harvest")
+        readyNode("harvest-date-picker").assertExists()
+        snapshot("020")
+        Espresso.pressBack()
+        readyNode("finance-record-fab")
+        secondVariety.set(true)
+        rule.refreshWorkerData()
+        val cultivation = ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.context.ContextViewModel::class.java]
+        rule.waitUntil(30_000) { cultivation.state.value.groups.any { it.optString("id") == groupV2 } }
+        rule.openRecord("harvest")
+        readyNode("harvest-second").performScrollTo().performClick()
+        readyNode("harvest-v2-weight-0").performScrollTo().assertIsDisplayed()
+        snapshot("074-varietas")
+        readyNode("harvest-date-picker").performScrollTo()
+        snapshot("074")
+        readyNode("harvest-close").performClick()
+        readyNode("finance-record-fab").assertIsDisplayed()
+    }
+
     @Test fun workerHomeShowsGreenhouseCardsAndCorrectionsCardWithoutOpeningAGreenhouse() {
         agenda.set(true)
-        readyNode("finance-sync").performClick()
+        rule.refreshWorkerData()
         val home = rule.onNodeWithTag("finance-home-list")
         // Cards appear once the device cache has been read, so wait for the first one.
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh")) }.isSuccess }
         rule.waitUntil(30_000) {
             rule.onAllNodesWithText("1 dari 1 tugas").fetchSemanticsNodes().isNotEmpty() ||
-                run { runCatching { rule.onNodeWithTag("finance-sync").performClick() }; false }
+                run { runCatching { rule.refreshWorkerData() }; false }
         }
         readyText("Nutrisi belum dicek").assertExists()
         rule.onAllNodesWithText("Pembaruan data").assertCountEquals(0)
@@ -595,6 +734,7 @@ class FinanceEntryUiTest {
         offline.set(true)
         rule.openRecord("activity")
         readyNode("entry-age-basis-option-hst").performScrollTo().performClick();readyNode("entry-age-day").performScrollTo().performTextReplacement("30");hideKeyboard()
+        readyNode("entry-section-measure").performScrollTo().performClick()
         readyNode("entry-ec").performScrollTo().performTextReplacement("1,25")
         readyNode("entry-ppm").performScrollTo().performTextReplacement("625,5")
         hideKeyboard()
@@ -611,7 +751,7 @@ class FinanceEntryUiTest {
 
     @Test fun workerHistoryShowsCheckStatusFiltersToOwnRecordsAndPicksDates() {
         agenda.set(true)
-        readyNode("finance-sync").performClick()
+        rule.refreshWorkerData()
         rule.selectFinanceTab(1)
         val list = rule.onNodeWithTag("finance-history-list")
         fun listed(text: String) = runCatching { list.performScrollToNode(hasText(text)) }.isSuccess
@@ -638,14 +778,14 @@ class FinanceEntryUiTest {
 
     @Test fun workerScheduleEntryHasNoTypeChoice() {
         agenda.set(true)
-        readyNode("finance-sync").performClick()
+        rule.refreshWorkerData()
         val home = rule.onNodeWithTag("finance-home-list")
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh")) }.isSuccess }
         readyNode("worker-greenhouse-$gh").performClick()
         // The first sync can finish before the schedule exists on the server, so ask again until it arrives.
         rule.waitUntil(30_000) {
             runCatching { home.performScrollToNode(hasTestTag("worker-schedule-$agendaSchedule")) }.isSuccess ||
-                run { runCatching { rule.onNodeWithTag("finance-sync").performClick() }; false }
+                run { runCatching { rule.refreshWorkerData() }; false }
         }
         readyNode("worker-schedule-$agendaSchedule").performScrollTo().performClick()
         // A schedule opens the greenhouse entry form, which names the schedule instead of asking for a type.
@@ -672,11 +812,11 @@ class FinanceEntryUiTest {
 
     @Test fun nutritionRunSavesOneMeasurementPerGreenhouseSkipsOneAndSendsSeparately() {
         secondGreenhouse.set(true)
-        readyNode("finance-sync").performClick()
+        rule.refreshWorkerData()
         val home = rule.onNodeWithTag("finance-home-list")
         rule.waitUntil(30_000) {
             runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh2")) }.isSuccess ||
-                run { runCatching { rule.onNodeWithTag("finance-sync").performClick() }; false }
+                run { runCatching { rule.refreshWorkerData() }; false }
         }
         readyNode("finance-record-fab").performClick()
         captureSecondary("worker-nutrition-run-sheet")
@@ -711,7 +851,7 @@ class FinanceEntryUiTest {
 
     @Test fun workerAgendaDistinguishesRealizationsAndSkippedRecords() {
         agenda.set(true)
-        readyNode("finance-sync").performClick()
+        rule.refreshWorkerData()
         val home = rule.onNodeWithTag("finance-home-list")
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh")) }.isSuccess }
         readyNode("worker-greenhouse-$gh").performClick()
@@ -719,7 +859,7 @@ class FinanceEntryUiTest {
         rule.waitUntil(15_000) { runCatching { home.performScrollToNode(hasText("Jadwal hari ini")) }.isSuccess }
         rule.waitUntil(30_000) {
             rule.onAllNodesWithText("1 dilewati", substring = true).fetchSemanticsNodes().isNotEmpty() ||
-                run { runCatching { rule.onNodeWithTag("finance-sync").performClick() }; false }
+                run { runCatching { rule.refreshWorkerData() }; false }
         }
         captureWindow("worker-agenda-filled")
         readyNode("worker-schedule-$agendaSchedule").performScrollTo().performClick()
@@ -1096,7 +1236,7 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("measurement-source").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         readyText("Belum terkirim · pencatat:",true).performScrollTo().assertExists()
         assertEquals(0,posts.get())
-        offline.set(false);readyNode("finance-sync").performClick()
+        offline.set(false);rule.refreshWorkerData()
         rule.waitUntil(15000) {posts.get()==1}
         readyText("Terkirim · pencatat:",true).performScrollTo().assertExists()
         rule.onNodeWithTag("measurement-source").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -1128,10 +1268,10 @@ class FinanceEntryUiTest {
         rule.onNodeWithTag("finance-tab-1").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Catatan offline UI sintetis").fetchSemanticsNodes().isNotEmpty()}
         offline.set(false)
-        rule.waitUntil(10000) {rule.onNodeWithTag("finance-sync").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled).not()}
-        rule.onNodeWithTag("finance-sync").performClick()
+        rule.refreshWorkerData()
         rule.waitUntil(10000) {posts.get()==1}
-        rule.waitUntil(10000) {rule.onAllNodesWithText("Terkirim", substring = true).fetchSemanticsNodes().isNotEmpty()}
+        // The server has the record before the phone has stored its answer.
+        rule.waitUntil(10000) {runCatching {rule.onNodeWithTag("finance-history-list").performScrollToNode(hasText("Belum dicek"))}.isSuccess}
         assertEquals(1,posts.get())
         rule.logoutFromAccount();login("manager@example.invalid")
         rule.onNodeWithTag("finance-tab-1").performClick();rule.waitUntil(10000) {rule.onAllNodesWithText("Catatan offline UI sintetis").fetchSemanticsNodes().isNotEmpty()}
@@ -1429,10 +1569,10 @@ class FinanceEntryUiTest {
         secondVariety.set(true)
         rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
         try {
-            readyNode("finance-sync").performClick()
+            rule.refreshWorkerData()
             val vm = ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.context.ContextViewModel::class.java]
             rule.waitUntil(30_000) { vm.state.value.groups.any { it.optString("id") == groupV2 } ||
-                run { runCatching { rule.onNodeWithTag("finance-sync").performClick() }; false } }
+                run { runCatching { rule.refreshWorkerData() }; false } }
             rule.onNodeWithTag("finance-home-list").performScrollToIndex(0)
             readyNode("finance-record-fab").performClick()
             readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
@@ -1440,6 +1580,7 @@ class FinanceEntryUiTest {
             // Inofarm 20 Nov 2026: fixed Layak (0) and Cacat (1) lines per variety, no grade.
             rule.onNodeWithTag("harvest-grade-0").assertDoesNotExist()
             readyNode("harvest-weight-0").performScrollTo().performTextReplacement("15,5");hideKeyboard()
+            readyNode("harvest-second").performScrollTo().performClick()
             readyNode("harvest-v2-weight-0").performScrollTo().performTextReplacement("8");hideKeyboard()
             assertTrue(rule.onAllNodesWithText("Varietas kedua sintetis", substring = true).fetchSemanticsNodes().isNotEmpty())
             readyNode("harvest-v2-weight-0").performScrollTo()
@@ -1484,14 +1625,15 @@ class FinanceEntryUiTest {
             readyText("Isi sedikitnya satu bagian", substring = true).assertExists()
             readyNode("entry-age-basis-option-hst").performScrollTo().performClick()
             readyNode("entry-age-day").performScrollTo().performTextReplacement("30");hideKeyboard()
+            readyNode("entry-section-measure").performScrollTo().performClick()
             readyNode("entry-ec").performScrollTo().performTextReplacement("1,8");hideKeyboard()
             // Inofarm 20 Nov 2026: EC alone is a complete reading; PPM is optional.
             readyNode("entry-ppm").performScrollTo().performTextReplacement("900");hideKeyboard()
             readyNode("entry-moment-option-after_injection").performScrollTo().performClick()
-            readyNode("entry-spray-open").performScrollTo().performClick()
+            readyNode("entry-section-spray").performScrollTo().performClick()
             readyNode("entry-spray-period-option-morning").performScrollTo().performClick()
-            choose("entry-spray-material-0", "__typed")
             readyNode("entry-spray-name-0").performScrollTo().performTextReplacement("Bion M");hideKeyboard()
+            readyNode("entry-section-stage").performScrollTo().performClick()
             readyNode("entry-stage").performScrollTo().performTextReplacement("Pembesaran buah");hideKeyboard()
             captureInternal("entry-worker-filled-light")
             rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.DARK) }
@@ -1540,9 +1682,8 @@ class FinanceEntryUiTest {
         }
     }
 
-    /** The worker's Catat sheet shows the chosen greenhouse; tapping it lists the others. */
+    /** The sheet lists each greenhouse with its readiness. */
     private fun pickRecordGreenhouse(id:String) {
-        readyNode("record-greenhouse").performClick()
         readyNode("record-greenhouse-option-$id").performScrollTo().performClick()
     }
 
@@ -1555,21 +1696,20 @@ class FinanceEntryUiTest {
         rule.runOnIdle { theme.select(com.inofarm.jogja.core.design.ThemeMode.LIGHT) }
         try {
             // Worker: pick a greenhouse, read its season and planting, never choose season or group.
-            readyNode("finance-sync").performClick()
+            rule.refreshWorkerData()
             val home = rule.onNodeWithTag("finance-home-list")
             rule.waitUntil(30_000) {
                 runCatching { home.performScrollToNode(hasTestTag("worker-greenhouse-$gh3")) }.isSuccess ||
-                    run { runCatching { rule.onNodeWithTag("finance-sync").performClick() }; false }
+                    run { runCatching { rule.refreshWorkerData() }; false }
             }
-            rule.onNodeWithTag("finance-home-list").performScrollToIndex(0)
+            readyNode("worker-greenhouse-$gh3").performClick()
             readyNode("finance-record-fab").performClick()
-            pickRecordGreenhouse(gh3)
-            // Musim kebun: a greenhouse in no running season says so (Review Focus 5), not "Minta pengelola memulai semai".
-            readyNode("record-greenhouse-caption").assertTextEquals("Greenhouse ini belum masuk musim. Hubungi pengelola.")
+            readyNode("record-greenhouse-option-$gh3").performScrollTo().assertIsNotEnabled()
+            readyText("Greenhouse ini belum masuk musim. Hubungi pengelola.").assertExists()
             rule.onNodeWithTag("record-start-planting").assertDoesNotExist()
             captureInternal("catat-worker-unplanted")
             pickRecordGreenhouse(gh2)
-            readyNode("record-greenhouse-caption").assertTextContains("Musim kedua sintetis", substring = true)
+            readyNode("record-greenhouse-option-$gh2").assertIsSelected()
             captureInternal("catat-worker-ready")
             readyNode("record-activity").performClick()
             val worker = ViewModelProvider(rule.activity)[com.inofarm.jogja.feature.activities.ActivityViewModel::class.java]
@@ -1577,6 +1717,7 @@ class FinanceEntryUiTest {
             rule.waitUntil(10_000) { worker.state.value.entry != null }
             assertEquals(gh2, worker.state.value.entry!!.greenhouseId)
             assertEquals(season2, worker.state.value.entry!!.seasonId)
+            readyText("Musim kedua sintetis", substring = true).assertExists()
             rule.onNodeWithTag("finance-season").assertDoesNotExist()
             rule.runOnIdle { worker.discard() }
 
@@ -1683,9 +1824,10 @@ class FinanceEntryUiTest {
         rule.openWorkerHarvestHistory()
         rule.waitForIdle()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Belum terkirim").fetchSemanticsNodes().isNotEmpty()};assertEquals(0,harvestPosts.get())
+        rule.onNodeWithTag("finance-history-list").performScrollToNode(hasText("15,25 kg · 10 buah", substring = true))
         rule.onNodeWithText("15,25 kg · 10 buah", substring=true).assertIsDisplayed()
         captureSecondary("harvest")
-        offline.set(false);rule.onNodeWithTag("finance-sync").performClick();rule.waitUntil(10000) {harvestPosts.get()==1}
+        offline.set(false);rule.refreshWorkerData();rule.waitUntil(10000) {harvestPosts.get()==1}
         val id=harvestReceipts.values.single().getString("entity_id");val data=harvestReceipts.values.single().getJSONObject("data")
         assertEquals(2,data.getJSONArray("items").length());assertEquals("15.250000",data.getJSONArray("items").getJSONObject(0).getString("weight_kg"))
         rule.onNodeWithTag("finance-tab-1").performClick();rule.onNodeWithTag("history-chip-activity").performClick();rule.onNodeWithText("Panen offline UI sintetis").assertDoesNotExist();rule.openWorkerHarvestHistory()
@@ -1708,7 +1850,7 @@ class FinanceEntryUiTest {
         harvestConflictNext.set(true);queueHarvest();rule.waitUntil(10000) {harvestReceipts.size==2}
         openRow(id);rule.waitUntil(10000) {rule.onAllNodesWithTag("history-compare").fetchSemanticsNodes().isNotEmpty()}
         readyNode("history-compare").performScrollTo().press();readyNode("conflict-reason").performScrollTo().performTextReplacement("Bobot lokal sudah diperiksa");hideKeyboard()
-        rule.onNodeWithTag("conflict-keep-local").performScrollTo().press();rule.waitUntil(10000) {harvestPosts.get()==2}
+        rule.onNodeWithTag("conflict-keep-local").scrollIfScrollable().press();rule.waitUntil(10000) {harvestPosts.get()==2}
         val latest=harvestReceipts.values.maxBy {it.getInt("version")};assertEquals(3,latest.getInt("version"));assertEquals("16.500000",latest.getJSONObject("data").getJSONArray("items").getJSONObject(0).getString("weight_kg"))
         rule.waitUntil(10000) {rule.onAllNodesWithTag("history-archive-0").fetchSemanticsNodes().isNotEmpty()}
     }
@@ -1718,7 +1860,7 @@ class FinanceEntryUiTest {
         awaitRecord("finance-record-$id");openRow(id)
         readyNode("finance-edit").performScrollTo().press();readyNode("harvest-weight-0").performScrollTo().performTextReplacement("1");hideKeyboard()
         rule.onNodeWithTag("harvest-reason").performScrollTo().performTextReplacement("Koreksi saldo UI");hideKeyboard();harvestUseNext.set(true);queueHarvest()
-        rule.waitUntil(10000) {rule.onAllNodesWithText("Perlu diperbaiki").fetchSemanticsNodes().isNotEmpty()};openRow(id)
+        rule.onNodeWithTag("finance-history-list").performScrollToNode(hasText("Ditolak"));openRow(id)
         readyNode("history-fix-rejected").performScrollTo().press();readyNode("harvest-weight-0").performScrollTo().performTextReplacement("17,25");hideKeyboard();queueHarvest()
         rule.waitUntil(10000) {harvestPosts.get()==2};assertEquals("17.250000",harvestReceipts.values.maxBy {it.getInt("version")}.getJSONObject("data").getJSONArray("items").getJSONObject(0).getString("weight_kg"))
         lateinit var runtime:FinanceRuntime;rule.runOnIdle {runtime=ViewModelProvider(rule.activity)[FinanceRuntime::class.java]}

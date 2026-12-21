@@ -8,6 +8,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -25,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
-import com.inofarm.jogja.core.design.farmSpinning
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -85,9 +85,9 @@ import com.inofarm.jogja.feature.context.HomeContext
 import com.inofarm.jogja.feature.context.HomeContextCard
 import com.inofarm.jogja.feature.context.WorkerContextSheet
 import com.inofarm.jogja.feature.context.recordingTarget
+import com.inofarm.jogja.feature.context.RecordingTarget
 import com.inofarm.jogja.feature.context.caption
 import com.inofarm.jogja.feature.context.WorkerCorrectionsCard
-import com.inofarm.jogja.feature.context.NutritionRunForm
 import com.inofarm.jogja.feature.context.NutritionRunItem
 import com.inofarm.jogja.feature.context.NutritionRunReview
 import com.inofarm.jogja.feature.context.nutritionMainLabel
@@ -777,7 +777,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val managerFormOpen = manager && (activity.draft != null || activity.entry != null || harvest.draft != null || sale.draft != null ||
         financial.draft != null || spend.draft != null || vc.batch != null || batch.items != null || buy.draft != null || asset.entry.draft != null || reports.state.draft != null ||
         investments.state.scenarioDraft != null || investments.state.reportDraft != null)
-    val showNavigation = !financePageOpen && !seasonPageOpen && !(tab == 4 && feasibilityOpen) && runPhase != 3 && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && spend.draft==null && vc.batch==null && batch.items==null && buy.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
+    val showNavigation = !financePageOpen && !seasonPageOpen && !(tab == 4 && feasibilityOpen) && runPhase != 3 && (manager || runPhase != 4) && !harvestProgressOpen && !measurementOpen && !(tab == 1 && reviewActivity != null) && !investments.state.active && !reports.state.active && asset.entry.draft==null && asset.history.selected==null && asset.depreciation.selected==null && sale.draft==null && saleHistory.selected==null && attachment.parent==null && activity.draft==null && activity.entry==null && harvest.draft==null && financial.draft==null && spend.draft==null && vc.batch==null && batch.items==null && buy.draft==null && history.selected==null && harvestHistory.selected==null && expenseHistory.selected==null && allocationHistory.selected==null
     val sessionExpired = session.expired()
     val detailOpen = history.selected != null || harvestHistory.selected != null
     val formOpen = activity.draft != null || activity.entry != null || harvest.draft != null
@@ -1105,12 +1105,27 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 onFarmSeasonNav(if (id == null) farmSeasonNav.startCreate() else farmSeasonNav.openSeason(id))
             },
             onSow = { id -> recordSheet = false; onStartPlanting(id) })
-    } else if (recordSheet) RecordSheet(::startRecord, { recordSheet = false }, WorkerRecordChoices, botanicalWorker = true,
-        worker = WorkerRecordTarget(
-            context.greenhouses.filter { it.optBoolean("active", true) }, gh ?: lastGreenhouse ?: context.greenhouses.singleOrNull { it.optBoolean("active", true) }?.optString("id"),
+    } else if (recordSheet) WorkerBotanicalTheme(true) {
+        val active = context.greenhouses.filter { it.optBoolean("active", true) }
+        val target = WorkerRecordTarget(active, gh ?: lastGreenhouse ?: active.singleOrNull()?.optString("id"),
             caption = { id -> context.recordingTarget(id, workerToday).caption(false) },
             onPick = { choice, id -> startRecord(choice, id) },
-            onNutritionRun = if (nutritionRunTargets(context, workerToday).first.isNotEmpty()) ({ runStart() }) else null))
+            onNutritionRun = if (nutritionRunTargets(context, workerToday).first.isNotEmpty()) ::runStart else null)
+        val houses = recordHouses(context, null, workerToday).map { house ->
+            val recording = context.recordingTarget(house.id, workerToday)
+            val closed = context.seasons.any { it.optString("greenhouse_id") == house.id && it.optString("status") == "closed" }
+            val warning = when {
+                recording is RecordingTarget.Ready -> null
+                recording is RecordingTarget.NotPlanted && recording.season == null && closed ->
+                    "Musim greenhouse ini sudah ditutup. Pengelola perlu membuka musim sebelum pencatatan."
+                else -> target.caption(house.id)
+            }
+            house.copy(warning = warning)
+        }
+        ManagerRecordSheet(houses, target.chosen, null, { recordSheet = false },
+            onPick = { choice, house -> target.onPick(choice, house.id) }, onAsset = {}, onOpenSeason = {}, onSow = {},
+            worker = true, onNutritionRun = target.onNutritionRun)
+    }
     if (showOutbox && manager) {
         val byId = remember(activity.records) { activity.records.associateBy { it.id } }
         QueueSheet(activity.queue, byId::get, activity.queueLoaded, activity.queueLoadError, context, sessionExpired, queueOpening, queueReviewError, { showOutbox = false; queueFocus = null; queueReviewError = null }, vm::reload, onSync, queueCanReview, queueReview) { op ->
@@ -1129,14 +1144,29 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
     val wibNow = remember { java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Jakarta")) }
     val shellBars = remember { ShellBars() }
     var financeRoot by remember { mutableIntStateOf(0) }
+    val workerHouseName = selectedGreenhouse?.optString("name").orEmpty()
+    val houseNameInContent = !manager && workerHouseName.length > 24 &&
+        (LocalDensity.current.fontScale > 1.3f || LocalConfiguration.current.screenHeightDp < 400)
     val managerBar: ManagerBar? = if (!manager) when {
         activity.draft != null || activity.entry != null || harvest.draft != null || runPhase >= 3 -> null
+        attachment.parent != null -> null
+        history.comparison != null -> ManagerBar("Bandingkan catatan", null, historyVm::closeComparison,
+            "Kembali ke detail catatan", backTag = "worker-conflict-back")
+        harvestHistory.comparison != null -> ManagerBar("Bandingkan catatan", null, harvestHistoryVm::closeComparison,
+            "Kembali ke detail catatan", backTag = "worker-conflict-back")
+        history.selected != null -> ManagerBar("Detail kegiatan", null, historyVm::close,
+            "Kembali", backTag = "worker-record-detail-back")
+        harvestHistory.selected != null -> ManagerBar("Detail panen", null, harvestHistoryVm::close,
+            "Kembali", backTag = "worker-record-detail-back")
+        harvestProgressOpen -> ManagerBar("Progres panen", null, { harvestProgressOpen = false },
+            "Kembali", backTag = "worker-progress-back")
         tab == 0 && !correctionsOpen && !harvestProgressOpen && selectedGreenhouse == null -> ManagerBar("${greetingForWib(wibNow.hour, wibNow.minute)}, ${session.name.trim().substringBefore(' ')}",
             dateLabel(wibNow.toLocalDate()), null)
         tab == 0 && correctionsOpen -> ManagerBar("Perlu diperbaiki", null, { correctionsOpen = false }, "Kembali ke Beranda")
-        tab == 0 && !harvestProgressOpen && selectedGreenhouse != null -> ManagerBar(selectedGreenhouse.optString("name"), null,
+        tab == 0 && !harvestProgressOpen && selectedGreenhouse != null ->
+            ManagerBar(if (houseNameInContent) "Greenhouse" else workerHouseName, null,
             { setWorkerContext(HomeContext()) }, "Kembali ke semua greenhouse")
-        tab == 5 && history.selected == null && harvestHistory.selected == null -> ManagerBar("Riwayat", null, null)
+        tab == 5 -> ManagerBar("Riwayat", null, null)
         else -> null
     } else shellBars.top ?: when {
         tab == 0 && gh != null -> {
@@ -1226,6 +1256,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
             Modifier.fillMaxWidth()
                 .background(when {
                     homeOverview || workerOverview -> botanical.variant
+                    workerActivityForm || workerHarvestForm || workerNutritionReview -> botanical.background
                     manageOverview || (!manager && showNavigation) -> botanical.background
                     else -> MaterialTheme.colorScheme.background
                 })
@@ -1233,21 +1264,21 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 .padding(horizontal = if (manageOverview) 0.dp else FarmSpace.Page)
         ) {
         if (manageOverview) com.inofarm.jogja.feature.admin.ManagerTitle("Kelola", session.name) { profile = true }
-        else if (managerFormOpen || financePageOpen || homeOverview) Unit
+        else if (managerFormOpen || financePageOpen || homeOverview || workerActivityForm || workerHarvestForm || workerNutritionReview) Unit
         else if((attachment.parent!=null && (ime || LocalDensity.current.fontScale>1.5f || LocalConfiguration.current.screenHeightDp<400)) || (ime && (investments.state.scenarioDraft!=null || investments.state.reportDraft!=null || investments.state.cancelReason!=null || reports.state.draft!=null || (!manager && (asset.entry.draft!=null || sale.draft!=null || activity.draft!=null || activity.entry!=null || harvest.draft!=null || financial.draft!=null))))) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(if(attachment.parent!=null) "Lampiran" else if(investments.state.active) "Investasi" else if(reports.state.draft!=null) "Evaluasi" else if(asset.entry.draft!=null) "Aset" else if(sale.draft!=null) "Penjualan" else if(financial.draft!=null && LocalDensity.current.fontScale>1.5f) "Isian" else if(financial.draft!=null) "Catat ${financial.draft.kind.label}" else if(harvest.draft!=null) "Catat panen" else "Catat kegiatan",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);TextButton(onClick={keyboard?.hide();if(attachment.parent!=null) {if(attachment.selected!=null) attachmentVm.closeSelected() else attachmentVm.close()} else if(investments.state.active) investments.vm.back() else if(reports.state.draft!=null) reports.vm.back() else if(asset.entry.draft!=null) asset.vm.saveAndClose() else if(sale.draft!=null) saleVm.saveAndClose() else if(financial.draft!=null) financialVm.saveAndClose() else if(harvest.draft!=null) harvestVm.saveAndClose() else vm.saveAndClose()},enabled=!writing) {Text(if(attachment.parent!=null) "Kembali" else if(manager) "Batal" else "Simpan draf")} }
         } else {
-            FinanceToolbar(session, context.loading, writing, sessionExpired, onSync, onLogout, onAdmin,
+            FinanceToolbar(session, context.loading, writing, sessionExpired, onLogout, onAdmin,
                 unsent = unsent, onUnsent = { queueFocus = null; showOutbox = true }, bar = managerBar,
-                workerBotanical = !manager && showNavigation, workerOverview = workerOverview)
+                workerBotanical = !manager && (showNavigation || managerBar != null), workerOverview = workerOverview)
         }
     } },bottomBar={
         if (showNavigation) {
             val internalTabs = if (manager) ManagerScreenIds else WorkerScreenIds
             val selectTab: (Int) -> Unit = { index ->
                 if (!queueOpening) {
-                    queueFocus = null
                     val target = internalTabs[index]
+                    queueFocus = null
                     if (target != tab) { showOutbox = false; reviewActivity = null }
                     // Riwayat from the dock always starts unfiltered, so an old filter never hides today's records.
                     if (manager && target == 5) historyPick = com.inofarm.jogja.feature.history.HistoryPick()
@@ -1340,9 +1371,9 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                 }
                 harvest.draft != null -> WorkerBotanicalTheme(workerHarvestForm) {
                     if (harvest.reviewing) FarmReviewEntrance {
-                        HarvestReview(harvest.draft, context, harvest.busy, harvestVm::backToForm, harvestVm::queue, worker = !manager)
-                    } else HarvestForm(harvest, context, harvestVm, worker = !manager,
-                        typedAge = com.inofarm.jogja.feature.activities.lastTypedAge(activity.records, harvest.draft.greenhouseId))
+                        HarvestReview(harvest.draft, context, harvest.busy, harvestVm::backToForm, harvestVm::queue,
+                            worker = !manager, message = harvest.message)
+                    } else HarvestForm(harvest, context, harvestVm, worker = !manager)
                 }
                 session.role==UserRole.MANAGER && sale.draft!=null -> if(sale.reviewing) FarmReviewEntrance { SaleReview(sale.draft,context,sale.busy,saleVm::backToForm,saleVm::queue,sale.credit) } else SaleForm(sale,context,saleVm,
                     buyerSearch = { type, q -> customerRepository.search(session, ticket, type, q) },
@@ -1490,12 +1521,11 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     })
                 }
                 tab==0 && !harvestProgressOpen -> tabState.SaveableStateProvider("worker-home-${selectedGreenhouse?.optString("id").orEmpty()}") {
-                // Pull to refresh runs the same sync as the toolbar button, which stays for TalkBack and keyboards.
                 WorkerBotanicalTheme(true) { FarmPullRefresh(context.loading, onSync) {
                 val homeState = if (selectedGreenhouse == null) rememberWorkerHome(runtime, session, context, workerToday,
                     Triple(activity.records, harvest.records, activity.queue), syncUpdates) else null
                 LazyColumn(
-                    modifier=Modifier.fillMaxSize().testTag("finance-home-list"),
+                    modifier=Modifier.fillMaxSize().testTag("finance-home-list").workerRefreshAction(context.loading, onSync),
                     verticalArrangement=Arrangement.spacedBy(FarmSpace.Medium),
                     contentPadding=PaddingValues(
                         top = if (workerOverview) 0.dp else 12.dp,
@@ -1505,26 +1535,29 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     )
                 ) {
                     if (workerOverview) item("greeting") {
-                        WorkerHomeGreeting(session.name, wibNow, Modifier.fullBleed(pageInset))
+                        WorkerHomeGreeting(session.name, wibNow, unsent, activity.queueLoaded, activity.queueLoadError != null,
+                            onQueue = { queueFocus = null; showOutbox = true }, modifier = Modifier.fullBleed(pageInset))
                     }
-                    if (homeState != null) item("summary") { WorkerSummaryCard(homeState, context) }
+                    if (homeState != null) item("summary") { WorkerSummaryCard(homeState) }
                     if (selectedGreenhouse != null) item("context") {
                         Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                            if (houseNameInContent) Text(workerHouseName, Modifier.semantics { heading() }, style = BotanicalType.heading)
+                            WorkerGroupChips(context, HomeContext(gh, season, group), workerToday) { picked -> group = picked }
                             WorkerGreenhouseHero(runtime, session, context, HomeContext(gh, season, group), workerToday,
                                 Triple(activity.records, harvest.records, activity.queue), syncUpdates)
-                            WorkerGroupChips(context, HomeContext(gh, season, group), workerToday) { picked -> group = picked }
                         }
                     }
                     if (homeState != null && workerCorrections.isNotEmpty()) item("corrections") {
                         WorkerCorrectionsCard(workerCorrections.size) { correctionsOpen = true }
                     }
                     if (homeState != null) item("greenhouses") {
-                        WorkerGreenhouseList(homeState, context) { greenhouse ->
+                        WorkerGreenhouseList(homeState, context, onSync) { greenhouse ->
                             setWorkerContext(context.workerDefault(greenhouse, workerToday))
                         }
                     }
                     contextChange?.let { message -> item("context-changed") { Notice(message) } }
-                    context.greenhouseAvailability()?.let { message -> item("context-availability") {
+                    context.greenhouseAvailability()?.takeIf { homeState == null || context.greenhouses.isNotEmpty() }
+                        ?.let { message -> item("context-availability") {
                         val tone = if (context.check in setOf(ContextCheck.OFFLINE, ContextCheck.FAILED)) BannerTone.Warn else BannerTone.Info
                         BotanicalBanner(message, tone)
                     } }
@@ -1580,7 +1613,7 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     if (harvestRecapList) "Kembali ke Rekap panen" else "Kembali")
                 harvestProgressOpen -> WorkerBotanicalTheme(true) { tabState.SaveableStateProvider("worker-progress-${harvestProgressGreenhouse.orEmpty()}-${harvestProgressGroup.orEmpty()}") {
                     WorkerHarvestProgress(session, ticket, context, runtime.harvest,
-                        harvestProgressGreenhouse, harvestProgressGroup, syncUpdates, { harvestProgressOpen = false },
+                        harvestProgressGreenhouse, harvestProgressGroup, syncUpdates,
                         onSource = { id, version -> harvestHistoryVm.select(id, expectedVersion = version) { workerProgressSourceError = it } },
                         sourceSelectionError = workerProgressSourceError)
                 } }
@@ -1676,7 +1709,14 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                     }
                     val kindPicker: @Composable () -> Unit = {
                             Column(verticalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
-                                RecordTypeChips(historyChip, manager, history.mine, choose)
+                                com.inofarm.jogja.feature.history.WorkerHistoryKinds(historyChip, choose)
+                                Row(Modifier.fillMaxWidth().heightIn(min = FarmSpace.Touch)
+                                    .toggleable(value = history.mine, role = androidx.compose.ui.semantics.Role.Checkbox,
+                                        onValueChange = { choose("mine") }).testTag("history-chip-mine"),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FarmSpace.Small)) {
+                                    Checkbox(checked = history.mine, onCheckedChange = null)
+                                    Text("Hanya catatan saya", style = BotanicalType.action)
+                                }
                                 com.inofarm.jogja.feature.history.WorkerGreenhouseChips(context, history.filter.greenhouseId) { picked ->
                                     historyVm.filter(history.filter.copy(greenhouseId = picked), history.filterSeason)
                                     harvestHistoryVm.filter(harvestHistory.filter.copy(greenhouseId = picked), harvestHistory.filterSeason)
@@ -1692,10 +1732,13 @@ internal fun LocalRecord.recorderId():String=body.optString("recorded_by").ifBla
                         kind=if (isActivity) OperationalKind.ACTIVITY else OperationalKind.HARVEST,
                         onSync=onSync, canopy = true, contentFade = chipFade,
                         historyKindPicker = kindPicker,
-                        header = {
+                        afterFilters = {
                             if (!isActivity) item("worker-harvest-progress-link") {
-                                FarmActionRow("Progres panen", "Lihat target dan hasil kelompok tanam", FarmIcon.Report,
-                                    Modifier.testTag("worker-harvest-progress-open"), onClick = ::openWorkerHarvestProgress)
+                                BotanicalPanel {
+                                    com.inofarm.jogja.feature.history.BotanicalLinkRow("Progres panen", "Target dan hasil kelompok tanam",
+                                        BotanicalIcon.Harvest, botanical.honey, botanical.onHoney, "worker-harvest-progress-open",
+                                        click = ::openWorkerHarvestProgress)
+                                }
                             }
                         })
                  } } }
@@ -1725,7 +1768,6 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     syncing: Boolean,
     writing: Boolean,
     sessionExpired: Boolean,
-    onSync: () -> Unit,
     onLogout: () -> Unit,
     onAdmin: (AdminResource) -> Unit,
     unsent: Int = 0,
@@ -1757,7 +1799,7 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
     val haptics = com.inofarm.jogja.core.design.rememberFarmHaptics()
     val allSent = rememberAllSent(unsent, haptics::confirm)
     // The worker's greeting needs the full row, so the unsent button always sits on its own row below it.
-    val stackUnsent = (largeFont || !manager) && unsent > 0
+    val stackUnsent = !workerOverview && (largeFont || !manager) && unsent > 0
     val amber = if (workerBotanical) botanical.onHoney else farmToneColors(FarmTone.Amber).second
     val unsentButton: @Composable () -> Unit = {
         // A filled amber chip with the upload mark (mockup `.chip.warn`): it asks for attention without shouting.
@@ -1791,53 +1833,13 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
             }
         }
     }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = if (workerBotanical) 64.dp else FarmSpace.Touch),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (workerOverview) {
-            BotanicalIcon.Leaf.Draw(28)
-            Spacer(Modifier.width(8.dp))
-            FontCap { FitText("inofarm", BotanicalType.brand, botanical.ink, Modifier.weight(1f)) }
-        } else if (bar != null) {
-            bar.onBack?.let { back ->
-                IconButton(onClick = back, modifier = Modifier.testTag(bar.backTag).semantics { contentDescription = bar.backLabel }) {
-                    if (workerBotanical) BotanicalIcon.Back.Draw()
-                    else Box(Modifier.graphicsLayer { rotationZ = 180f }) { FarmControlIcon(FarmIcon.ChevronRight, null) }
-                }
-            }
-            // Tab pages carry a large title (25/700) and the date (14); inner pages a 20/700 title beside the back arrow (mockup `.top`).
-            val root = bar.onBack == null
-            Column(Modifier.weight(1f).padding(top = if (root) FarmSpace.Medium else FarmSpace.Small, bottom = if (root) 6.dp else FarmSpace.Small)) {
-                if (workerBotanical) FontCap {
-                    Text(bar.title, Modifier.semantics { heading() }, style = BotanicalType.page, color = botanical.ink)
-                } else Text(bar.title, Modifier.semantics { heading() }, maxLines = if (!manager && largeFont) 2 else 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = if (root) MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
-                            else MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
-                        fontWeight = FontWeight.Bold)
-                bar.subtitle?.let { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (root) 14.sp else 13.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            bar.badge?.let { (label, tone) -> FarmStatusChip(label, Modifier.padding(end = FarmSpace.Small), tone = tone) }
-            bar.action?.let { action ->
-                IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { FarmControlIcon(action.icon, action.label) }
-            }
-        } else Text("Inofarm", Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleLarge)
-        if (unsent > 0) { if (!stackUnsent) unsentButton() }
+    val actionsBelow = workerBotanical && !workerOverview && bar?.onBack != null &&
+        (largeFont || bar.title.length > 24) && LocalConfiguration.current.screenHeightDp >= 400
+    val tools: @Composable () -> Unit = {
+        if (unsent > 0) { if (!workerOverview && !stackUnsent) unsentButton() }
         else if (allSent) { if (!largeFont && manager) allSentChip() }
         else if (syncing && !workerBotanical && (manager || !largeFont)) Text("Memperbarui",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelMedium)
-        // The worker has no manual refresh on Beranda, so the toolbar keeps its button.
-        if (!manager) IconButton(onClick = onSync, enabled = !syncing, modifier = Modifier.testTag("finance-sync")) {
-            // The icon turns only while a sync is really running.
-            Box(if (syncing) Modifier.farmSpinning() else Modifier) {
-                CompositionLocalProvider(LocalContentColor provides if (workerBotanical) botanical.ink else LocalContentColor.current) {
-                    FarmControlIcon(FarmIcon.Sync, if (syncing) "Memperbarui" else "Perbarui")
-                }
-            }
-        }
         // Revisi pengguna 11 Des 2026: one button next to the account switches light and dark; the icon shows what a tap gives.
         val theme = LocalFarmTheme.current
         val themeLabel = if (theme.dark) "Ganti ke tampilan terang" else "Ganti ke tampilan gelap"
@@ -1881,8 +1883,46 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
             }
         }
     }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (workerBotanical) 64.dp else FarmSpace.Touch),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (workerOverview) {
+            BotanicalIcon.Leaf.Draw(28)
+            Spacer(Modifier.width(8.dp))
+            FontCap { FitText("inofarm", BotanicalType.brand, botanical.ink, Modifier.weight(1f)) }
+        } else if (bar != null) {
+            bar.onBack?.let { back ->
+                IconButton(onClick = back, modifier = Modifier.testTag(bar.backTag).semantics { contentDescription = bar.backLabel }) {
+                    if (workerBotanical) BotanicalIcon.Back.Draw()
+                    else Box(Modifier.graphicsLayer { rotationZ = 180f }) { FarmControlIcon(FarmIcon.ChevronRight, null) }
+                }
+            }
+            // Tab pages carry a large title (25/700) and the date (14); inner pages a 20/700 title beside the back arrow (mockup `.top`).
+            val root = bar.onBack == null
+            Column(Modifier.weight(1f).padding(top = if (root) FarmSpace.Medium else FarmSpace.Small, bottom = if (root) 6.dp else FarmSpace.Small)) {
+                if (workerBotanical) {
+                    Text(bar.title, Modifier.semantics { heading() }, style = BotanicalType.page, color = botanical.ink)
+                } else Text(bar.title, Modifier.semantics { heading() }, maxLines = if (!manager && largeFont) 2 else 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = if (root) MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
+                            else MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
+                        fontWeight = FontWeight.Bold)
+                bar.subtitle?.let { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (root) 14.sp else 13.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            bar.badge?.let { (label, tone) -> FarmStatusChip(label, Modifier.padding(end = FarmSpace.Small), tone = tone) }
+            bar.action?.let { action ->
+                IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { FarmControlIcon(action.icon, action.label) }
+            }
+        } else Text("Inofarm", Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleLarge)
+        if (!actionsBelow) tools()
+    }
+    if (actionsBelow) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically) { tools() }
     if (stackUnsent) unsentButton()
-    if (allSent && (largeFont || !manager)) allSentChip()
+    if (allSent && manager && largeFont) allSentChip()
     if (sessionExpired) Text(
         "Sesi berakhir",
         Modifier.padding(bottom = FarmSpace.Tiny).semantics { liveRegion = LiveRegionMode.Polite },
@@ -1895,17 +1935,33 @@ internal fun ExpiredSessionNotice() {
     Notice("Sesi berakhir. Masuk lagi untuk mengirim catatan. Draf tetap bisa disimpan.", true)
 }
 
-@Composable private fun ActivityForm(state:ActivityUiState,context:CultivationUiState,vm:ActivityViewModel,worker:Boolean,run:NutritionRunForm?=null) {
+@Composable private fun ActivityForm(state:ActivityUiState,context:CultivationUiState,vm:ActivityViewModel,worker:Boolean) {
     val draft=state.draft ?: return
     if (worker && draft.baseVersion != null) {
         val policy = CorrectionReference.policy(draft.date, draft.time, state.records.find { it.id == draft.id }?.serverBody?.optString("occurred_at"))
         LaunchedEffect(policy, draft.referencePolicy) { if (draft.referencePolicy != policy) vm.edit { it.copy(referencePolicy = policy) } }
     }
     val title = when {
-        run != null -> "Cek nutrisi semua greenhouse"
         draft.baseVersion != null -> "Koreksi kegiatan"
         draft.type == ActivityType.MEASUREMENT -> "Catat pengukuran"
         else -> "Catat kegiatan"
+    }
+    if (worker) {
+        val house = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name")
+            ?: "Greenhouse terakhir tersimpan"
+        val group = context.groups.find { it.optString("id") == draft.groupId }
+        val action = WorkerFormActions(vm::saveAndClose, "Simpan sebagai draf", "finance-save-draft",
+            "Periksa", "finance-review", state.saved)
+        BotanicalForm(title, 1, state.busy, vm::saveAndClose, vm::review,
+            "worker-activity-correction", hint = "Periksa membuka ringkasan dulu. Catatan dikirim saat ada koneksi.",
+            errors = state.errors, message = state.message, workerActions = action) {
+            if (draft.baseVersion != null) WorkerCorrectionCard(draft.reason, state.errors["reason"], "finance-reason") { reason ->
+                vm.edit { it.copy(reason = reason) }
+            }
+            BotanicalScope(house, workerDraftScope(context, group))
+            ActivityFormBody(state, context, vm, draft, worker = true)
+        }
+        return
     }
     run {
         val groupData = context.groups.find { it.optString("id") == draft.groupId }
@@ -1914,45 +1970,42 @@ internal fun ExpiredSessionNotice() {
                 if (groupData.isNull("transplant_date")) null else groupData.getString("transplant_date"), draft.occurredAt())
         }.getOrNull()
         val figure = ageFigure(age?.hst?.toString()?.toIntOrNull(), age?.hss?.toString()?.toIntOrNull())
-        // Workers keep their draft; a manager form has only Batal and Simpan, and Simpan opens the summary.
-        val cancel = if (worker || run != null) null else rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
+        val cancel = rememberEntryCancel(state.busy, vm::hasChanges, vm::cancel)
         FarmFormFrame(errors = state.errors,
-            header = { if (cancel == null) FarmFormHeader(title, state.saved, "finance-draft-status", "finance-close", vm::saveAndClose, !state.busy)
-                else FarmFormHeader(title, state.saved, "finance-draft-status", "finance-close", cancel, !state.busy, showDraftStatus = false, closeLabel = "Batal", step = 1) },
+            header = {
+                FarmFormHeader(title, state.saved, "finance-draft-status", "finance-close", cancel, !state.busy,
+                    showDraftStatus = false, closeLabel = "Batal", step = 1)
+            },
             bar = {
-                if (run != null) FarmFormBar("nutrition-run-skip", run.onSkip, "nutrition-run-next", run.mainLabel, run.onMain, enabled = !state.busy, busy = state.busy, saveLabel = "Lewati")
-                else if (cancel == null) FarmFormBar("finance-save-draft", vm::saveAndClose, "finance-review", "Periksa", vm::review, enabled = !state.busy, busy = state.busy,
-                    saveLabel = "Simpan sebagai draf")
-                else FarmFormBar("finance-cancel", cancel, "finance-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal")
+                FarmFormBar("finance-cancel", cancel, "finance-review", "Simpan", vm::review, enabled = !state.busy, busy = state.busy, saveLabel = "Batal")
             }
         ) {
-            if (run != null) {
-                Text("Greenhouse ${run.step} dari ${run.names.size}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
-                FarmStepIndicator(run.step, run.names)
-            }
             val ghName = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
-            FarmContextStrip(if (worker) ghName else com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, groupData?.optString("season_id"), ghName),
-                groupData?.optString("name"), figure?.let { (value, unit) -> "$unit $value" })
-            ActivityFormBody(state, context, vm, draft, worker = worker)
+            FarmContextStrip(com.inofarm.jogja.feature.farmseason.RecordSeasonPick.stripTitle(context.seasons, groupData?.optString("season_id"), ghName),
+                groupData?.optString("name"),
+                figure?.let { (value, unit) -> "$unit $value" })
+            ActivityFormBody(state, context, vm, draft, worker = false)
         }
     }
 }
 
+private fun workerDraftScope(context: CultivationUiState, group: org.json.JSONObject?): String? {
+    val season = context.seasons.find { it.optString("id") == group?.optString("season_id") }
+    return listOfNotNull(season?.optString("name"), group?.optString("name")).filter(String::isNotBlank)
+        .distinct().joinToString(" · ").ifBlank { null }
+}
+
 @Composable private fun ActivityFormGroup(canopy:Boolean,title:String,content:@Composable ColumnScope.()->Unit) {
-    if (canopy) FarmFormSection(title, content = content) else FarmSection(title = title, content = content)
+    if (LocalBotanicalWorker.current) BotanicalFormCard {
+        Text(title, Modifier.semantics { heading() }, style = BotanicalType.cardTitle, color = botanical.ink)
+        content()
+    } else if (canopy) FarmFormSection(title, content = content) else FarmSection(title = title, content = content)
 }
 
 /** The form fields shared by the worker and manager layouts. Only the manager layout (canopy) changes shape; the worker body is as before. */
 @Composable private fun ColumnScope.ActivityFormBody(state:ActivityUiState,context:CultivationUiState,vm:ActivityViewModel,draft:ActivityDraft,worker:Boolean) {
     val canopy = true
-    if (worker && draft.baseVersion != null) {
-        // The correction reason comes first so nobody scrolls past it.
-        ActivityFormGroup(canopy, "Alasan koreksi") {
-            FinanceField(vm.reasonLabel,draft.reason,{value -> vm.edit {it.copy(reason=value)}},"finance-reason",state.errors["reason"])
-            if (draft.referencePolicy == "preserve") FarmInfoCard { Text("Waktu kejadian tidak berubah, acuan lama dipakai otomatis.") }
-        }
-    }
-    ActivityFormGroup(canopy, "Jenis dan waktu") {
+    ActivityFormGroup(canopy, if (worker) "Waktu (WIB)" else "Jenis dan waktu") {
         // A schedule, a correction or a measurement fixes the type; a worker's plain activity never offers Pengukuran.
         val typeLocked = worker && (draft.scheduleId != null || draft.baseVersion != null || draft.type == ActivityType.MEASUREMENT)
         val typeOptions = ActivityType.entries.filter { !worker || it != ActivityType.MEASUREMENT }.map { JSONObject().put("id",it.wire).put("name",it.label) }
@@ -1960,7 +2013,7 @@ internal fun ExpiredSessionNotice() {
         if (!typeLocked) {
             if (canopy) FarmChoiceChips("Jenis kegiatan", draft.type.wire, typeOptions, "finance-type", onSelect = pickType)
             else Choice("Jenis kegiatan",draft.type.wire,typeOptions,"finance-type") { value -> pickType(value) }
-        } else Text(draft.type.label, style = MaterialTheme.typography.titleMedium)
+        } else Text(draft.type.label, style = BotanicalType.action, color = botanical.ink)
         if (worker) {
             WorkerEventTime(context, draft.greenhouseId, draft.groupId, draft.date, draft.time,
                 { value -> vm.edit { it.copy(date = value) } }, { value -> vm.edit { it.copy(time = value) } },
@@ -2092,13 +2145,31 @@ internal fun ExpiredSessionNotice() {
         return
     }
     val greenhouse = context.greenhouses.find { it.optString("id") == draft.greenhouseId }?.optString("name") ?: "Greenhouse terakhir tersimpan"
-    FarmReviewFrame(if (draft.type == ActivityType.MEASUREMENT) "pengukuran" else "kegiatan", "$greenhouse · ${whenLabel(draft.date, draft.time)}",
-        FarmIcon.CheckList, busy, "finance-queue", "finance-back", onBack, onQueue, mainLabel = "Kirim",
-        hint = "Pastikan isinya benar. Setelah dikirim, catatan terkirim otomatis saat ada internet.") {
-        message?.let { Notice(it, true) }
-        if(draft.replaceValidationRejected) Notice("Perbaikan ini dikirim sebagai catatan baru. Catatan yang ditolak tetap ada di riwayat dan tidak dikirim ulang.")
-        FarmFormSection(draft.type.label) { ActivityReviewFacts(draft, context, readable = true) }
-        FarmInfoCard { Text("Muncul di Riwayat dengan label Belum terkirim sampai diterima, lalu menunggu cek pengelola.") }
+    val group = context.groups.find { it.optString("id") == draft.groupId }
+    val rows = buildList {
+        add(KvRow("Waktu", whenLabel(draft.date, draft.time)))
+        add(KvRow("Kegiatan", draft.type.label))
+        if (draft.ageBasis.isNotBlank()) add(KvRow("Umur tanaman", "${draft.ageBasis.uppercase()} ${draft.ageDay}"))
+        if (draft.skipped) add(KvRow("Alasan kegiatan dilewati", draft.skippedReason))
+        if (draft.ec.isNotBlank()) add(KvRow("EC", "${measureText(draft.ec)} mS/cm"))
+        if (draft.ppm.isNotBlank()) add(KvRow("PPM", "${measureText(draft.ppm)} ppm"))
+        add(KvRow("pH", draft.ph))
+        add(KvRow("Fase", draft.stage))
+        draft.materials.forEach { item ->
+            add(KvRow(context.materials.find { it.optString("id") == item.materialId }?.optString("name") ?: "Bahan",
+                "${item.quantity} ${context.units.find { it.optString("id") == item.unitId }?.optString("name").orEmpty()}".trim()))
+        }
+        draft.observations.forEach { (field, value) -> add(KvRow(field.label, "$value ${field.unit}".trim())) }
+        add(KvRow("Catatan", draft.notes))
+        add(KvRow("Alasan koreksi", draft.reason))
+    }
+    BotanicalForm(if (draft.baseVersion == null) "Catat kegiatan" else "Koreksi kegiatan", 2, busy,
+        onBack, onQueue, "worker-activity-review", hint = "Catatan dikirim saat ada koneksi.",
+        message = message, closeTag = "finance-back-close", workerActions = workerReviewActions(onBack)) {
+        com.inofarm.jogja.feature.activities.BotanicalReviewBody(greenhouse, workerDraftScope(context, group), rows, worker = true) {
+            if (draft.replaceValidationRejected) BotanicalBanner(
+                "Perbaikan ini dikirim sebagai catatan baru. Catatan yang ditolak tetap ada di riwayat dan tidak dikirim ulang.", BannerTone.Info)
+        }
     }
 }
 
@@ -2209,7 +2280,9 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
     }
 }
 
-@Composable internal fun RecordDetail(record:LocalRecord,session:FinanceSession,context:CultivationUiState,onClose:()->Unit,onEdit:()->Unit,kind:OperationalKind=OperationalKind.ACTIVITY,returnToQueue:Boolean=false,actions:@Composable ()->Unit={}) {
+@Composable internal fun RecordDetail(record:LocalRecord,session:FinanceSession,context:CultivationUiState,onClose:()->Unit,onEdit:()->Unit,
+    kind:OperationalKind=OperationalKind.ACTIVITY,returnToQueue:Boolean=false,checks: Map<String, String> = emptyMap(),
+    actions:@Composable ()->Unit={}) {
     val inBar = session.role == UserRole.MANAGER &&
         rememberShellBar("Detail ${kind.label}", null, if (returnToQueue) "Kembali ke belum terkirim" else "Kembali ke riwayat", onBack = onClose)
     if (inBar) {
@@ -2228,16 +2301,47 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
         }
         return
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        FarmPageTitle("Detail ${kind.label}")
-        FarmPanel {
-            if (session.role == UserRole.WORKER) FarmStatusChip(record.syncState.label(), tone = when {
-                record.syncState.needsReview -> FarmTone.Error
-                record.syncState == SyncState.ACCEPTED -> FarmTone.Good
-                else -> FarmTone.Amber
-            }) else RecordStatus(record.syncState)
-            RecordFacts(record,session,context,kind)
-            record.error?.let { ErrorReasons(it) }
+    val worker = LocalBotanicalWorker.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = FarmSpace.Medium),
+        verticalArrangement = Arrangement.spacedBy(FarmSpace.Medium)) {
+        if (worker) {
+            val line = com.inofarm.jogja.feature.history.workerRecordLine(record, kind, context, checks, mine = false)
+            val season = com.inofarm.jogja.feature.history.RecordPages.season(record, context)
+            val seasonName = season?.optString("farm_season_name")?.takeUnless { it.isBlank() || it == "null" }
+                ?: season?.optString("name")?.takeIf(String::isNotBlank)
+            val glyph = when (line.mark) {
+                com.inofarm.jogja.feature.history.RowMark.Measurement -> BotanicalIcon.Drop
+                com.inofarm.jogja.feature.history.RowMark.Harvest -> BotanicalIcon.Harvest
+                else -> BotanicalIcon.Activity
+            }
+            BotanicalScope(line.title, listOfNotNull(line.house, seasonName).joinToString(" · "), glyph)
+            val tone = when (line.tone) {
+                com.inofarm.jogja.feature.history.RowTone.Bad -> BannerTone.Bad
+                com.inofarm.jogja.feature.history.RowTone.Warn -> BannerTone.Warn
+                com.inofarm.jogja.feature.history.RowTone.Good -> BannerTone.Ok
+                else -> BannerTone.Info
+            }
+            BotanicalBanner(line.status, tone)
+            com.inofarm.jogja.feature.history.FactsCard("Rincian") {
+                RecordFacts(record, session, context, kind)
+            }
+            com.inofarm.jogja.feature.history.FactsCard("Pencatatan") {
+                BotanicalKv(listOf(KvRow("Dicatat oleh", line.recorder ?: if (record.recorderId() == session.scope.accountId ||
+                    record.serverVersion == null) session.name else "Nama pencatat belum tersedia"),
+                    KvRow("Waktu kejadian", com.inofarm.jogja.feature.history.RecordText.full(line.at))))
+            }
+            record.error?.let { BotanicalFormCard { ErrorReasons(it) } }
+        } else {
+            FarmPageTitle("Detail ${kind.label}")
+            FarmPanel {
+                if (session.role == UserRole.WORKER) FarmStatusChip(record.syncState.label(), tone = when {
+                    record.syncState.needsReview -> FarmTone.Error
+                    record.syncState == SyncState.ACCEPTED -> FarmTone.Good
+                    else -> FarmTone.Amber
+                }) else RecordStatus(record.syncState)
+                RecordFacts(record,session,context,kind)
+                record.error?.let { ErrorReasons(it) }
+            }
         }
         val own=record.recorderId().let {it.isBlank() || it==session.scope.accountId}
         if(record.body.optString("record_state")!="cancelled" && (own || session.role==UserRole.MANAGER)) {
@@ -2247,7 +2351,8 @@ internal fun recordStatus(record: LocalRecord): Pair<String, FarmTone> = when {
                     icon = BotanicalIcon.Pencil, click = onEdit)
                 else Button(onClick=onEdit,shape=FarmShape.Control,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("finance-edit")) {Text(editLabel)}
                 if (record.serverVersion != null) Text("Koreksi membuat revisi baru dan dicek ulang oleh pengelola. Alasan koreksi wajib. Pembatalan hanya bisa dilakukan pengelola.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = if (worker) BotanicalType.note else MaterialTheme.typography.bodySmall,
+                    color = if (worker) botanical.muted else MaterialTheme.colorScheme.onSurfaceVariant)
             } else OutlinedButton(onClick=onEdit,modifier=Modifier.fillMaxWidth().testTag("finance-edit")) {Text(editLabel)}
         }
         actions()

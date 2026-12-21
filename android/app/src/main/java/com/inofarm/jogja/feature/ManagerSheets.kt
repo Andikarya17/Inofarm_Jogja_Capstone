@@ -119,9 +119,11 @@ internal fun RecordSheet(
                     Modifier.testTag("record-season-no-greenhouse"), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (worker != null && greenhouses.isNotEmpty()) {
-                    if (botanicalWorker) BotanicalChoices("Greenhouse", chosen,
-                        greenhouses.map { it.getString("id") to it.getString("name") }, "record-greenhouse") { chosen = it }
-                    else GreenhousePicker(chosen, greenhouses, "record-greenhouse") { chosen = it }
+                    if (botanicalWorker) {
+                        BotanicalChoices("Greenhouse untuk kegiatan dan panen", chosen,
+                            greenhouses.map { it.getString("id") to it.getString("name") }, "record-greenhouse") { chosen = it }
+                        if (chosen == null) BotanicalHint("Pilih greenhouse untuk mulai mencatat.")
+                    } else GreenhousePicker(chosen, greenhouses, "record-greenhouse") { chosen = it }
                     worker.caption(chosen)?.let {
                         Text(it, Modifier.testTag("record-greenhouse-caption"), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -139,29 +141,25 @@ internal fun RecordSheet(
                         worker.onPick(choice, chosen)
                     }
                 } else onPick
-                if (botanicalWorker) field.forEach { choice ->
-                    val icon = if (choice == RecordChoice.HARVEST) BotanicalIcon.Harvest else BotanicalIcon.Activity
-                    BotanicalPanel(Modifier.testTag("record-${choice.name.lowercase()}"), onClick = { pick(choice) }) {
-                        Row(Modifier.heightIn(min = 64.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            BotanicalMedal(icon)
-                            Column(Modifier.weight(1f)) {
-                                Text(choice.label, style = BotanicalType.cardTitle)
-                                WorkerRecordDetails[choice]?.let { Text(it, style = BotanicalType.note, color = botanical.muted) }
-                            }
-                            BotanicalIcon.Next.Draw(18)
-                        }
+                if (botanicalWorker && field.isNotEmpty()) {
+                    BoxWithConstraints {
+                        val columns = if (maxWidth >= 310.dp && LocalDensity.current.fontScale <= 1.3f) 2 else 1
+                        RecordGroup("Di kebun", field, columns, 0, pick, WorkerRecordDetails)
                     }
                 } else if (field.isNotEmpty()) RecordGroup("Budidaya", field, 2, 0, pick,
                     if (worker?.workerDetails == true) WorkerRecordDetails else emptyMap())
-                worker?.onNutritionRun?.let { NutritionRunRow(it) }
+                worker?.onNutritionRun?.let {
+                    if (botanicalWorker) HorizontalDivider(
+                        Modifier.padding(vertical = FarmSpace.Tiny), color = botanical.outline)
+                    NutritionRunRow(it)
+                }
                 // Revisi pengguna 11 Des 2026: Uang uses the same two-column boxes as Budidaya.
                 if (money.isNotEmpty()) RecordGroup("Uang", money, 2, field.size, pick)
                 if (money.isNotEmpty() && worker == null) Text(
                     "Greenhouse lain? Pilih dulu di Beranda, atau biaya dan penjualan akan menanyakan greenhouse-nya.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (botanicalWorker) BotanicalTheme {
+    if (botanicalWorker) WorkerBotanicalTheme(true) {
         BotanicalSheet(false, onDismiss, allowSwipeDismiss = true) {
             BotanicalSheetBody("Catat", "worker-record-sheet", "worker-record-close", true, onDismiss, content = content)
         }
@@ -200,7 +198,16 @@ private fun NoRunningSeason(onCreate: (() -> Unit)?) {
 
 /** Sage row that starts the greenhouse-by-greenhouse nutrition check. */
 @Composable
-private fun NutritionRunRow(onClick: () -> Unit) {
+internal fun NutritionRunRow(onClick: (() -> Unit)?) {
+    if (LocalBotanicalWorker.current) {
+        com.inofarm.jogja.feature.history.BotanicalLinkRow(
+            "Cek nutrisi semua greenhouse",
+            if (onClick == null) "Belum ada greenhouse siap dicatat" else "Isi berurutan, satu catatan per greenhouse",
+            BotanicalIcon.Drop, botanical.sky, botanical.onSky, "record-nutrition-run", enabled = onClick != null,
+        ) { onClick?.invoke() }
+        return
+    }
+    if (onClick == null) return
     if (LocalBotanicalUi.current) {
         BotanicalPanel(Modifier.testTag("record-nutrition-run"), color = botanical.variant, onClick = onClick) {
             Row(Modifier.heightIn(min = 64.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -298,15 +305,19 @@ private fun RecordGroup(title: String?, items: List<RecordChoice>, columns: Int,
 @Composable
 private fun RecordTile(choice: RecordChoice, index: Int, modifier: Modifier, onPick: (RecordChoice) -> Unit, detail: String, wide: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
-    val (container, ink) = farmToneColors(choice.tone)
+    val worker = LocalBotanicalWorker.current
+    val (container, ink) = if (worker && choice == RecordChoice.HARVEST) botanical.honey to botanical.onHoney
+        else if (worker) botanical.sage to botanical.ink else farmToneColors(choice.tone)
     val box: @Composable () -> Unit = {
         Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-            CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(choice.icon, null) }
+            if (worker) (if (choice == RecordChoice.HARVEST) BotanicalIcon.Harvest else BotanicalIcon.Activity).Draw(22, ink)
+            else CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(choice.icon, null) }
         }
     }
     val words: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(choice.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(choice.label, style = if (worker) BotanicalType.heading else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold, color = ink.takeIf { worker } ?: MaterialTheme.colorScheme.onSurface)
             Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = ink)
         }
     }
@@ -318,7 +329,8 @@ private fun RecordTile(choice: RecordChoice, index: Int, modifier: Modifier, onP
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         box(); words(Modifier.weight(1f))
         CompositionLocalProvider(LocalContentColor provides ink) { FarmControlIcon(FarmIcon.ChevronRight, null) }
-    } else Column(base.heightIn(min = 150.dp).padding(FarmSpace.Large), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    } else Column(base.heightIn(min = if (worker) 108.dp else 150.dp).padding(if (worker) FarmSpace.Medium else FarmSpace.Large),
+        verticalArrangement = Arrangement.spacedBy(if (worker) FarmSpace.Small else 14.dp)) {
         box(); words(Modifier)
     }
 }
