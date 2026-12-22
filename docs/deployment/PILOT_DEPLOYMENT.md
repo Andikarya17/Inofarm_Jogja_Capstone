@@ -224,7 +224,7 @@ Belum diuji di server.
 - Nginx: `/var/log/nginx/error.log`, dan `access.log` untuk lonjakan 5xx (`awk '$9 ~ /^5/' /var/log/nginx/access.log | tail`).
 - Health `GET https://<domain-pilot>/up` menjawab 200 ketika aplikasi dan MySQL dapat dijangkau, 500 bila pemeriksaan `select 1` gagal. Pasang uptime monitor pada URL ini.
 - Backup: `/var/log/inofarm-backup.log`. Per hari ada path serta hash untuk dump DB dan arsip lampiran; periksa kegagalan keduanya.
-- Setiap respons galat API memuat `request_id`. Minta pengguna menyertakannya saat melapor, lalu cari di log Laravel.
+- Galat server (5xx) tampil di aplikasi sebagai "Kode galat: 1a2b3c4d", yaitu 8 karakter pertama `request_id`. Minta pengguna menyertakannya saat melapor, lalu cari dengan `grep 1a2b3c4d storage/logs/laravel-*.log`. Penolakan biasa (4xx) tidak masuk log; pesannya sudah menyebut alasannya.
 
 ## 10. Rilis berikutnya dan rollback
 
@@ -267,7 +267,7 @@ Belum dirakit dengan keystore asli pemilik; konfigurasi signing tersedia di `and
 - [ ] Akun pengelola Inofarm dibuat; tidak ada akun contoh atau data sintetis di database pilot.
 - [ ] Data awal diisi pengelola lewat aplikasi: greenhouse, musim, varietas, kelompok tanam dan "tanam saat ini", satuan, bahan, grade, kategori biaya, jadwal dan target, akun pekerja dan penugasan. Tanpa "tanam saat ini", alur "Cek nutrisi semua greenhouse" melewati greenhouse itu.
 - [ ] Dry run dua ponsel (Q2) sudah dilakukan terhadap server ini.
-- [ ] Kontak pelaporan galat dan cara menyertakan `request_id` disampaikan ke Inofarm.
+- [ ] Kontak pelaporan galat dan cara menyertakan "Kode galat" disampaikan ke Inofarm.
 
 ## Rujukan
 

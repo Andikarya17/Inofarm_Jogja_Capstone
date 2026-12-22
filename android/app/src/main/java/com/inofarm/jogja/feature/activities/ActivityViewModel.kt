@@ -93,32 +93,30 @@ class ActivityViewModel(private val repository:ActivityRepository):ViewModel() {
             errors=emptyMap(),saved=false,reviewing=false,message=null)
         entryChecked=false
         entryOrigin.start(null,state.value.entry)
-        joinDayEntry(state.value.entry!!.id,season)
+        if(!reasonRequired) openTodayEntry(state.value.entry!!.id,season)
     }
     /**
      * Revisi 11 Des 2026: a greenhouse has one entry per day. When today already has one, the manager gets that entry to
-     * change ("Ubah isian"); a worker, or a manager whose entry is not synced yet, gets an empty form that adds its
-     * sections to the same entry instead of starting a second one, which the server refuses.
+     * change ("Ubah isian"). Everyone else keeps an empty form: the server adds its sections to that day's entry, by the
+     * date finally chosen, and [dayRecords] lets the form say so (22 Des 2026).
      */
-    private fun joinDayEntry(freshId:String,season:String) {
+    private fun openTodayEntry(freshId:String,season:String) {
         val session=vault.current ?: return;val ticket=vault.generation
         val today=java.time.LocalDate.now(ActivityDraft.WIB).toString()
         viewModelScope.launch {
-            val batch=try { repository.dayEntryBatch(session,season,today) } catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null } ?: return@launch
-            fun stillFresh()=vault.matches(ticket,session.scope) && state.value.entry?.id==freshId && !entryOrigin.touched
-            if(!stillFresh()) return@launch
-            val opened=if(reasonRequired) null else try { repository.openEntryEdit(session,batch,entryNames.first,entryNames.second) }
-                catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null }
-            if(!stillFresh()) return@launch
-            if(opened!=null) {
-                saveJob?.cancel()
-                mutable.value=state.value.copy(draft=null,entry=opened.first,saved=true,errors=emptyMap(),reviewing=false,message=null)
-                entryOrigin.start(opened.second,opened.first)
-            } else {
-                mutable.value=state.value.copy(entry=state.value.entry!!.copy(id=batch))
-                entryOrigin.start(null,state.value.entry)
-            }
+            val batch=dayRecords(season,today).firstOrNull { it.serverVersion!=null }?.body?.optString("entry_batch_id") ?: return@launch
+            val opened=try { repository.openEntryEdit(session,batch,entryNames.first,entryNames.second) }
+                catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { null } ?: return@launch
+            if(!vault.matches(ticket,session.scope) || state.value.entry?.id!=freshId || entryOrigin.touched) return@launch
+            saveJob?.cancel()
+            mutable.value=state.value.copy(draft=null,entry=opened.first,saved=true,errors=emptyMap(),reviewing=false,message=null)
+            entryOrigin.start(opened.second,opened.first)
         }
+    }
+    /** What this phone knows is already recorded for that greenhouse season on [date]; empty when it cannot be read. */
+    suspend fun dayRecords(season:String,date:String):List<LocalRecord> {
+        val session=vault.current ?: return emptyList()
+        return try { repository.dayRecords(session,season,date) } catch(cancelled:CancellationException) { throw cancelled } catch(_:Exception) { emptyList() }
     }
     /** Master names for a reopened entry: the AB Mix row and its unit go back to their own fields. */
     internal var entryNames:Pair<(String)->String?,(String)->String?> = Pair({ _ -> null },{ _ -> null })

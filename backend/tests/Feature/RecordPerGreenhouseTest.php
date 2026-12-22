@@ -107,21 +107,27 @@ class RecordPerGreenhouseTest extends FinanceTestCase
         // The evening spray joins the morning entry (the "Ubah isian" form keeps the batch).
         $post($this->spray($ctx, $first, $ctx['group']['id'], [['material_name' => 'Bion M', 'unit_id' => null, 'quantity' => null]], ['occurred_at' => '2026-11-17T17:00:00+07:00', 'spray_period' => 'afternoon']))->assertCreated();
 
+        // A second worker whose phone has not synced that entry sends another batch: both sections join the day's entry.
+        $this->asUser($this->account('worker'));
         $second = (string) Str::uuid();
-        $post($this->entry($ctx, $second, ['occurred_at' => '2026-11-17T23:30:00+07:00']))->assertStatus(422)
-            ->assertJsonPath('code', 'entry_exists_today')
-            ->assertJsonPath('message', $ctx['gh']['name'].' sudah punya isian kegiatan pada 17 November 2026. Ubah isian itu lewat Riwayat.');
+        $late = $this->operation('activity', $this->entry($ctx, $second, ['occurred_at' => '2026-11-17T23:30:00+07:00']));
+        $receipt = $this->postJson('/api/v2/activities', $late)->assertCreated()->assertJsonPath('data.entry_batch_id', $first)->json();
+        $this->postJson('/api/v2/activities', $late)->assertCreated()->assertExactJson($receipt);
+        $post($this->entry($ctx, $second, ['activity_type' => 'stage', 'manual_ec' => null, 'manual_ppm' => null, 'manual_ph' => null,
+            'observations' => null, 'actual_stage' => 'Vegetatif']))->assertCreated()->assertJsonPath('data.entry_batch_id', $first);
         $this->assertSame(0, DB::table('activities')->where('entry_batch_id', $second)->count());
+        $this->assertSame(4, DB::table('activities')->where('entry_batch_id', $first)->count());
         // The next WIB day starts at 17:00 UTC.
-        $post($this->entry($ctx, $second, ['occurred_at' => '2026-11-18T00:10:00+07:00']))->assertCreated();
+        $post($this->entry($ctx, $second, ['occurred_at' => '2026-11-18T00:10:00+07:00']))->assertCreated()
+            ->assertJsonPath('data.entry_batch_id', $second);
+        $this->asUser($manager);
 
         // Once the day's entry is cancelled, the day is free again.
         $third = (string) Str::uuid();
-        $post($this->entry($ctx, $third))->assertStatus(422);
         foreach (DB::table('activities')->where('entry_batch_id', $first)->get() as $row) {
             $this->postJson('/api/v2/activities/'.$row->id.'/cancel', $this->operation('activity', [], 'cancel', $row->id, (int) $row->version))->assertOk();
         }
-        $post($this->entry($ctx, $third))->assertCreated();
+        $post($this->entry($ctx, $third))->assertCreated()->assertJsonPath('data.entry_batch_id', $third);
         $this->assertNotNull($morning);
     }
 

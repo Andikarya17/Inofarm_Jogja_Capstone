@@ -1,5 +1,7 @@
 # Inofarm: konteks untuk Claude Code
 
+**Isian harian digabung, 22 Desember 2026 (branch `perbaiki-isian-harian-pekerja`):** isian kedua untuk GH dan tanggal WIB yang sama tidak lagi ditolak; server memakai `entry_batch_id` isian hari itu. Form menyebut isian yang sudah ada. Pesan 5xx memuat "Kode galat" yang sama dengan `request_id` di log. Tanpa migration. [Bukti dan batas](docs/context/ISIAN_HARIAN_GABUNG_EVIDENCE_20261222.md).
+
 **Penyelarasan pekerja Konsep A, 20 Desember 2026.** Branch `selaraskan-pekerja-konsep-a` berangkat dari SOL 6.2. Beranda, Catat, Riwayat, serta formulir kegiatan dan panen memakai komponen Botanical bersama. Status pengiriman dan cek berasal dari cache serta antrean perangkat. Hasil perangkat, perbandingan visual dan batas verifikasi ada di [tindak lanjut audit 002](anti-slop/tindak-lanjut-audit-002-konsep-a.md).
 
 **Siap deploy VPS, 18–19 Desember 2026 (branch `siap-deploy-vps`):** dependensi backend dipatch, kas DP masuk pada tanggal transaksi dan sisa pada `settled_at`, penjualan tetap pada musim transaksi, tutup musim ditahan selama ada penjualan belum lunas, `/up` memeriksa MySQL, dan backup lampiran serta runbook diperbarui. Migration 31 wajib dijalankan pemilik setelah backup dan persetujuan PR; kemudian pasang APK baru. [Bukti verifikasi](docs/context/SIAP_DEPLOY_VPS_EVIDENCE_20261218.md).

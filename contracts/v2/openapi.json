@@ -24857,7 +24857,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Satu isian form Catat kegiatan; Riwayat dan Cek catatan mengelompokkan per batch."
+            "description": "Satu isian form Catat kegiatan; Riwayat dan Cek catatan mengelompokkan per batch. Bila tanggal WIB itu sudah punya isian di musim yang sama, server memakai batch isian itu; pakai nilai pada respons."
           },
           "age_basis": {
             "enum": [
