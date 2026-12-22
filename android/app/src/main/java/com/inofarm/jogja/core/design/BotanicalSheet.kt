@@ -122,7 +122,7 @@ internal fun BotanicalField(label: String, value: String, edit: (String) -> Unit
                         drawRoundRect(ring, Offset(-w, -w), Size(size.width + 2 * w, size.height + 2 * w), CornerRadius(14.dp.toPx() + w))
                     }
                     .background(c.surface, RoundedCornerShape(14.dp))
-                    .border(1.5.dp, if (invalid) c.error else if (focused) c.ink else c.outline, RoundedCornerShape(14.dp))
+                    .border(1.5.dp, if (invalid) c.error else if (focused) c.ink else c.fieldEdge, RoundedCornerShape(14.dp))
                     .padding(start = 15.dp, end = if (trailing == null) 15.dp else 4.dp, top = if (singleLine) 4.dp else 12.dp, bottom = if (singleLine) 4.dp else 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top) {

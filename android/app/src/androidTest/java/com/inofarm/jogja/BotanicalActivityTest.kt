@@ -1,7 +1,9 @@
 package com.inofarm.jogja
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import com.inofarm.jogja.feature.activities.*
 import com.inofarm.jogja.feature.activities.domain.*
 import org.junit.Assert.assertEquals
@@ -41,6 +43,15 @@ class BotanicalActivityTest : BotanicalScreens() {
         assertEquals("hss", entry.ageBasis)
         assertEquals("1,8", entry.measurements.single().ec)
         assertEquals(1, reviewed)
+    }
+
+    /** 28/08/2026 has the widest digits; on a 360 dp phone the date used to break into a second line. */
+    @Test fun aWideDateStaysOnOneLine() {
+        entry = blank.copy(date = "2026-08-28", time = "20:08")
+        show(852) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(360.dp)) { Form() } }
+        shoot("date")
+        rule.onNodeWithTag("entry-date", useUnmergedTree = true).assertTextEquals("28/08/2026")
+        rule.onNodeWithTag("entry-date-picker").assertHeightIsEqualTo(52.dp)
     }
 
     @Test fun validation() {

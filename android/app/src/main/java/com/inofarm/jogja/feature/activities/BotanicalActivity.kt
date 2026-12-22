@@ -86,11 +86,12 @@ internal fun PickerCell(label: String, value: String, tag: String, icon: Glyph, 
     val shape = RoundedCornerShape(14.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label.isNotEmpty()) BotanicalLabel(label)
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(c.surface).border(1.5.dp, if (invalid) c.error else c.outline, shape)
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(c.surface).border(1.5.dp, if (invalid) c.error else c.fieldEdge, shape)
             .testTag("$tag-picker").clickable(role = Role.Button, onClick = click)
             .semantics { contentDescription = "$spoken ${value.ifBlank { "belum dipilih" }}. Ubah $spoken" }.padding(horizontal = 15.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(value.ifBlank { "Pilih" }, Modifier.weight(1f).testTag(tag), style = Type.field, color = if (value.isBlank()) c.muted else c.ink)
+            // Digits differ in width: 22/12/2026 broke in two where 21/12/2026 fitted.
+            FitText(value.ifBlank { "Pilih" }, Type.field, if (value.isBlank()) c.muted else c.ink, Modifier.weight(1f).testTag(tag))
             icon.Draw(18, c.ink, line = true)
         }
     }

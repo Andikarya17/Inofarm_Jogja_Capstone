@@ -61,7 +61,7 @@ internal fun BotanicalMasterEditor(resource: AdminResource, form: AdminForm, sto
                     ?: field.choices[dimension] ?: "Pilih dimensi"
                 Box {
                     val shape = RoundedCornerShape(14.dp)
-                    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape).border(1.5.dp, c.outline, shape)
+                    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape).border(1.5.dp, c.fieldEdge, shape)
                         .testTag("admin-dimension").clickable(enabled, role = Role.Button) { choose = true }
                         .padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
                         Text(value, style = Type.field, color = c.ink)

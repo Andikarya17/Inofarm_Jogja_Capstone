@@ -30,6 +30,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import com.inofarm.jogja.feature.auth.LastLoginEmail
 
+/** The APK is handed out by hand, so the account menu says which one this phone runs. */
+internal val appVersion = "Versi ${com.inofarm.jogja.BuildConfig.VERSION_NAME} (${com.inofarm.jogja.BuildConfig.VERSION_CODE})"
+
 @Composable
 internal fun ManagerAccount(name: String, writing: Boolean, back: () -> Unit, logout: () -> Unit) {
     val context = LocalContext.current
@@ -73,6 +76,7 @@ internal fun AccountContent(name: String, email: String, writing: Boolean, back:
                 Spacer(Modifier.width(8.dp))
                 Text("Keluar", style = Type.action, color = c.error)
             }
+            Text(appVersion, Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp).testTag("app-version"), style = Type.hint, color = c.muted)
             Spacer(Modifier.height(24.dp))
         }
     }

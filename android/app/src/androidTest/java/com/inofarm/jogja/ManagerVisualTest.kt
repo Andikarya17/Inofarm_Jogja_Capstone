@@ -42,6 +42,7 @@ class ManagerVisualTest {
     @Test fun account() {
         var action = ""
         show { AccountContent("Pengelola", "pengelola@kebun-contoh.id", false, { action = "back" }, { action = "logout" }) }
+        rule.onNodeWithTag("app-version").assertTextEquals("Versi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         capture("050", "manager-account")
         rule.onNodeWithText("Gelap").performScrollTo().performClick()
         rule.onNodeWithText("Gelap").assertIsSelected()
