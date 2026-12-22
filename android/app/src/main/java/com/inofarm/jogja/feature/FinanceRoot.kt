@@ -1871,6 +1871,7 @@ internal class BarAction(val icon: FarmIcon, val label: String, val tag: String,
                     Text(session.name, style = BotanicalType.cardTitle, color = botanical.ink)
                     Text(if (session.role == UserRole.WORKER) "Pekerja" else "Pengelola",
                         style = BotanicalType.note, color = botanical.muted)
+                    Text(appVersion, Modifier.testTag("app-version"), style = BotanicalType.note, color = botanical.muted)
                 }
                 HorizontalDivider(Modifier.padding(horizontal = FarmSpace.Page), color = botanical.outline)
                 DropdownMenuItem(

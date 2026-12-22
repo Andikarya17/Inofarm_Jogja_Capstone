@@ -18,6 +18,8 @@ internal class BotanicalPalette(dark: Boolean) {
     val ink = if (dark) Color(0xFFE9EFE0) else Color(0xFF1E3B2C)
     val muted = if (dark) Color(0xFFB2BFAE) else Color(0xFF4E5F53)
     val outline = if (dark) Color(0xFF33433A) else Color(0xFFE4DDC8)
+    /** The edge of something to fill in: 3:1 on [surface] and [background], so an empty field shows in sunlight. */
+    val fieldEdge = if (dark) Color(0xFF6B7D71) else Color(0xFF8F8770)
     val sage = if (dark) Color(0xFF26372B) else Color(0xFFE3EAD2)
     val duo = if (dark) Color(0xFF3F5E43) else Color(0xFFC9D9B0)
     val honey = if (dark) Color(0xFF3A3020) else Color(0xFFF4E6C4)

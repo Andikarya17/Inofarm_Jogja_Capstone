@@ -27,7 +27,8 @@ Acuan utama adalah screenshot dan `ukuran/`. Dokumen ini menjelaskan aturannya. 
 | errorContainer | `#FBE4E0` | `#3A1D1A` | Latar banner galat |
 | success | `#2F6A35` | `#A8D59A` | Teks berhasil |
 | successContainer | `#E1EDD5` | `#22352A` | Latar banner berhasil |
-| outline | `#E4DDC8` | `#33433A` | Garis pemisah, tepi isian |
+| outline | `#E4DDC8` | `#33433A` | Garis pemisah |
+| fieldEdge | `#8F8770` | `#6B7D71` | Tepi isian, minimal 3:1 terhadap kartu (22 Des 2026) |
 | focus | `#C98A1C` | `#F1D48E` | Cincin fokus |
 | kasCard | `#1E3B2C` | `#22352A` | Kartu kas dan ringkasan |
 

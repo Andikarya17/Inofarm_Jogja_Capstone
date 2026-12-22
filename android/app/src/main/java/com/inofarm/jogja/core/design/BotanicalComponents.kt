@@ -182,7 +182,7 @@ internal fun BotanicalSelect(label: String, value: String, tag: String, invalid:
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label.isNotEmpty()) BotanicalLabel(label.removeSuffix("(opsional)").trim(), label.endsWith("(opsional)"))
-        Row(modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(c.surface).border(1.5.dp, if (invalid) c.error else c.outline, shape)
+        Row(modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(c.surface).border(1.5.dp, if (invalid) c.error else c.fieldEdge, shape)
             .testTag(tag).clickable(role = Role.DropdownList, onClick = open).semantics { contentDescription = "$spoken: $value" }
             .padding(horizontal = 15.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(value, Modifier.weight(1f), style = Type.field, color = if (empty) c.muted else c.ink)
