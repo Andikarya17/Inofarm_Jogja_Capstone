@@ -181,7 +181,9 @@ internal class CheckPage(val title: String, val place: String, val who: String, 
 
 /** Cek detail (052): the record, then Perlu diperbaiki (with a reason the worker reads) or Sesuai. */
 @Composable
-internal fun CheckDetailPage(kind: ReviewKind, page: CheckPage, asking: Boolean, reason: String, reasonError: Boolean, busy: Boolean, message: String?, waiting: String?, edit: (String) -> Unit, reject: () -> Unit, accept: () -> Unit, outbox: () -> Unit) {
+internal fun CheckDetailPage(kind: ReviewKind, page: CheckPage, asking: Boolean, reason: String, reasonError: Boolean, busy: Boolean, message: String?, waiting: String?, edit: (String) -> Unit, reject: () -> Unit, accept: () -> Unit,
+    /** Once there is nothing left to decide here: the next waiting entry, or [back] to the list when none is left. */
+    next: (() -> Unit)? = null, back: (() -> Unit)? = null, outbox: () -> Unit) {
     val c = botanical
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).testTag("${kind.wire}-verification-detail").verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -203,6 +205,8 @@ internal fun CheckDetailPage(kind: ReviewKind, page: CheckPage, asking: Boolean,
         if (page.decidable && waiting == null) BotanicalBottom {
             BotanicalButton(if (asking) "Kirim perbaikan" else "Perlu diperbaiki", "verification-decision-option-invalid", !busy, Modifier.weight(1f), outline = true, click = reject)
             BotanicalButton("Sesuai", "verification-decision-option-valid", !busy, Modifier.weight(1.305f), Glyph.Check, click = accept)
-        }
+        } else (next ?: back)?.let { go -> BotanicalBottom {
+            BotanicalButton(if (next != null) "Catatan berikutnya" else "Kembali ke daftar", if (next != null) "verification-next" else "verification-back", !busy, Modifier.weight(1f), click = go)
+        } }
     }
 }

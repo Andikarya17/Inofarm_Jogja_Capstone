@@ -59,6 +59,18 @@ class BotanicalCheckTest : BotanicalScreens() {
         rule.onNodeWithTag("verification-decision-option-valid").performClick(); assertEquals("accept", action)
     }
 
+    /** 22 Dec 2026: the way on appears only when nothing is left to decide on this page. */
+    @Test fun nextOrBackAfterTheDecision() {
+        var next by mutableStateOf<(() -> Unit)?>({ action = "next" })
+        var page by mutableStateOf(CheckPage.of(ReviewKind.ACTIVITY, spray, emptyList(), emptyList(), context))
+        show(852) { CheckDetailPage(ReviewKind.ACTIVITY, page, false, "", false, false, null, null, {}, {}, {}, next, { action = "back" }) {} }
+        rule.onNodeWithTag("verification-next").assertDoesNotExist()
+        page = CheckPage.of(ReviewKind.ACTIVITY, entry("a1", "spray", "Pekerja A", "2026-12-12T01:10:00Z", "valid"), emptyList(), emptyList(), context)
+        rule.onNodeWithText("Catatan berikutnya").performClick(); assertEquals("next", action)
+        next = null
+        rule.onNodeWithText("Kembali ke daftar").performClick(); assertEquals("back", action)
+    }
+
     @Test fun decidedAndCorrected() {
         val decided = CheckPage.of(ReviewKind.ACTIVITY, entry("a1", "spray", "Pekerja A", "2026-12-12T01:10:00Z", "invalid").put("decision", JSONObject().put("reason", "Dosis terlalu tinggi")), emptyList(), emptyList(), context)
         assertFalse(decided.decidable); assertEquals("Perlu diperbaiki: Dosis terlalu tinggi", decided.decided)

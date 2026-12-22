@@ -318,6 +318,32 @@ class RecordingReworkBackendDeviceTest {
         assertEquals(yesterday, accepted("Kemarin 2 $id").getString("entry_batch_id"))
         val stored = runtime().store.records(scope, 200).filter { it.body.optString("notes").endsWith(id) }
         assertEquals(mapOf(today to 2, yesterday to 2), stored.groupingBy { it.body.getString("entry_batch_id") }.eachCount())
+
+        // The manager goes from entry to entry without the list, oldest first; the last one leads back to it.
+        login(fixture, "manager")
+        rule.openReviewInbox()
+        val ids = stored.map { it.id }
+        val card = SemanticsMatcher("isian harian") { node -> node.config.getOrNull(SemanticsProperties.TestTag)?.removePrefix("verification-activity-") in ids }
+        rule.waitUntil(20_000) { rule.onAllNodes(card).fetchSemanticsNodes().size == 2 }
+        val row = rule.onAllNodes(card).fetchSemanticsNodes().minBy { it.positionInRoot.y }.config[SemanticsProperties.TestTag]
+        openFromList("activity-verification-list", row, "activity-verification-detail")
+        val manager = runtime().vault.current!!.scope.key
+        fun decided(batch: String) = runtime().store.outbox(manager).count { op -> op.state == "ACCEPTED" &&
+            op.envelope.getJSONObject("payload").optString("activity_id").let { id -> stored.any { it.id == id && it.body.getString("entry_batch_id") == batch } } }
+        rule.onNodeWithTag("verification-next").assertDoesNotExist()
+        decide("activity-verification-detail", "valid", null)
+        rule.waitUntil(30_000) { decided(yesterday) == 2 }
+        assertEquals(0, decided(today))
+        readyNode("verification-decided")
+        capture("check-next")
+        readyNode("verification-next").performClick()
+        decide("activity-verification-detail", "invalid", "EC perlu diukur ulang")
+        rule.waitUntil(30_000) { decided(today) == 2 }
+        rule.onNodeWithTag("verification-next").assertDoesNotExist()
+        readyNode("verification-decided")
+        capture("check-last")
+        readyNode("verification-back").performClick()
+        readyNode("activity-verification-list")
     }
 
     /** The date is chosen in Android's own calendar dialog. */
