@@ -59,9 +59,19 @@ internal fun ActivityVerificationScreen(session: FinanceSession, ticket: Long, c
     var filtering by rememberSaveable { mutableStateOf(false) }
     // Every part of the opened entry; one decision covers those still undecided (17 Nov 2026).
     var siblings by remember { mutableStateOf(emptyList<JSONObject>()) }
+    // The waiting entries still to open after this one, in list order; the ones above the opened line come last.
+    var ahead by remember { mutableStateOf(emptyList<List<JSONObject>>()) }
     if (selected != null) {
         BackHandler { onSelect(null) }
-        key(selected) { VerificationDetail(session, ticket, context, repository, syncRevision, selected, { onSelect(null) }, onOutbox, onSync, kind, siblings.filter { it.getJSONObject(kind.wire).getString("id") != selected }) }
+        fun JSONObject.recordId() = getJSONObject(kind.wire).getString("id")
+        // "Belum terkirim" and the record page open an entry that was not picked from this list.
+        val listed = siblings.any { it.recordId() == selected }
+        val next = ahead.firstOrNull()?.takeIf { listed }
+        key(selected) {
+            VerificationDetail(session, ticket, context, repository, syncRevision, selected, { onSelect(null) }, onOutbox, onSync, kind,
+                if (listed) siblings.filter { it.recordId() != selected } else emptyList(),
+                next?.let { { siblings = it; ahead = ahead.drop(1); onSelect(it.first().recordId()) } })
+        }
         return
     }
     var refresh by remember { mutableIntStateOf(0) }
@@ -103,14 +113,20 @@ internal fun ActivityVerificationScreen(session: FinanceSession, ticket: Long, c
         val lines = remember(batches) { batches?.map { CheckText.line(kind, it) } }
         Box(with(com.inofarm.jogja.feature.ShellBleed) { Modifier.bleed(com.inofarm.jogja.core.design.LocalShellInset.current) }.fillMaxSize()) {
             CheckListPage(kind, pending, if (pending && lines != null) " · ${lines.size}${if (cursor != null) "+" else ""}" else "", pick, lines, cursor != null, failure, onKind, { pending = it }, { filtering = true }, { pick = CheckPick() },
-                { id -> siblings = batches.orEmpty().first { it.first().getJSONObject(kind.wire).getString("id") == id }; onSelect(id) }, { loadPage++ }) { refresh++ }
+                { id ->
+                    val all = batches.orEmpty()
+                    val at = all.indexOfFirst { it.first().getJSONObject(kind.wire).getString("id") == id }
+                    siblings = all[at]
+                    ahead = if (pending) all.drop(at + 1) + all.take(at) else emptyList()
+                    onSelect(id)
+                }, { loadPage++ }) { refresh++ }
         }
     }
 }
 
 @Composable
 private fun VerificationDetail(session: FinanceSession, ticket: Long, context: CultivationUiState, repository: ActivityVerificationRepository, syncRevision: Long, id: String, onBack: () -> Unit, onOutbox: () -> Unit, onSync: () -> Unit,
-    kind: ReviewKind, siblings: List<JSONObject>) {
+    kind: ReviewKind, siblings: List<JSONObject>, onNext: (() -> Unit)?) {
     val undecided = siblings.filter { it.optString("status") == "pending" }
     var entry by remember { mutableStateOf<JSONObject?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -156,7 +172,8 @@ private fun VerificationDetail(session: FinanceSession, ticket: Long, context: C
             SyncState.ACCEPTED -> "Keputusan terkirim.".takeIf { page.decided == null }
             SyncState.QUEUED -> "Keputusan tersimpan, belum terkirim."
             else -> draft?.error?.text("message") ?: "Keputusan perlu dicek."
-        }, { reason = it }, { if (!asking) asking = true else { checked = true; if (reason.isNotBlank()) confirming = "invalid" } }, { confirming = "valid" }, onOutbox)
+        }, { reason = it }, { if (!asking) asking = true else { checked = true; if (reason.isNotBlank()) confirming = "invalid" } }, { confirming = "valid" },
+            next = onNext, back = onBack.takeIf { submitted != null }, outbox = onOutbox)
     }
     // Nothing is sent before this summary, as with every manager input.
     if (confirming != null && shown != null && page != null) BotanicalDialog("Ringkasan keputusan", if (undecided.isEmpty()) null else "Berlaku untuk ${undecided.size + 1} bagian dari isian ini.", "Simpan", "Ubah", {
