@@ -76,7 +76,7 @@ final class ActivityService
                 app(\App\Domain\Cultivation\RunningPeriod::class)->assertHomeParent($ctx, $p['running_period_version']);
             }
             if ($op['action'] === 'create') {
-                $this->assertOneEntryPerDay($p, $ctx);
+                $p = $this->joinDayEntry($p);
             }
             if ($op['action'] === 'cancel') {
                 $data = ['record_state' => 'cancelled'];
@@ -262,27 +262,25 @@ final class ActivityService
     }
 
     /**
-     * Revisi 11 Des 2026: one greenhouse has one activity entry per WIB day. A new entry form (entry_batch_id) on a day
-     * that already has an active entry with another batch is refused; sections added to that day's entry (same batch,
-     * the "Ubah isian" form) and older single-type records pass. The season row is locked so two entries cannot race.
+     * Revisi 11 Des 2026: one greenhouse has one activity entry per WIB day. A section sent with another entry_batch_id
+     * joins that day's entry (22 Dec 2026): a phone that has not synced a colleague's entry cannot know its batch, and
+     * refusing the section left the worker no way to save it. The season row is locked so two entries cannot race.
      */
-    private function assertOneEntryPerDay(array $p, array $ctx): void
+    private function joinDayEntry(array $p): array
     {
         $batch = $p['entry_batch_id'] ?? null;
-        if ($batch === null || ($p['season_id'] ?? null) === null) {
-            return;
+        if ($batch === null) {
+            return $p;
         }
         DB::table('seasons')->where('id', $p['season_id'])->lockForUpdate()->first();
         $day = CarbonImmutable::parse($p['occurred_at'])->setTimezone('Asia/Jakarta')->startOfDay();
-        $taken = DB::table('activities')->where('season_id', $p['season_id'])->where('record_state', 'active')
-            ->whereNotNull('entry_batch_id')->where('entry_batch_id', '!=', $batch)
+        $batches = DB::table('activities')->where('season_id', $p['season_id'])->where('record_state', 'active')
+            ->whereNotNull('entry_batch_id')
             ->where('occurred_at', '>=', $day->utc()->format('Y-m-d H:i:s.u'))
             ->where('occurred_at', '<', $day->addDay()->utc()->format('Y-m-d H:i:s.u'))
-            ->exists();
-        if ($taken) {
-            throw new DomainFailure('entry_exists_today', $ctx['greenhouse']->name.' sudah punya isian kegiatan pada '
-                .$day->locale('id')->translatedFormat('j F Y').'. Ubah isian itu lewat Riwayat.', 422);
-        }
+            ->orderBy('occurred_at')->orderBy('id')->pluck('entry_batch_id');
+
+        return $batches->isEmpty() || $batches->contains($batch) ? $p : [...$p, 'entry_batch_id' => $batches->first()];
     }
 
     /** Rules of the greenhouse entry form (entry_batch_id present); legacy single-type payloads skip the new requirements. */

@@ -2,6 +2,8 @@
 
 Sumber: `D:\JOKITUGAS_USS\revisi lagi nih.pdf`. Branch `revisi-lanjutan`, ditumpuk di atas `revisi-vc-per-gh`. Belum di-push.
 
+> **Digantikan 22 Desember 2026:** isian kedua pada hari yang sama tidak lagi ditolak (`entry_exists_today` dihapus); server menggabungkannya ke isian hari itu. [Bukti](ISIAN_HARIAN_GABUNG_EVIDENCE_20261222.md).
+
 ## Yang dikerjakan
 
 | Revisi | Perubahan |

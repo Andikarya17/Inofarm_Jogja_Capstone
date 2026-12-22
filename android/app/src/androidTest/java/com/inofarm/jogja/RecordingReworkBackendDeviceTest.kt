@@ -243,7 +243,7 @@ class RecordingReworkBackendDeviceTest {
         rule.logoutFromAccount()
     }
 
-    @Test fun workerReadsHarvestFeedbackCorrectsItAndKeepsAnEntryRejectedByServer() {
+    @Test fun workerReadsHarvestFeedbackAndCorrectsIt() {
         val fixture = phase("rework-worker-follow-up")
         val proof = JSONObject(File(evidence(), "rework-device-proof.json").readText())
         val harvestId = proof.getJSONArray("harvest_ids").getString(1)
@@ -266,34 +266,67 @@ class RecordingReworkBackendDeviceTest {
         rule.waitUntil(30_000) { model.store.outbox(worker.scope.key).any { it.entityId == harvestId && it.envelope.optString("action") == "update" && it.state == "ACCEPTED" } }
         assertEquals(2, read("harvests/$harvestId").getInt("version"))
         assertEquals("pending", read("harvests/$harvestId/verification").getString("status"))
+    }
 
-        // Today's form joins the current batch automatically. A second entry for the draft phase's past date is rejected.
+    /**
+     * 22 Des 2026: a greenhouse day has one entry. A second worker's form names what that day already holds, and the
+     * server adds its sections to that entry; before, they were refused with no way for a worker to save them.
+     */
+    @Test fun aSecondEntryOnTheSameDayIsAnnouncedAndJoined() {
+        val fixture = phase("rework-day-join")
+        login(fixture, "worker")
+        val scope = runtime().vault.current!!.scope.key
         val gh = fixture.getJSONArray("contexts").getJSONObject(1).getString("greenhouse_id")
-        val note = "Isian kedua ditolak ${fixture.getString("fixture_id")}"
-        openCatat()
-        readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
-        readyNode("record-activity").performClick()
-        type("entry-date", previousWibDate())
-        readyNode("entry-age-basis-option-hst").performScrollTo().performClick()
-        type("entry-age-day", "16")
-        type("entry-ec", "1,5")
-        type("entry-notes", note)
-        readyNode("finance-review").performClick()
-        readyNode("finance-queue").performClick()
-        fun rejected() = model.store.outbox(worker.scope.key).firstOrNull {
-            it.envelope.optJSONObject("payload")?.optString("notes") == note && it.state == "REJECTED"
+        fun fill(note: String, ec: String, yesterday: Boolean, announced: Boolean, shot: String) {
+            openCatat()
+            readyNode("record-greenhouse-option-$gh").performScrollTo().performClick()
+            readyNode("record-activity").performClick()
+            if (yesterday) {
+                readyNode("entry-date-picker").performScrollTo().performClick()
+                pickYesterday()
+            }
+            if (announced) {
+                rule.waitUntil(20_000) { rule.onAllNodesWithTag("entry-day-notice").fetchSemanticsNodes().isNotEmpty() }
+                rule.onNodeWithTag("entry-day-notice").performScrollTo()
+                rule.onNodeWithText(if (yesterday) "Tanggal ini sudah ada isian" else "Hari ini sudah ada isian").assertIsDisplayed()
+            } else rule.onNodeWithTag("entry-day-notice").assertDoesNotExist()
+            capture("day-join-$shot")
+            readyNode("entry-age-basis-option-hst").performScrollTo().performClick()
+            type("entry-age-day", "16")
+            readyNode("entry-section-measure").performScrollTo().performClick()
+            type("entry-ec", ec)
+            readyNode("entry-section-notes").performScrollTo().performClick()
+            type("entry-notes", note)
+            readyNode("finance-review").performClick()
+            readyNode("finance-queue").performClick()
         }
-        rule.waitUntil(30_000) { rejected() != null }
-        val operation = requireNotNull(rejected())
-        assertEquals("entry_exists_today", operation.error?.optString("code"))
-        val kept = requireNotNull(model.store.record(worker.scope.key, operation.entityId))
-        assertEquals(note, kept.body.getString("notes"))
-        assertNull(kept.serverVersion)
-        readyNode("finance-unsent").performClick()
-        val rejection = hasText("sudah punya isian kegiatan", substring = true)
-        readyNode("finance-queue-list").performScrollToNode(rejection)
-        rule.onAllNodes(rejection).onFirst().assertIsDisplayed()
-        capture("rework-worker-server-rejection")
+        fun accepted(note: String): JSONObject {
+            fun sent() = runtime().store.outbox(scope).filter { it.envelope.optJSONObject("payload")?.optString("notes") == note }
+            rule.waitUntil(30_000) { sent().any { it.state == "ACCEPTED" } }
+            return read("activities/${sent().single().entityId}")
+        }
+        val id = fixture.getString("fixture_id")
+        fill("Hari ini 1 $id", "1,4", yesterday = false, announced = false, shot = "first")
+        val today = accepted("Hari ini 1 $id").getString("entry_batch_id")
+        fill("Hari ini 2 $id", "1,5", yesterday = false, announced = true, shot = "today")
+        assertEquals(today, accepted("Hari ini 2 $id").getString("entry_batch_id"))
+        // Moved to another day, the section must leave today's entry alone.
+        fill("Kemarin 1 $id", "1,6", yesterday = true, announced = false, shot = "yesterday-first")
+        val yesterday = accepted("Kemarin 1 $id").getString("entry_batch_id")
+        assertNotEquals(today, yesterday)
+        fill("Kemarin 2 $id", "1,7", yesterday = true, announced = true, shot = "yesterday")
+        assertEquals(yesterday, accepted("Kemarin 2 $id").getString("entry_batch_id"))
+        val stored = runtime().store.records(scope, 200).filter { it.body.optString("notes").endsWith(id) }
+        assertEquals(mapOf(today to 2, yesterday to 2), stored.groupingBy { it.body.getString("entry_batch_id") }.eachCount())
+    }
+
+    /** The date is chosen in Android's own calendar dialog. */
+    private fun pickYesterday() {
+        val day = LocalDate.now(ActivityDraft.WIB).minusDays(1)
+        androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.DatePicker::class.java))
+            .check { view, missing -> if (missing != null) throw missing; (view as android.widget.DatePicker).updateDate(day.year, day.monthValue - 1, day.dayOfMonth) }
+        androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1)).perform(androidx.test.espresso.action.ViewActions.click())
+        rule.waitForIdle()
     }
 
     /**

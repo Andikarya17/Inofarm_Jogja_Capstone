@@ -1,6 +1,8 @@
 package com.inofarm.jogja.feature.activities
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import com.inofarm.jogja.core.database.LocalRecord
 import com.inofarm.jogja.core.design.FarmIcon
 import com.inofarm.jogja.core.design.FarmTone
@@ -54,6 +56,20 @@ internal fun lastTypedAge(records: List<LocalRecord>, greenhouse: String, except
             .format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID")))}"
     }
 
+/**
+ * What the day already holds, one line per time and recorder: "08.10 · Sari: Pengukuran, Nutrisi AB Mix". [own] is the
+ * entry being filled in. A section still on its way has no recorder name yet, so it was typed on this phone: "Anda".
+ */
+internal fun dayEntryLines(records: List<LocalRecord>, own: String): List<String> = records
+    .filter { it.body.optString("entry_batch_id") != own }
+    .mapNotNull { row -> runCatching { OffsetDateTime.parse(row.body.getString("occurred_at")) }.getOrNull()?.let { it to row } }
+    .sortedBy { it.first }
+    .groupBy({ (at, row) ->
+        at.atZoneSameInstant(com.inofarm.jogja.feature.activities.domain.ActivityDraft.WIB).format(DateTimeFormatter.ofPattern("HH.mm")) to
+            (row.body.optString("recorded_by_name").takeUnless { it.isBlank() || it == "null" } ?: "Anda")
+    }) { (_, row) -> EntryDraft.scheduleSection(row.body.optString("activity_type")) }
+    .map { (head, sections) -> "${head.first} · ${head.second}: ${sections.distinct().joinToString(", ")}" }
+
 internal fun CultivationUiState.materialName(id: String): String? = materials.firstOrNull { it.optString("id") == id }?.optString("name")
 internal fun CultivationUiState.unitName(id: String): String? = units.firstOrNull { it.optString("id") == id }?.optString("name")
 
@@ -77,6 +93,12 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
     val cancel = if (worker || run != null) null else rememberEntryCancel(state.busy, vm::entryChanged, vm::cancelEntry)
     val names = varieties.map { it.getString("id") to it.getString("name") }
     val title = listOf(greenhouse, names.joinToString(" dan ") { it.second }).filter(String::isNotBlank).joinToString(" · ")
+    val today = LocalDate.now(com.inofarm.jogja.feature.activities.domain.ActivityDraft.WIB).toString()
+    val recorded by produceState(emptyList<LocalRecord>(), entry.seasonId, entry.date, state.records) { value = vm.dayRecords(entry.seasonId, entry.date) }
+    val dayNotice = dayEntryLines(recorded, entry.id).takeIf { it.isNotEmpty() }?.let { lines ->
+        (if (entry.date == today) "Hari ini sudah ada isian" else "Tanggal ini sudah ada isian") to
+            lines.joinToString("\n") + "\nCatat yang belum ada saja. Isian Anda digabung ke isian itu."
+    }
     val actions = when {
         run != null -> WorkerFormActions(vm::saveEntryAndClose, "Lewati", "nutrition-run-skip",
             run.mainLabel, "nutrition-run-next", state.saved)
@@ -87,7 +109,7 @@ internal fun EntryForm(state: ActivityUiState, context: CultivationUiState, vm: 
     BotanicalActivityContent(entry, state.errors, state.message, state.busy, title, entrySeasonDetail(context, entry),
         lastTypedAge(state.records, entry.greenhouseId, entry.id),
         run?.onSkip ?: cancel ?: vm::saveEntryAndClose, run?.onMain ?: vm::reviewEntry, vm::editEntry,
-        varieties = names.map { it.first }.toSet(), workerActions = actions, run = run,
+        varieties = names.map { it.first }.toSet(), workerActions = actions, run = run, dayNotice = dayNotice,
         nutrition = { BotanicalNutrition(entry, state.errors, context::materialName, context::unitName, vm::editEntry) },
         spray = { BotanicalSpray(entry, state.errors, context.materials.filter { it.optString("greenhouse_id") == entry.greenhouseId &&
             it.optBoolean("active", true) && it.optString("purpose") == "spray" }.map { it.getString("id") to it.optString("name") },

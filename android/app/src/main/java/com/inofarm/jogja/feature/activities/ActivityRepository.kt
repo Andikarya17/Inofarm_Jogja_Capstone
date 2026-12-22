@@ -52,14 +52,14 @@ class ActivityRepository(val vault:FinanceSessionVault,private val store:LocalFi
             .map { ActivityDraft.from(it.id,it.greenhouseId,it.body,it.serverVersion) to it.serverVersion!! }
 
     /**
-     * Revisi 11 Des 2026, one entry per greenhouse per day: the batch of the season's active entry on [date] (WIB) held on
-     * this phone, synced or still queued; null when that day has none.
+     * The sections of the season's entry on [date] (WIB) held on this phone, from any recorder: accepted or still on
+     * their way. Forms and sections the server refused are not part of that day's entry.
      */
-    suspend fun dayEntryBatch(session:FinanceSession,seasonId:String,date:String):String? = withContext(Dispatchers.IO) {
+    suspend fun dayRecords(session:FinanceSession,seasonId:String,date:String):List<com.inofarm.jogja.core.database.LocalRecord> = withContext(Dispatchers.IO) {
         store.records(session.scope.key,300,filter=com.inofarm.jogja.core.database.LocalHistoryFilter(from=date,until=date))
-            .firstOrNull { !EntryDraft.isEntry(it.body) && it.body.optString("season_id")==seasonId && it.body.optString("record_state")!="cancelled"
-                && it.body.optString("entry_batch_id").let { batch -> batch.isNotBlank() && batch!="null" } }
-            ?.body?.optString("entry_batch_id")
+            .filter { !EntryDraft.isEntry(it.body) && it.body.optString("season_id")==seasonId && it.body.optString("record_state")!="cancelled"
+                && it.body.optString("entry_batch_id").let { batch -> batch.isNotBlank() && batch!="null" }
+                && (it.serverVersion!=null || it.syncState !in setOf(com.inofarm.jogja.core.contracts.SyncState.LOCAL,com.inofarm.jogja.core.contracts.SyncState.REJECTED)) }
     }
 
     /**

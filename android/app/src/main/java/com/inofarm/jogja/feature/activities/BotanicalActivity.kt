@@ -355,6 +355,8 @@ internal fun BotanicalSpray(entry: EntryDraft, errors: Map<String, String>, spra
 internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, String>, message: String?, busy: Boolean,
     scope: String, detail: String?, lastAge: String?, cancel: () -> Unit, review: () -> Unit, edit: ((EntryDraft) -> EntryDraft) -> Unit,
     varieties: Set<String> = emptySet(), workerActions: WorkerFormActions? = null, run: EntryRun? = null,
+    /** Title and text when the chosen day already has an entry these sections will join. */
+    dayNotice: Pair<String, String>? = null,
     nutrition: @Composable () -> Unit, spray: @Composable () -> Unit) {
     val c = botanical
     var openMeasure by rememberSaveable(entry.id) { mutableStateOf(run != null || entry.hasMeasurement || entry.measurements.any { it.moment.isNotBlank() }) }
@@ -371,6 +373,7 @@ internal fun BotanicalActivityContent(entry: EntryDraft, errors: Map<String, Str
         if (run != null) Text("Greenhouse ${run.step} dari ${run.names.size}", Modifier.semantics { heading() },
             style = Type.cardTitle, color = c.ink)
         BotanicalScope(scope, detail)
+        dayNotice?.let { (title, text) -> BotanicalBanner(text, BannerTone.Info, Modifier.testTag("entry-day-notice"), title = title) }
         if (entry.scheduleId.isNotBlank()) {
             val type = ActivityType.entries.find { it.wire == entry.scheduleType }?.label ?: "Kegiatan"
             BotanicalBanner("Dari jadwal: $type. Isi bagian ${EntryDraft.scheduleSection(entry.scheduleType)} supaya jadwal tercatat selesai.",
